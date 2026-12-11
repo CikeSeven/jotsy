@@ -25,6 +25,7 @@ import '../../../core/services/home_widgets/home_widget_settings.dart';
 class HomeWidgetNativeContext {
   const HomeWidgetNativeContext({
     required this.features,
+    this.aiHubAvailable = false,
     required this.languageCode,
     required this.writableNotebooks,
     this.writableNotebookChapters = const <String, Set<String>>{},
@@ -33,6 +34,9 @@ class HomeWidgetNativeContext {
   });
 
   final AppFeatures features;
+
+  /// AI 助手主页是否真正可用（与 `aiHubAvailableProvider` 同口径）。
+  final bool aiHubAvailable;
   final String languageCode;
 
   /// 能写进去的日记本 id → 名字（见 `HomeWidgetDataSource`）。
@@ -65,8 +69,9 @@ bool homeWidgetKindAvailable(HomeWidgetKind kind, AppFeatures features) =>
 /// 快速记录与单键快捷在当前功能开关下可用的动作。
 bool quickCaptureActionAvailable(
   QuickCaptureAction action,
-  AppFeatures features,
-) => switch (action) {
+  AppFeatures features, {
+  bool aiHubAvailable = false,
+}) => switch (action) {
   QuickCaptureAction.write ||
   QuickCaptureAction.search ||
   QuickCaptureAction.browse => true,
@@ -76,7 +81,7 @@ bool quickCaptureActionAvailable(
   QuickCaptureAction.focus => features.todoFocusEnabled,
   QuickCaptureAction.calendar => features.calendar,
   QuickCaptureAction.mindMap => features.mindMaps,
-  QuickCaptureAction.ai => features.ai,
+  QuickCaptureAction.ai => features.ai && aiHubAvailable,
 };
 
 String _quickActionIconKey(QuickCaptureAction action) => switch (action) {
@@ -121,14 +126,21 @@ Map<String, Object?> homeWidgetNativeConfig(
   if (!disabled) {
     final content = instance.content;
     if (content is QuickShortcutContent &&
-        !quickCaptureActionAvailable(content.action, context.features)) {
+        !quickCaptureActionAvailable(
+          content.action,
+          context.features,
+          aiHubAvailable: context.aiHubAvailable,
+        )) {
       disabled = true;
       disabledIcon = _quickActionIconKey(content.action);
     } else if (content is QuickCaptureContent &&
         content.actions.isNotEmpty &&
         content.actions.every(
-          (QuickCaptureAction action) =>
-              !quickCaptureActionAvailable(action, context.features),
+          (QuickCaptureAction action) => !quickCaptureActionAvailable(
+            action,
+            context.features,
+            aiHubAvailable: context.aiHubAvailable,
+          ),
         )) {
       disabled = true;
       disabledIcon = _quickActionIconKey(content.actions.first);
@@ -255,7 +267,12 @@ Map<String, Object?> _quickCapture(
 ) {
   final actions = <String>[
     for (final action in content.actions)
-      if (quickCaptureActionAvailable(action, context.features)) action.name,
+      if (quickCaptureActionAvailable(
+        action,
+        context.features,
+        aiHubAvailable: context.aiHubAvailable,
+      ))
+        action.name,
   ];
   final notebook = content.notebookId;
   final validNotebook =

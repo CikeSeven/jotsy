@@ -16009,6 +16009,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => '已添加到桌面';
+
+  @override
+  String get homeWidgetPinBlockedTitle => '未能直接添加到桌面';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return '当前手机桌面未响应应用内一键添加。部分系统需先在应用权限中开启「桌面快捷方式」，或长按桌面空白处 → 添加小组件 → 找到 Jotsy。15 分钟内手动添加的下一个「$name」会自动套用你刚才的配置。';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => '前往应用设置';
+
+  @override
   String get homeWidgetTabContent => '内容';
 
   @override

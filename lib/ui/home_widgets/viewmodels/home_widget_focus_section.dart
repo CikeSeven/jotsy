@@ -4,8 +4,7 @@
 // 不是今天即按 0 分钟、空列表显示，等应用下次同步。进行中的计时带 `endsAtMs`，
 // 原生渲染时发现已过结束时刻即自动回退为空闲态。
 
-import 'package:intl/intl.dart';
-
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../todos/models/todo_focus_run.dart';
 import 'home_widget_data_source.dart';
@@ -20,6 +19,7 @@ Map<String, Object?> buildHomeWidgetFocusSection({
   required AppLocalizations l10n,
   required List<HomeWidgetFocusSession> sessions,
   TodoFocusRun? activeRun,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   var totalSeconds = 0;
   for (final session in sessions) {
@@ -40,7 +40,10 @@ Map<String, Object?> buildHomeWidgetFocusSection({
       'remainingMinutes': (remaining / 60).ceil().clamp(1, 999),
       if (!activeRun.paused) ...<String, Object?>{
         'endsAtMs': activeRun.endsAt.millisecondsSinceEpoch,
-        'endsAtLabel': DateFormat.Hm(l10n.localeName).format(activeRun.endsAt),
+        'endsAtLabel': l10n.formatClockTime(
+          activeRun.endsAt,
+          boundary: boundary,
+        ),
       },
     };
   }

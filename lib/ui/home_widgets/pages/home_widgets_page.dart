@@ -16,6 +16,8 @@ import '../../settings/widgets/settings_nav_tile.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/desktop_horizontal_scroll.dart';
 import '../../widgets/form_width.dart';
+import '../controllers/home_widget_studio_controller.dart';
+import '../controllers/home_widget_sync_controller.dart';
 import '../models/home_widget_cell_size.dart';
 import '../providers/home_widget_providers.dart';
 import '../sections/home_widget_gallery_card.dart';
@@ -45,6 +47,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
     with HomeWidgetPreviewDemandMixin {
   /// 尺寸筛选：null 表示全部。
   HomeWidgetCellSize? _selectedSize;
+  bool _pinning = false;
 
   @override
   void initState() {
@@ -86,18 +89,29 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
   }
 
   Future<void> _pinQuickShortcut(QuickCaptureAction action) async {
-    final instance = HomeWidgetInstance(
-      kind: HomeWidgetKind.quickShortcut,
-      content: QuickShortcutContent(action: action),
-    );
-    await pinHomeWidgetInstance(
-      context,
-      settingsService: widget.settingsService,
-      readSettings: () => ref.read(homeWidgetSettingsProvider),
-      gateway: ref.read(homeWidgetGatewayProvider),
-      instance: instance,
-    );
-    if (mounted) ref.invalidate(installedHomeWidgetsProvider);
+    if (_pinning) return;
+    _pinning = true;
+    try {
+      final instance = HomeWidgetInstance(
+        kind: HomeWidgetKind.quickShortcut,
+        content: QuickShortcutContent(action: action),
+      );
+      final result = await pinHomeWidgetInstance(
+        context,
+        settingsService: widget.settingsService,
+        readSettings: () => ref.read(homeWidgetSettingsProvider),
+        gateway: ref.read(homeWidgetGatewayProvider),
+        instance: instance,
+      );
+      if (!mounted) return;
+      if (result == HomeWidgetPinResult.pinned &&
+          ref.exists(homeWidgetSyncControllerProvider)) {
+        await ref.read(homeWidgetSyncControllerProvider)?.syncNow();
+      }
+      if (mounted) ref.invalidate(installedHomeWidgetsProvider);
+    } finally {
+      _pinning = false;
+    }
   }
 
   @override
@@ -193,7 +207,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
                     ),
                   const SizedBox(height: 22),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                     child: Text(
                       l10n.homeWidgetsGalleryGroup,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -224,7 +238,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
                     for (final group in HomeWidgetGroup.values)
                       if (kinds.any((kind) => kind.group == group)) ...<Widget>[
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                           child: Text(
                             homeWidgetGroupName(l10n, group),
                             style: theme.textTheme.labelLarge?.copyWith(
@@ -235,7 +249,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
                         for (final kind in kinds)
                           if (kind.group == group)
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                               child: HomeWidgetGalleryCard(
                                 kind: kind,
                                 showNewBadge: kind == HomeWidgetKind.habits,
@@ -245,7 +259,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
                       ],
                   ] else ...<Widget>[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
                       child: Wrap(
                         spacing: 8,
                         runSpacing: 4,
@@ -268,7 +282,7 @@ class _HomeWidgetsPageState extends ConsumerState<HomeWidgetsPage>
                     ),
                     for (final kind in matched)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: HomeWidgetGalleryCard(
                           kind: kind,
                           previewSize: selectedSize,
@@ -309,6 +323,7 @@ class _SizeFilterRow extends StatelessWidget {
       child: DesktopHorizontalScroll(
         child: ListView(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           children: <Widget>[
             ChoiceChip(
               label: Text(l10n.homeWidgetsFilterAll),

@@ -23283,6 +23283,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "Добавлено на главный экран",
+  "@homeWidgetPinAdded": {
+    "description": "Snackbar after the launcher silently pins a widget directly to the home screen."
+  },
+  "homeWidgetPinBlockedTitle": "Не удалось добавить напрямую",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "Dialog title when the launcher ignores or blocks an in-app pin request."
+  },
+  "homeWidgetPinBlockedBody": "Лаунчер не ответил на запрос добавления. На некоторых устройствах нужно разрешить «Ярлыки на главном экране» в правах приложения или добавить вручную: долгий тап по рабочему столу → Виджеты → Jotsy. Следующий виджет «{name}», добавленный в течение 15 минут, автоматически получит ваши настройки.",
+  "@homeWidgetPinBlockedBody": {
+    "description": "Dialog body guiding users on launchers that block or silently drop in-app widget pinning.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "Настройки приложения",
+  "@homeWidgetPinOpenSettings": {
+    "description": "Dialog action that opens Android app details / shortcut permission settings."
+  },
   "homeWidgetTabContent": "Содержимое",
   "@homeWidgetTabContent": {
     "description": "Widget studio tab: content options."

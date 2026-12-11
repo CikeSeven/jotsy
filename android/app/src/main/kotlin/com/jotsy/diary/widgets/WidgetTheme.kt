@@ -138,8 +138,11 @@ class WidgetColors(
   val moodTiles: List<Pair<ColorProvider, ColorProvider>>,
   /** 心情年历五档发散色阶（难过 → 开心），即使在 7dp 像素格里也分得清。 */
   val yearMoodColors: List<ColorProvider>,
-  /** 需要警示的文字（逾期的待办）。 */
+  /** 需要警示的文字（逾期的待办、至多打卡超量）。 */
   val danger: ColorProvider,
+  /** 浓郁底色（vivid）下高对比度的警示色及其上的前景色（浅色浅红粉、深色深绯红）。 */
+  val vividDanger: ColorProvider,
+  val onVividDanger: ColorProvider,
 ) {
   /** 兼容旧名：等价于主容器。 */
   val tile: ColorProvider get() = primaryTile
@@ -169,6 +172,8 @@ class WidgetColors(
           "primaryContainer" to "onPrimaryContainer",
         ).map { (tile, on) -> source.color(tile) to source.color(on) }
       val danger = if (style.background == "vivid") source.color(onAccentRole) else source.color("error")
+      val vividDanger = source.color("errorContainer")
+      val onVividDanger = source.color("onErrorContainer")
       val y1 = source.color("error")
       val y2 = source.color("tertiaryContainer")
       val y3 = source.color("onSurfaceVariant", alpha = 0.38f)
@@ -203,6 +208,8 @@ class WidgetColors(
             moodTiles = moods,
             yearMoodColors = listOf(y1, y2, y3, source.color("surfaceContainerLowest"), source.color(accentRole)),
             danger = danger,
+            vividDanger = vividDanger,
+            onVividDanger = onVividDanger,
           )
         "vivid" ->
           WidgetColors(
@@ -233,6 +240,8 @@ class WidgetColors(
             moodTiles = moods,
             yearMoodColors = listOf(y1, y2, source.mix(accentRole, onAccentRole, 0.42f), source.color(containerRole), source.color(onAccentRole)),
             danger = danger,
+            vividDanger = vividDanger,
+            onVividDanger = onVividDanger,
           )
         "clear" ->
           WidgetColors(
@@ -263,6 +272,8 @@ class WidgetColors(
             moodTiles = moods,
             yearMoodColors = listOf(y1, y2, y3, source.color(containerRole), source.color(accentRole)),
             danger = danger,
+            vividDanger = vividDanger,
+            onVividDanger = onVividDanger,
           )
         else ->
           WidgetColors(
@@ -294,6 +305,8 @@ class WidgetColors(
             moodTiles = moods,
             yearMoodColors = listOf(y1, y2, y3, source.color(containerRole), source.color(accentRole)),
             danger = danger,
+            vividDanger = vividDanger,
+            onVividDanger = onVividDanger,
           )
       }
     }

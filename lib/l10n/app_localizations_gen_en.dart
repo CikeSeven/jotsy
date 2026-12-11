@@ -18449,6 +18449,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'Added to home screen';
+
+  @override
+  String get homeWidgetPinBlockedTitle => 'Could not add directly';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “$name” you add within 15 minutes will automatically use your setup.';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'App settings';
+
+  @override
   String get homeWidgetTabContent => 'Content';
 
   @override

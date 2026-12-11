@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.SizeMode
 import com.jotsy.diary.R
 import com.jotsy.diary.widgets.kinds.FocusWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidget
 import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.TimeProgressWidget
@@ -20,6 +21,7 @@ import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -376,6 +378,164 @@ class WidgetSizingTest {
       setOf("glance", "recent_diaries", "time_progress", "todos", "week", "year_pixels"),
       fourColumnKinds.toSet(),
     )
+  }
+
+  @Test
+  fun wideHabitsWidgetRespectsSingleModeFilterAndFallsBackOnlyWhenMissing() {
+    val context = RuntimeEnvironment.getApplication()
+    val snapshot = WidgetRenderSupport.fixture(context)
+    val style = WidgetRenderSupport.styles.getValue("surface")
+    val wideSizes =
+      listOf(
+        DpSize(328.dp, 76.dp),
+        DpSize(328.dp, 160.dp),
+        DpSize(328.dp, 328.dp),
+      )
+
+    // 选定「少喝咖啡」时，4×1 / 4×2 / 4×4 只显示该项，不混入其他打卡项。
+    val singleContent = JSONObject().put("mode", "single").put("habit", "habit-coffee")
+    val singleState =
+      WidgetPreviewState(
+        snapshot,
+        WidgetRenderSupport.instance(snapshot, HabitsWidget.KIND, style, singleContent),
+        now = snapshot.builtAtDateTime(),
+      )
+    for (size in wideSizes) {
+      val root = WidgetRenderSupport.render(context, HabitsWidget(), size, singleState)
+      val texts = collectViews<TextView>(root).map { it.text.toString() }
+      val descs = collectAllViews(root).mapNotNull { it.contentDescription?.toString() }
+      val allLabels = texts + descs
+      assertTrue(
+        "wide HabitsWidget single mode at $size should show habit-coffee, got=$allLabels",
+        allLabels.any { it.contains("少喝咖啡") },
+      )
+      assertFalse(
+        "wide HabitsWidget single mode at $size must not show habit-water, got=$allLabels",
+        allLabels.any { it.contains("喝水") },
+      )
+    }
+
+    // 选定项已失效时，宽版退回「今天全部」。
+    val missingContent = JSONObject().put("mode", "single").put("habit", "habit-missing")
+    val fallbackState =
+      WidgetPreviewState(
+        snapshot,
+        WidgetRenderSupport.instance(snapshot, HabitsWidget.KIND, style, missingContent),
+        now = snapshot.builtAtDateTime(),
+      )
+    val wideRoot = WidgetRenderSupport.render(context, HabitsWidget(), DpSize(328.dp, 160.dp), fallbackState)
+    val fallbackTexts = collectViews<TextView>(wideRoot).map { it.text.toString() }
+    assertTrue(
+      "wide HabitsWidget should fall back to today's habits when selected item is missing, got=$fallbackTexts",
+      fallbackTexts.any { it.contains("喝水") },
+    )
+  }
+
+  @Test
+  fun smallHabitsWidgetDoesNotSubstituteAnotherHabitWhenSelectedMissing() {
+    val context = RuntimeEnvironment.getApplication()
+    val snapshot = WidgetRenderSupport.fixture(context)
+    val style = WidgetRenderSupport.styles.getValue("surface")
+    val missingContent = JSONObject().put("mode", "single").put("habit", "habit-17-not-in-snapshot")
+    val state =
+      WidgetPreviewState(
+        snapshot,
+        WidgetRenderSupport.instance(snapshot, HabitsWidget.KIND, style, missingContent),
+        now = snapshot.builtAtDateTime(),
+      )
+    val smallSizes =
+      listOf(
+        DpSize(76.dp, 76.dp),
+        DpSize(160.dp, 76.dp),
+        DpSize(160.dp, 160.dp),
+      )
+
+    for (size in smallSizes) {
+      val root = WidgetRenderSupport.render(context, HabitsWidget(), size, state)
+      val texts = collectViews<TextView>(root).map { it.text.toString() }
+      val descs = collectAllViews(root).mapNotNull { it.contentDescription?.toString() }
+      val allLabels = texts + descs
+      assertFalse(
+        "small HabitsWidget at $size must not substitute habit-water when target is missing, got=$allLabels",
+        allLabels.any { it.contains("喝水") },
+      )
+    }
+  }
+
+  @Test
+  fun largeHabitsWidgetAt250dpHeightBoundsRowsToPreserveWeekFooter() {
+    val context = RuntimeEnvironment.getApplication()
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val json = JSONObject(raw)
+    val habits = json.getJSONObject("habits")
+    val items = habits.getJSONArray("items")
+    // 补足到 5 个今日打卡项。
+    val fifth = JSONObject(items.getJSONObject(0).toString())
+      .put("id", "habit-stretch")
+      .put("title", "拉伸放松")
+    items.put(fifth)
+    habits.put("dueCount", 5)
+
+    val prefs = context.getSharedPreferences("widget-habits-250dp-test", android.content.Context.MODE_PRIVATE)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snapshot = WidgetSnapshot.read(prefs)
+    val style = WidgetRenderSupport.styles.getValue("surface")
+    val titles = listOf("喝水", "跑步", "背单词", "少喝咖啡", "拉伸放松")
+
+    for (isDark in listOf(false, true)) {
+      val themed = WidgetRenderSupport.themed(context, isDark)
+      val state =
+        WidgetPreviewState(
+          snapshot,
+          WidgetRenderSupport.instance(snapshot, HabitsWidget.KIND, style),
+          now = snapshot.builtAtDateTime(),
+        )
+      val root = WidgetRenderSupport.render(themed, HabitsWidget(), DpSize(250.dp, 250.dp), state)
+      val textViews = collectViews<TextView>(root)
+      val texts = textViews.map { it.text.toString() }
+      val renderedHabitCount = titles.count { title -> texts.any { it == title } }
+      assertTrue(
+        "4x4 at 250dp height (dark=$isDark) should cap rows to <= 2, got $renderedHabitCount in $texts",
+        renderedHabitCount in 1..2,
+      )
+      val weekRateLabel = snapshot.string("habitsWeekRate")
+      val weekRateView =
+        textViews.firstOrNull { it.text.toString() == weekRateLabel }
+          ?: error("missing bottom week-rate label '$weekRateLabel' at 250dp height (dark=$isDark), texts=$texts")
+      val labelBottom = bottomInRoot(root, weekRateView)
+      val layoutTrace =
+        textViews
+          .filter { it.text.isNotEmpty() }
+          .joinToString("; ") { v ->
+            val b = bottomInRoot(root, v)
+            "'${v.text}'[h=${v.height},b=$b]"
+          }
+      assertTrue(
+        "bottom week-rate label (bottom=$labelBottom) must stay inside root height (${root.height}) (dark=$isDark) trace=$layoutTrace",
+        labelBottom <= root.height && weekRateView.height > 0,
+      )
+      val density = themed.resources.displayMetrics.density
+      val barHeightPx = (10f * density).roundToInt()
+      val bottomBar =
+        collectViews<ImageView>(root).firstOrNull {
+          abs(it.height - barHeightPx) <= 2 && it.width > it.height * 4
+        } ?: error("missing bottom week-rate wavy bar at 250dp height (dark=$isDark)")
+      val barBottom = bottomInRoot(root, bottomBar)
+      assertTrue(
+        "bottom week-rate wavy bar (bottom=$barBottom) must stay inside root height (${root.height}) (dark=$isDark)",
+        barBottom <= root.height && bottomBar.height > 0,
+      )
+    }
+  }
+
+  private fun bottomInRoot(root: View, target: View): Int {
+    var y = target.bottom
+    var parent = target.parent
+    while (parent is View && parent !== root) {
+      y += parent.top
+      parent = parent.parent
+    }
+    return y
   }
 
   private fun parseDp(raw: String, density: Float): Float {

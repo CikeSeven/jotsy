@@ -65,25 +65,42 @@ class HabitsWidget :
     val mode = scope.content.optString("mode", "today")
     val wantedId = scope.content.optString("habit").ifEmpty { null }
     val tapLog = scope.content.optString("tap", "log") != "open"
-    val singleTarget =
-      (if (mode == "single" && wantedId != null) board.items.firstOrNull { it.id == wantedId } else null)
-        ?: board.dueItems.firstOrNull { !it.settledToday }
+    val explicitSingle = mode == "single" && wantedId != null
+    val selectedSingle =
+      if (explicitSingle) board.items.firstOrNull { it.id == wantedId } else null
+    val fallbackSingle =
+      board.dueItems.firstOrNull { !it.settledToday }
         ?: board.dueItems.firstOrNull()
         ?: board.items.first()
+    val effectiveBoard = if (selectedSingle != null) board.forSingle(selectedSingle) else board
 
     val size = scope.size
     when {
-      size.width < SQUARE.width && size.height < SQUARE.height ->
-        TinyHabitLayout(scope, board.todayKey, singleTarget, tapLog)
+      size.width < SQUARE.width && size.height < SQUARE.height -> {
+        // 指定了某一项但快照中不存在（已结束或未收录）时，不静默替换成其他可直接记一笔的项目。
+        if (explicitSingle && selectedSingle == null) {
+          EmptyHabits(scope, openHabits)
+        } else {
+          TinyHabitLayout(scope, board.todayKey, selectedSingle ?: fallbackSingle, tapLog)
+        }
+      }
       size.height < SQUARE.height ->
         if (size.width >= ROW_WIDE.width) {
-          PillWideHabitsLayout(scope, board, tapLog, openHabits)
+          PillWideHabitsLayout(scope, effectiveBoard, tapLog, openHabits)
+        } else if (explicitSingle && selectedSingle == null) {
+          EmptyHabits(scope, openHabits)
         } else {
-          PillSingleHabitLayout(scope, board.todayKey, singleTarget, tapLog)
+          PillSingleHabitLayout(scope, board.todayKey, selectedSingle ?: fallbackSingle, tapLog)
         }
-      size.height >= LARGE.height -> LargeHabitsLayout(scope, board, tapLog, openHabits)
-      size.width >= WIDE.width -> WideHabitsLayout(scope, board, tapLog, openHabits)
-      else -> SquareSingleHabitLayout(scope, board.todayKey, singleTarget, tapLog)
+      size.height >= LARGE.height -> LargeHabitsLayout(scope, effectiveBoard, tapLog, openHabits)
+      size.width >= WIDE.width -> WideHabitsLayout(scope, effectiveBoard, tapLog, openHabits)
+      else -> {
+        if (explicitSingle && selectedSingle == null) {
+          EmptyHabits(scope, openHabits)
+        } else {
+          SquareSingleHabitLayout(scope, board.todayKey, selectedSingle ?: fallbackSingle, tapLog)
+        }
+      }
     }
   }
 
@@ -217,7 +234,13 @@ private fun TinyHabitLayout(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               WidgetIcon(scope, item.icon, 14.dp, hc.accent)
               Spacer(GlanceModifier.height(2.dp))
-              DisplayText(scope, item.valueShort, 11.5f, colors.content, side - 20.dp)
+              DisplayText(
+                scope,
+                item.valueShort,
+                11.5f,
+                if (item.over) hc.accent else colors.content,
+                side - 20.dp,
+              )
             }
           }
         }
@@ -251,7 +274,8 @@ private fun PillSingleHabitLayout(
             item.reached -> snap.string("habitsDone")
             else -> item.progressLabel
           }
-        WidgetText(scope, sub, 11f, if (item.over) colors.danger else colors.contentVariant)
+        val hc = item.colors(scope)
+        WidgetText(scope, sub, 11f, if (item.over) hc.accent else colors.contentVariant)
       }
     }
   }
@@ -272,7 +296,11 @@ private fun PillWideHabitsLayout(
       Column(modifier = GlanceModifier.width(66.dp).padding(start = 6.dp)) {
         WidgetText(scope, snap.string("habitsTitle"), 11.5f, colors.accent, FontWeight.Medium)
         Spacer(GlanceModifier.height(3.dp))
-        DisplayText(scope, "${board.doneCount}/${board.dueCount}", 18f, colors.content, 60.dp)
+        if (board.dueCount == 0) {
+          WidgetText(scope, snap.string("habitsOffToday"), 11f, colors.contentVariant, FontWeight.Medium)
+        } else {
+          DisplayText(scope, "${board.doneCount}/${board.dueCount}", 18f, colors.content, 60.dp)
+        }
       }
       Spacer(GlanceModifier.defaultWeight())
       shown.forEachIndexed { idx, item ->
@@ -366,7 +394,7 @@ private fun SquareSingleHabitLayout(
                     scope,
                     item.valueOnly,
                     if (roomy) 24f else 20f,
-                    if (item.over) colors.danger else colors.content,
+                    if (item.over) hc.accent else colors.content,
                     ringSize - 24.dp,
                   )
                   Spacer(GlanceModifier.height(2.dp))
@@ -474,10 +502,12 @@ private fun HabitBentoRow(
           val sub =
             when {
               item.restToday -> snap.string("habitsRestToday")
+              item.isOffToday -> snap.string("habitsOffToday")
               item.reached -> snap.string("habitsDone")
               else -> item.progressLabel
             }
-          WidgetText(scope, sub, 10.5f, if (item.over) colors.danger else colors.contentVariant)
+          val hc = item.colors(scope)
+          WidgetText(scope, sub, 10.5f, if (item.over) hc.accent else colors.contentVariant)
         }
       }
     }
@@ -486,6 +516,19 @@ private fun HabitBentoRow(
       Spacer(GlanceModifier.defaultWeight())
     }
   }
+}
+
+/**
+ * 4×4 打卡列表按实际容器高度与文字缩放决定行数：
+ * 先为上下内边距（28dp）、标题区（含 10dp 间距）和底部本周完成率摘要 + 波浪条留足空间，
+ * 再按剩余高度切出 40dp/行的条数，避免在 250dp 起步高度的 4×4 容器中挤掉底部摘要。
+ */
+internal fun largeHabitMaxRows(heightDp: Float, textScale: Float): Int {
+  val scale = textScale.coerceAtLeast(1f)
+  val headerDp = 54f * scale + 10f
+  val footerDp = 22f * scale + 6f + 10f + 8f
+  val reservedDp = 28f + headerDp + footerDp
+  return ((heightDp - reservedDp).coerceAtLeast(40f) / 40f).toInt().coerceIn(1, 5)
 }
 
 @Composable
@@ -497,7 +540,8 @@ private fun LargeHabitsLayout(
 ) {
   val colors = scope.colors
   val snap = scope.snapshot
-  val shown = (board.dueItems.ifEmpty { board.items }).take(5)
+  val maxRows = largeHabitMaxRows(scope.size.height.value, scope.style.textScale)
+  val shown = (board.dueItems.ifEmpty { board.items }).take(maxRows)
   val frac = if (board.dueCount == 0) 0f else (board.doneCount.toFloat() / board.dueCount).coerceIn(0f, 1f)
   val remaining = (board.dueCount - board.doneCount).coerceAtLeast(0)
   val subtitle =
@@ -574,6 +618,7 @@ private fun HabitLargeRow(
   val secondary =
     when {
       item.restToday -> snap.string("habitsRestToday")
+      item.isOffToday -> snap.string("habitsOffToday")
       item.reached && item.streak > 1 && item.streakUnit == "day" ->
         "${snap.string("habitsDone")} · ${snap.plural("streakHeading", item.streak.toLong())}"
       item.reached -> snap.string("habitsDone")
@@ -595,7 +640,7 @@ private fun HabitLargeRow(
         if (item.reached) colors.contentVariant else colors.content,
         FontWeight.Medium,
       )
-      WidgetText(scope, secondary, 11f, if (item.over) colors.danger else colors.contentVariant)
+      WidgetText(scope, secondary, 11f, if (item.over) hc.accent else colors.contentVariant)
     }
     Spacer(GlanceModifier.width(8.dp))
     WeekDotsRow(scope, item.weekDots, hc)

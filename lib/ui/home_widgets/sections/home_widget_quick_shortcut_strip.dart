@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/desktop_horizontal_scroll.dart';
 import '../viewmodels/home_widget_native_config.dart';
@@ -27,9 +28,15 @@ class HomeWidgetQuickShortcutStrip extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final features = ref.watch(appFeaturesProvider);
+    final aiAvailable = ref.watch(aiHubAvailableProvider);
     final actions = <QuickCaptureAction>[
       for (final action in QuickCaptureAction.values)
-        if (quickCaptureActionAvailable(action, features)) action,
+        if (quickCaptureActionAvailable(
+          action,
+          features,
+          aiHubAvailable: aiAvailable,
+        ))
+          action,
     ];
     if (actions.isEmpty) return const SizedBox.shrink();
 
@@ -37,7 +44,7 @@ class HomeWidgetQuickShortcutStrip extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
           child: Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -63,6 +70,7 @@ class HomeWidgetQuickShortcutStrip extends ConsumerWidget {
           child: DesktopHorizontalScroll(
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: actions.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (BuildContext context, int index) {

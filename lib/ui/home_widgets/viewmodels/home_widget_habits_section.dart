@@ -31,6 +31,7 @@ Map<String, Object?> buildHomeWidgetHabitsSection({
   required List<TodoRow> habits,
   required List<TodoCheckinRow> checkins,
   DayBoundary boundary = DayBoundary.midnight,
+  Set<String> priorityHabitIds = const <String>{},
 }) {
   final today = boundary.dayOf(now);
   final board = TodoHabitBoard.build(
@@ -40,20 +41,82 @@ Map<String, Object?> buildHomeWidgetHabitsSection({
     boundary: boundary,
   );
   final active = board.active;
+  final selected = _selectHabits(active, priorityHabitIds);
   final todayCount = board.todayCount;
   final weekSummary = TodoHabitWeekSummary.build(active, today);
   final lightScheme = appColorSchemeFromSeed(appSeed, Brightness.light);
   final darkScheme = appColorSchemeFromSeed(appSeed, Brightness.dark);
   final monday = TodoHabitRules.weekStart(today);
+  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  final mondayKey = homeWidgetDayKey(monday);
+  final sundayKey = homeWidgetDayKey(sunday);
+  final todayKey = homeWidgetDayKey(today);
   final todayIdx = TodoHabitRules.dayIndex(today);
 
+  // 预计算今天起 kHomeWidgetDayHorizon 天的排期与全量汇总，供跨日未重建快照时原生按日读取。
+  final dailyTotals = <String, Object?>{
+    todayKey: <String, Object?>{
+      'done': todayCount.done,
+      'due': todayCount.total,
+    },
+  };
+  final perItemDays = <String, Map<String, Object?>>{
+    for (final entry in selected) entry.id: <String, Object?>{},
+  };
+  for (var offset = 0; offset < kHomeWidgetDayHorizon; offset++) {
+    final day = DateTime(today.year, today.month, today.day + offset);
+    final key = homeWidgetDayKey(day);
+    final dayBoard = offset == 0
+        ? board
+        : TodoHabitBoard.build(
+            habits: habits,
+            checkins: checkins,
+            today: day,
+            boundary: boundary,
+          );
+    if (offset > 0) {
+      dailyTotals[key] = <String, Object?>{
+        'done': dayBoard.todayCount.done,
+        'due': dayBoard.todayCount.total,
+      };
+    }
+    final byId = <String, TodoHabitEntry>{
+      for (final e in dayBoard.active) e.id: e,
+    };
+    for (final entry in selected) {
+      final dayEntry = byId[entry.id];
+      final habit = entry.habit;
+      final scheduled =
+          habit.period == TodoHabitPeriod.week ||
+          habit.schedule.kind == TodoHabitScheduleKind.timesPerWeek ||
+          habit.schedule.isScheduledOn(day);
+      perItemDays[entry.id]![key] = <String, Object?>{
+        'due': dayEntry?.dueToday ?? false,
+        'scheduled': scheduled,
+      };
+    }
+  }
+
+  // 每个选定打卡在当前统计窗口内已落库的 log checkinId（供原生逐笔对账乐观增量）。
+  final opsByHabit = <String, List<String>>{};
+  for (final row in checkins) {
+    if (TodoCheckinKind.of(row.kind) != TodoCheckinKind.log) continue;
+    final list = opsByHabit[row.todoId];
+    if (row.day.compareTo(mondayKey) >= 0 &&
+        row.day.compareTo(sundayKey) <= 0) {
+      (list ?? (opsByHabit[row.todoId] = <String>[])).add(row.checkinId);
+    }
+  }
+
   return <String, Object?>{
-    'date': homeWidgetDayKey(today),
+    'date': todayKey,
+    'weekStart': mondayKey,
     'doneCount': todayCount.done,
     'dueCount': todayCount.total,
+    'dailyTotals': dailyTotals,
     'weekPercent': weekSummary.completionPercent,
     'items': <Object?>[
-      for (final entry in active.take(kHomeWidgetHabitLimit))
+      for (final entry in selected)
         _habitItem(
           entry: entry,
           l10n: l10n,
@@ -62,9 +125,45 @@ Map<String, Object?> buildHomeWidgetHabitsSection({
           todayIdx: todayIdx,
           lightScheme: lightScheme,
           darkScheme: darkScheme,
+          scheduleDays: perItemDays[entry.id]!,
+          ops: entry.habit.period == TodoHabitPeriod.week
+              ? (opsByHabit[entry.id] ?? const <String>[])
+              : <String>[
+                  for (final log in entry.todayLogs)
+                    if (TodoCheckinKind.of(log.kind) == TodoCheckinKind.log)
+                      log.checkinId,
+                ],
         ),
     ],
   };
+}
+
+/// 在 [kHomeWidgetHabitLimit] 限额内优先保留已配置或正在预览的单选打卡，
+/// 同时维持原始看板顺序。
+List<TodoHabitEntry> _selectHabits(
+  List<TodoHabitEntry> active,
+  Set<String> priorityIds,
+) {
+  if (active.length <= kHomeWidgetHabitLimit) return active;
+  final chosen = <int>{};
+  if (priorityIds.isNotEmpty) {
+    for (
+      var i = 0;
+      i < active.length && chosen.length < kHomeWidgetHabitLimit;
+      i++
+    ) {
+      if (priorityIds.contains(active[i].id)) chosen.add(i);
+    }
+  }
+  for (
+    var i = 0;
+    i < active.length && chosen.length < kHomeWidgetHabitLimit;
+    i++
+  ) {
+    chosen.add(i);
+  }
+  final ordered = chosen.toList()..sort();
+  return <TodoHabitEntry>[for (final i in ordered) active[i]];
 }
 
 Map<String, Object?> _habitItem({
@@ -75,6 +174,8 @@ Map<String, Object?> _habitItem({
   required int todayIdx,
   required ColorScheme lightScheme,
   required ColorScheme darkScheme,
+  required Map<String, Object?> scheduleDays,
+  required List<String> ops,
 }) {
   final habit = entry.habit;
   final span = entry.spanOn(today);
@@ -169,6 +270,8 @@ Map<String, Object?> _habitItem({
     'streakUnit': entry.progress.streakUnit.name,
     'weekDoneCount': weekDoneCount,
     'weekDots': dots.toString(),
+    'days': scheduleDays,
+    if (ops.isNotEmpty) 'ops': ops,
     'colors': ?colorMap,
   };
 }

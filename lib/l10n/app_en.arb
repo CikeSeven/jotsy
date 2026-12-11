@@ -23283,6 +23283,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "Added to home screen",
+  "@homeWidgetPinAdded": {
+    "description": "Snackbar after the launcher silently pins a widget directly to the home screen."
+  },
+  "homeWidgetPinBlockedTitle": "Could not add directly",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "Dialog title when the launcher ignores or blocks an in-app pin request."
+  },
+  "homeWidgetPinBlockedBody": "Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “{name}” you add within 15 minutes will automatically use your setup.",
+  "@homeWidgetPinBlockedBody": {
+    "description": "Dialog body guiding users on launchers that block or silently drop in-app widget pinning.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "App settings",
+  "@homeWidgetPinOpenSettings": {
+    "description": "Dialog action that opens Android app details / shortcut permission settings."
+  },
   "homeWidgetTabContent": "Content",
   "@homeWidgetTabContent": {
     "description": "Widget studio tab: content options."

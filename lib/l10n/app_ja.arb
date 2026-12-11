@@ -23283,6 +23283,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "ホーム画面に追加しました",
+  "@homeWidgetPinAdded": {
+    "description": "Snackbar after the launcher silently pins a widget directly to the home screen."
+  },
+  "homeWidgetPinBlockedTitle": "直接追加できませんでした",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "Dialog title when the launcher ignores or blocks an in-app pin request."
+  },
+  "homeWidgetPinBlockedBody": "ランチャーがアプリ内からの追加に応答しませんでした。端末によってはアプリの権限で「ホーム画面のショートカット」を許可するか、ホーム画面を長押し → ウィジェット → Jotsy から手動で追加してください。15 分以内に追加する次の「{name}」に設定が自動で適用されます。",
+  "@homeWidgetPinBlockedBody": {
+    "description": "Dialog body guiding users on launchers that block or silently drop in-app widget pinning.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "アプリ設定を開く",
+  "@homeWidgetPinOpenSettings": {
+    "description": "Dialog action that opens Android app details / shortcut permission settings."
+  },
   "homeWidgetTabContent": "内容",
   "@homeWidgetTabContent": {
     "description": "Widget studio tab: content options."

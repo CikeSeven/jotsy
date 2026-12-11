@@ -17,6 +17,7 @@
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../core/database/app_database.dart' show DayMood;
+import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import 'home_widget_anniversary_section.dart';
@@ -71,6 +72,7 @@ class HomeWidgetSnapshotBuilder {
         kinds.contains(HomeWidgetKind.photoMemories);
     final nativeContext = HomeWidgetNativeContext(
       features: input.features,
+      aiHubAvailable: input.aiHubAvailable,
       languageCode: l10n.localeName,
       writableNotebooks: needsWritable
           ? await data.writableNotebooks()
@@ -202,6 +204,14 @@ class HomeWidgetSnapshotBuilder {
           habits: await data.todoHabits(),
           checkins: await data.todoCheckins(),
           boundary: todoBoundary,
+          priorityHabitIds: <String>{
+            for (final content in input.usedContents)
+              if (content is HabitsWidgetContent &&
+                  content.mode == HabitsWidgetMode.single &&
+                  content.habitId != null &&
+                  content.habitId!.isNotEmpty)
+                content.habitId!,
+          },
         ),
       if (needsCalendar)
         'calendar': buildHomeWidgetMonthSection(
@@ -248,6 +258,7 @@ class HomeWidgetSnapshotBuilder {
             boundary: todoBoundary,
           ),
           activeRun: input.activeFocusRun,
+          boundary: todoBoundary,
         ),
       if (needsNotebooks)
         'notebooks': buildHomeWidgetNotebooksSection(

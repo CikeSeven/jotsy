@@ -1303,8 +1303,67 @@
   },
   "habits": {
     "date": "2026-11-15",
+    "weekStart": "2026-11-09",
     "doneCount": 1,
     "dueCount": 4,
+    "dailyTotals": {
+      "2026-11-15": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-16": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-17": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-18": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-19": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-20": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-21": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-22": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-23": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-24": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-25": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-26": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-27": {
+        "done": 0,
+        "due": 4
+      },
+      "2026-11-28": {
+        "done": 0,
+        "due": 4
+      }
+    },
     "weekPercent": 57,
     "items": [
       {
@@ -1329,6 +1388,67 @@
         "streakUnit": "day",
         "weekDoneCount": 3,
         "weekDots": "xxoooxt",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "sample-chk-5"
+        ],
         "colors": {
           "light": {
             "accent": 4278216822,
@@ -1368,6 +1488,67 @@
         "streakUnit": "day",
         "weekDoneCount": 3,
         "weekDots": "xxoxoot",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "sample-chk-9"
+        ],
         "colors": {
           "light": {
             "accent": 4287254563,
@@ -1407,6 +1588,67 @@
         "streakUnit": "day",
         "weekDoneCount": 3,
         "weekDots": "xxooxot",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "sample-chk-13"
+        ],
         "colors": {
           "light": {
             "accent": 4282083641,
@@ -1445,7 +1687,68 @@
         "streak": 12,
         "streakUnit": "day",
         "weekDoneCount": 7,
-        "weekDots": "ooooooo"
+        "weekDots": "ooooooo",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "sample-chk-25"
+        ]
       }
     ]
   },

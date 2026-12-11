@@ -6,6 +6,7 @@
 // 写库的口径只有 [applyHomeWidgetAction]：主 isolate 与后台引擎都调它。
 
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 
 const String kHomeWidgetActionHost = 'widget-action';
 
@@ -47,6 +48,7 @@ sealed class HomeWidgetAction {
         final value = double.tryParse(query['value'] ?? '');
         final rawDay = query['day'] ?? '';
         final day = rawDay.isEmpty ? null : parseAnniversaryDate(rawDay);
+        final rawOp = (query['op'] ?? '').trim();
         if (id.isEmpty ||
             value == null ||
             !value.isFinite ||
@@ -54,7 +56,12 @@ sealed class HomeWidgetAction {
             (rawDay.isNotEmpty && day == null)) {
           return null;
         }
-        return HomeWidgetLogHabitAction(todoId: id, value: value, day: day);
+        return HomeWidgetLogHabitAction(
+          todoId: id,
+          value: value,
+          day: day,
+          opId: rawOp.isEmpty ? null : rawOp,
+        );
       default:
         return null;
     }
@@ -84,17 +91,19 @@ class HomeWidgetReopenTodoAction extends HomeWidgetAction {
   final String todoId;
 }
 
-/// 在桌面上直接为打卡记一次（[value] 为点击时的步长，[day] 为小组件当前日）。
+/// 在桌面上直接为打卡记一次（[value] 为点击时的步长，[day] 为小组件当前日，[opId] 为幂等操作号）。
 class HomeWidgetLogHabitAction extends HomeWidgetAction {
   const HomeWidgetLogHabitAction({
     required this.todoId,
     required this.value,
     this.day,
+    this.opId,
   });
 
   final String todoId;
   final double value;
   final DateTime? day;
+  final String? opId;
 }
 
 /// 按动作写库；返回是否写了库。
@@ -102,6 +111,7 @@ Future<bool> applyHomeWidgetAction(
   AppDatabase database,
   HomeWidgetAction action, {
   DateTime? now,
+  DayBoundary todoBoundary = DayBoundary.midnight,
 }) async {
   switch (action) {
     case HomeWidgetSetMoodAction(:final day, :final mood):
@@ -126,7 +136,12 @@ Future<bool> applyHomeWidgetAction(
       }
       await database.uncompleteTodo(todoId);
       return true;
-    case HomeWidgetLogHabitAction(:final todoId, :final value, :final day):
+    case HomeWidgetLogHabitAction(
+      :final todoId,
+      :final value,
+      :final day,
+      :final opId,
+    ):
       return database.transaction(() async {
         final row = await database.getTodo(todoId);
         final habit = TodoHabit.decode(row?.habit);
@@ -139,7 +154,15 @@ Future<bool> applyHomeWidgetAction(
           return false;
         }
         final at = (now ?? DateTime.now()).toLocal();
-        final targetDay = day ?? DateTime(at.year, at.month, at.day);
+        final logicalToday = todoBoundary.dayOf(at);
+        final targetDay = day ?? logicalToday;
+        // 核对日期合法性与固定周几排期，避免过期快照在非打卡日或超范围日期落库。
+        if (!TodoHabitRules.canLogOn(targetDay, logicalToday)) return false;
+        if (habit.period == TodoHabitPeriod.day &&
+            habit.schedule.kind == TodoHabitScheduleKind.weekdays &&
+            !habit.schedule.isScheduledOn(targetDay)) {
+          return false;
+        }
         final dayKey = formatAnniversaryDate(targetDay);
         final existing = await database.getTodoCheckinsSince(todoId, targetDay);
         final restToday = existing.any(
@@ -153,6 +176,7 @@ Future<bool> applyHomeWidgetAction(
                 todoId: todoId,
                 day: targetDay,
                 value: value,
+                checkinId: opId,
                 at: at,
               ),
             ) !=

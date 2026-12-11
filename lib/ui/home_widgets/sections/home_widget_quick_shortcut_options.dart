@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
@@ -29,9 +30,14 @@ class HomeWidgetQuickShortcutOptions extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final features = ref.watch(appFeaturesProvider);
+    final aiAvailable = ref.watch(aiHubAvailableProvider);
     final choices = <QuickCaptureAction>[
       for (final action in QuickCaptureAction.values)
-        if (quickCaptureActionAvailable(action, features) ||
+        if (quickCaptureActionAvailable(
+              action,
+              features,
+              aiHubAvailable: aiAvailable,
+            ) ||
             action == content.action)
           action,
     ];

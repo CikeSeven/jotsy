@@ -3,7 +3,9 @@ package com.jotsy.diary.widgets
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import java.util.UUID
 import androidx.glance.GlanceId
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
@@ -27,7 +29,6 @@ import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodosWidget
 import com.jotsy.diary.widgets.kinds.WeekWidget
 import com.jotsy.diary.widgets.kinds.YearPixelsWidget
-import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 
 /**
@@ -80,13 +81,15 @@ object WidgetActions {
       actionParametersOf(TodoKey to todoId, HabitValueKey to value, DayKey to day),
     )
 
-  /** 交给 Dart 写库：`jotsy://widget-action/<动作>?参数`（Dart `HomeWidgetAction.parse`）。 */
+  /** 交给 Dart 写库：`jotsy://widget-action/<动作>?参数`（经精简无头引擎，挂载提醒通道）。 */
   private fun sendToDart(context: Context, action: String, params: Map<String, String>) {
     val uri =
       android.net.Uri.Builder().scheme("jotsy").authority("widget-action").appendPath(action).apply {
         params.forEach { (key, value) -> appendQueryParameter(key, value) }
       }.build()
-    HomeWidgetBackgroundIntent.getBroadcast(context, uri).send()
+    context.sendBroadcast(
+      Intent(context, WidgetBackgroundActionReceiver::class.java).setData(uri),
+    )
   }
 
   class SetMoodAction : ActionCallback {
@@ -140,11 +143,16 @@ object WidgetActions {
       val value = parameters[HabitValueKey] ?: return
       val day = parameters[DayKey] ?: return
       if (!value.isFinite() || value <= 0.0) return
-      WidgetOverlay.addHabitDelta(context, todoId, day, value)
+      val opId = UUID.randomUUID().toString()
+      WidgetOverlay.addHabitDelta(context, todoId, day, value, opId = opId)
       WidgetState.redrawAll(context, HabitsWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, QuickCaptureWidget())
       WidgetState.redrawAll(context, QuickShortcutWidget())
-      sendToDart(context, "habit-log", mapOf("id" to todoId, "value" to value.toString(), "day" to day))
+      sendToDart(
+        context,
+        "habit-log",
+        mapOf("id" to todoId, "value" to value.toString(), "day" to day, "op" to opId),
+      )
     }
   }
 

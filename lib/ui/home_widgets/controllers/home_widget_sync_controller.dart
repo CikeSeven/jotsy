@@ -40,6 +40,7 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations_gen.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../calendar/models/calendar_display_options.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_focus_controller.dart';
@@ -68,6 +69,7 @@ final homeWidgetSyncControllerProvider = Provider<HomeWidgetSyncController?>((
     database: database,
     builder: HomeWidgetSnapshotBuilder(DatabaseHomeWidgetDataSource(database)),
     readFeatures: () => ref.read(appFeaturesProvider),
+    readAiHubAvailable: () => ref.read(aiHubAvailableProvider),
     readSettings: () => ref.read(homeWidgetSettingsProvider),
     previewing: () => ref.read(homeWidgetPreviewDemandProvider) > 0,
     previewContents: () => <HomeWidgetContent>[
@@ -78,6 +80,7 @@ final homeWidgetSyncControllerProvider = Provider<HomeWidgetSyncController?>((
   );
   ref.onDispose(controller.dispose);
   ref.listen<AppFeatures>(appFeaturesProvider, (_, _) => controller.schedule());
+  ref.listen<bool>(aiHubAvailableProvider, (_, _) => controller.schedule());
   // 专注计时状态存在本机键不走库表，开始 / 暂停 / 恢复 / 结束时立即同步桌面。
   ref.listen<TodoFocusRun?>(
     todoFocusProvider.select((TodoFocusState state) => state.run),
@@ -108,6 +111,7 @@ class HomeWidgetSyncController {
     required this.database,
     required this.builder,
     required this.readFeatures,
+    this.readAiHubAvailable = _aiUnavailable,
     required this.readSettings,
     required this.previewing,
     required this.onInstalledChanged,
@@ -118,12 +122,14 @@ class HomeWidgetSyncController {
 
   static List<HomeWidgetContent> _noContents() => const <HomeWidgetContent>[];
   static TodoFocusRun? _noFocusRun() => null;
+  static bool _aiUnavailable() => false;
 
   final HomeWidgetGateway gateway;
   final SettingsService settingsService;
   final AppDatabase database;
   final HomeWidgetSnapshotBuilder builder;
   final AppFeatures Function() readFeatures;
+  final bool Function() readAiHubAvailable;
   final HomeWidgetSettings Function() readSettings;
   final bool Function() previewing;
   final VoidCallback onInstalledChanged;
@@ -187,9 +193,16 @@ class HomeWidgetSyncController {
     );
     // 桌面上的操作（点心情脸等）：应用在运行时由后台引擎转回这里，用这条连接
     // 写库；回调本身每次启动都登记一遍（home_widget 只记下句柄，开销很小）。
-    _actions = HomeWidgetActionPort(
-      (HomeWidgetAction action) => applyHomeWidgetAction(database, action),
-    )..open();
+    _actions = HomeWidgetActionPort((HomeWidgetAction action) async {
+      final dayStart = DayStartSettings.decode(
+        settingsService.dayStartSettingsRaw,
+      );
+      await applyHomeWidgetAction(
+        database,
+        action,
+        todoBoundary: dayStart.todoBoundary,
+      );
+    })..open();
     unawaited(
       gateway
           .registerBackgroundCallback(homeWidgetBackgroundCallback)
@@ -284,6 +297,7 @@ class HomeWidgetSyncController {
         l10n: l10n,
         appSeed: appSeed,
         features: readFeatures(),
+        aiHubAvailable: readAiHubAvailable(),
         appLocked: settingsService.isAppLockEnabled,
         settings: settings,
         installed: installed,

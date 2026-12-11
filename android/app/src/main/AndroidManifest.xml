@@ -296,8 +296,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_time_progress" />
         </receiver>
-        <!-- 桌面上的操作（点心情脸等）交给 Dart 的后台回调写库。只接受本应用发出的
-             显式广播（不导出），其他应用不能借它改数据。 -->
+        <!-- 桌面上的操作（点心情脸、勾选待办、快捷打卡等）经精简无头引擎交给 Dart 写库并同步提醒，
+             不导出，仅接受本应用发出的显式广播。 -->
+        <receiver
+            android:name=".widgets.WidgetBackgroundActionReceiver"
+            android:exported="false" />
+        <!-- 接收系统 requestPinAppWidget 固定小组件成功回调（仅本应用内触发，不导出）。 -->
+        <receiver
+            android:name=".widgets.WidgetPinCallbackReceiver"
+            android:exported="false" />
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
             android:exported="false">

@@ -16,15 +16,49 @@ Future<HomeWidgetPinResult> presentHomeWidgetPinResult(
   BuildContext context, {
   required HomeWidgetKind kind,
   required HomeWidgetPinResult result,
+  HomeWidgetGateway? gateway,
 }) async {
   if (!context.mounted) return result;
   final l10n = context.l10n;
+  final scheme = Theme.of(context).colorScheme;
   switch (result) {
+    case HomeWidgetPinResult.pinned:
+      HomeHintVisibilityScope.showTrackedSnackBar(
+        context: context,
+        snackBar: SnackBar(content: Text(l10n.homeWidgetPinAdded)),
+      );
     case HomeWidgetPinResult.requested:
       HomeHintVisibilityScope.showTrackedSnackBar(
         context: context,
         snackBar: SnackBar(content: Text(l10n.homeWidgetPinRequested)),
       );
+    case HomeWidgetPinResult.permissionDenied || HomeWidgetPinResult.noResponse:
+      final openSettings = await showAppDialog<bool>(
+        context: context,
+        builder: (BuildContext context) => AlertDialog(
+          title: Text(l10n.homeWidgetPinBlockedTitle),
+          content: Text(
+            l10n.homeWidgetPinBlockedBody(homeWidgetKindName(l10n, kind)),
+          ),
+          actions: <Widget>[
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: scheme.onSurfaceVariant,
+              ),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.commonClose),
+            ),
+            if (gateway != null)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(l10n.homeWidgetPinOpenSettings),
+              ),
+          ],
+        ),
+      );
+      if (openSettings == true && gateway != null) {
+        await gateway.openPinSettings();
+      }
     case HomeWidgetPinResult.unsupported || HomeWidgetPinResult.failed:
       await showAppDialog<void>(
         context: context,
@@ -65,5 +99,6 @@ Future<HomeWidgetPinResult?> pinHomeWidgetInstance(
     context,
     kind: instance.kind,
     result: result,
+    gateway: gateway,
   );
 }

@@ -20,6 +20,7 @@ class HomeWidgetSnapshotInput {
     required this.l10n,
     required this.appSeed,
     required this.features,
+    this.aiHubAvailable = false,
     required this.appLocked,
     required this.settings,
     required this.installed,
@@ -36,6 +37,10 @@ class HomeWidgetSnapshotInput {
   final AppLocalizations l10n;
   final Color appSeed;
   final AppFeatures features;
+
+  /// AI 助手主页入口是否真正可用（总开关开启 + 服务商已就绪 + 对话/回顾至少开其一，
+  /// 与 `aiHubAvailableProvider` 一致）。
+  final bool aiHubAvailable;
 
   /// 开启了应用锁：涉及日记标题、正文与照片的内容不进快照，原生显示锁定
   /// 占位（docs/rules/home_widgets.md「隐私」）。

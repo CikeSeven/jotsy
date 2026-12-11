@@ -23283,6 +23283,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "已添加到桌面",
+  "@homeWidgetPinAdded": {
+    "description": "桌面无弹窗直接静默添加小组件成功后的提示。"
+  },
+  "homeWidgetPinBlockedTitle": "未能直接添加到桌面",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "国产系统桌面权限受限或静默拦截一键添加时的对话框标题。"
+  },
+  "homeWidgetPinBlockedBody": "当前手机桌面未响应应用内一键添加。部分系统需先在应用权限中开启「桌面快捷方式」，或长按桌面空白处 → 添加小组件 → 找到 Jotsy。15 分钟内手动添加的下一个「{name}」会自动套用你刚才的配置。",
+  "@homeWidgetPinBlockedBody": {
+    "description": "桌面拦截或未响应一键添加时的权限与手动添加指引。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "前往应用设置",
+  "@homeWidgetPinOpenSettings": {
+    "description": "引导用户前往系统应用权限设置以开启桌面快捷方式权限的按钮文案。"
+  },
   "homeWidgetTabContent": "内容",
   "@homeWidgetTabContent": {
     "description": "小组件工作室标签页：内容。"

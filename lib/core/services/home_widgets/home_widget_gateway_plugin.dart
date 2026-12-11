@@ -83,11 +83,46 @@ class PluginHomeWidgetGateway implements HomeWidgetGateway {
   }
 
   @override
-  Future<void> requestPin(HomeWidgetKind kind) async {
-    if (!_available) return;
-    await HomeWidget.requestPinWidget(
-      qualifiedAndroidName: kind.qualifiedAndroidName,
-    );
+  Duration get pinObserveWindow => const Duration(milliseconds: 1100);
+
+  @override
+  Future<HomeWidgetPinCallOutcome> requestPin(HomeWidgetKind kind) async {
+    if (!_available) return HomeWidgetPinCallOutcome.unsupported;
+    try {
+      final outcome = await _previewChannel.invokeMethod<String>(
+        'requestPin',
+        <String, Object?>{'qualifiedAndroidName': kind.qualifiedAndroidName},
+      );
+      return switch (outcome) {
+        'requested' => HomeWidgetPinCallOutcome.requested,
+        'permission_denied' => HomeWidgetPinCallOutcome.permissionDenied,
+        'unsupported' => HomeWidgetPinCallOutcome.unsupported,
+        _ => HomeWidgetPinCallOutcome.failed,
+      };
+    } on MissingPluginException {
+      // 兜底：原生通道未就绪时退回插件调用。
+      await HomeWidget.requestPinWidget(
+        qualifiedAndroidName: kind.qualifiedAndroidName,
+      );
+      return HomeWidgetPinCallOutcome.requested;
+    } catch (error) {
+      debugPrint('home widgets: requestPin failed: $error');
+      return HomeWidgetPinCallOutcome.failed;
+    }
+  }
+
+  @override
+  Future<bool> openPinSettings() async {
+    if (!_available) return false;
+    try {
+      return await _previewChannel.invokeMethod<bool>(
+            'openPinPermissionSettings',
+          ) ??
+          false;
+    } catch (error) {
+      debugPrint('home widgets: openPinSettings failed: $error');
+      return false;
+    }
   }
 
   @override

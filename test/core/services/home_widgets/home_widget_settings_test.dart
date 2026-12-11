@@ -709,6 +709,42 @@ void main() {
     expect(HomeWidgetKind.byAndroidClassName('com.other.Widget'), isNull);
   });
 
+  test(
+    'pending pin excludes pre-existing uncustomized instances on reconcile',
+    () {
+      final now = DateTime(2026, 11, 15, 10);
+      const voice = HomeWidgetInstance(
+        kind: HomeWidgetKind.quickShortcut,
+        content: QuickShortcutContent(action: QuickCaptureAction.voice),
+      );
+      final staged = HomeWidgetSettings.empty.withPending(
+        voice,
+        now,
+        existingIds: const <int>{10},
+      );
+      // 持久化往返保留 existingIds。
+      final roundTrip = HomeWidgetSettings.decode(staged.encode());
+      expect(roundTrip.pending.single.existingIds, const <int>{10});
+
+      // 请求前已存在的 #10 不得抢先领走待领取配置。
+      expect(
+        roundTrip.reconcile(const <int, HomeWidgetKind>{
+          10: HomeWidgetKind.quickShortcut,
+        }, now.add(const Duration(seconds: 5))),
+        isNull,
+      );
+
+      // 手动或系统新添加的 #11 正常领走，#10 保持默认。
+      final claimed = roundTrip.reconcile(const <int, HomeWidgetKind>{
+        10: HomeWidgetKind.quickShortcut,
+        11: HomeWidgetKind.quickShortcut,
+      }, now.add(const Duration(seconds: 10)))!;
+      expect(claimed.instances.containsKey(10), isFalse);
+      expect(claimed.instances[11], voice);
+      expect(claimed.pending, isEmpty);
+    },
+  );
+
   test('every kind qualifiedAndroidName matches AndroidManifest receivers', () {
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',

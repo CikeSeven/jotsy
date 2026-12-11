@@ -16228,6 +16228,20 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'ホーム画面に追加しました';
+
+  @override
+  String get homeWidgetPinBlockedTitle => '直接追加できませんでした';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'ランチャーがアプリ内からの追加に応答しませんでした。端末によってはアプリの権限で「ホーム画面のショートカット」を許可するか、ホーム画面を長押し → ウィジェット → Jotsy から手動で追加してください。15 分以内に追加する次の「$name」に設定が自動で適用されます。';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'アプリ設定を開く';
+
+  @override
   String get homeWidgetTabContent => '内容';
 
   @override

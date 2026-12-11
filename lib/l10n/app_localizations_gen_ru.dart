@@ -19216,6 +19216,20 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'Добавлено на главный экран';
+
+  @override
+  String get homeWidgetPinBlockedTitle => 'Не удалось добавить напрямую';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'Лаунчер не ответил на запрос добавления. На некоторых устройствах нужно разрешить «Ярлыки на главном экране» в правах приложения или добавить вручную: долгий тап по рабочему столу → Виджеты → Jotsy. Следующий виджет «$name», добавленный в течение 15 минут, автоматически получит ваши настройки.';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'Настройки приложения';
+
+  @override
   String get homeWidgetTabContent => 'Содержимое';
 
   @override

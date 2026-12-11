@@ -13,6 +13,7 @@ import '../../settings/widgets/style_editor/style_editor_common.dart';
 import '../../settings/widgets/style_editor/style_editor_scaffold.dart';
 import '../controllers/home_widget_studio_controller.dart';
 import '../controllers/home_widget_style_library_controller.dart';
+import '../controllers/home_widget_sync_controller.dart';
 import '../models/home_widget_cell_size.dart';
 import '../providers/home_widget_providers.dart';
 import '../sections/home_widget_content_tab.dart';
@@ -123,16 +124,30 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     );
   }
 
+  bool _pinning = false;
+
   Future<void> _addToHome() async {
+    if (_pinning) return;
     final gateway = ref.read(homeWidgetGatewayProvider);
     if (gateway == null) return;
-    final result = await _controller.requestPin(gateway);
-    if (!mounted) return;
-    await presentHomeWidgetPinResult(
-      context,
-      kind: widget.kind,
-      result: result,
-    );
+    _pinning = true;
+    try {
+      final result = await _controller.requestPin(gateway);
+      if (!mounted) return;
+      if (result == HomeWidgetPinResult.pinned &&
+          ref.exists(homeWidgetSyncControllerProvider)) {
+        await ref.read(homeWidgetSyncControllerProvider)?.syncNow();
+      }
+      if (!mounted) return;
+      await presentHomeWidgetPinResult(
+        context,
+        kind: widget.kind,
+        result: result,
+        gateway: gateway,
+      );
+    } finally {
+      _pinning = false;
+    }
   }
 
   @override

@@ -28358,6 +28358,30 @@ abstract class AppLocalizations {
   /// **'Long-press an empty spot on your home screen, open Widgets and find Jotsy. The next “{name}” you add within 15 minutes uses the design you made here.'**
   String homeWidgetPinUnsupportedBody(String name);
 
+  /// Snackbar after the launcher silently pins a widget directly to the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to home screen'**
+  String get homeWidgetPinAdded;
+
+  /// Dialog title when the launcher ignores or blocks an in-app pin request.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add directly'**
+  String get homeWidgetPinBlockedTitle;
+
+  /// Dialog body guiding users on launchers that block or silently drop in-app widget pinning.
+  ///
+  /// In en, this message translates to:
+  /// **'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “{name}” you add within 15 minutes will automatically use your setup.'**
+  String homeWidgetPinBlockedBody(String name);
+
+  /// Dialog action that opens Android app details / shortcut permission settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings'**
+  String get homeWidgetPinOpenSettings;
+
   /// Widget studio tab: content options.
   ///
   /// In en, this message translates to:

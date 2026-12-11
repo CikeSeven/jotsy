@@ -12,6 +12,7 @@ import 'package:node_diary/ui/home_widgets/pages/home_widget_studio_page.dart';
 import 'package:node_diary/ui/home_widgets/pages/home_widgets_page.dart';
 import 'package:node_diary/ui/home_widgets/models/home_widget_style_library.dart';
 import 'package:node_diary/ui/home_widgets/providers/home_widget_providers.dart';
+import 'package:node_diary/ui/home_widgets/sections/home_widget_gallery_card.dart';
 import 'package:node_diary/ui/home_widgets/sections/home_widget_quick_capture_options.dart';
 import 'package:node_diary/ui/settings/sections/settings_home_groups.dart';
 
@@ -532,6 +533,84 @@ void main() {
       await h.unmount();
     },
   );
+
+  testWidgets(
+    'home widgets page keeps 16dp horizontal gutters on phone and hides unconfigured AI shortcut',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      final gateway = FakeHomeWidgetGateway();
+      await h.pump(
+        HomeWidgetsPage(settingsService: h.settings),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      final cardRect = tester.getRect(find.byType(HomeWidgetGalleryCard).first);
+      expect(cardRect.left, greaterThanOrEqualTo(16));
+      expect(390 - cardRect.right, greaterThanOrEqualTo(16));
+      // 默认未配置 AI 服务商，单键快捷横条不出现「问 AI」。
+      expect(find.text(l10n.homeWidgetQuickActionAi), findsNothing);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'quick shortcut pin shows blocked guidance with settings shortcut when launcher ignores request',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      final gateway = FakeHomeWidgetGateway()
+        ..observeWindow = const Duration(milliseconds: 30);
+      await h.pump(
+        HomeWidgetsPage(settingsService: h.settings),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      await tester.tap(find.text(l10n.homeWidgetQuickActionWrite).first);
+      await tester.pump(const Duration(milliseconds: 80));
+      await h.settle();
+      expect(find.text(l10n.homeWidgetPinBlockedTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.homeWidgetPinOpenSettings));
+      await h.settle();
+      expect(gateway.openPinSettingsCalls, 1);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'quick shortcut pin shows added confirmation when launcher silently pins a new widget',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      final gateway = _SilentPinGateway(
+        observeWindow: const Duration(milliseconds: 30),
+      );
+      await h.pump(
+        HomeWidgetsPage(settingsService: h.settings),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      await tester.tap(find.text(l10n.homeWidgetQuickActionVoice).first);
+      await tester.pump(const Duration(milliseconds: 80));
+      await h.settle();
+      expect(find.text(l10n.homeWidgetPinAdded), findsOneWidget);
+      await h.unmount();
+    },
+  );
+}
+
+class _SilentPinGateway extends FakeHomeWidgetGateway {
+  _SilentPinGateway({required Duration observeWindow}) {
+    this.observeWindow = observeWindow;
+  }
+
+  @override
+  Future<HomeWidgetPinCallOutcome> requestPin(HomeWidgetKind kind) async {
+    final outcome = await super.requestPin(kind);
+    installedWidgets = <InstalledHomeWidget>[
+      ...installedWidgets,
+      InstalledHomeWidget(widgetId: 99, kind: kind),
+    ];
+    return outcome;
+  }
 }
 
 /// 切到工作室的某个标签页（有切换动画，推进到结束）。

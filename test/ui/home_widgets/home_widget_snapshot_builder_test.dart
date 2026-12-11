@@ -5,6 +5,7 @@ import 'dart:ui' show Color, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_features.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_content.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_gateway.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_kind.dart';
@@ -12,6 +13,7 @@ import 'package:node_diary/core/services/home_widgets/home_widget_settings.dart'
 import 'package:node_diary/core/services/home_widgets/home_widget_style.dart';
 import 'package:node_diary/l10n/app_localizations_gen.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_data_source.dart';
+import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_habits_section.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_palette.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_snapshot_builder.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_today_section.dart';
@@ -31,22 +33,26 @@ HomeWidgetSnapshotInput _input({
   DateTime? now,
   String language = 'zh',
   AppFeatures features = const AppFeatures(todos: true),
+  bool aiHubAvailable = false,
   bool appLocked = false,
   HomeWidgetSettings settings = HomeWidgetSettings.empty,
   List<InstalledHomeWidget> installed = const <InstalledHomeWidget>[
     InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.today),
   ],
   Set<HomeWidgetKind>? kinds,
+  DayBoundary todoDayBoundary = DayBoundary.midnight,
   TodoFocusRun? activeFocusRun,
 }) => HomeWidgetSnapshotInput(
   now: now ?? _now,
   l10n: lookupAppLocalizations(Locale(language)),
   appSeed: const Color(0xFF1E6586),
   features: features,
+  aiHubAvailable: aiHubAvailable,
   appLocked: appLocked,
   settings: settings,
   installed: installed,
   kinds: kinds ?? installed.map((widget) => widget.kind).toSet(),
+  todoDayBoundary: todoDayBoundary,
   activeFocusRun: activeFocusRun,
 );
 
@@ -451,7 +457,7 @@ void main() {
   );
 
   test(
-    'quick shortcut marks disabled with action icon when feature is off',
+    'quick shortcut marks disabled with action icon when AI hub is unavailable',
     () async {
       final settings = HomeWidgetSettings.empty.withInstance(
         9,
@@ -460,9 +466,29 @@ void main() {
           content: QuickShortcutContent(action: QuickCaptureAction.ai),
         ),
       );
-      final snap = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData()).build(
+      // 总开关开着但未配服务商或模块关闭（aiHubAvailable=false）同样禁用。
+      final unconfigured = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              features: const AppFeatures(ai: true),
+              aiHubAvailable: false,
+              settings: settings,
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(
+                  widgetId: 9,
+                  kind: HomeWidgetKind.quickShortcut,
+                ),
+              ],
+            ),
+          );
+      expect(_config(unconfigured, 9)['disabled'], isTrue);
+      expect(_config(unconfigured, 9)['disabledIcon'], 'ai');
+
+      // 总开关开且服务与模块就绪时启用。
+      final ready = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData()).build(
         _input(
-          features: const AppFeatures(ai: false),
+          features: const AppFeatures(ai: true),
+          aiHubAvailable: true,
           settings: settings,
           installed: const <InstalledHomeWidget>[
             InstalledHomeWidget(
@@ -472,8 +498,117 @@ void main() {
           ],
         ),
       );
-      expect(_config(snap, 9)['disabled'], isTrue);
-      expect(_config(snap, 9)['disabledIcon'], 'ai');
+      expect(_config(ready, 9)['disabled'], isFalse);
+    },
+  );
+
+  test(
+    'habits snapshot prioritizes configured single-select habit beyond 16 and exports schedule days & ops',
+    () async {
+      final habits = <TodoRow>[
+        for (var i = 1; i <= 18; i++)
+          _habitRow(
+            'habit-$i',
+            '打卡 $i',
+            TodoHabit(
+              kind: TodoHabitKind.check,
+              goal: 1,
+              schedule: i == 18
+                  ? TodoHabitSchedule.weekdays(const <int>[DateTime.sunday])
+                  : const TodoHabitSchedule.daily(),
+            ),
+          ),
+      ];
+      final data = FakeHomeWidgetData(
+        habits: habits,
+        checkins: <TodoCheckinRow>[
+          _checkin('habit-18', '2026-11-15', value: 1),
+        ],
+      );
+      final settings = HomeWidgetSettings.empty.withInstance(
+        21,
+        const HomeWidgetInstance(
+          kind: HomeWidgetKind.habits,
+          content: HabitsWidgetContent(
+            mode: HabitsWidgetMode.single,
+            habitId: 'habit-18',
+          ),
+        ),
+      );
+      // 2026-11-15 是周日，2026-11-16 是周一。
+      final snap = await HomeWidgetSnapshotBuilder(data).build(
+        _input(
+          settings: settings,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 21, kind: HomeWidgetKind.habits),
+          ],
+        ),
+      );
+      final section = (snap['habits']! as Map).cast<String, Object?>();
+      expect(section['dueCount'], 18);
+      expect(section['doneCount'], 1);
+      final items = (section['items']! as List).cast<Map<Object?, Object?>>();
+      expect(items, hasLength(kHomeWidgetHabitLimit));
+      final picked = items.firstWhere((e) => e['id'] == 'habit-18');
+      expect(picked['ops'], contains('chk-habit-18-2026-11-15-1.0'));
+      final days = (picked['days']! as Map).cast<String, Object?>();
+      expect((days['2026-11-15']! as Map)['scheduled'], isTrue);
+      expect((days['2026-11-16']! as Map)['scheduled'], isFalse);
+      expect((days['2026-11-16']! as Map)['due'], isFalse);
+      final dailyTotals = (section['dailyTotals']! as Map)
+          .cast<String, Object?>();
+      expect((dailyTotals['2026-11-16']! as Map)['due'], 17);
+    },
+  );
+
+  test(
+    'focus endsAtLabel respects cross-day todo boundary clock style while keeping raw endsAtMs',
+    () async {
+      final run = TodoFocusRun(
+        todoId: null,
+        round: 1,
+        phase: TodoFocusPhase.focus,
+        startedAt: DateTime(2026, 11, 16, 1, 5),
+        plannedSeconds: 25 * 60,
+        title: '深夜写字',
+      );
+      final extendedSnap = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              now: DateTime(2026, 11, 16, 1, 10),
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+              ],
+              todoDayBoundary: const DayBoundary(
+                startHour: 4,
+                timeDisplay: DayStartTimeDisplay.extended24,
+              ),
+              activeFocusRun: run,
+            ),
+          );
+      final activeExt = ((extendedSnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(activeExt['endsAtLabel'], '25:30');
+      expect(activeExt['endsAtMs'], run.endsAt.millisecondsSinceEpoch);
+
+      final nextDaySnap = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              now: DateTime(2026, 11, 16, 1, 10),
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+              ],
+              todoDayBoundary: const DayBoundary(
+                startHour: 4,
+                timeDisplay: DayStartTimeDisplay.nextDay,
+              ),
+              activeFocusRun: run,
+            ),
+          );
+      final activeNext = ((nextDaySnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(activeNext['endsAtLabel'], '次日 01:30');
+      expect(activeNext['endsAtMs'], run.endsAt.millisecondsSinceEpoch);
     },
   );
 

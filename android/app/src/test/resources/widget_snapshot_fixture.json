@@ -1712,8 +1712,67 @@
   },
   "habits": {
     "date": "2026-11-15",
+    "weekStart": "2026-11-09",
     "doneCount": 2,
     "dueCount": 4,
+    "dailyTotals": {
+      "2026-11-15": {
+        "done": 2,
+        "due": 4
+      },
+      "2026-11-16": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-17": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-18": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-19": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-20": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-21": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-22": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-23": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-24": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-25": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-26": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-27": {
+        "done": 1,
+        "due": 4
+      },
+      "2026-11-28": {
+        "done": 1,
+        "due": 4
+      }
+    },
     "weekPercent": 50,
     "items": [
       {
@@ -1738,6 +1797,67 @@
         "streakUnit": "day",
         "weekDoneCount": 6,
         "weekDots": "oooooot",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "chk-habit-water-2026-11-15-1500.0"
+        ],
         "colors": {
           "light": {
             "accent": 4278216822,
@@ -1777,6 +1897,67 @@
         "streakUnit": "day",
         "weekDoneCount": 0,
         "weekDots": "xxxxxxt",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "chk-habit-run-2026-11-15-2.0"
+        ],
         "colors": {
           "light": {
             "accent": 4287254563,
@@ -1816,6 +1997,67 @@
         "streakUnit": "day",
         "weekDoneCount": 1,
         "weekDots": "xxxxxxo",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "chk-habit-words-2026-11-15-50.0"
+        ],
         "colors": {
           "light": {
             "accent": 4282083641,
@@ -1855,6 +2097,67 @@
         "streakUnit": "day",
         "weekDoneCount": 1,
         "weekDots": "ooooooo",
+        "days": {
+          "2026-11-15": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-16": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-17": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-18": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-19": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-20": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-21": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-22": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-23": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-24": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-25": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-26": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-27": {
+            "due": true,
+            "scheduled": true
+          },
+          "2026-11-28": {
+            "due": true,
+            "scheduled": true
+          }
+        },
+        "ops": [
+          "chk-habit-coffee-2026-11-15-1.0"
+        ],
         "colors": {
           "light": {
             "accent": 4286140289,

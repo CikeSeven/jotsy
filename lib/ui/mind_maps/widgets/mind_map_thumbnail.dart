@@ -4,6 +4,7 @@ import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../l10n/app_localizations.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_scene.dart';
 import '../layout/mind_map_text_cache.dart';
@@ -46,12 +47,17 @@ class MindMapThumbnail extends StatefulWidget {
 
 class _MindMapThumbnailState extends State<MindMapThumbnail> {
   final MindMapTextCache _texts = MindMapTextCache();
+  final MindMapImageCache _images = MindMapImageCache(
+    maxEntries: 24,
+    maxExtent: 360,
+  );
   MindMapScene? _scene;
   MindMapDocument? _layoutDocument;
   MindMapLook? _layoutLook;
 
   @override
   void dispose() {
+    _images.dispose();
     _texts.dispose();
     super.dispose();
   }
@@ -98,10 +104,14 @@ class _MindMapThumbnailState extends State<MindMapThumbnail> {
           size: Size.infinite,
           painter: _ThumbnailPainter(
             frame: MindMapFrame.still(scene),
-            options: MindMapPaintOptions(palette: look.palette),
+            options: MindMapPaintOptions(
+              palette: look.palette,
+              resolveImage: _images.resolve,
+            ),
             padding: widget.padding,
             maxScale: widget.maxScale,
             alignment: widget.alignment,
+            repaint: _images,
           ),
         ),
       ),
@@ -116,7 +126,8 @@ class _ThumbnailPainter extends CustomPainter {
     required this.padding,
     required this.maxScale,
     required this.alignment,
-  });
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
   final MindMapFrame frame;
   final MindMapPaintOptions options;

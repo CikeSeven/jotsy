@@ -13,6 +13,7 @@ import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/diary_blocks/diary_list_style.dart';
 import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_image.dart';
 import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../models/diary_image_embed_data.dart';

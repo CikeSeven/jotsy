@@ -1,6 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../core/database/mind_map/mind_map_image.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../diaries/models/diary_image_embed_data.dart';
+import '../../widgets/long_image/long_image_cover_alignment.dart';
+import '../../widgets/long_image/long_image_policy.dart';
+import '../../widgets/width_layout_builder.dart';
 import '../models/mind_map_markers.dart';
 import '../models/mind_map_themes.dart';
 import '../viewmodels/mind_map_palette.dart';
@@ -149,6 +157,154 @@ class MindMapOutlineLabels extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: padded,
+    );
+  }
+}
+
+/// 大纲行文字下方的节点图片：缩进在层级引导竖线之内，按原比例自适应高度
+/// （长图顶部对齐裁切），统一经 [boundedImageProvider] 与 [CoverCroppedImage]
+/// 解码绘制；点按打开全屏看图，非只读时右上角提供操作按钮（查看 / 替换 /
+/// 移除）。
+class MindMapOutlineImage extends StatelessWidget {
+  const MindMapOutlineImage({
+    super.key,
+    required this.image,
+    required this.onTap,
+    this.onManage,
+  });
+
+  final MindMapNodeImage image;
+  final VoidCallback onTap;
+  final VoidCallback? onManage;
+
+  static const double _maxWidth = 360;
+  static const double _maxHeight = 260;
+
+  Size _displaySize(double availableWidth) {
+    final limitW = math.min(availableWidth, _maxWidth).clamp(80.0, _maxWidth);
+    if (image.isLongImage) {
+      final w = math.min(limitW, 220.0);
+      return Size(w, math.min(240.0, w * 1.25));
+    }
+    final ratio = image.aspectRatio;
+    if (ratio == null) {
+      final w = math.min(limitW, 240.0);
+      return Size(w, w * 0.72);
+    }
+    var w = limitW;
+    var h = w / ratio;
+    if (h > _maxHeight) {
+      h = _maxHeight;
+      w = h * ratio;
+    }
+    const minSide = 72.0;
+    if (w < minSide) {
+      w = minSide;
+      h = (w / ratio).clamp(minSide, _maxHeight);
+    } else if (h < minSide) {
+      h = minSide;
+      w = (h * ratio).clamp(minSide, limitW);
+    }
+    return Size(w.roundToDouble(), h.roundToDouble());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 6),
+      child: WidthLayoutBuilder(
+        builder: (BuildContext context, double maxWidth) {
+          final size = _displaySize(maxWidth.isFinite ? maxWidth : _maxWidth);
+          final decodeW = math.max(1, (size.width * dpr).round());
+          final decodeH = math.max(1, (size.height * dpr).round());
+          final provider = boundedImageProvider(
+            resolveDiaryImageProvider(image.url),
+            width: decodeW,
+            height: decodeH,
+            cover: true,
+          );
+          final radius = BorderRadius.circular(12);
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  GestureDetector(
+                    onTap: onTap,
+                    onLongPress: onManage,
+                    child: ClipRRect(
+                      borderRadius: radius,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                        ),
+                        child: CoverCroppedImage(
+                          image: provider,
+                          width: size.width,
+                          height: size.height,
+                          filterQuality: FilterQuality.medium,
+                          errorBuilder: (_, _, _) => Center(
+                            child: FaIcon(
+                              FontAwesomeIcons.image,
+                              size: 24,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: 0.6),
+                          width: 0.8,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (onManage != null)
+                    PositionedDirectional(
+                      top: 6,
+                      end: 6,
+                      child: Material(
+                        color: scheme.surfaceContainerHighest.withValues(
+                          alpha: 0.86,
+                        ),
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onManage,
+                          child: Tooltip(
+                            message: context.l10n.mindMapImage,
+                            child: SizedBox(
+                              width: 30,
+                              height: 30,
+                              child: Center(
+                                child: FaIcon(
+                                  FontAwesomeIcons.ellipsisVertical,
+                                  size: 13,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

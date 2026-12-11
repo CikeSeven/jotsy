@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_image.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
@@ -13,6 +14,7 @@ import '../../widgets/expressive_button_group.dart';
 import '../../widgets/keyboard_visibility.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../controllers/mind_map_editing_controller.dart';
+import '../controllers/mind_map_image_flow.dart';
 import '../controllers/mind_map_link_flow.dart';
 import '../models/mind_map_markers.dart';
 import '../models/mind_map_options.dart';
@@ -172,6 +174,12 @@ Future<void> showMindMapInsertSheet(
             crossAxisSpacing: 10,
             childAspectRatio: 1.25,
             children: <Widget>[
+              cell(
+                FontAwesomeIcons.image,
+                l10n.mindMapImage,
+                () => then((c) => manageMindMapNodeImage(c, controller, id)),
+                selected: mindMapImageOf(node) != null,
+              ),
               cell(
                 FontAwesomeIcons.faceSmile,
                 l10n.mindMapMarkers,

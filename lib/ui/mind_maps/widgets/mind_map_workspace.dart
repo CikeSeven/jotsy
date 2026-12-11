@@ -28,6 +28,7 @@ import '../controllers/mind_map_ai_scope.dart';
 import '../controllers/mind_map_ai_session.dart';
 import '../controllers/mind_map_clipboard.dart';
 import '../controllers/mind_map_editing_controller.dart';
+import '../controllers/mind_map_image_flow.dart';
 import '../controllers/mind_map_io_flow.dart';
 import '../controllers/mind_map_link_flow.dart';
 import '../controllers/mind_map_viewport_controller.dart';
@@ -241,6 +242,14 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
         if (id == null) return;
         editMindMapInlineLink(context, _controller, id);
       },
+      onImage: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => manageMindMapNodeImage(context, _controller, id),
+        );
+      },
       onNote: () {
         final id = activeId();
         if (id == null) return;
@@ -285,6 +294,8 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
       case MindMapNodePart.link:
         final href = node.href?.trim() ?? '';
         if (href.isNotEmpty) _openLink(href);
+      case MindMapNodePart.image:
+        openMindMapImageViewer(context, _controller.document, id);
       case MindMapNodePart.checkbox:
         _controller.toggleTask(id);
     }
@@ -601,22 +612,36 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                         : 20,
                   ),
                   onNodePart: (id, part) {
-                    if (part == 'labels') {
-                      if (!widget.readOnly) {
-                        _runSheetPreservingEdit(
-                          id,
-                          () =>
-                              showMindMapLabelsSheet(context, _controller, id),
-                        );
-                      }
-                      return;
+                    switch (part) {
+                      case 'labels':
+                        if (!widget.readOnly) {
+                          _runSheetPreservingEdit(
+                            id,
+                            () => showMindMapLabelsSheet(
+                              context,
+                              _controller,
+                              id,
+                            ),
+                          );
+                        }
+                      case 'image':
+                        _onNodePart(id, MindMapNodePart.image);
+                      case 'image_manage':
+                        if (!widget.readOnly) {
+                          _runSheetPreservingEdit(
+                            id,
+                            () => manageMindMapNodeImage(
+                              context,
+                              _controller,
+                              id,
+                            ),
+                          );
+                        }
+                      case 'note':
+                        _onNodePart(id, MindMapNodePart.note);
+                      case 'link':
+                        _onNodePart(id, MindMapNodePart.link);
                     }
-                    _onNodePart(
-                      id,
-                      part == 'note'
-                          ? MindMapNodePart.note
-                          : MindMapNodePart.link,
-                    );
                   },
                   onNodeMenu: widget.readOnly ? null : _openNodeMenu,
                   onOpenInlineLink: _openLink,

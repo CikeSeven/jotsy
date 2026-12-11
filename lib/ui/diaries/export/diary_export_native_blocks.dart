@@ -267,26 +267,48 @@ List<ExportBlock> _mindMapOutline(
 }) {
   final out = <ExportBlock>[];
   for (final line in mindMapOutlineLines(map)) {
-    if (line.text.isEmpty) continue;
+    final image = mindMapImageOf(line.node);
+    if (line.text.isEmpty && image == null) continue;
     if (line.depth == 0) {
-      if (!withRoot) continue;
-      out.add(
-        ExportBlock._(
-          kind: ExportBlockKind.paragraph,
-          inlines: _mindMapInlines(line.node, bold: true),
-          indent: depth,
-          standIn: true,
-        ),
-      );
+      if (withRoot && line.text.isNotEmpty) {
+        out.add(
+          ExportBlock._(
+            kind: ExportBlockKind.paragraph,
+            inlines: _mindMapInlines(line.node, bold: true),
+            indent: depth,
+            standIn: true,
+          ),
+        );
+      }
+      if (image != null) {
+        out.add(
+          ExportBlock._(
+            kind: ExportBlockKind.image,
+            source: image.url,
+            indent: depth,
+          ),
+        );
+      }
       continue;
     }
-    out.add(
-      ExportBlock._(
-        kind: ExportBlockKind.bullet,
-        inlines: _mindMapInlines(line.node),
-        indent: depth + line.depth - 1,
-      ),
-    );
+    if (line.text.isNotEmpty) {
+      out.add(
+        ExportBlock._(
+          kind: ExportBlockKind.bullet,
+          inlines: _mindMapInlines(line.node),
+          indent: depth + line.depth - 1,
+        ),
+      );
+    }
+    if (image != null) {
+      out.add(
+        ExportBlock._(
+          kind: ExportBlockKind.image,
+          source: image.url,
+          indent: depth + line.depth - 1,
+        ),
+      );
+    }
   }
   return out;
 }

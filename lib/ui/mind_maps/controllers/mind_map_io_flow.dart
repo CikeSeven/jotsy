@@ -28,6 +28,7 @@ import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/image_export_messages.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_text_cache.dart';
 import '../viewmodels/mind_map_frame.dart';
@@ -102,6 +103,7 @@ Future<Uint8List> renderMindMapPng(
   final look = MindMapLook.of(context, document);
   final background = Theme.of(context).colorScheme.surface;
   final texts = MindMapTextCache();
+  final preloaded = await preloadMindMapImages(document);
   try {
     final scene = layoutMindMap(document, look.config(texts));
     final bounds = scene.bounds.inflate(40);
@@ -125,7 +127,10 @@ Future<Uint8List> renderMindMapPng(
     paintMindMap(
       canvas,
       MindMapFrame.still(scene),
-      MindMapPaintOptions(palette: look.palette),
+      MindMapPaintOptions(
+        palette: look.palette,
+        resolveImage: (url) => preloaded[url]?.image,
+      ),
       zoom: scale,
     );
     final picture = recorder.endRecording();
@@ -142,6 +147,7 @@ Future<Uint8List> renderMindMapPng(
       image.dispose();
     }
   } finally {
+    disposePreloadedMindMapImages(preloaded);
     texts.dispose();
   }
 }

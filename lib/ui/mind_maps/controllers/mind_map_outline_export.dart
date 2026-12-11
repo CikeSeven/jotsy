@@ -55,7 +55,7 @@ Future<Uint8List> buildMindMapOutlineDocument(
     title: title,
     options: DiaryExportOptions(
       format: format,
-      includeMedia: false,
+      includeMedia: true,
       includeMeta: false,
       includeComments: false,
     ),

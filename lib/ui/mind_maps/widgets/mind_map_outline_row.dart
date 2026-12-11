@@ -9,6 +9,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_image.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
@@ -452,6 +453,7 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     const markerSize = 18.0;
     final href = node.href?.trim() ?? '';
     final note = node.note?.trim() ?? '';
+    final nodeImage = mindMapImageOf(node);
     final hasLabels = node.labels.any((label) => label.trim().isNotEmpty);
     // 始终用 Column 包裹文字与附加内容，避免编辑途中增删备注 / 标签 / 图片
     // 时改变 TextField 所在树结构导致输入框重新挂载、丢失焦点。
@@ -471,6 +473,14 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                   ? null
                   : () => widget.onNodePart!(node.id, 'note'),
             ),
+          ),
+        if (nodeImage != null)
+          MindMapOutlineImage(
+            image: nodeImage,
+            onTap: () => widget.onNodePart?.call(node.id, 'image'),
+            onManage: _controller.readOnly || widget.onNodePart == null
+                ? null
+                : () => widget.onNodePart!(node.id, 'image_manage'),
           ),
         if (hasLabels)
           Align(

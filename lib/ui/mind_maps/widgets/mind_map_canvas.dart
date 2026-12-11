@@ -11,6 +11,7 @@ import '../../../core/services/app_platform.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../controllers/mind_map_viewport_controller.dart';
 import '../controllers/mind_map_viewport_gesture_tracker.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_node_content.dart';
 import '../layout/mind_map_scene.dart';
@@ -113,6 +114,7 @@ class MindMapCanvas extends StatefulWidget {
 class MindMapCanvasState extends State<MindMapCanvas>
     with TickerProviderStateMixin {
   final MindMapTextCache _texts = MindMapTextCache();
+  final MindMapImageCache _images = MindMapImageCache();
   late final AnimationController _transition = AnimationController.unbounded(
     vsync: this,
     value: 1,
@@ -211,6 +213,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
     widget.viewport.detach();
     _transition.dispose();
     _interaction.dispose();
+    _images.dispose();
     _texts.dispose();
     super.dispose();
   }
@@ -385,6 +388,21 @@ class MindMapCanvasState extends State<MindMapCanvas>
           unawaited(HapticFeedback.lightImpact());
           controller.toggleTask(id);
           return;
+        }
+        if (part == MindMapNodePart.image && widget.interactive) {
+          // 交互画布上未选中节点时先选中节点（避免拖动/点选误开大图），已选中
+          // 再点图片打开看图。
+          if (controller.selectedId != id) {
+            if (controller.editingId != null && controller.editingId != id) {
+              controller.stopEditing();
+            }
+            controller.select(id);
+            return;
+          }
+          if (doubleTap) {
+            controller.startEditing(id);
+            return;
+          }
         }
         widget.onNodePart?.call(id, part);
       case MindMapToggleHit(:final id):
@@ -700,6 +718,12 @@ class MindMapCanvasState extends State<MindMapCanvas>
               null;
         }
       }
+    } else if (hit case MindMapPartHit(
+      :final id,
+      part: MindMapNodePart.image,
+    )) {
+      final canOpen = !widget.interactive || widget.controller.selectedId == id;
+      overLink = canOpen && widget.controller.editingId == null;
     }
     final nextHover = widget.interactive ? id : null;
     if (nextHover != _hoverId) {
@@ -721,6 +745,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
       editingId: controller.editingId,
       hoverId: _hoverId,
       grid: look.grid,
+      resolveImage: _images.resolve,
       drag: drag == null
           ? null
           : MindMapDragPaint(
@@ -766,6 +791,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
               widget.viewport,
               _transition,
               _interaction,
+              _images,
             ]),
           ),
         );

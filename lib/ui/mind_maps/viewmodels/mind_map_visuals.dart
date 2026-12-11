@@ -78,12 +78,16 @@ final class MindMapStyleResolver {
     required this.palette,
     required this.rainbow,
     required this.baseText,
+    this.notebookLinks = true,
   });
 
   final MindMapThemeSpec spec;
   final MindMapPalette palette;
   final bool rainbow;
   final TextStyle baseText;
+
+  /// 日记本功能是否开着：关着时日记本行内链接按普通文字画、不可点。
+  final bool notebookLinks;
 
   /// 线宽：根到一级、一级到二级、更深层级；结构装饰线（时间轴、鱼骨主骨）
   /// 用 [rootLineWidth]。曲线时根部的连线画成锥形（起点加粗，见
@@ -265,11 +269,18 @@ final class MindMapStyleResolver {
     bool taskDone = false,
   }) {
     if (marks.isEmpty) return null;
+    final href = marks.href?.trim();
+    final link =
+        href != null &&
+        href.isNotEmpty &&
+        mindMapLinkActive(href, notebooksEnabled: notebookLinks);
     final below = base ?? TextDecoration.none;
     TextDecoration? decoration;
-    if (marks.underline != null || marks.strike != null) {
+    if (marks.underline != null || marks.strike != null || link) {
       decoration = _decoration(
-        underline: marks.underline ?? below.contains(TextDecoration.underline),
+        underline:
+            link ||
+            (marks.underline ?? below.contains(TextDecoration.underline)),
         strike:
             taskDone ||
             (marks.strike ?? below.contains(TextDecoration.lineThrough)),
@@ -277,7 +288,24 @@ final class MindMapStyleResolver {
     }
     var color = MindMapNodeStyle.parseColor(marks.color);
     final background = MindMapNodeStyle.parseColor(marks.highlight);
-    if (color == null && background != null && ink != null) {
+    final surfaceBehind = background == null
+        ? (backdrop ?? palette.surface)
+        : Color.alphaBlend(background, backdrop ?? palette.surface);
+    if (color == null && link) {
+      // 行内链接优先用主题主色（与正文 / 留言一致），但在实心深色或彩色节点
+      // 底色上主色对比度不够（< 3:1）时回退到节点墨色，只保留清晰下划线。
+      final accent = palette.selection;
+      if (_contrast(accent, surfaceBehind) >= 3) {
+        color = accent;
+      } else if (background != null && ink != null) {
+        final readable = readableInk(
+          ink,
+          background,
+          backdrop ?? palette.surface,
+        );
+        if (readable != ink) color = readable;
+      }
+    } else if (color == null && background != null && ink != null) {
       final readable = readableInk(
         ink,
         background,
@@ -297,6 +325,9 @@ final class MindMapStyleResolver {
         background == null) {
       return null;
     }
+    final decorationColor = link
+        ? (color ?? ink)?.withValues(alpha: taskDone ? 0.45 : 0.65)
+        : color;
     return TextStyle(
       fontWeight: bold == null
           ? null
@@ -306,7 +337,7 @@ final class MindMapStyleResolver {
           : (italic ? FontStyle.italic : FontStyle.normal),
       decoration: decoration,
       color: color,
-      decorationColor: color,
+      decorationColor: decorationColor,
       backgroundColor: background,
     );
   }

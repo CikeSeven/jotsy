@@ -28,11 +28,15 @@ class MindMapNodeEditor extends StatefulWidget {
     required this.controller,
     required this.viewport,
     required this.node,
+    this.notebookLinks = true,
+    this.onLinkShortcut,
   });
 
   final MindMapEditingController controller;
   final MindMapViewportController viewport;
   final MindMapSceneNode node;
+  final bool notebookLinks;
+  final VoidCallback? onLinkShortcut;
 
   @override
   State<MindMapNodeEditor> createState() => _MindMapNodeEditorState();
@@ -105,6 +109,16 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
       _text.toggle(mark);
       return KeyEventResult.handled;
     }
+    if (AppPlatform.isDesktop &&
+        event is KeyDownEvent &&
+        key == LogicalKeyboardKey.keyK &&
+        (keys.isControlPressed || keys.isMetaPressed) &&
+        !keys.isAltPressed &&
+        !keys.isShiftPressed &&
+        widget.onLinkShortcut != null) {
+      widget.onLinkShortcut!();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape) {
       widget.controller.stopEditing();
       return KeyEventResult.handled;
@@ -126,7 +140,11 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
   Widget build(BuildContext context) {
     final visual = widget.node.visual;
     // 局部样式按导图配色画；整条样式的取值决定格式按钮的状态。
-    final styles = MindMapLook.of(context, widget.controller.document).styles;
+    final styles = MindMapLook.of(
+      context,
+      widget.controller.document,
+      notebookLinks: widget.notebookLinks,
+    ).styles;
     _text
       ..runStyle = ((marks) => styles.runStyle(
         marks,

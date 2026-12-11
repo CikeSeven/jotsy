@@ -1,3 +1,4 @@
+import '../diary_blocks/diary_link_target.dart';
 import '../rich_text/inline_rich_text.dart';
 import 'mind_map_document.dart';
 import 'mind_map_schema.dart';
@@ -12,16 +13,58 @@ export '../rich_text/inline_rich_text.dart';
 /// - 属性名与节点 `style` 同一套（[kMindMapStyleBoldKey] 等与行内样式键
 ///   相同）：四种开关样式在整条样式之上局部打开 / 取消，`color` /
 ///   `highlight` 与正文的文字色 / 背景色同一套，按原色存 `#AARRGGBB`；
-///   导图不写链接（节点链接是节点自己的 `href`）。
+/// - 行内链接写在 `href`（网址或 `jotsy://` 日记 / 日记本链接），与旧版
+///   节点级 `node.href` 保持兼容。
 
 /// 节点文字按样式分好的段；没有（或对不上的）delta 时整段一个无样式的 run，
 /// 空文字为空列表。
 List<InlineTextRun> mindMapRunsOf(MindMapNode node) =>
     inlineRunsFromDelta(node.delta, node.text);
 
-/// 节点文字有没有局部样式。
+/// 节点文字有没有局部样式（含行内链接）。
 bool mindMapHasRichText(MindMapNode node) =>
     node.delta != null && inlineDeltaMatches(node.delta!, node.text);
+
+/// 节点文字里有没有任意行内链接。
+bool mindMapHasInlineLink(MindMapNode node) =>
+    mindMapRunsOf(node).any((run) => (run.marks.href ?? '').trim().isNotEmpty);
+
+/// 节点是否有链接（行内链接或旧版节点级 `href`）。
+bool mindMapHasAnyLink(MindMapNode node) =>
+    (node.href ?? '').trim().isNotEmpty || mindMapHasInlineLink(node);
+
+/// 第 [offset] 个字符处的行内链接地址；不是链接时为 null。
+String? mindMapInlineHrefAt(MindMapNode node, int offset) =>
+    inlineMarksAt(mindMapRunsOf(node), offset).href;
+
+/// 导图链接在当前功能开关下是否可点 / 按链接样式显示：日记本功能关闭时，
+/// 日记本链接按普通文字绘制且不可点（与正文、留言一致）。
+bool mindMapLinkActive(String href, {required bool notebooksEnabled}) =>
+    notebooksEnabled ||
+    DiaryLinkTarget.tryParse(href)?.kind != DiaryLinkKind.notebook;
+
+/// 导出给外部格式（XMind / OPML / FreeMind）时取节点上的第一个外部网址链接：
+/// 优先旧版节点级 `href`，没有再取行内第一条外部链接；跳过内部 `jotsy://`。
+String? mindMapFirstExternalHref(MindMapNode node) {
+  final legacy = node.href?.trim() ?? '';
+  if (legacy.isNotEmpty && !DiaryLinkTarget.isLink(legacy)) return legacy;
+  for (final run in mindMapRunsOf(node)) {
+    final href = run.marks.href?.trim() ?? '';
+    if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) return href;
+  }
+  return null;
+}
+
+/// 去掉所有段上的纯格式属性（粗 / 斜 / 下划线 / 删除线 / 颜色 / 高亮），
+/// 保留行内链接 `href` 与未知扩展属性（重置主题样式时不误删链接）。
+List<InlineTextRun> clearMindMapFormattingMarks(List<InlineTextRun> runs) =>
+    normalizeInlineRuns(<InlineTextRun>[
+      for (final run in runs)
+        InlineTextRun(
+          run.text,
+          InlineTextMarks(href: run.marks.href, extra: run.marks.extra),
+        ),
+    ]);
 
 /// 去掉所有段上的 [key] 属性（整条主题改了同一项时用：整条设置就是整条
 /// 生效）。[key] 为 [InlineMark.key] 或 [InlineColorMark.key]。

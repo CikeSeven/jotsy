@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
 import '../models/mind_map_options.dart';
 import '../viewmodels/mind_map_visuals.dart';
@@ -63,6 +64,36 @@ final class MindMapSceneNode {
   String get id => node.id;
 
   bool get hasChildren => node.children.isNotEmpty;
+
+  /// 检测节点本地坐标 [localNodeOffset] 是否准确落在某段活跃行内链接文字上。
+  /// 通过 `getBoxesForSelection` 校验落点在字符视觉框内，避免点击行尾空白时
+  /// 被 `getPositionForOffset` 吸附到末尾字符而误触发链接。
+  String? inlineHrefAt(Offset localNodeOffset, {required bool notebookLinks}) {
+    if (placeholder || !mindMapHasInlineLink(node)) return null;
+    if (!content.textRect.contains(localNodeOffset)) return null;
+    final localText = localNodeOffset - content.textRect.topLeft;
+    final pos = text.getPositionForOffset(localText);
+    final length = node.text.length;
+    if (length == 0) return null;
+    final candidates = <int>[
+      if (pos.offset < length) pos.offset,
+      if (pos.offset > 0) pos.offset - 1,
+    ];
+    for (final index in candidates) {
+      final href = mindMapInlineHrefAt(node, index);
+      if (href == null ||
+          !mindMapLinkActive(href, notebooksEnabled: notebookLinks)) {
+        continue;
+      }
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: index, extentOffset: index + 1),
+      );
+      for (final box in boxes) {
+        if (box.toRect().inflate(2).contains(localText)) return href;
+      }
+    }
+    return null;
+  }
 
   /// 同一个节点换到 [other] 处（转场中途再变时，以当前画面为起点）。
   MindMapSceneNode at(Rect other) => MindMapSceneNode(

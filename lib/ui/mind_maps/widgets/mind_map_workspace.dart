@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/database/diary_blocks/diary_link_target.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../core/services/app_platform.dart';
@@ -15,6 +16,7 @@ import '../../app_surface/widgets/app_glass_surface.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../diaries/providers/diary_typography_provider.dart';
 import '../../diaries/widgets/diary_floating_toolbar_surface.dart';
+import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/external_link.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../../widgets/floating_top_bar/floating_top_bar_host.dart';
@@ -27,6 +29,7 @@ import '../controllers/mind_map_ai_session.dart';
 import '../controllers/mind_map_clipboard.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../controllers/mind_map_io_flow.dart';
+import '../controllers/mind_map_link_flow.dart';
 import '../controllers/mind_map_viewport_controller.dart';
 import '../models/mind_map_templates.dart';
 import '../layout/mind_map_node_content.dart';
@@ -236,11 +239,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
       onLink: () {
         final id = activeId();
         if (id == null) return;
-        _runSheetPreservingEdit(
-          id,
-          () =>
-              showMindMapLinkSheet(context, _controller, id, onOpen: _openLink),
-        );
+        editMindMapInlineLink(context, _controller, id);
       },
       onNote: () {
         final id = activeId();
@@ -292,12 +291,19 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
   }
 
   void _openLink(String href) {
+    final notebooksEnabled = ref.read(appFeaturesProvider).notebooks;
+    if (!mindMapLinkActive(href, notebooksEnabled: notebooksEnabled)) return;
     final target = DiaryLinkTarget.tryParse(href);
     if (target != null) {
       openDiaryLinkTarget(context, ref, target, fromEditor: !widget.readOnly);
       return;
     }
     openExternalLink(context, href);
+  }
+
+  void _openLinkShortcut() {
+    final id = _controller.editingId;
+    if (id != null) editMindMapInlineLink(context, _controller, id);
   }
 
   void _copy() {
@@ -544,6 +550,9 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
     final outline = controller.outlineView;
     // 大纲按正文排版排字（编辑器设置里改了即时生效）。
     final appearance = ref.watch(diaryTextAppearanceProvider);
+    final notebookLinks = ref.watch(
+      appFeaturesProvider.select((features) => features.notebooks),
+    );
     final editing = controller.editingId != null;
     final keyboardUp = KeyboardVisibility.of(context);
     // 还只有中心主题时浮出模板起步卡（中心主题写了字也一样：套用模板保留它）。
@@ -610,6 +619,9 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                     );
                   },
                   onNodeMenu: widget.readOnly ? null : _openNodeMenu,
+                  onOpenInlineLink: _openLink,
+                  onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
+                  notebookLinks: notebookLinks,
                 ),
               ),
             )
@@ -625,6 +637,9 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                 interactive: !widget.readOnly,
                 onNodeMenu: _openNodeMenu,
                 onNodePart: _onNodePart,
+                onOpenInlineLink: _openLink,
+                onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
+                notebookLinks: notebookLinks,
                 onViewportGesture: () => _requestTopBar(revealed: false),
                 onEmptyTap: () => _requestTopBar(revealed: true),
               ),

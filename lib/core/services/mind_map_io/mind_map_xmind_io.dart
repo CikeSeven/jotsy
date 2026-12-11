@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
-import '../../database/diary_blocks/diary_link_target.dart';
 import '../../database/mind_map/mind_map_document.dart';
+import '../../database/mind_map/mind_map_rich_text.dart';
 
 /// 导图 ↔ XMind 文件（`.xmind`，zip 包）（纯函数）。
 ///
@@ -98,7 +98,7 @@ Uint8List mindMapToXmind(
   String id() => 'jotsy-${counter++}';
   Map<String, Object?> topic(MindMapNode node, {bool root = false}) {
     final text = node.text.trim();
-    final href = node.href?.trim() ?? '';
+    final href = mindMapFirstExternalHref(node);
     final markers = <Map<String, Object?>>[
       for (final icon in node.icons)
         if (_markerToXmind(icon) case final marker?)
@@ -115,7 +115,7 @@ Uint8List mindMapToXmind(
       'class': 'topic',
       'title': root && text.isEmpty ? untitled : text,
       'structureClass': ?structure,
-      if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) 'href': href,
+      'href': ?href,
       if (node.labels.isNotEmpty) 'labels': node.labels,
       if (markers.isNotEmpty) 'markers': markers,
       if (note.isNotEmpty)

@@ -1,5 +1,6 @@
 import '../../database/diary_blocks/diary_link_target.dart';
 import '../../database/mind_map/mind_map_document.dart';
+import '../../database/mind_map/mind_map_rich_text.dart';
 
 /// 导图 ↔ Markdown 大纲（纯函数）。
 ///
@@ -19,11 +20,7 @@ String mindMapToMarkdown(MindMapDocument document, {String untitled = ''}) {
     ..writeln();
   void visit(MindMapNode node, int depth) {
     final indent = '  ' * depth;
-    final text = _line(node.text);
-    final href = node.href?.trim() ?? '';
-    final body = href.isNotEmpty && !DiaryLinkTarget.isLink(href)
-        ? '[${text.isEmpty ? href : text}]($href)'
-        : text;
+    final body = _formatNodeBody(node);
     final task = node.isTask ? (node.taskDone ? '[x] ' : '[ ] ') : '';
     buffer.writeln('$indent- $task$body');
     final note = node.note?.trim() ?? '';
@@ -45,10 +42,38 @@ String mindMapToMarkdown(MindMapDocument document, {String untitled = ''}) {
 
 String _line(String text) => text.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
 
+/// 把节点的文字与外部链接写出为 Markdown：行内外部链接逐段写成 `[文字](网址)`
+/// （内部 `jotsy://` 日记链接只留文字）；没有行内链接时沿用旧版节点级 `href`。
+String _formatNodeBody(MindMapNode node) {
+  final runs = oneLineMindMapRuns(mindMapRunsOf(node));
+  final hasInlineLink = runs.any(
+    (run) => (run.marks.href ?? '').trim().isNotEmpty,
+  );
+  if (hasInlineLink) {
+    final out = StringBuffer();
+    for (final run in runs) {
+      final href = run.marks.href?.trim() ?? '';
+      if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) {
+        out.write('[${run.text}]($href)');
+      } else {
+        out.write(run.text);
+      }
+    }
+    return out.toString();
+  }
+  final text = _line(node.text);
+  final href = node.href?.trim() ?? '';
+  if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) {
+    return '[${text.isEmpty ? href : text}]($href)';
+  }
+  return text;
+}
+
 final RegExp _heading = RegExp(r'^(#{1,6})\s+(.*)$');
 final RegExp _bullet = RegExp(r'^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$');
 final RegExp _task = RegExp(r'^\[( |x|X)\]\s+(.*)$');
 final RegExp _link = RegExp(r'^\[([^\]]*)\]\((\S+?)\)$');
+final RegExp _inlineLink = RegExp(r'\[([^\]]+)\]\((https?://\S+?)\)');
 
 /// 解析 Markdown 大纲；没有任何文字时为 null。[fallbackTitle] 为没有唯一
 /// 一级标题时中心主题的文字（通常是文件名）。
@@ -142,6 +167,34 @@ _Draft _withInline(_Draft node, String text) {
   if (link != null) {
     body = link.group(1)!;
     node.href = link.group(2);
+    node.text = body.replaceAll(RegExp(r'\*\*|__|`'), '');
+    return node;
+  }
+  final matches = _inlineLink.allMatches(body).toList();
+  if (matches.isNotEmpty) {
+    final runs = <InlineTextRun>[];
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        final plain = body
+            .substring(cursor, match.start)
+            .replaceAll(RegExp(r'\*\*|__|`'), '');
+        if (plain.isNotEmpty) runs.add(InlineTextRun(plain));
+      }
+      final label = match.group(1)!.replaceAll(RegExp(r'\*\*|__|`'), '');
+      final href = match.group(2)!;
+      if (label.isNotEmpty) {
+        runs.add(InlineTextRun(label, InlineTextMarks(href: href)));
+      }
+      cursor = match.end;
+    }
+    if (cursor < body.length) {
+      final tail = body.substring(cursor).replaceAll(RegExp(r'\*\*|__|`'), '');
+      if (tail.isNotEmpty) runs.add(InlineTextRun(tail));
+    }
+    node.text = inlineRunsText(runs);
+    node.delta = encodeInlineDelta(runs);
+    return node;
   }
   node.text = body.replaceAll(RegExp(r'\*\*|__|`'), '');
   return node;
@@ -152,6 +205,7 @@ final class _Draft {
 
   final String id;
   String text;
+  List<Map<String, Object?>>? delta;
   String? note;
   String? href;
   bool? done;
@@ -160,6 +214,7 @@ final class _Draft {
   MindMapNode build() => MindMapNode(
     id: id,
     text: text,
+    delta: delta,
     note: note,
     href: href,
     task: done == null ? null : <String, Object?>{'done': done},

@@ -1,7 +1,7 @@
 import 'package:xml/xml.dart';
 
-import '../../database/diary_blocks/diary_link_target.dart';
 import '../../database/mind_map/mind_map_document.dart';
+import '../../database/mind_map/mind_map_rich_text.dart';
 
 /// 导图 ↔ OPML 2.0 与 FreeMind（`.mm`）（纯函数）。
 ///
@@ -254,9 +254,5 @@ MindMapNode? mindMapFromFreeMind(String source) {
 
 String _line(String text) => text.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
 
-/// 网址链接（日记链接只在应用里打得开，导出时不写）。
-String? _webHref(MindMapNode node) {
-  final href = node.href?.trim() ?? '';
-  if (href.isEmpty || DiaryLinkTarget.isLink(href)) return null;
-  return href;
-}
+/// 网址链接（日记链接只在应用里打得开，导出时不写；兼顾旧版节点级与行内）。
+String? _webHref(MindMapNode node) => mindMapFirstExternalHref(node);

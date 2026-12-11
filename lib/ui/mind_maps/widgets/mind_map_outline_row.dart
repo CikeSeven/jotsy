@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -56,6 +57,9 @@ class MindMapOutlineRow extends StatefulWidget {
     required this.onNodePart,
     required this.onNodeMenu,
     required this.previousVisible,
+    this.onOpenInlineLink,
+    this.onLinkShortcut,
+    this.notebookLinks = true,
     this.previousDepth = 0,
     this.nextDepth = 0,
     this.revealPadding = const EdgeInsets.all(20),
@@ -71,6 +75,9 @@ class MindMapOutlineRow extends StatefulWidget {
   final VoidCallback onToggle;
   final void Function(String id, String part)? onNodePart;
   final void Function(String id, Offset globalPosition)? onNodeMenu;
+  final ValueChanged<String>? onOpenInlineLink;
+  final VoidCallback? onLinkShortcut;
+  final bool notebookLinks;
 
   /// 列表里上一行的节点（空行退格后编辑它）。
   final String? previousVisible;
@@ -101,12 +108,20 @@ class MindMapOutlineRow extends StatefulWidget {
 
 class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
   final GlobalKey _textKey = GlobalKey();
+  final List<TapGestureRecognizer> _linkRecognizers = <TapGestureRecognizer>[];
   InlineRichTextController? _text;
   FocusNode? _focus;
   Offset? _lastTapDownGlobal;
 
   MindMapEditingController get _controller => widget.controller;
   bool get _editing => _controller.editingId == widget.node.id;
+
+  void _disposeLinkRecognizers() {
+    for (final recognizer in _linkRecognizers) {
+      recognizer.dispose();
+    }
+    _linkRecognizers.clear();
+  }
 
   @override
   void didUpdateWidget(MindMapOutlineRow oldWidget) {
@@ -122,6 +137,7 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
 
   @override
   void dispose() {
+    _disposeLinkRecognizers();
     _disposeEditor();
     super.dispose();
   }
@@ -225,6 +241,16 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     }
     final keys = HardwareKeyboard.instance;
     final key = event.logicalKey;
+    if (AppPlatform.isDesktop &&
+        event is KeyDownEvent &&
+        key == LogicalKeyboardKey.keyK &&
+        (keys.isControlPressed || keys.isMetaPressed) &&
+        !keys.isAltPressed &&
+        !keys.isShiftPressed &&
+        widget.onLinkShortcut != null) {
+      widget.onLinkShortcut!();
+      return KeyEventResult.handled;
+    }
     final id = widget.node.id;
     final isRoot = id == _controller.document.root.id;
     if (key == LogicalKeyboardKey.enter && !keys.isShiftPressed) {
@@ -351,6 +377,28 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     const textPadding = EdgeInsets.symmetric(
       vertical: MindMapOutlineRow.textPadding,
     );
+    _disposeLinkRecognizers();
+    InlineSpan buildReadOnlyRun(InlineTextRun run) {
+      final href = run.marks.href?.trim();
+      final active =
+          href != null &&
+          href.isNotEmpty &&
+          mindMapLinkActive(href, notebooksEnabled: widget.notebookLinks) &&
+          widget.onOpenInlineLink != null;
+      if (!active) {
+        return TextSpan(text: run.text, style: runStyle(run.marks));
+      }
+      final recognizer = TapGestureRecognizer()
+        ..onTap = () => widget.onOpenInlineLink?.call(href);
+      _linkRecognizers.add(recognizer);
+      return TextSpan(
+        text: run.text,
+        style: runStyle(run.marks),
+        recognizer: recognizer,
+        mouseCursor: SystemMouseCursors.click,
+      );
+    }
+
     final Widget text = _editing && _text != null
         ? TextField(
             controller: _text,
@@ -393,7 +441,7 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                       style: style,
                       children: <InlineSpan>[
                         for (final run in mindMapRunsOf(node))
-                          TextSpan(text: run.text, style: runStyle(run.marks)),
+                          buildReadOnlyRun(run),
                       ],
                     ),
                     key: _textKey,
@@ -533,7 +581,11 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                       ),
                     const SizedBox(width: 4),
                     Expanded(child: body),
-                    if (href.isNotEmpty)
+                    if (href.isNotEmpty &&
+                        mindMapLinkActive(
+                          href,
+                          notebooksEnabled: widget.notebookLinks,
+                        ))
                       Padding(
                         padding: alignTo(compactButton),
                         child: IconButton(

@@ -303,14 +303,24 @@ List<ExportInline> _mindMapInlines(MindMapNode node, {bool bold = false}) {
     MindMapTextSize.large => DiaryFontSize.large,
     MindMapTextSize.huge => DiaryFontSize.huge,
   }.attributeValue;
+  final legacyHref = node.href?.trim() ?? '';
+  final legacyExternal =
+      legacyHref.isNotEmpty && !DiaryLinkTarget.isLink(legacyHref)
+      ? legacyHref
+      : null;
   ExportInline inline(InlineTextRun run) {
     final marks = run.marks;
+    final runHref = marks.href?.trim() ?? '';
+    final link = runHref.isNotEmpty
+        ? (DiaryLinkTarget.isLink(runHref) ? null : runHref)
+        : legacyExternal;
     return ExportInline(
       run.text,
       bold: marks.bold ?? (bold || style.bold == true),
       italic: marks.italic ?? style.italic ?? false,
       underline: marks.underline ?? style.underline ?? false,
       strike: marks.strike ?? style.strike ?? false,
+      link: link,
       color: MindMapNodeStyle.parseColor(marks.color) ?? style.color,
       background:
           MindMapNodeStyle.parseColor(marks.highlight) ?? style.highlight,

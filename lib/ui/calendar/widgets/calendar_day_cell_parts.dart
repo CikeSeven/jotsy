@@ -1,11 +1,14 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/expressive_motion.dart';
 import '../../widgets/long_image/long_image_cover_alignment.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import '../models/calendar_display_options.dart';
 import '../viewmodels/calendar_day_summary.dart';
+import 'calendar_cell_head.dart';
 
 // 日期格（CalendarDayCell）的组成部件：底部指示物、角标与照片（内部排版
 // 见 calendar_cell_layout.dart）。
@@ -181,101 +184,172 @@ class CalendarCellDots extends StatelessWidget {
   }
 }
 
-/// 照片上的日期数字：放在半透明小底块上，任何照片上都读得清；有篇数时
-/// 以上标写在同一个底块里，农历小字（[lunar]）写在数字下方的第二行。
-class CalendarCellPhotoNumber extends StatelessWidget {
-  const CalendarCellPhotoNumber({
+/// 照片样式的日期格内容：底图铺满圆角卡片，顶部紧贴上沿铺一层半透明信息带
+/// （[CalendarCellPhotoHeader]），外缘加 0.5dp 微边框让浅色/白底照片在亮色
+/// 日历卡上也保持清晰轮廓。
+///
+/// 信息带与照片顶角齐平、统一经 [CalendarCellHead] 分槽排版（数字、农历与
+/// 两侧角标各归其槽）：消除居中底块在字号变化或不同内容宽度下产生的顶部
+/// 窄缝与上下跳动，同时让天气/锁/篇数等角标始终收在照片圆角之内，不溢出到
+/// 格间留白，四字纪念日也只缩小小字自己而不连累日期数字。
+class CalendarCellPhotoTile extends StatelessWidget {
+  const CalendarCellPhotoTile({
     super.key,
-    required this.day,
+    required this.image,
+    required this.borderRadius,
     required this.selected,
-    this.count,
-    this.lunar,
+    required this.duration,
+    required this.number,
+    this.subtitle,
+    this.leadingBadge,
+    this.trailingBadge,
   });
 
-  final int day;
+  final String image;
+  final BorderRadius borderRadius;
   final bool selected;
-  final int? count;
-  final Widget? lunar;
+  final Duration duration;
+  final Widget number;
+  final Widget? subtitle;
+  final Widget? leadingBadge;
+  final Widget? trailingBadge;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final count = this.count;
-    final foreground = selected ? colorScheme.onPrimary : colorScheme.onSurface;
-    // 窄屏加周数列、或大字号时格子放不下“日期 + 上标”，整体等比缩小而不是
-    // 溢出。
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: selected
-              ? colorScheme.primary
-              : colorScheme.surface.withValues(alpha: 0.78),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    final colorScheme = Theme.of(context).colorScheme;
+    final isLight = colorScheme.brightness == Brightness.light;
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final tileHeight = constraints.maxHeight;
+          // 信息带高度上限：正常字号下按内容自然定高，极端大字号下仍为下方
+          // 留出可见的照片画面，不整格糊满。
+          final maxHeaderHeight = tileHeight.isFinite
+              ? tileHeight * (subtitle == null ? 0.52 : 0.68)
+              : double.infinity;
+          return Stack(
+            fit: StackFit.expand,
             children: <Widget>[
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    '$day',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
+              ColoredBox(
+                color: colorScheme.surfaceContainerHighest,
+                child: CalendarCellImage(source: image),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: CalendarCellPhotoHeader(
+                  number: number,
+                  subtitle: subtitle,
+                  leadingBadge: leadingBadge,
+                  trailingBadge: trailingBadge,
+                  radius: borderRadius.topLeft.x,
+                  selected: selected,
+                  duration: duration,
+                  maxHeight: maxHeaderHeight,
+                ),
+              ),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: borderRadius,
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: isLight ? 0.28 : 0.22,
+                      ),
+                      width: 0.5,
                     ),
                   ),
-                  if (count != null) ...<Widget>[
-                    const SizedBox(width: 1.5),
-                    CalendarCellCountMark(
-                      count: count,
-                      color: selected
-                          ? colorScheme.onPrimary
-                          : colorScheme.primary,
-                    ),
-                  ],
-                ],
+                ),
               ),
-              ?lunar,
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-/// 照片上的角标垫一个小圆底，保证在任何画面上可见。
-class CalendarCellBadgeBackdrop extends StatelessWidget {
-  const CalendarCellBadgeBackdrop({
+/// 照片格贴顶的半透明信息带：承载日期数字、农历小字与两侧角标。
+///
+/// 选中态平滑过渡到 `primary` 实色底（与外圈主色描边呼应）；未选中态取高
+/// 不透明度 `surface`（明暗主题在纯黑/纯白照片上均满足 AA 以上对比度），
+/// 底边保留 0.5dp 恒定微细线，防止选中切换时文字位移 0.5dp。
+class CalendarCellPhotoHeader extends StatelessWidget {
+  const CalendarCellPhotoHeader({
     super.key,
-    required this.enabled,
-    required this.child,
+    required this.number,
+    required this.radius,
+    required this.selected,
+    required this.duration,
+    required this.maxHeight,
+    this.subtitle,
+    this.leadingBadge,
+    this.trailingBadge,
   });
 
-  final bool enabled;
-  final Widget child;
+  static const double _topPadding = 3;
+  static const double _bottomPaddingWithSubtitle = 2;
+  static const double _bottomPaddingSingleLine = 3;
+  static const double _dividerHeight = 0.5;
+
+  final Widget number;
+  final Widget? subtitle;
+  final Widget? leadingBadge;
+  final Widget? trailingBadge;
+  final double radius;
+  final bool selected;
+  final Duration duration;
+  final double maxHeight;
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled) {
-      return child;
-    }
-    return Container(
-      width: 13,
-      height: 13,
-      alignment: Alignment.center,
+    final colorScheme = Theme.of(context).colorScheme;
+    final isLight = colorScheme.brightness == Brightness.light;
+    final bottomPadding = subtitle == null
+        ? _bottomPaddingSingleLine
+        : _bottomPaddingWithSubtitle;
+    final maxHeadHeight = maxHeight.isFinite
+        ? math.max(
+            0.0,
+            maxHeight - _topPadding - bottomPadding - _dividerHeight,
+          )
+        : double.infinity;
+    return AnimatedContainer(
+      duration: duration,
+      curve: ExpressiveMotion.effects,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.78),
-        shape: BoxShape.circle,
+        color: selected
+            ? colorScheme.primary
+            : colorScheme.surface.withValues(alpha: isLight ? 0.80 : 0.78),
+        border: Border(
+          bottom: BorderSide(
+            color: selected
+                ? Colors.transparent
+                : colorScheme.outlineVariant.withValues(
+                    alpha: isLight ? 0.22 : 0.18,
+                  ),
+            width: _dividerHeight,
+          ),
+        ),
       ),
-      child: child,
+      padding: EdgeInsets.only(top: _topPadding, bottom: bottomPadding),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeadHeight),
+        child: CalendarCellHead(
+          number: number,
+          subtitle: subtitle,
+          leadingBadge: leadingBadge,
+          trailingBadge: trailingBadge,
+          // 信息带贴顶铺满照片格，数字组上方距照片顶边 _topPadding，圆角与
+          // 外层照片 ClipRRect 一致，角标由 CalendarCellHead 收在圆角之内。
+          bounds: CalendarCellBounds(
+            outset: EdgeInsets.only(top: _topPadding, bottom: bottomPadding),
+            radius: radius,
+          ),
+        ),
+      ),
     );
   }
 }

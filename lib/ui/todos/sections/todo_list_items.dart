@@ -11,6 +11,7 @@ import '../viewmodels/todo_groups.dart';
 import '../viewmodels/todo_list_entries.dart';
 import '../widgets/todo_group_header.dart';
 import '../widgets/todo_section_header_actions.dart';
+import '../widgets/todo_tile_meta.dart';
 import 'todo_list_callbacks.dart';
 import 'todo_list_tile.dart';
 
@@ -144,7 +145,8 @@ class TodoListItems {
 
   Widget _groupHeader(TodoGroup group, {required bool interactive}) {
     final isSection = group.kind == TodoGroupKind.section;
-    final collapsible = isCollapsibleTodoGroup(group.kind) || isSection;
+    final collapsible =
+        isCollapsibleTodoGroup(group.kind) || isFoldableTodoGroup(group.kind);
     final sectionCallbacks = callbacks.sections;
     final section = group.section;
     return TodoGroupHeader(
@@ -164,7 +166,7 @@ class TodoListItems {
       list: group.kind == TodoGroupKind.list && group.listId != null
           ? listsById[group.listId]
           : null,
-      collapsed: collapsible && collapsed.contains(group.key),
+      collapsed: collapsible && isTodoGroupCollapsed(group, collapsed),
       onToggleCollapsed: collapsible && interactive
           ? () => onToggleCollapsed(group.key)
           : null,
@@ -225,13 +227,13 @@ class TodoListItems {
         ignoring: exiting || ghost,
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpacing.s),
-          child: _tile(row, trailing: trailing),
+          child: _tile(row, entry.group, trailing: trailing),
         ),
       ),
     );
   }
 
-  Widget _tile(TodoRow row, {Widget? trailing}) {
+  Widget _tile(TodoRow row, TodoGroup group, {Widget? trailing}) {
     final listId = row.listId;
     return TodoListTile(
       row: row,
@@ -240,6 +242,14 @@ class TodoListItems {
       today: today,
       list: showListOnRows && listId != null ? listsById[listId] : null,
       trailing: trailing,
+      dueHint: switch (group.kind) {
+        TodoGroupKind.soon => const TodoDueHint.daysLeft(),
+        TodoGroupKind.waiting => switch (group.showsFrom[row.todoId]) {
+          final from? => TodoDueHint.showsFrom(from),
+          null => null,
+        },
+        _ => null,
+      },
     );
   }
 }

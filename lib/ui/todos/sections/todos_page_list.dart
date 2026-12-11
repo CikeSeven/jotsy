@@ -32,10 +32,10 @@ import 'todo_habit_view_slivers.dart';
 import 'todo_list_callbacks.dart';
 import 'todo_list_slivers.dart';
 
-/// 待办页的列表列：页头留白 →（今天与全部以外的视图）专注胶囊
-/// （[TodoFocusBanner]）→ 概览卡（[TodoViewHero]）→（今天与全部视图）专注卡
-/// （[TodoFocusTodayCard]，代替专注胶囊）与打卡区
-/// （[TodoHabitTodaySection]：今天列今日打卡，全部列全部进行中打卡）→ 各组
+/// 待办页的列表列：页头留白 →（接下来、今天与全部以外的视图）专注胶囊
+/// （[TodoFocusBanner]）→ 概览卡（[TodoViewHero]）→（接下来、今天与全部视图）
+/// 专注卡（[TodoFocusTodayCard]，代替专注胶囊）与打卡区
+/// （[TodoHabitTodaySection]：接下来与今天列今日打卡，全部列全部进行中打卡）→ 各组
 /// （[TodoListSlivers]，内联新建插在未完成与已完成之间；打卡视图换成
 /// [TodoHabitViewSlivers]）→ 末尾给 FAB 与玻璃底栏的空位。还在加载时为延迟
 /// 出现的加载指示；没有任何一组时，内联新建之后是空状态（全部视图有进行中
@@ -109,11 +109,12 @@ Widget buildTodosPageList({
           preset: inlinePreset,
           onEditingChanged: onInlineEditingChanged,
         );
+  final isNext = view.smart == TodoSmartView.next;
   final isToday = view.smart == TodoSmartView.today;
   final isAll = view.smart == TodoSmartView.all;
-  final hasTodayLayout = isToday || isAll;
+  final hasTodayLayout = isNext || isToday || isAll;
   final isHabits = view.smart == TodoSmartView.habits;
-  // 今天与全部视图多了“专注卡”与“打卡”两项，后面的错峰次序顺延两位；
+  // 接下来、今天与全部视图多了“专注卡”与“打卡”两项，后面的错峰次序顺延两位；
   // 打卡视图自绘本周概览卡（TodoHabitWeekHero），不再叠 TodoViewHero。
   final listRevealIndex = hasTodayLayout
       ? 3
@@ -130,7 +131,7 @@ Widget buildTodosPageList({
 
   final slivers = <Widget>[
     SliverToBoxAdapter(child: SizedBox(height: topInset)),
-    // 今天与全部视图由专注卡显示计时状态，不再叠一个胶囊。
+    // 接下来、今天与全部视图由专注卡显示计时状态，不再叠一个胶囊。
     if (!hasTodayLayout)
       SliverPadding(
         padding: padding.copyWith(top: 0, bottom: 0),
@@ -153,6 +154,7 @@ Widget buildTodosPageList({
               list: listId == null ? null : listsById[listId],
               progress: view.isSingleList ? progress[listId] : null,
               onEditList: onEditList,
+              soonCount: isNext ? _soonCount(groups) : null,
               onPlanToday:
                   hasTodayLayout &&
                       open != null &&
@@ -222,6 +224,7 @@ Widget buildTodosPageList({
         groups: groups,
         entries: entries,
         doneKind: switch (view.smart) {
+          TodoSmartView.next ||
           TodoSmartView.today => TodoGroupKind.completedToday,
           _ when view.isSingleList => TodoGroupKind.completed,
           _ => null,
@@ -266,10 +269,23 @@ Widget buildTodosPageList({
   );
 }
 
+/// “接下来”里明天起 7 天内截止的条数（明天与 7 天内两组）。
+int _soonCount(List<TodoGroup>? groups) {
+  var count = 0;
+  for (final group in groups ?? const <TodoGroup>[]) {
+    if (group.kind == TodoGroupKind.tomorrow ||
+        group.kind == TodoGroupKind.soon) {
+      count += group.rows.length;
+    }
+  }
+  return count;
+}
+
 /// 按视图的空状态：主句说这里现在是空的，第二行说这里会出现什么、怎么
 /// 开始（内联新建就在它上面）。
 Widget _emptyHint(AppLocalizations l10n, TodoView view) {
   final (String message, String detail) = switch (view.smart) {
+    TodoSmartView.next => (l10n.todoEmptyNext, l10n.todoEmptyNextHint),
     TodoSmartView.today => (l10n.todoEmptyToday, l10n.todoEmptyTodayHint),
     TodoSmartView.planned => (l10n.todoEmptyPlanned, l10n.todoEmptyPlannedHint),
     TodoSmartView.important => (

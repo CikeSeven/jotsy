@@ -102,6 +102,9 @@ void main() {
         expect(find.text('电池优化'), findsOneWidget);
         expect(find.text('受限制，点按开启'), findsOneWidget);
 
+        // 显示分组多了“重复待办什么时候出现”一行，提醒分组往下挪。
+        await tester.ensureVisible(find.text('通知权限'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('通知权限'));
         await tester.pumpAndSettle();
         expect(calls, contains('requestExactAlarmsPermission'));

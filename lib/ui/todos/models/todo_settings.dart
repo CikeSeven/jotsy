@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/database/todo_lead.dart';
 import 'todo_focus_settings.dart';
 import 'todo_milestone_settings.dart';
 import 'todo_view.dart';
@@ -68,13 +69,18 @@ enum TodoSwipeAction {
 /// `due / priority / created`，`manual` 当作没选、落到新默认值；之后再选
 /// “手动”写进 `sortMode`，会被记住。备份导入与局域网同步来的旧设置同样经此
 /// 兼容。
+///
+/// 打开时显示的视图同理（默认由“今天”改为“接下来”）：旧版本存在
+/// `defaultView`，同样随其他字段一起写出，`today` 分不清是选的还是顺带写出的
+/// 旧默认值。所以只认新字段 `startView`；旧字段里只认主动选过的非 `today`
+/// 视图，`today` 落到新默认值“接下来”，之后再选“今天”写进 `startView`。
 @immutable
 class TodoSettings {
   const TodoSettings({
     this.showCompleted = true,
     this.defaultListId,
     this.sort = TodoSortMode.priority,
-    this.defaultViewKey = 'today',
+    this.defaultViewKey = 'next',
     this.allDayReminderMinute = 9 * 60,
     this.snoozeMinutes = 10,
     this.hideContentOnLockScreen = false,
@@ -84,6 +90,7 @@ class TodoSettings {
     this.focus = TodoFocusSettings.defaults,
     this.digestMinute,
     this.milestones = TodoMilestoneSettings.defaults,
+    this.repeatLead = TodoLead.dueDay,
   });
 
   static const TodoSettings defaults = TodoSettings();
@@ -136,8 +143,13 @@ class TodoSettings {
   /// [TodoMilestoneSettings]）。
   final TodoMilestoneSettings milestones;
 
-  /// 打开时显示的视图；认不出（含清单已删）时由调用方回到“今天”。
-  TodoView get defaultView => TodoView.parse(defaultViewKey) ?? TodoView.today;
+  /// 没自己设显示时机的重复待办从哪天起出现在“接下来”（见 [TodoLead]）；
+  /// 默认截止当天，每天、每周的例行事项不会一直堆在列表里。一次性待办没设
+  /// 时总是立即显示。
+  final TodoLead repeatLead;
+
+  /// 打开时显示的视图；认不出时为“接下来”（清单已删时由调用方回退）。
+  TodoView get defaultView => TodoView.parse(defaultViewKey) ?? TodoView.next;
 
   static const _keyShowCompleted = 'showCompleted';
   static const _keyDefaultList = 'defaultList';
@@ -145,7 +157,10 @@ class TodoSettings {
 
   /// 旧版本的排序字段，只读不写（见类注释）。
   static const _keyLegacySort = 'sort';
-  static const _keyDefaultView = 'defaultView';
+  static const _keyStartView = 'startView';
+
+  /// 旧版本的打开时视图字段，只读不写（见类注释）。
+  static const _keyLegacyView = 'defaultView';
   static const _keyAllDayReminder = 'allDayReminderMinute';
   static const _keySnooze = 'snoozeMinutes';
   static const _keyHideContent = 'hideContentOnLockScreen';
@@ -155,6 +170,7 @@ class TodoSettings {
   static const _keyFocus = 'focus';
   static const _keyDigest = 'digestMinute';
   static const _keyMilestones = 'milestones';
+  static const _keyRepeatLead = 'repeatLead';
 
   static TodoSettings decode(String? raw) {
     if (raw == null || raw.trim().isEmpty) return defaults;
@@ -169,7 +185,6 @@ class TodoSettings {
     final minute = map[_keyAllDayReminder];
     final snooze = map[_keySnooze];
     final list = map[_keyDefaultList];
-    final view = map[_keyDefaultView];
     final digest = map[_keyDigest];
     final swipeActions = TodoSwipeAction.values.asNameMap();
     return TodoSettings(
@@ -178,9 +193,7 @@ class TodoSettings {
           : defaults.showCompleted,
       defaultListId: list is String && list.isNotEmpty ? list : null,
       sort: _decodeSort(map),
-      defaultViewKey: view is String && TodoView.parse(view) != null
-          ? view
-          : defaults.defaultViewKey,
+      defaultViewKey: _decodeView(map),
       allDayReminderMinute: minute is int && minute >= 0 && minute < 24 * 60
           ? minute
           : defaults.allDayReminderMinute,
@@ -200,7 +213,22 @@ class TodoSettings {
           ? digest
           : null,
       milestones: TodoMilestoneSettings.fromJson(map[_keyMilestones]),
+      repeatLead: TodoLead.fromJson(map[_keyRepeatLead]) ?? defaults.repeatLead,
     );
+  }
+
+  /// 打开时的视图：新字段认得出就用它；否则旧字段里主动选过的（非
+  /// `today`）；都没有时为默认。
+  static String _decodeView(Map<Object?, Object?> map) {
+    final current = map[_keyStartView];
+    if (current is String && TodoView.parse(current) != null) return current;
+    final legacy = map[_keyLegacyView];
+    if (legacy is String &&
+        legacy != TodoSmartView.today.name &&
+        TodoView.parse(legacy) != null) {
+      return legacy;
+    }
+    return defaults.defaultViewKey;
   }
 
   /// 排序：新字段认得出就用它；否则旧字段里主动选过的（非 `manual`）；都
@@ -221,7 +249,9 @@ class TodoSettings {
       _keyShowCompleted: showCompleted,
       if (defaultListId != null) _keyDefaultList: defaultListId,
       _keySort: sort.name,
-      _keyDefaultView: defaultViewKey,
+      // 默认值时不写：旧版本不认 `startView`，按它自己的默认打开。
+      if (defaultViewKey != defaults.defaultViewKey)
+        _keyStartView: defaultViewKey,
       _keyAllDayReminder: allDayReminderMinute,
       _keySnooze: snoozeMinutes,
       _keyHideContent: hideContentOnLockScreen,
@@ -234,6 +264,8 @@ class TodoSettings {
       if (digestMinute != null) _keyDigest: digestMinute,
       if (milestones != TodoMilestoneSettings.defaults)
         _keyMilestones: milestones.toJson(),
+      if (repeatLead != defaults.repeatLead)
+        _keyRepeatLead: repeatLead.toJson(),
     });
   }
 
@@ -253,6 +285,7 @@ class TodoSettings {
     int? digestMinute,
     bool clearDigest = false,
     TodoMilestoneSettings? milestones,
+    TodoLead? repeatLead,
   }) {
     return TodoSettings(
       showCompleted: showCompleted ?? this.showCompleted,
@@ -271,6 +304,7 @@ class TodoSettings {
       focus: focus ?? this.focus,
       digestMinute: clearDigest ? null : (digestMinute ?? this.digestMinute),
       milestones: milestones ?? this.milestones,
+      repeatLead: repeatLead ?? this.repeatLead,
     );
   }
 
@@ -289,7 +323,8 @@ class TodoSettings {
       other.swipeRight == swipeRight &&
       other.focus == focus &&
       other.digestMinute == digestMinute &&
-      other.milestones == milestones;
+      other.milestones == milestones &&
+      other.repeatLead == repeatLead;
 
   @override
   int get hashCode => Object.hash(
@@ -306,5 +341,6 @@ class TodoSettings {
     focus,
     digestMinute,
     milestones,
+    repeatLead,
   );
 }

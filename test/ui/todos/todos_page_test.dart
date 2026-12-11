@@ -163,6 +163,7 @@ void main() {
   testWidgets('the view sheet switches to a list', (tester) async {
     await pumpTodosPage(
       tester,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
       seed: (db) async {
         final list = await db.createTodoList(name: '工作');
         await db.createTodo(TodoInput(title: '开会', listId: list));
@@ -302,7 +303,10 @@ void main() {
   testWidgets('the first inline add keeps the field focused for the next', (
     tester,
   ) async {
-    final db = await pumpTodosPage(tester);
+    final db = await pumpTodosPage(
+      tester,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
+    );
     final l10n = todoL10n(tester);
     await tester.tap(find.text(l10n.todoInlineAddHint));
     await tester.pump(const Duration(milliseconds: 400));
@@ -409,10 +413,10 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('an empty today view shows the empty hint', (tester) async {
+  testWidgets('an empty up next view shows the empty hint', (tester) async {
     await pumpTodosPage(tester);
     final l10n = todoL10n(tester);
-    expect(find.text(l10n.todoEmptyToday), findsOneWidget);
+    expect(find.text(l10n.todoEmptyNext), findsOneWidget);
     expect(find.text(l10n.todoHeroNothing), findsOneWidget);
     await unmountTodos(tester);
   });

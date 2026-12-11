@@ -26876,4 +26876,87 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get todoSettingsMacOsCalendarNote =>
       'Уведомления приложения приходят только пока Jotsy открыт. Включите напоминания в системном календаре, чтобы получать оповещения даже после закрытия.';
+
+  @override
+  String get todoViewNext => 'Далее';
+
+  @override
+  String get todoGroupSoon => 'Ближайшие 7 дней';
+
+  @override
+  String get todoGroupNoDate => 'Без даты';
+
+  @override
+  String get todoGroupWaiting => 'Появятся позже';
+
+  @override
+  String get todoEmptyNext => 'Ничего не запланировано';
+
+  @override
+  String get todoEmptyNextHint =>
+      'Здесь появляются незавершённые задачи — сначала самые срочные';
+
+  @override
+  String todoHeroSoon(int count) {
+    return 'Срок в ближайшие 7 дней: $count';
+  }
+
+  @override
+  String todoDueDaysLeft(String due, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'осталось $days дня',
+      many: 'осталось $days дней',
+      few: 'осталось $days дня',
+      one: 'остался $days день',
+    );
+    return '$due · $_temp0';
+  }
+
+  @override
+  String todoLeadShowsFrom(String day) {
+    return 'Появится: $day';
+  }
+
+  @override
+  String get todoLeadShowingNow => 'Уже видна';
+
+  @override
+  String get todoLeadImmediate => 'Показывать сразу';
+
+  @override
+  String get todoLeadDueDay => 'Показывать в день срока';
+
+  @override
+  String todoLeadDaysBefore(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Показывать за $days дня',
+      many: 'Показывать за $days дней',
+      few: 'Показывать за $days дня',
+      one: 'Показывать за $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoLeadDefault(String label) {
+    return '$label (по умолчанию)';
+  }
+
+  @override
+  String get todoLeadSheetTitle => 'Когда показывать';
+
+  @override
+  String get todoLeadSheetHint =>
+      'До этого она ждёт в разделе «Появятся позже» в «Далее».';
+
+  @override
+  String get todoSettingsRepeatLead => 'Показ повторяющихся задач';
+
+  @override
+  String get todoSettingsRepeatLeadHint =>
+      'Для повторяющихся задач без своего времени показа. Разовые задачи показываются сразу.';
 }

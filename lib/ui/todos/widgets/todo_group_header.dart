@@ -20,8 +20,8 @@ import 'todo_labels.dart';
 /// - 已完成（清单底部 / 今天已完成）可点按折叠，箭头随折叠旋转
 ///   （`fast` + effects，减少动画时直接到位），下面的行整块收起 / 展开
 ///   （见 `TodoDoneSection`）；
-/// - 清单里的分区可点按折叠（同上），行尾 [trailing] 放“添加到分区”与
-///   分区菜单；
+/// - 清单里的分区与“接下来”的没有日期、稍后出现可点按折叠（同上），分区
+///   行尾 [trailing] 放“添加到分区”与分区菜单；
 /// - 没有标题的一组（[TodoGroupKind.plain]）不画。
 class TodoGroupHeader extends StatelessWidget {
   const TodoGroupHeader({
@@ -71,6 +71,12 @@ class TodoGroupHeader extends StatelessWidget {
         null,
       ),
       TodoGroupKind.later => (l10n.todoGroupLater, null),
+      TodoGroupKind.soon => (l10n.todoGroupSoon, null),
+      TodoGroupKind.noDate => (l10n.todoGroupNoDate, null),
+      TodoGroupKind.waiting => (
+        l10n.todoGroupWaiting,
+        FontAwesomeIcons.hourglassHalf,
+      ),
       TodoGroupKind.list => (
         list?.name ?? l10n.todoViewInbox,
         list == null

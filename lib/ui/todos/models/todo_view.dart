@@ -4,6 +4,11 @@ import '../../../core/database/todo_tags.dart';
 
 /// 待办页左侧 / 顶部可切换的智能视图。枚举名即持久化值（“打开时显示”）。
 enum TodoSmartView {
+  /// 接下来：全部未完成、已到显示时机的待办，按截止的紧急程度分组（逾期 /
+  /// 今天 / 明天 / 7 天内 / 更晚 / 没有日期），还没到显示时机的收在最后
+  /// 默认折叠的“稍后出现”（见 `TodoLead`）。默认视图。
+  next,
+
   /// 截止日不晚于今天的未完成待办（逾期的在最上面一组）。
   today,
 
@@ -26,10 +31,11 @@ enum TodoSmartView {
   habits,
 }
 
-/// 智能视图在视图面板、左栏与设置里的先后（今天 / 计划 / 重要 / 全部 /
-/// 收集箱 / 已完成 / 打卡），清单排在它们之后。打卡排在最后：不挤动桌面
-/// 上 Alt+1–6 原有的视图快捷键。
+/// 智能视图在视图面板、左栏与设置里的先后（接下来 / 今天 / 计划 / 重要 /
+/// 全部 / 收集箱 / 已完成 / 打卡），清单排在它们之后；桌面上 Alt+1–8 按这个
+/// 顺序切换。“接下来”是默认视图，排在最前（用户同意其余快捷键顺延一位）。
 const List<TodoSmartView> kTodoSmartViews = <TodoSmartView>[
+  TodoSmartView.next,
   TodoSmartView.today,
   TodoSmartView.planned,
   TodoSmartView.important,
@@ -52,6 +58,7 @@ class TodoView {
   /// 一个待办标签下的全部未完成待办（与日记标签无关）。
   const TodoView.tag(String this.tag) : smart = null, listId = null;
 
+  static const TodoView next = TodoView.smart(TodoSmartView.next);
   static const TodoView today = TodoView.smart(TodoSmartView.today);
   static const TodoView inbox = TodoView.smart(TodoSmartView.inbox);
 
@@ -71,7 +78,7 @@ class TodoView {
     _ => smart!.name,
   };
 
-  /// 解析 [key]；认不出时为 null（调用方回到“今天”）。
+  /// 解析 [key]；认不出时为 null（调用方回到默认的“接下来”）。
   static TodoView? parse(String? key) {
     if (key == null || key.isEmpty) return null;
     if (key.startsWith('list:')) {

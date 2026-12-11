@@ -9,6 +9,7 @@ import '../../anniversaries/widgets/anniversary_diary_picker.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_reminder_pick.dart';
 import '../widgets/todo_due_sheet.dart';
+import '../widgets/todo_lead_sheet.dart';
 import '../widgets/todo_list_picker_sheet.dart';
 import '../widgets/todo_reminder_sheet.dart';
 import '../widgets/todo_repeat_sheet.dart';
@@ -116,6 +117,33 @@ class TodoFieldEditors {
     await database.setTodoRepeat(row.todoId, choice.rule);
   }
 
+  /// 选显示时机（只改 `metadata.lead`）：选的与这条的默认相同时去掉这个键，
+  /// 之后跟着默认走（重复待办的默认在设置里能改）。没有截止日时不弹。
+  Future<void> pickLead(TodoLead repeatDefault) async {
+    final due = _due;
+    if (due == null) return;
+    final repeating = decodeTodoRepeat(row.repeat) != null;
+    final defaultLead = repeating ? repeatDefault : TodoLead.immediate;
+    final current = TodoLead.effective(
+      metadata: row.metadata,
+      repeating: repeating,
+      repeatDefault: repeatDefault,
+    );
+    final database = _database;
+    final choice = await showTodoLeadSheet(
+      context,
+      current: current,
+      defaultLead: defaultLead,
+      due: due,
+      today: today,
+    );
+    if (choice == null || choice.lead == current) return;
+    await database.setTodoLead(
+      row.todoId,
+      choice.lead == defaultLead ? null : choice.lead,
+    );
+  }
+
   Future<void> pickList() async {
     final database = _database;
     final choice = await showTodoListPickerSheet(context, current: row.listId);
@@ -181,6 +209,7 @@ class TodoFieldEditors {
         linkedDiaryId: row.linkedDiaryId,
         tags: TodoTags.ofMetadataText(row.metadata),
         sectionId: TodoSections.idOfTodo(row.metadata),
+        lead: TodoLead.ofMetadataText(row.metadata),
       ),
     );
   }

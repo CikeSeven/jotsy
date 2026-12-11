@@ -40352,6 +40352,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App notifications fire while Jotsy is open. Enable Local calendar reminders to receive system calendar alerts even when Jotsy is closed.'**
   String get todoSettingsMacOsCalendarNote;
+
+  /// To-do smart view: up next (every open to-do that is due to show, grouped by urgency). The default view.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get todoViewNext;
+
+  /// Up next view group header: to-dos due within the next 7 days (after tomorrow).
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days'**
+  String get todoGroupSoon;
+
+  /// Up next view group header: open to-dos without a due date (collapsed by default).
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get todoGroupNoDate;
+
+  /// Up next view group header: dated to-dos whose show date has not arrived yet (collapsed by default).
+  ///
+  /// In en, this message translates to:
+  /// **'Showing later'**
+  String get todoGroupWaiting;
+
+  /// Up next view empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing coming up'**
+  String get todoEmptyNext;
+
+  /// Up next view empty state second line.
+  ///
+  /// In en, this message translates to:
+  /// **'Open to-dos show up here, most urgent first'**
+  String get todoEmptyNextHint;
+
+  /// Up next overview card chip: open to-dos due from tomorrow through the next 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} due within 7 days'**
+  String todoHeroSoon(int count);
+
+  /// Due pill in the Up next view's 'Next 7 days' group: due date text plus calendar days left (always 2 or more).
+  ///
+  /// In en, this message translates to:
+  /// **'{due} · {days, plural, =1{1 day left} other{{days} days left}}'**
+  String todoDueDaysLeft(String due, int days);
+
+  /// Pill / sheet detail: the day a to-do starts showing in Up next.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows from {day}'**
+  String todoLeadShowsFrom(String day);
+
+  /// Show-time sheet detail: with this option the to-do is already showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing now'**
+  String get todoLeadShowingNow;
+
+  /// Show-time option: show in Up next right away.
+  ///
+  /// In en, this message translates to:
+  /// **'Show right away'**
+  String get todoLeadImmediate;
+
+  /// Show-time option: show only on the due date.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on the due date'**
+  String get todoLeadDueDay;
+
+  /// Show-time option: show N days before the due date.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Show 1 day before} other{Show {days} days before}}'**
+  String todoLeadDaysBefore(int days);
+
+  /// Show-time sheet: an option label marked as the default.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} (default)'**
+  String todoLeadDefault(String label);
+
+  /// Title of the sheet that picks when a to-do starts showing in Up next.
+  ///
+  /// In en, this message translates to:
+  /// **'When to show'**
+  String get todoLeadSheetTitle;
+
+  /// Hint at the top of the show-time sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it waits under “Showing later” in Up next.'**
+  String get todoLeadSheetHint;
+
+  /// To-do settings row / sheet title: when recurring to-dos without their own show time start showing in Up next.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring to-dos show'**
+  String get todoSettingsRepeatLead;
+
+  /// Hint in the recurring to-do show-time sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.'**
+  String get todoSettingsRepeatLeadHint;
 }
 
 class _AppLocalizationsDelegate

@@ -77,7 +77,13 @@ void main() {
   testWidgets('deleting a section moves its to-dos out and can be undone', (
     tester,
   ) async {
-    final db = await pumpTodosPage(tester, height: 1200, seed: seed);
+    // 从“今天”换过去：“接下来”里没有日期的一组折着，它的箭头会先被找到。
+    final db = await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: seed,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
+    );
     await tester.tap(find.byIcon(FontAwesomeIcons.angleDown.data).first);
     await settle(tester);
     await tester.tap(find.text('装修').last);

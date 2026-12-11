@@ -5,6 +5,8 @@ import '../../../core/services/day_start_settings.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
 
+part 'todo_next_groups.dart';
+
 /// 待办列表里一组的种类，决定标题怎么写。
 enum TodoGroupKind {
   /// 不显示标题的一组（重要、清单与收集箱里未完成的）。
@@ -16,6 +18,16 @@ enum TodoGroupKind {
   /// 计划视图里后天起七天内的某一天（[TodoGroup.day]）。
   day,
   later,
+
+  /// “接下来”里后天起 [kTodoSoonDays] 天内截止的（行上写“还剩 N 天”）。
+  soon,
+
+  /// “接下来”里没有截止日的；默认折叠。
+  noDate,
+
+  /// “接下来”里还没到显示时机的（各自哪天起显示见 [TodoGroup.showsFrom]）；
+  /// 默认折叠。
+  waiting,
 
   /// “全部”视图里按清单分的一组（[TodoGroup.listId] 为 null 即收集箱）。
   list,
@@ -43,6 +55,7 @@ class TodoGroup {
     this.listId,
     this.day,
     this.section,
+    this.showsFrom = const <String, DateTime>{},
   });
 
   final TodoGroupKind kind;
@@ -52,6 +65,9 @@ class TodoGroup {
 
   /// [TodoGroupKind.section] 的分区。
   final TodoSection? section;
+
+  /// [TodoGroupKind.waiting] 里各行（按业务 id）从哪天起显示。
+  final Map<String, DateTime> showsFrom;
 
   /// 稳定的键：切换视图、增删条目时分组标题与折叠状态按它对应。
   String get key => switch (kind) {
@@ -69,6 +85,9 @@ class TodoGroup {
 /// 完成的在前）、清单顺序 [listOrder]、排序方式与“今天” [today]（本地零点）；
 /// 输出：要显示的各组，空组不出现。
 ///
+/// - 接下来：还没到显示时机的（[repeatLead] 为重复待办的默认显示时机）收进
+///   最后的“稍后出现”，其余按截止分逾期 / 今天 / 明天 / 7 天内 / 更晚 / 没有
+///   日期，[showCompleted] 时底部再加今天完成的一组；
 /// - 今天：逾期 / 今天两组，[showCompleted] 时底部再加今天完成的一组；计划：
 ///   逾期 / 今天 / 明天 / 之后七天内每天一组 / 更晚。这两个视图里“手动”排序
 ///   按截止时刻（全天的在前），其余排序方式照常；
@@ -90,6 +109,7 @@ List<TodoGroup> buildTodoGroups({
   List<TodoSection> sections = const <TodoSection>[],
   String? Function(TodoRow row)? sectionOf,
   DayBoundary boundary = DayBoundary.midnight,
+  TodoLead repeatLead = TodoLead.dueDay,
 }) {
   final todayText = formatAnniversaryDate(today);
   final tomorrowText = formatAnniversaryDate(
@@ -157,6 +177,17 @@ List<TodoGroup> buildTodoGroups({
   }
 
   switch (view.smart) {
+    case TodoSmartView.next:
+      final doneToday = <TodoRow>[
+        if (showCompleted)
+          for (final row in completed)
+            if (_completedOn(row, today, boundary)) row,
+      ];
+      return <TodoGroup>[
+        ..._nextGroups(open, sort: sort, today: today, repeatLead: repeatLead),
+        if (doneToday.isNotEmpty)
+          TodoGroup(kind: TodoGroupKind.completedToday, rows: doneToday),
+      ];
     case TodoSmartView.today:
       final doneToday = <TodoRow>[
         if (showCompleted)
@@ -372,18 +403,23 @@ List<TodoRow> sortTodoRows(List<TodoRow> rows, TodoSortMode sort) {
   return <TodoRow>[for (final entry in indexed) entry.$2];
 }
 
-/// 每个智能视图里未完成的条数（侧栏与视图胶囊上的数字）。“已完成”不计数。
+/// 每个智能视图里未完成的条数（侧栏与视图胶囊上的数字）。“已完成”不计数；
+/// “接下来”不算还没到显示时机的（[repeatLead] 见 [buildTodoGroups]）。
 Map<TodoSmartView, int> todoSmartViewCounts(
   List<TodoRow> open,
-  DateTime today,
-) {
+  DateTime today, {
+  TodoLead repeatLead = TodoLead.dueDay,
+}) {
   final todayText = formatAnniversaryDate(today);
+  var next = 0;
   var todayCount = 0;
   var planned = 0;
   var important = 0;
   var inbox = 0;
   for (final row in open) {
     final due = row.dueDate;
+    final from = todoRowShowsFrom(row, repeatLead);
+    if (from == null || !from.isAfter(today)) next++;
     if (due != null) {
       planned++;
       if (due.compareTo(todayText) <= 0) todayCount++;
@@ -392,6 +428,7 @@ Map<TodoSmartView, int> todoSmartViewCounts(
     if (row.listId == null) inbox++;
   }
   return <TodoSmartView, int>{
+    TodoSmartView.next: next,
     TodoSmartView.today: todayCount,
     TodoSmartView.planned: planned,
     TodoSmartView.important: important,

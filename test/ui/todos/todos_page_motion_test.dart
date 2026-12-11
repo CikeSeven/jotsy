@@ -146,6 +146,7 @@ void main() {
   ) async {
     await pumpTodosPage(
       tester,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
       seed: (db) async {
         final list = await db.createTodoList(name: '工作');
         await db.createTodo(TodoInput(title: '开会', listId: list));
@@ -170,6 +171,7 @@ void main() {
     await pumpTodosPage(
       tester,
       disableAnimations: true,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
       seed: (db) async {
         final list = await db.createTodoList(name: '工作');
         await db.createTodo(TodoInput(title: '开会', listId: list));
@@ -232,6 +234,7 @@ void main() {
     await pumpTodosPage(
       tester,
       now: () => now,
+      todoSettings: const TodoSettings(defaultViewKey: 'today'),
       seed: (db) async {
         await db.createTodo(TodoInput(title: '明天的', dueDate: tomorrow));
       },

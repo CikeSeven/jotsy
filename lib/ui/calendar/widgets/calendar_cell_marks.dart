@@ -8,7 +8,6 @@ import '../viewmodels/calendar_day_summary.dart';
 import '../viewmodels/calendar_holiday_day.dart';
 import '../viewmodels/calendar_lunar_day.dart';
 import 'calendar_cell_layout.dart';
-import 'calendar_day_cell_parts.dart';
 
 /// 日期数字下方的小字：纪念日名称优先，其次是农历、节日与节气。
 ///
@@ -88,8 +87,9 @@ abstract final class CalendarCellSubtitle {
 /// 角标与数字之间的间隙、槽位宽度以及窄格里的避让由 `CalendarCellHead`
 /// 统一负责，这里只决定画什么和用什么颜色。
 abstract final class CalendarCellLeadingBadge {
-  /// [onFill] 为选中/今天/热力等有底色的格子的前景色：彩色角标放在
-  /// primary/tertiary 底上会撞色，统一改用前景色；[onPhoto] 时垫圆底。
+  /// [onFill] 为选中/今天/热力/心情等有实色底的格子的前景色：彩色角标放在
+  /// primary/tertiary 底上会撞色，统一改用前景色。照片格的角标直接画在
+  /// 贴顶半透明信息带里，不再额外套独立圆底。
   static Widget? resolve(
     ColorScheme colorScheme, {
     required CalendarDisplayOptions options,
@@ -100,82 +100,63 @@ abstract final class CalendarCellLeadingBadge {
     bool todoMark = false,
     bool habitMark = false,
     Color? onFill,
-    bool onPhoto = false,
   }) {
     if (options.showCapsuleBadge && (summary?.hasLockedCapsule ?? false)) {
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: FaIcon(
-          FontAwesomeIcons.lock,
-          size: 7.5,
-          color: onFill ?? colorScheme.tertiary,
-        ),
+      return FaIcon(
+        FontAwesomeIcons.lock,
+        size: 7.5,
+        color: onFill ?? colorScheme.tertiary,
       );
     }
     if (holiday != null) {
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: CalendarCellHolidayMark(
+      return CalendarCellHolidayMark(
+        isWork: holiday.isWork,
+        color: CalendarCellHolidayMark.colorFor(
+          colorScheme,
           isWork: holiday.isWork,
-          color: CalendarCellHolidayMark.colorFor(
-            colorScheme,
-            isWork: holiday.isWork,
-            onFill: onFill,
-            isOutside: isOutside,
-          ),
+          onFill: onFill,
+          isOutside: isOutside,
         ),
       );
     }
     if (anniversaryHeart) {
       final color = onFill ?? colorScheme.tertiary;
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: FaIcon(
-          FontAwesomeIcons.solidHeart,
-          size: 7.5,
-          color: isOutside && onFill == null
-              ? color.withValues(alpha: 0.45)
-              : color,
-        ),
+      return FaIcon(
+        FontAwesomeIcons.solidHeart,
+        size: 7.5,
+        color: isOutside && onFill == null
+            ? color.withValues(alpha: 0.45)
+            : color,
       );
     }
     if (todoMark) {
       final color = onFill ?? colorScheme.secondary;
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: FaIcon(
-          FontAwesomeIcons.solidSquareCheck,
-          size: 7.5,
-          color: isOutside && onFill == null
-              ? color.withValues(alpha: 0.45)
-              : color,
-        ),
+      return FaIcon(
+        FontAwesomeIcons.solidSquareCheck,
+        size: 7.5,
+        color: isOutside && onFill == null
+            ? color.withValues(alpha: 0.45)
+            : color,
       );
     }
     if (habitMark) {
       final color = onFill ?? colorScheme.primary;
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: FaIcon(
-          FontAwesomeIcons.solidCircleCheck,
-          size: 7.5,
-          color: isOutside && onFill == null
-              ? color.withValues(alpha: 0.45)
-              : color,
-        ),
+      return FaIcon(
+        FontAwesomeIcons.solidCircleCheck,
+        size: 7.5,
+        color: isOutside && onFill == null
+            ? color.withValues(alpha: 0.45)
+            : color,
       );
     }
     final weather = summary?.weather;
     if (summary != null && options.showWeatherBadge && weather != null) {
-      return CalendarCellBadgeBackdrop(
-        enabled: onPhoto,
-        child: QWeatherIcon(
-          iconCode: summary.weatherIconCode,
-          weatherText: weather,
-          size: 9,
-          fallbackColor: onFill ?? colorScheme.onSurfaceVariant,
-          semanticLabel: weather,
-        ),
+      return QWeatherIcon(
+        iconCode: summary.weatherIconCode,
+        weatherText: weather,
+        size: 9,
+        fallbackColor: onFill ?? colorScheme.onSurfaceVariant,
+        semanticLabel: weather,
       );
     }
     return null;

@@ -168,7 +168,9 @@ void main() {
     expect(find.byTooltip(l10n.autoT0185).hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a phone width keeps the fixed row height', (tester) async {
+  testWidgets('a standard phone width keeps the standard row height', (
+    tester,
+  ) async {
     await pumpCalendarPage(tester);
 
     expect(
@@ -184,6 +186,58 @@ void main() {
       tester.getRect(find.byType(CalendarDayHeading)).top,
       greaterThanOrEqualTo(gridRect.bottom),
     );
+  });
+
+  test('compact rows scale gently with cell width within safe bounds', () {
+    expect(CalendarMonthGrid.compactRowHeight(270, lunar: false), 48);
+    expect(CalendarMonthGrid.compactRowHeight(270, lunar: true), 56);
+    expect(CalendarMonthGrid.compactRowHeight(310, lunar: false), 48);
+    expect(CalendarMonthGrid.compactRowHeight(310, lunar: true), 56);
+    expect(CalendarMonthGrid.compactRowHeight(325, lunar: true), 58);
+    expect(CalendarMonthGrid.compactRowHeight(376, lunar: false), 52);
+    expect(CalendarMonthGrid.compactRowHeight(376, lunar: true), 60);
+  });
+
+  testWidgets('a 360dp phone with week numbers adapts row height and clamps '
+      'grid text scaling consistently', (tester) async {
+    const prefs = <String, Object>{
+      'app.settings.calendar_display_options':
+          '{"cellStyle":"photo","showWeekNumbers":true,"highlightWeekends":true}',
+    };
+    tester.platformDispatcher.textScaleFactorTestValue = 1.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpCalendarPage(tester, width: 360, prefs: prefs);
+
+    final tableAt11 = tester.widget<TableCalendar<DiaryCalendarMarker>>(
+      find.byType(TableCalendar<DiaryCalendarMarker>),
+    );
+    expect(
+      tester.getSize(find.byType(TableCalendar<DiaryCalendarMarker>)).width % 1,
+      0,
+    );
+    expect(
+      tableAt11.rowHeight,
+      inInclusiveRange(
+        CalendarMonthGrid.compactLunarRowMin,
+        CalendarMonthGrid.lunarRowHeight - 1,
+      ),
+    );
+    final cellRectAt11 = tester.getRect(find.byType(CalendarDayCell).first);
+
+    // 放大到 1.4 倍系统字号：网格内字号夹到 maxGridTextScale（1.1），格宽与
+    // 行高保持一致，不把窄屏网格撑变形。
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    await pumpCalendarPage(tester, width: 360, prefs: prefs);
+    final cellRectAt14 = tester.getRect(find.byType(CalendarDayCell).first);
+    expect(
+      cellRectAt14.width,
+      moreOrLessEquals(cellRectAt11.width, epsilon: 0.1),
+    );
+    expect(
+      cellRectAt14.height,
+      moreOrLessEquals(cellRectAt11.height, epsilon: 0.1),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   test('wide rows follow 0.6 of the cell width within 56 to 76', () {

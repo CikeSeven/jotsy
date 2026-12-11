@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -9,6 +11,7 @@ import '../../anniversaries/viewmodels/anniversary_calendar_index.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../../widgets/day_boundary_scope.dart';
+import '../../widgets/width_layout_builder.dart';
 import '../models/calendar_display_options.dart';
 import '../models/calendar_range_selection.dart';
 import '../viewmodels/calendar_day_summary.dart';
@@ -50,14 +53,26 @@ class CalendarMonthGrid extends StatefulWidget {
   static final DateTime firstDay = DatePickerRange.firstDate;
   static final DateTime lastDay = DatePickerRange.lastDate;
 
-  /// 行高：table_calendar 默认 52；显示农历时数字下方多一行小字，加高到
-  /// 60，数字、农历与底部指示物三层互不挤压。
+  /// 标准行高上限：table_calendar 默认 52；显示农历时数字下方多一行小字，
+  /// 加高到 60，数字、农历与底部指示物三层互不挤压。
   static const double rowHeight = 52;
   static const double lunarRowHeight = 60;
 
+  /// 手机端（紧凑宽度）的行高：扣掉周数列后按单格实际宽度维持稳定宽高比，
+  /// 避免 360dp 窄屏或开启周数列时格子被拉成瘦长条；较宽手机（约 393dp 及
+  /// 以上）自然落在 [rowHeight] / [lunarRowHeight]。
+  static const double compactRowAspect = 1.08;
+  static const double compactRowMin = 48;
+  static const double compactLunarRowAspect = 1.25;
+  static const double compactLunarRowMin = 56;
+
+  /// 日历网格是高密度的 7 列固定排版，对系统与应用字号缩放设温和范围：
+  /// 保留适度可读性，同时避免大字号把周数列、日期格与照片顶带撑变形。
+  static const double minGridTextScale = 0.9;
+  static const double maxGridTextScale = 1.1;
+
   /// 宽窗口的行高：格宽 × [wideRowAspect]，夹在 [wideRowMin]–[wideRowMax]
-  /// 之间；显示农历时多 [wideLunarExtra] 给小字行。手机布局不走这里，行高
-  /// 保持 52 / 60 不变。
+  /// 之间；显示农历时多 [wideLunarExtra] 给小字行。
   static const double wideRowAspect = 0.6;
   static const double wideRowMin = 56;
   static const double wideRowMax = 76;
@@ -66,6 +81,19 @@ class CalendarMonthGrid extends StatefulWidget {
   /// 宽窗口下日期格高亮（选中填色、今天描边等）的最大宽度：与手机上的
   /// 格子比例相当，居中在变宽的格子里，不会铺成一大块。
   static const double wideHighlightMaxWidth = 64;
+
+  /// 手机端的行高：[daysWidth] 为 7 列日期格共享的宽度（已扣掉周数列）。
+  static double compactRowHeight(double daysWidth, {required bool lunar}) {
+    final cellWidth = daysWidth / DateTime.daysPerWeek;
+    if (lunar) {
+      return (cellWidth * compactLunarRowAspect)
+          .clamp(compactLunarRowMin, lunarRowHeight)
+          .roundToDouble();
+    }
+    return (cellWidth * compactRowAspect)
+        .clamp(compactRowMin, rowHeight)
+        .roundToDouble();
+  }
 
   /// 宽窗口的行高：网格宽 [gridWidth] 平分 7 列后按上述规则换算。
   static double wideRowHeight(double gridWidth, {required bool lunar}) {
@@ -139,6 +167,14 @@ class CalendarMonthGrid extends StatefulWidget {
     final weekNumberWidth = options.showWeekNumbers
         ? _measureWeekNumberWidth(context, weekNumberStyle)
         : 0.0;
+    final daysWidth = gridWidth == null
+        ? null
+        : math.max(0.0, gridWidth - weekNumberWidth);
+    final resolvedRowHeight = scaleRowsWithWidth && gridWidth != null
+        ? wideRowHeight(gridWidth, lunar: lunar)
+        : daysWidth != null
+        ? compactRowHeight(daysWidth, lunar: lunar)
+        : (lunar ? lunarRowHeight : rowHeight);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -147,9 +183,9 @@ class CalendarMonthGrid extends StatefulWidget {
           firstWeekday: firstWeekday,
           highlightWeekends: options.highlightWeekends,
           leadingSpace: weekNumberWidth,
-          highlightMaxWidth: gridWidth == null
-              ? null
-              : wideHighlightMaxWidth + 4,
+          highlightMaxWidth: scaleRowsWithWidth
+              ? wideHighlightMaxWidth + 4
+              : null,
         ),
         TableCalendar<DiaryCalendarMarker>(
           locale: l10n.localeName,
@@ -160,9 +196,7 @@ class CalendarMonthGrid extends StatefulWidget {
           calendarFormat: format,
           startingDayOfWeek: startingDayOfWeek,
           sixWeekMonthsEnforced: options.fixedSixWeeks,
-          rowHeight: gridWidth == null
-              ? (lunar ? lunarRowHeight : rowHeight)
-              : wideRowHeight(gridWidth, lunar: lunar),
+          rowHeight: resolvedRowHeight,
           weekNumbersVisible: options.showWeekNumbers,
           selectedDayPredicate: (DateTime day) => isSameDay(day, selectedDay),
           headerVisible: false,
@@ -233,9 +267,9 @@ class CalendarMonthGrid extends StatefulWidget {
                     hasOpenTodo: todoIndex?.hasOpenOn(day) ?? false,
                     habitReached: habitIndex?.hasReachedOn(day) ?? false,
                     dayMood: dayMoods[dayKey],
-                    highlightMaxWidth: gridWidth == null
-                        ? null
-                        : wideHighlightMaxWidth,
+                    highlightMaxWidth: scaleRowsWithWidth
+                        ? wideHighlightMaxWidth
+                        : null,
                   );
                 },
           ),
@@ -318,24 +352,31 @@ class _CalendarMonthGridState extends State<CalendarMonthGrid> {
   final _pageStorageBucket = PageStorageBucket();
 
   @override
-  Widget build(BuildContext context) => PageStorage(
-    bucket: _pageStorageBucket,
-    child: widget.scaleRowsWithWidth
-        ? LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              // 网格宽度取整：table_calendar 的 PageView 在小数宽度下翻页会
-              // 触发 SliverFillViewport 的精度断言（debug 构建），而桌面窗口
-              // 的逻辑宽度常是小数（如 1183.2 @ 1.25 倍）。余下不到 1 的
-              // 宽度分在两侧。
-              final gridWidth = constraints.maxWidth.floorToDouble();
-              return Center(
-                child: SizedBox(
-                  width: gridWidth,
-                  child: widget._buildCalendar(context, gridWidth: gridWidth),
-                ),
-              );
-            },
-          )
-        : widget._buildCalendar(context),
-  );
+  Widget build(BuildContext context) {
+    return PageStorage(
+      bucket: _pageStorageBucket,
+      child: MediaQuery.withClampedTextScaling(
+        minScaleFactor: CalendarMonthGrid.minGridTextScale,
+        maxScaleFactor: CalendarMonthGrid.maxGridTextScale,
+        child: WidthLayoutBuilder(
+          builder: (BuildContext context, double maxWidth) {
+            if (!maxWidth.isFinite) {
+              return widget._buildCalendar(context);
+            }
+            // 网格宽度取整：table_calendar 的 PageView 在小数宽度下翻页会
+            // 触发 SliverFillViewport 的精度断言（debug 构建），桌面与部分
+            // 手机的逻辑宽度常带小数（如 1183.2、334.4）。余下不到 1 的
+            // 宽度分在两侧。
+            final gridWidth = maxWidth.floorToDouble();
+            return Center(
+              child: SizedBox(
+                width: gridWidth,
+                child: widget._buildCalendar(context, gridWidth: gridWidth),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

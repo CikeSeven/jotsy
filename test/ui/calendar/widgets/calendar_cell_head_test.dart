@@ -9,6 +9,7 @@ import 'package:node_diary/ui/calendar/viewmodels/calendar_day_summary.dart';
 import 'package:node_diary/ui/calendar/viewmodels/calendar_lunar_day.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_cell_head.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_day_cell.dart';
+import 'package:node_diary/ui/calendar/widgets/calendar_day_cell_parts.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_mood_tile.dart';
 import 'package:node_diary/ui/widgets/qweather_icon.dart';
 
@@ -28,17 +29,18 @@ bool _inside(RRect shape, Rect box) {
 void main() {
   const options = CalendarDisplayOptions(showWeatherBadge: true);
 
-  CalendarDaySummary weatherSummary(DateTime day) {
+  CalendarDaySummary weatherSummary(DateTime day, {int entries = 1}) {
     return CalendarDaySummary.groupByDay(
       <DiaryCalendarMarker>[
-        DiaryCalendarMarker(
-          diaryId: 'cloudy',
-          createdAt: day.add(const Duration(hours: 8)),
-          weather: '多云',
-          weatherIconCode: '101',
-        ),
+        for (var i = 0; i < entries; i++)
+          DiaryCalendarMarker(
+            diaryId: 'cloudy-$i',
+            createdAt: day.add(Duration(hours: 8 + i)),
+            weather: i == 0 ? '多云' : null,
+            weatherIconCode: i == 0 ? '101' : null,
+          ),
       ],
-      now: day.add(const Duration(hours: 12)),
+      now: day.add(const Duration(hours: 20)),
       moodOptions: SettingsService.defaultMoodOptions,
     )[day]!;
   }
@@ -47,33 +49,43 @@ void main() {
     WidgetTester tester, {
     required DateTime day,
     required Size size,
+    CalendarDisplayOptions cellOptions = options,
     CalendarDaySummary? summary,
+    String? image,
+    bool isSelected = true,
     bool lunar = true,
     String? anniversary,
     DayMood? dayMood,
     double? highlightMaxWidth,
+    Brightness brightness = Brightness.light,
+    double textScale = 1,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('zh'),
-        theme: expressiveTestTheme(Brightness.light),
+        theme: expressiveTestTheme(brightness),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Center(
-          child: SizedBox.fromSize(
-            size: size,
-            child: CalendarDayCell(
-              day: day,
-              options: options,
-              isToday: false,
-              isSelected: true,
-              isOutside: false,
-              isWeekend: false,
-              summary: summary,
-              lunar: lunar ? CalendarLunarDay.of(day) : null,
-              anniversary: anniversary,
-              dayMood: dayMood,
-              highlightMaxWidth: highlightMaxWidth,
+        home: MediaQuery.withClampedTextScaling(
+          minScaleFactor: textScale,
+          maxScaleFactor: textScale,
+          child: Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: CalendarDayCell(
+                day: day,
+                options: cellOptions,
+                isToday: false,
+                isSelected: isSelected,
+                isOutside: false,
+                isWeekend: false,
+                summary: summary,
+                image: image,
+                lunar: lunar ? CalendarLunarDay.of(day) : null,
+                anniversary: anniversary,
+                dayMood: dayMood,
+                highlightMaxWidth: highlightMaxWidth,
+              ),
             ),
           ),
         ),
@@ -155,11 +167,178 @@ void main() {
       final number = tester.getRect(find.text('5'));
       final tile = RRect.fromRectAndRadius(
         tester.getRect(find.byType(CalendarMoodTile)),
-        const Radius.circular(10),
+        const Radius.circular(CalendarDayCell.innerRadius),
       );
       expect(_inside(tile, heart), isTrue);
       expect(heart.right, lessThanOrEqualTo(number.left));
       expect(heart.overlaps(number), isFalse);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'a narrow photo cell keeps its top header flush and badges inside '
+        '(${brightness.name})',
+        (tester) async {
+          // 360dp 手机开周数列时一格约 44.3×56dp（测试用 Ahem 等宽方块字体，
+          // 单位数字 12dp 与真实字体两位数同宽、单位篇数 9dp 与真实 9+ 同宽）：
+          // 信息带紧贴照片顶边，两侧角标全部收在照片圆角之内。
+          final day = DateTime(2026, 11, 5);
+          const photoOptions = CalendarDisplayOptions(
+            cellStyle: CalendarCellStyle.photo,
+            showWeatherBadge: true,
+            showCountBadge: true,
+          );
+          await pumpCell(
+            tester,
+            day: day,
+            size: const Size(44.3, 56),
+            cellOptions: photoOptions,
+            summary: weatherSummary(day, entries: 8),
+            image: '/does/not/exist.jpg',
+            isSelected: false,
+            brightness: brightness,
+          );
+
+          final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
+          final tileShape = RRect.fromRectAndRadius(
+            tileRect,
+            const Radius.circular(CalendarDayCell.innerRadius),
+          );
+          final headerRect = tester.getRect(
+            find.byType(CalendarCellPhotoHeader),
+          );
+          final weather = tester.getRect(find.byType(QWeatherIcon));
+          final count = tester.getRect(find.byType(CalendarCellCountMark));
+          final number = tester.getRect(find.text('5'));
+
+          expect(headerRect.top, moreOrLessEquals(tileRect.top, epsilon: 0.01));
+          expect(headerRect.bottom, lessThan(tileRect.bottom - 12));
+          expect(_inside(tileShape, weather), isTrue);
+          // 篇数上标字框顶部有 20% 留白，按实际墨迹矩形检查是否落在圆角内。
+          final countInk = Rect.fromLTRB(
+            count.left,
+            count.top + count.height * CalendarCellHead.trailingInkTop,
+            count.right,
+            count.bottom,
+          );
+          expect(_inside(tileShape, countInk), isTrue);
+          expect(weather.overlaps(number), isFalse);
+          expect(count.overlaps(number), isFalse);
+
+          // 选中态：顶部信息带切到 primary，数字与篇数取 onPrimary。
+          await pumpCell(
+            tester,
+            day: day,
+            size: const Size(44.3, 56),
+            cellOptions: photoOptions,
+            summary: weatherSummary(day, entries: 8),
+            image: '/does/not/exist.jpg',
+            isSelected: true,
+            brightness: brightness,
+          );
+          final colorScheme = Theme.of(
+            tester.element(find.byType(CalendarDayCell)),
+          ).colorScheme;
+          final headerBox = tester.widget<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(CalendarCellPhotoHeader),
+              matching: find.byType(AnimatedContainer),
+            ),
+          );
+          expect(
+            (headerBox.decoration! as BoxDecoration).color,
+            colorScheme.primary,
+          );
+          expect(
+            tester.widget<Text>(find.text('5')).style?.color,
+            colorScheme.onPrimary,
+          );
+          expect(
+            tester.widget<Text>(find.text('8')).style?.color,
+            colorScheme.onPrimary,
+          );
+        },
+      );
+    }
+
+    testWidgets('a four-character anniversary on a photo cell shrinks only the '
+        'subtitle without moving or shrinking the day number', (tester) async {
+      final day = DateTime(2026, 11, 20);
+      const photoOptions = CalendarDisplayOptions(
+        cellStyle: CalendarCellStyle.photo,
+        showCountBadge: true,
+      );
+      await pumpCell(
+        tester,
+        day: day,
+        size: const Size(44.3, 56),
+        cellOptions: photoOptions,
+        summary: weatherSummary(day, entries: 3),
+        image: '/does/not/exist.jpg',
+        isSelected: false,
+      );
+      final normalNumber = tester.getRect(find.text('20'));
+      final normalHeader = tester.getRect(find.byType(CalendarCellPhotoHeader));
+
+      await pumpCell(
+        tester,
+        day: day,
+        size: const Size(44.3, 56),
+        cellOptions: photoOptions,
+        summary: weatherSummary(day, entries: 3),
+        image: '/does/not/exist.jpg',
+        anniversary: '奶奶生日',
+        isSelected: false,
+      );
+      final anniversaryNumber = tester.getRect(find.text('20'));
+      final anniversaryHeader = tester.getRect(
+        find.byType(CalendarCellPhotoHeader),
+      );
+      final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
+      final labelRect = tester.getRect(find.text('奶奶生日'));
+
+      expect(
+        anniversaryNumber.top,
+        moreOrLessEquals(normalNumber.top, epsilon: 0.01),
+      );
+      expect(
+        anniversaryNumber.height,
+        moreOrLessEquals(normalNumber.height, epsilon: 0.01),
+      );
+      expect(
+        anniversaryHeader.height,
+        moreOrLessEquals(normalHeader.height, epsilon: 0.01),
+      );
+      expect(labelRect.left, greaterThan(tileRect.left));
+      expect(labelRect.right, lessThan(tileRect.right));
+    });
+
+    testWidgets('large standalone text on a photo cell stays bounded and keeps '
+        'photo area visible', (tester) async {
+      final day = DateTime(2026, 11, 27);
+      await pumpCell(
+        tester,
+        day: day,
+        size: const Size(44.3, 56),
+        cellOptions: const CalendarDisplayOptions(
+          cellStyle: CalendarCellStyle.photo,
+          showWeatherBadge: true,
+          showCountBadge: true,
+        ),
+        summary: weatherSummary(day, entries: 8),
+        image: '/does/not/exist.jpg',
+        isSelected: false,
+        textScale: 2,
+      );
+
+      final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
+      final headerRect = tester.getRect(find.byType(CalendarCellPhotoHeader));
+      expect(
+        headerRect.height,
+        lessThanOrEqualTo(tileRect.height * 0.68 + 0.5),
+      );
+      expect(headerRect.bottom, lessThan(tileRect.bottom));
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -269,6 +448,56 @@ void main() {
           number.top + number.height * CalendarCellHead.trailingMaxDrop + 0.01,
         ),
       );
+    });
+
+    test('fits both weather and 9+ beside a two-digit number on a 360dp '
+        'photo tile header', () {
+      // 360dp 手机开周数列时照片内宽 35.3dp、圆角 10.5dp；真实中文字体下
+      // 两位数日期约 14.5×13.2dp、天气 9×9dp、9+ 上标 10.5×9dp。
+      const tileRect = Rect.fromLTWH(0, -3, 35.3, 47);
+      final tileShape = RRect.fromLTRBR(
+        0,
+        -3,
+        35.3,
+        44,
+        const Radius.circular(CalendarDayCell.innerRadius),
+      );
+      const number = Rect.fromLTWH((35.3 - 14.5) / 2, 0, 14.5, 13.2);
+      const weatherSize = Size(9, 9);
+      const countSize = Size(10.5, 9);
+
+      final leading = CalendarCellHead.placeBadge(
+        number: number,
+        badge: weatherSize,
+        gap: CalendarCellHead.badgeGap,
+        rise: CalendarCellHead.leadingRise,
+        safe: tileRect.deflate(CalendarCellHead.leadingSafeMargin),
+        radius:
+            CalendarDayCell.innerRadius - CalendarCellHead.leadingSafeMargin,
+        leading: true,
+      );
+      final trailing = CalendarCellHead.placeBadge(
+        number: number,
+        badge: countSize,
+        gap: CalendarCellHead.badgeGap,
+        rise: CalendarCellHead.trailingRise,
+        safe: tileRect,
+        radius: CalendarDayCell.innerRadius,
+        leading: false,
+      );
+
+      final weatherRect = badgeRect(leading, weatherSize);
+      final countRect = badgeRect(trailing, countSize);
+      final countInk = Rect.fromLTRB(
+        countRect.left,
+        countRect.top + countRect.height * CalendarCellHead.trailingInkTop,
+        countRect.right,
+        countRect.bottom,
+      );
+      expect(_inside(tileShape, weatherRect), isTrue);
+      expect(_inside(tileShape, countInk), isTrue);
+      expect(weatherRect.overlaps(number), isFalse);
+      expect(countRect.overlaps(number), isFalse);
     });
   });
 }

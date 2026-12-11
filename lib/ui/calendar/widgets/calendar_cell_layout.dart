@@ -130,19 +130,33 @@ class CalendarCellLunarLabel extends StatelessWidget {
   static bool isEmphasized(CalendarLunarKind kind) =>
       kind == CalendarLunarKind.festival || kind == CalendarLunarKind.term;
 
+  static const double _fontSize = 9;
+  static const double _lineHeight = 1.15;
+
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        text,
-        maxLines: 1,
-        softWrap: false,
-        style: TextStyle(
-          fontSize: 9,
-          height: 1.15,
-          fontWeight: emphasized ? FontWeight.w600 : FontWeight.w400,
-          color: color,
+    // 左右留 2dp 呼吸边距，同时把行高固定为标准单行高：四字纪念日（如
+    // “奶奶生日”）按宽度等比缩小时既不紧贴格子左右边，也不会拉矮整行导致
+    // 照片顶带下沿或同排日期数字高低不齐。
+    final boxHeight =
+        MediaQuery.textScalerOf(context).scale(_fontSize) * _lineHeight;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: SizedBox(
+        height: boxHeight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: _fontSize,
+              height: _lineHeight,
+              fontWeight: emphasized ? FontWeight.w600 : FontWeight.w400,
+              color: color,
+            ),
+          ),
         ),
       ),
     );

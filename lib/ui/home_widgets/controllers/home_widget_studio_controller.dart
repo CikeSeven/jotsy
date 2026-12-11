@@ -201,7 +201,7 @@ class HomeWidgetStudioController extends ChangeNotifier {
         case HomeWidgetPinCallOutcome.failed:
           return HomeWidgetPinResult.failed;
         case HomeWidgetPinCallOutcome.requested:
-          return _observePinOutcome(
+          return await _observePinOutcome(
             gateway: gateway,
             kind: instance.kind,
             existingIds: existingIds,

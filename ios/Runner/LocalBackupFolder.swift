@@ -72,10 +72,6 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
       result(FlutterError(code: "already_active", message: "Another folder picker is active.", details: nil))
       return
     }
-    guard #available(iOS 14.0, *) else {
-      result(FlutterError(code: "unavailable", message: "Folder selection requires iOS 14 or newer.", details: nil))
-      return
-    }
     guard let presenter = activePresenter() else {
       result(FlutterError(code: "picker_unavailable", message: "No active window for folder selection.", details: nil))
       return
@@ -89,27 +85,16 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
   }
 
   private func activePresenter() -> UIViewController? {
-    var root: UIViewController?
-    if #available(iOS 13.0, *) {
-      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-      let activeWindows = scenes
-        .filter { $0.activationState == .foregroundActive }
-        .flatMap { $0.windows }
-      let allSceneWindows = scenes.flatMap { $0.windows }
-      root = (activeWindows.first { $0.isKeyWindow }
-        ?? activeWindows.first { !$0.isHidden }
-        ?? allSceneWindows.first { $0.isKeyWindow }
-        ?? allSceneWindows.first { !$0.isHidden })?.rootViewController
-    }
-    // 使用 UIMainStoryboardFile（无 UIApplicationSceneManifest）时 connectedScenes
-    // 在 iOS 14+ 可能为空，回退到 AppDelegate 主窗口与 legacy windows 列表。
-    if root == nil {
-      root = UIApplication.shared.delegate?.window??.rootViewController
-        ?? UIApplication.shared.keyWindow?.rootViewController
-        ?? UIApplication.shared.windows.first { $0.isKeyWindow }?.rootViewController
-        ?? UIApplication.shared.windows.first { !$0.isHidden }?.rootViewController
-    }
-    guard var presenter = root else { return nil }
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let activeWindows = scenes
+      .filter { $0.activationState == .foregroundActive }
+      .flatMap { $0.windows }
+    let allSceneWindows = scenes.flatMap { $0.windows }
+    let window = activeWindows.first { $0.isKeyWindow }
+      ?? activeWindows.first { !$0.isHidden }
+      ?? allSceneWindows.first { $0.isKeyWindow }
+      ?? allSceneWindows.first { !$0.isHidden }
+    guard var presenter = window?.rootViewController else { return nil }
     while let presented = presenter.presentedViewController {
       presenter = presented
     }

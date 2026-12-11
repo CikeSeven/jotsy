@@ -70,13 +70,6 @@ void main() {
           reason: swiftPath,
         );
       }
-      // iOS Runner 使用 UIMainStoryboardFile（无 SceneManifest），呈现目录选择器时
-      // 须具备主窗口回退，不能仅依赖 connectedScenes。
-      final iosSwift = await File(
-        'ios/Runner/LocalBackupFolder.swift',
-      ).readAsString();
-      expect(iosSwift, contains('UIApplication.shared.delegate?.window'));
-      expect(iosSwift, contains('UIApplication.shared.keyWindow'));
       for (final entPath in const <String>[
         'macos/Runner/DebugProfile.entitlements',
         'macos/Runner/Release.entitlements',
@@ -88,6 +81,24 @@ void main() {
           reason: entPath,
         );
       }
+    },
+  );
+
+  test(
+    'iOS folder picker resolves a scene window or reports unavailable',
+    () async {
+      final source = await File(
+        'ios/Runner/LocalBackupFolder.swift',
+      ).readAsString();
+      expect(source, contains('UIApplication.shared.connectedScenes'));
+      expect(source, contains('activationState == .foregroundActive'));
+      expect(source, contains(r'activeWindows.first { $0.isKeyWindow }'));
+      expect(source, contains(r'allSceneWindows.first { !$0.isHidden }'));
+      expect(
+        source,
+        contains('guard var presenter = window?.rootViewController'),
+      );
+      expect(source, contains('code: "picker_unavailable"'));
     },
   );
 

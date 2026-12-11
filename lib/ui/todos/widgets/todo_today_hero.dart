@@ -19,7 +19,8 @@ import 'todo_labels.dart';
 /// - 眉线：`13px w600 onSurfaceVariant`（日期与星期）；
 /// - 主句：`22px w700`（“还有 N 件” / 做完了 / 没有安排），数字逐位滚动；
 /// - 胶囊行：逾期（有则显示）、`打卡 done/total`（有今日打卡时，`secondaryContainer`）、
-///   `待办 done/total`（有今日待办时，`surfaceContainerLow`）与可点的 `成就 ›`
+///   `待办 done/total`（有今日待办时，`surfaceContainerLow`）、“接下来”里的
+///   `7 天内截止 N`（[soonCount] 大于 0 时，`primaryContainer`）与可点的 `成就 ›`
 ///   （`tertiaryContainer`）；
 /// - 右侧：56dp 首尾留白波浪总进度环（合并今日待办与打卡进度，Roboto Flex 数字）。
 ///
@@ -33,6 +34,7 @@ class TodoTodayHero extends StatefulWidget {
     this.habitCount,
     this.onOpenAchievements,
     this.onPlan,
+    this.soonCount,
   });
 
   final DateTime today;
@@ -46,6 +48,9 @@ class TodoTodayHero extends StatefulWidget {
 
   /// “规划今天”（有可规划的待办时由页面给出）。
   final VoidCallback? onPlan;
+
+  /// “接下来”里明天起 7 天内截止的条数；null（其他视图）或 0 时不显示胶囊。
+  final int? soonCount;
 
   @override
   State<TodoTodayHero> createState() => _TodoTodayHeroState();
@@ -153,6 +158,14 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
           count: summary.doneToday,
           background: glassField?.fill ?? scheme.surfaceContainerLow,
           foreground: scheme.onSurfaceVariant,
+        ),
+      if (widget.soonCount case final soon? when soon > 0)
+        _HeroChip(
+          key: const ValueKey<String>('soon'),
+          text: l10n.todoHeroSoon(soon),
+          count: soon,
+          background: scheme.primaryContainer,
+          foreground: scheme.onPrimaryContainer,
         ),
       if (widget.onOpenAchievements case final openAchievements?)
         _AchievementPill(

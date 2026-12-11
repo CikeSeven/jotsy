@@ -33032,5 +33032,108 @@
   "todoSettingsMacOsCalendarNote": "Уведомления приложения приходят только пока Jotsy открыт. Включите напоминания в системном календаре, чтобы получать оповещения даже после закрытия.",
   "@todoSettingsMacOsCalendarNote": {
     "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
+  },
+  "todoViewNext": "Далее",
+  "@todoViewNext": {
+    "description": "To-do smart view: up next (every open to-do that is due to show, grouped by urgency). The default view."
+  },
+  "todoGroupSoon": "Ближайшие 7 дней",
+  "@todoGroupSoon": {
+    "description": "Up next view group header: to-dos due within the next 7 days (after tomorrow)."
+  },
+  "todoGroupNoDate": "Без даты",
+  "@todoGroupNoDate": {
+    "description": "Up next view group header: open to-dos without a due date (collapsed by default)."
+  },
+  "todoGroupWaiting": "Появятся позже",
+  "@todoGroupWaiting": {
+    "description": "Up next view group header: dated to-dos whose show date has not arrived yet (collapsed by default)."
+  },
+  "todoEmptyNext": "Ничего не запланировано",
+  "@todoEmptyNext": {
+    "description": "Up next view empty state headline."
+  },
+  "todoEmptyNextHint": "Здесь появляются незавершённые задачи — сначала самые срочные",
+  "@todoEmptyNextHint": {
+    "description": "Up next view empty state second line."
+  },
+  "todoHeroSoon": "Срок в ближайшие 7 дней: {count}",
+  "@todoHeroSoon": {
+    "description": "Up next overview card chip: open to-dos due from tomorrow through the next 7 days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoDueDaysLeft": "{due} · {days, plural, one{остался {days} день} few{осталось {days} дня} many{осталось {days} дней} other{осталось {days} дня}}",
+  "@todoDueDaysLeft": {
+    "description": "Due pill in the Up next view's 'Next 7 days' group: due date text plus calendar days left (always 2 or more).",
+    "placeholders": {
+      "due": {
+        "type": "String",
+        "example": "Monday"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadShowsFrom": "Появится: {day}",
+  "@todoLeadShowsFrom": {
+    "description": "Pill / sheet detail: the day a to-do starts showing in Up next.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Monday"
+      }
+    }
+  },
+  "todoLeadShowingNow": "Уже видна",
+  "@todoLeadShowingNow": {
+    "description": "Show-time sheet detail: with this option the to-do is already showing."
+  },
+  "todoLeadImmediate": "Показывать сразу",
+  "@todoLeadImmediate": {
+    "description": "Show-time option: show in Up next right away."
+  },
+  "todoLeadDueDay": "Показывать в день срока",
+  "@todoLeadDueDay": {
+    "description": "Show-time option: show only on the due date."
+  },
+  "todoLeadDaysBefore": "{days, plural, one{Показывать за {days} день} few{Показывать за {days} дня} many{Показывать за {days} дней} other{Показывать за {days} дня}}",
+  "@todoLeadDaysBefore": {
+    "description": "Show-time option: show N days before the due date.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadDefault": "{label} (по умолчанию)",
+  "@todoLeadDefault": {
+    "description": "Show-time sheet: an option label marked as the default.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Show right away"
+      }
+    }
+  },
+  "todoLeadSheetTitle": "Когда показывать",
+  "@todoLeadSheetTitle": {
+    "description": "Title of the sheet that picks when a to-do starts showing in Up next."
+  },
+  "todoLeadSheetHint": "До этого она ждёт в разделе «Появятся позже» в «Далее».",
+  "@todoLeadSheetHint": {
+    "description": "Hint at the top of the show-time sheet."
+  },
+  "todoSettingsRepeatLead": "Показ повторяющихся задач",
+  "@todoSettingsRepeatLead": {
+    "description": "To-do settings row / sheet title: when recurring to-dos without their own show time start showing in Up next."
+  },
+  "todoSettingsRepeatLeadHint": "Для повторяющихся задач без своего времени показа. Разовые задачи показываются сразу.",
+  "@todoSettingsRepeatLeadHint": {
+    "description": "Hint in the recurring to-do show-time sheet."
   }
 }

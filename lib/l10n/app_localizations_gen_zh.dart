@@ -22731,4 +22731,68 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get todoSettingsMacOsCalendarNote =>
       '应用内通知仅在 Jotsy 打开时弹出；开启“本地日历提醒”后，即使关闭应用也可由系统日历准时提醒。';
+
+  @override
+  String get todoViewNext => '接下来';
+
+  @override
+  String get todoGroupSoon => '7 天内';
+
+  @override
+  String get todoGroupNoDate => '没有日期';
+
+  @override
+  String get todoGroupWaiting => '稍后出现';
+
+  @override
+  String get todoEmptyNext => '接下来没有要做的事';
+
+  @override
+  String get todoEmptyNextHint => '未完成的待办会按紧急程度出现在这里';
+
+  @override
+  String todoHeroSoon(int count) {
+    return '7 天内截止 $count';
+  }
+
+  @override
+  String todoDueDaysLeft(String due, int days) {
+    return '$due · 还剩 $days 天';
+  }
+
+  @override
+  String todoLeadShowsFrom(String day) {
+    return '$day起显示';
+  }
+
+  @override
+  String get todoLeadShowingNow => '现在就显示';
+
+  @override
+  String get todoLeadImmediate => '立即显示';
+
+  @override
+  String get todoLeadDueDay => '截止当天显示';
+
+  @override
+  String todoLeadDaysBefore(int days) {
+    return '截止前 $days 天显示';
+  }
+
+  @override
+  String todoLeadDefault(String label) {
+    return '$label（默认）';
+  }
+
+  @override
+  String get todoLeadSheetTitle => '显示时机';
+
+  @override
+  String get todoLeadSheetHint => '在这之前，它收在“接下来”的“稍后出现”里。';
+
+  @override
+  String get todoSettingsRepeatLead => '重复待办什么时候出现';
+
+  @override
+  String get todoSettingsRepeatLeadHint => '用于没单独设置显示时机的重复待办；一次性待办总是立即显示。';
 }

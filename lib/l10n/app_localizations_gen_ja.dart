@@ -22991,4 +22991,69 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get todoSettingsMacOsCalendarNote =>
       'アプリ通知は Jotsy 起動中のみ表示されます。「ローカルカレンダー通知」をオンにすると、終了中でも macOS カレンダーから通知されます。';
+
+  @override
+  String get todoViewNext => 'これから';
+
+  @override
+  String get todoGroupSoon => '7日以内';
+
+  @override
+  String get todoGroupNoDate => '日付なし';
+
+  @override
+  String get todoGroupWaiting => 'あとで表示';
+
+  @override
+  String get todoEmptyNext => 'これからやることはありません';
+
+  @override
+  String get todoEmptyNextHint => '未完了のやることが期限の近い順にここに表示されます';
+
+  @override
+  String todoHeroSoon(int count) {
+    return '7日以内に期限 $count';
+  }
+
+  @override
+  String todoDueDaysLeft(String due, int days) {
+    return '$due · あと$days日';
+  }
+
+  @override
+  String todoLeadShowsFrom(String day) {
+    return '$dayから表示';
+  }
+
+  @override
+  String get todoLeadShowingNow => '今すぐ表示';
+
+  @override
+  String get todoLeadImmediate => 'すぐに表示';
+
+  @override
+  String get todoLeadDueDay => '期限日に表示';
+
+  @override
+  String todoLeadDaysBefore(int days) {
+    return '期限の$days日前に表示';
+  }
+
+  @override
+  String todoLeadDefault(String label) {
+    return '$label（デフォルト）';
+  }
+
+  @override
+  String get todoLeadSheetTitle => '表示タイミング';
+
+  @override
+  String get todoLeadSheetHint => 'それまでは「これから」の「あとで表示」にしまわれます。';
+
+  @override
+  String get todoSettingsRepeatLead => '繰り返しのやることの表示';
+
+  @override
+  String get todoSettingsRepeatLeadHint =>
+      '表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。';
 }

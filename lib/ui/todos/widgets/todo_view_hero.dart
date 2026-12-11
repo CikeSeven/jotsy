@@ -16,7 +16,7 @@ import 'todo_today_hero.dart';
 
 /// 待办列表顶部的概览卡（卡片表面、24 圆角、无投影），按视图换内容：
 ///
-/// - 今天与全部：眉线“周六 · 11月8日”（`labelLarge` w600 `primary`）、主句“还有
+/// - 接下来、今天与全部：眉线“周六 · 11月8日”（`labelLarge` w600 `primary`）、主句“还有
 ///   3 件”（`headlineSmall` w800；做完了 / 没有安排各有说法）、副句逾期与
 ///   已完成的胶囊，右侧 56dp 进度环（今天完成 / 今天全部）；
 /// - 清单与收集箱：44dp 强调色图标块 + 名称 + “已完成 4 / 9”，下方 6dp 进度
@@ -41,6 +41,7 @@ class TodoViewHero extends StatelessWidget {
     this.onEditList,
     this.onPlanToday,
     this.footer,
+    this.soonCount,
   });
 
   final TodoView view;
@@ -71,17 +72,23 @@ class TodoViewHero extends StatelessWidget {
   /// 智能视图卡片的下半部：计划视图为一周日期条，已完成视图为回顾。
   final Widget? footer;
 
+  /// “接下来”里明天起 7 天内截止的条数（今日概览卡上的胶囊）。
+  final int? soonCount;
+
   @override
   Widget build(BuildContext context) {
     final smart = view.smart;
     final Widget child;
-    if (smart == TodoSmartView.today || smart == TodoSmartView.all) {
+    if (smart == TodoSmartView.next ||
+        smart == TodoSmartView.today ||
+        smart == TodoSmartView.all) {
       child = TodoTodayHero(
         today: today,
         summary: summary,
         habitCount: habitCount,
         onOpenAchievements: onOpenAchievements,
         onPlan: onPlanToday,
+        soonCount: soonCount,
       );
     } else if (view.isSingleList) {
       child = _ListHero(

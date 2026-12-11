@@ -67,6 +67,7 @@ class TodoTile extends StatefulWidget {
     this.semanticActions,
     this.highlights = const <String>[],
     this.seriesDoneCount = 0,
+    this.dueHint,
   });
 
   final TodoRow row;
@@ -109,6 +110,9 @@ class TodoTile extends StatefulWidget {
   /// 收进这一行的已完成次数（重复待办的已完成副本不单列时，见
   /// `TodoSeriesRows`）；大于 0 时重复图标胶囊写出“已完成 N 次”。
   final int seriesDoneCount;
+
+  /// “接下来”里截止胶囊的附加说法（见 [buildTodoMetaPills]）。
+  final TodoDueHint? dueHint;
 
   @override
   State<TodoTile> createState() => _TodoTileState();
@@ -211,6 +215,7 @@ class _TodoTileState extends State<TodoTile>
       stepsExpanded: expanded,
       onStepsTap: onToggleSteps,
       seriesDoneCount: widget.seriesDoneCount,
+      dueHint: widget.dueHint,
     );
     final highlights = widget.highlights;
     final note = highlights.isEmpty

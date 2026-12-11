@@ -395,4 +395,43 @@ void main() {
       expect(parse.date, DateTime(2026, 11, 9));
     });
   });
+
+  group('截止说法', () {
+    test('日期后面的“前 / 之前 / 以前”一并拿掉，星期照样识别', () {
+      const text = '下周一前交季度报告';
+      final parse = _parse(text);
+      expect(parse.date, DateTime(2026, 11, 9));
+      expect(parse.title, '交季度报告');
+      expect(_pieces(text, parse), {TodoQuickTokenKind.date: '下周一前'});
+      expect(_parse('周五之前 提交').title, '提交');
+      expect(_parse('11月20日以前还书').title, '还书');
+      expect(_parse('明天前回邮件').title, '回邮件');
+    });
+
+    test('时刻后面的截止说法也拿掉', () {
+      final parse = _parse('明天下午3点前开会');
+      expect(parse.minute, _hm(15, 0));
+      expect(parse.title, '开会');
+    });
+
+    test('“前”后面是别的词时不算截止说法', () {
+      // 不是截止说法时，“周一”后面紧跟汉字照旧不识别。
+      expect(_parse('周一前台值班').isEmpty, isTrue);
+      final parse = _parse('明天前面那家店');
+      expect(parse.date, DateTime(2026, 11, 9));
+      expect(parse.title, '前面那家店');
+    });
+
+    test('日文“まで / までに”与英文 by / before', () {
+      final ja = _parse('金曜日までに提出');
+      expect(ja.date, DateTime(2026, 11, 13));
+      expect(ja.title, '提出');
+      final by = _parse('Submit report by Friday');
+      expect(by.date, DateTime(2026, 11, 13));
+      expect(by.title, 'Submit report');
+      expect(_parse('pay rent before tomorrow').title, 'pay rent');
+      expect(_parse('pay rent by today').date, DateTime(2026, 11, 8));
+      expect(_parse('call mom by Jan 5').title, 'call mom');
+    });
+  });
 }

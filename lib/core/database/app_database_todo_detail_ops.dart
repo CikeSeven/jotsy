@@ -88,6 +88,27 @@ mixin _AppDatabaseTodoDetailOps
         _AppDatabaseTodoQueries,
         _AppDatabaseTodoOps,
         _AppDatabaseTodoCompleteOps {
+  /// 设定显示时机（null 为按默认，见 [TodoLead]）：一个事务里读改写
+  /// `metadata`，只动 [TodoLead.metadataKey] 这一个键，别的键原样保留；值
+  /// 本来相同时不写。
+  Future<void> setTodoLead(String todoId, TodoLead? lead) {
+    return transaction(() async {
+      final row = await getTodo(todoId);
+      if (row == null) return;
+      if (TodoLead.ofMetadataText(row.metadata) == lead) return;
+      final map = decodeTodoMetadata(row.metadata);
+      if (lead == null) {
+        map.remove(TodoLead.metadataKey);
+      } else {
+        map[TodoLead.metadataKey] = lead.toJson();
+      }
+      await _writeTodo(
+        todoId,
+        TodosCompanion(metadata: Value(jsonEncode(map))),
+      );
+    });
+  }
+
   /// 把 [todoId] 的一步 [stepId] 拿出来另建一条待办（同一清单，排在最前；
   /// 已勾掉的步骤建成后直接完成），并从原来的步骤里去掉。同一事务；这一步
   /// 不存在时什么都不做、返回 null，否则返回新待办的业务 id。

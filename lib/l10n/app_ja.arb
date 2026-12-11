@@ -33032,5 +33032,108 @@
   "todoSettingsMacOsCalendarNote": "アプリ通知は Jotsy 起動中のみ表示されます。「ローカルカレンダー通知」をオンにすると、終了中でも macOS カレンダーから通知されます。",
   "@todoSettingsMacOsCalendarNote": {
     "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
+  },
+  "todoViewNext": "これから",
+  "@todoViewNext": {
+    "description": "To-do smart view: up next (every open to-do that is due to show, grouped by urgency). The default view."
+  },
+  "todoGroupSoon": "7日以内",
+  "@todoGroupSoon": {
+    "description": "Up next view group header: to-dos due within the next 7 days (after tomorrow)."
+  },
+  "todoGroupNoDate": "日付なし",
+  "@todoGroupNoDate": {
+    "description": "Up next view group header: open to-dos without a due date (collapsed by default)."
+  },
+  "todoGroupWaiting": "あとで表示",
+  "@todoGroupWaiting": {
+    "description": "Up next view group header: dated to-dos whose show date has not arrived yet (collapsed by default)."
+  },
+  "todoEmptyNext": "これからやることはありません",
+  "@todoEmptyNext": {
+    "description": "Up next view empty state headline."
+  },
+  "todoEmptyNextHint": "未完了のやることが期限の近い順にここに表示されます",
+  "@todoEmptyNextHint": {
+    "description": "Up next view empty state second line."
+  },
+  "todoHeroSoon": "7日以内に期限 {count}",
+  "@todoHeroSoon": {
+    "description": "Up next overview card chip: open to-dos due from tomorrow through the next 7 days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoDueDaysLeft": "{due} · あと{days}日",
+  "@todoDueDaysLeft": {
+    "description": "Due pill in the Up next view's 'Next 7 days' group: due date text plus calendar days left (always 2 or more).",
+    "placeholders": {
+      "due": {
+        "type": "String",
+        "example": "Monday"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadShowsFrom": "{day}から表示",
+  "@todoLeadShowsFrom": {
+    "description": "Pill / sheet detail: the day a to-do starts showing in Up next.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Monday"
+      }
+    }
+  },
+  "todoLeadShowingNow": "今すぐ表示",
+  "@todoLeadShowingNow": {
+    "description": "Show-time sheet detail: with this option the to-do is already showing."
+  },
+  "todoLeadImmediate": "すぐに表示",
+  "@todoLeadImmediate": {
+    "description": "Show-time option: show in Up next right away."
+  },
+  "todoLeadDueDay": "期限日に表示",
+  "@todoLeadDueDay": {
+    "description": "Show-time option: show only on the due date."
+  },
+  "todoLeadDaysBefore": "期限の{days}日前に表示",
+  "@todoLeadDaysBefore": {
+    "description": "Show-time option: show N days before the due date.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadDefault": "{label}（デフォルト）",
+  "@todoLeadDefault": {
+    "description": "Show-time sheet: an option label marked as the default.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Show right away"
+      }
+    }
+  },
+  "todoLeadSheetTitle": "表示タイミング",
+  "@todoLeadSheetTitle": {
+    "description": "Title of the sheet that picks when a to-do starts showing in Up next."
+  },
+  "todoLeadSheetHint": "それまでは「これから」の「あとで表示」にしまわれます。",
+  "@todoLeadSheetHint": {
+    "description": "Hint at the top of the show-time sheet."
+  },
+  "todoSettingsRepeatLead": "繰り返しのやることの表示",
+  "@todoSettingsRepeatLead": {
+    "description": "To-do settings row / sheet title: when recurring to-dos without their own show time start showing in Up next."
+  },
+  "todoSettingsRepeatLeadHint": "表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。",
+  "@todoSettingsRepeatLeadHint": {
+    "description": "Hint in the recurring to-do show-time sheet."
   }
 }

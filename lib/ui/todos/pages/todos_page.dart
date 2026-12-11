@@ -43,6 +43,7 @@ import '../sections/todos_page_list.dart';
 import '../sections/todos_page_menu.dart';
 import '../sections/todos_wide_layout.dart';
 import '../viewmodels/todo_groups.dart';
+import '../viewmodels/todo_list_entries.dart';
 import '../viewmodels/todo_list_model.dart';
 import '../widgets/todo_labels.dart';
 import '../widgets/todo_day_plan_sheet.dart';
@@ -252,10 +253,11 @@ class _TodosPageState extends ConsumerState<TodosPage>
     final todoBoundary = ref.watch(todoDayBoundaryProvider);
     final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
     final counts = <TodoSmartView, int>{
-      if (open != null) ...todoSmartViewCounts(open, today),
+      if (open != null)
+        ...todoSmartViewCounts(open, today, repeatLead: settings.repeatLead),
       TodoSmartView.habits: ?habitsRemaining,
     };
-    final model = open == null || completed == null
+    TodoListModel? resolveModel() => open == null || completed == null
         ? null
         : _model.resolve(
             view: view,
@@ -272,7 +274,14 @@ class _TodosPageState extends ConsumerState<TodosPage>
                 ? _reorder.sections
                 : const <String, String?>{},
             collapsed: _collapsed,
+            repeatLead: settings.repeatLead,
           );
+    var model = resolveModel();
+    // 刚出现的一条（多是刚新建的没有日期的待办）落进默认折着的组时把那一组
+    // 展开，否则回车后它像没建成一样看不见。
+    if (model != null && _unfoldForAppearing(model.groups)) {
+      model = resolveModel();
+    }
     final groups = model?.groups;
     final visibleRows = <TodoRow>[
       for (final group in groups ?? const <TodoGroup>[]) ...group.rows,

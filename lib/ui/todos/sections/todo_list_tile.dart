@@ -11,6 +11,7 @@ import '../models/todo_settings.dart';
 import '../widgets/todo_hover_actions.dart';
 import '../widgets/todo_row_drag.dart';
 import '../widgets/todo_tile.dart';
+import '../widgets/todo_tile_meta.dart';
 import '../widgets/todo_tile_context_menu.dart';
 import 'todo_list_callbacks.dart';
 
@@ -39,6 +40,7 @@ class TodoListTile extends StatelessWidget {
     required this.today,
     required this.list,
     this.trailing,
+    this.dueHint,
   });
 
   final TodoRow row;
@@ -49,6 +51,9 @@ class TodoListTile extends StatelessWidget {
   /// 行上显示的所在清单（跨清单的视图里）。
   final TodoListRow? list;
   final Widget? trailing;
+
+  /// “接下来”里截止胶囊的附加说法（见 [TodoTile.dueHint]）。
+  final TodoDueHint? dueHint;
 
   SwipeActionSpec? _swipeSpec(
     TodoSwipeAction action, {
@@ -116,6 +121,7 @@ class TodoListTile extends StatelessWidget {
       today: today,
       list: list,
       trailing: trailing,
+      dueHint: dueHint,
       selectionMode: selecting,
       selected: selected,
       onToggle: () => callbacks.onToggle(row),

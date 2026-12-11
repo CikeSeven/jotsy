@@ -16,6 +16,7 @@ class TodoInput {
     this.sourceDiaryId,
     this.tags = const <String>[],
     this.sectionId,
+    this.lead,
   });
 
   final String title;
@@ -41,6 +42,9 @@ class TodoInput {
 
   /// 所在清单里的分区（写进 `metadata.sectionId`，见 [TodoSections]）。
   final String? sectionId;
+
+  /// 自己设的显示时机（写进 `metadata.lead`，见 [TodoLead]）；null 为按默认。
+  final TodoLead? lead;
 }
 
 /// 待办写入：新建、逐项修改、拖动排序与删除（查询见 `_AppDatabaseTodoQueries`）。
@@ -99,6 +103,8 @@ mixin _AppDatabaseTodoOps on _$AppDatabase, _AppDatabaseTodoQueries {
                 if (tags.isNotEmpty) TodoTags.metadataKey: tags,
                 if (input.sectionId != null && input.listId != null)
                   TodoSections.todoKey: input.sectionId,
+                if (input.lead case final lead?)
+                  TodoLead.metadataKey: lead.toJson(),
               }),
             ),
             createdAt: now,

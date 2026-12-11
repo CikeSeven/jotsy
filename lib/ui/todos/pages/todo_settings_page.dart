@@ -29,6 +29,7 @@ import '../sections/todo_focus_settings_group.dart';
 import '../sections/todo_reminders_settings_group.dart';
 import '../sections/todo_system_calendar_settings_section.dart';
 import '../widgets/todo_labels.dart';
+import '../widgets/todo_lead_sheet.dart';
 import '../widgets/todo_list_picker_sheet.dart';
 import '../widgets/todo_reliability_sheet.dart';
 import '../widgets/todo_sheet.dart';
@@ -119,7 +120,7 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
       l10n,
       view,
       lists,
-      missing: TodoLabels.smartView(l10n, TodoSmartView.today),
+      missing: TodoLabels.smartView(l10n, TodoSmartView.next),
     );
     final tags = ref.watch(todoTagsProvider).value ?? const <TodoTagUsage>[];
 
@@ -166,6 +167,19 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
         ),
       );
       if (view != null) await save(settings.copyWith(defaultViewKey: view.key));
+    }
+
+    Future<void> pickRepeatLead() async {
+      final choice = await showTodoLeadSheet(
+        context,
+        current: settings.repeatLead,
+        defaultLead: TodoSettings.defaults.repeatLead,
+        today: ref.read(todoTodayProvider),
+        title: l10n.todoSettingsRepeatLead,
+        hint: l10n.todoSettingsRepeatLeadHint,
+      );
+      if (choice == null) return;
+      await save(settings.copyWith(repeatLead: choice.lead));
     }
 
     Future<void> pickDefaultList() async {
@@ -220,6 +234,14 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                         onTap: service == null
                             ? null
                             : () => unawaited(pickDefaultView()),
+                      ),
+                      SettingsNavTile(
+                        icon: FontAwesomeIcons.eye,
+                        title: l10n.todoSettingsRepeatLead,
+                        value: TodoLabels.lead(l10n, settings.repeatLead),
+                        onTap: service == null
+                            ? null
+                            : () => unawaited(pickRepeatLead()),
                       ),
                       SettingsNavTile(
                         icon: FontAwesomeIcons.inbox,

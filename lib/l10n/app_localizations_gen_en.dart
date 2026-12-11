@@ -25909,4 +25909,82 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoSettingsMacOsCalendarNote =>
       'App notifications fire while Jotsy is open. Enable Local calendar reminders to receive system calendar alerts even when Jotsy is closed.';
+
+  @override
+  String get todoViewNext => 'Up next';
+
+  @override
+  String get todoGroupSoon => 'Next 7 days';
+
+  @override
+  String get todoGroupNoDate => 'No date';
+
+  @override
+  String get todoGroupWaiting => 'Showing later';
+
+  @override
+  String get todoEmptyNext => 'Nothing coming up';
+
+  @override
+  String get todoEmptyNextHint => 'Open to-dos show up here, most urgent first';
+
+  @override
+  String todoHeroSoon(int count) {
+    return '$count due within 7 days';
+  }
+
+  @override
+  String todoDueDaysLeft(String due, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left',
+      one: '1 day left',
+    );
+    return '$due · $_temp0';
+  }
+
+  @override
+  String todoLeadShowsFrom(String day) {
+    return 'Shows from $day';
+  }
+
+  @override
+  String get todoLeadShowingNow => 'Showing now';
+
+  @override
+  String get todoLeadImmediate => 'Show right away';
+
+  @override
+  String get todoLeadDueDay => 'Show on the due date';
+
+  @override
+  String todoLeadDaysBefore(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Show $days days before',
+      one: 'Show 1 day before',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoLeadDefault(String label) {
+    return '$label (default)';
+  }
+
+  @override
+  String get todoLeadSheetTitle => 'When to show';
+
+  @override
+  String get todoLeadSheetHint =>
+      'Until then it waits under “Showing later” in Up next.';
+
+  @override
+  String get todoSettingsRepeatLead => 'Recurring to-dos show';
+
+  @override
+  String get todoSettingsRepeatLeadHint =>
+      'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.';
 }

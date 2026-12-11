@@ -33032,5 +33032,108 @@
   "todoSettingsMacOsCalendarNote": "应用内通知仅在 Jotsy 打开时弹出；开启“本地日历提醒”后，即使关闭应用也可由系统日历准时提醒。",
   "@todoSettingsMacOsCalendarNote": {
     "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
+  },
+  "todoViewNext": "接下来",
+  "@todoViewNext": {
+    "description": "To-do smart view: up next (every open to-do that is due to show, grouped by urgency). The default view."
+  },
+  "todoGroupSoon": "7 天内",
+  "@todoGroupSoon": {
+    "description": "Up next view group header: to-dos due within the next 7 days (after tomorrow)."
+  },
+  "todoGroupNoDate": "没有日期",
+  "@todoGroupNoDate": {
+    "description": "Up next view group header: open to-dos without a due date (collapsed by default)."
+  },
+  "todoGroupWaiting": "稍后出现",
+  "@todoGroupWaiting": {
+    "description": "Up next view group header: dated to-dos whose show date has not arrived yet (collapsed by default)."
+  },
+  "todoEmptyNext": "接下来没有要做的事",
+  "@todoEmptyNext": {
+    "description": "Up next view empty state headline."
+  },
+  "todoEmptyNextHint": "未完成的待办会按紧急程度出现在这里",
+  "@todoEmptyNextHint": {
+    "description": "Up next view empty state second line."
+  },
+  "todoHeroSoon": "7 天内截止 {count}",
+  "@todoHeroSoon": {
+    "description": "Up next overview card chip: open to-dos due from tomorrow through the next 7 days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoDueDaysLeft": "{due} · 还剩 {days} 天",
+  "@todoDueDaysLeft": {
+    "description": "Due pill in the Up next view's 'Next 7 days' group: due date text plus calendar days left (always 2 or more).",
+    "placeholders": {
+      "due": {
+        "type": "String",
+        "example": "Monday"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadShowsFrom": "{day}起显示",
+  "@todoLeadShowsFrom": {
+    "description": "Pill / sheet detail: the day a to-do starts showing in Up next.",
+    "placeholders": {
+      "day": {
+        "type": "String",
+        "example": "Monday"
+      }
+    }
+  },
+  "todoLeadShowingNow": "现在就显示",
+  "@todoLeadShowingNow": {
+    "description": "Show-time sheet detail: with this option the to-do is already showing."
+  },
+  "todoLeadImmediate": "立即显示",
+  "@todoLeadImmediate": {
+    "description": "Show-time option: show in Up next right away."
+  },
+  "todoLeadDueDay": "截止当天显示",
+  "@todoLeadDueDay": {
+    "description": "Show-time option: show only on the due date."
+  },
+  "todoLeadDaysBefore": "截止前 {days} 天显示",
+  "@todoLeadDaysBefore": {
+    "description": "Show-time option: show N days before the due date.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoLeadDefault": "{label}（默认）",
+  "@todoLeadDefault": {
+    "description": "Show-time sheet: an option label marked as the default.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Show right away"
+      }
+    }
+  },
+  "todoLeadSheetTitle": "显示时机",
+  "@todoLeadSheetTitle": {
+    "description": "Title of the sheet that picks when a to-do starts showing in Up next."
+  },
+  "todoLeadSheetHint": "在这之前，它收在“接下来”的“稍后出现”里。",
+  "@todoLeadSheetHint": {
+    "description": "Hint at the top of the show-time sheet."
+  },
+  "todoSettingsRepeatLead": "重复待办什么时候出现",
+  "@todoSettingsRepeatLead": {
+    "description": "To-do settings row / sheet title: when recurring to-dos without their own show time start showing in Up next."
+  },
+  "todoSettingsRepeatLeadHint": "用于没单独设置显示时机的重复待办；一次性待办总是立即显示。",
+  "@todoSettingsRepeatLeadHint": {
+    "description": "Hint in the recurring to-do show-time sheet."
   }
 }

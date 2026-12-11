@@ -17,11 +17,13 @@
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../../core/database/app_database.dart' show DayMood;
+import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import 'home_widget_anniversary_section.dart';
 import 'home_widget_data_source.dart';
 import 'home_widget_focus_section.dart';
+import 'home_widget_habits_section.dart';
 import 'home_widget_month_section.dart';
 import 'home_widget_native_config.dart';
 import 'home_widget_notebook_section.dart';
@@ -58,8 +60,11 @@ class HomeWidgetSnapshotBuilder {
       input.weekStart,
       l10n.localeName,
     );
-    final needsWritable =
+    final hasQuick =
         kinds.contains(HomeWidgetKind.quickCapture) ||
+        kinds.contains(HomeWidgetKind.quickShortcut);
+    final needsWritable =
+        hasQuick ||
         kinds.contains(HomeWidgetKind.recentDiaries) ||
         kinds.contains(HomeWidgetKind.notebook);
     final needsRecent =
@@ -67,11 +72,12 @@ class HomeWidgetSnapshotBuilder {
         kinds.contains(HomeWidgetKind.photoMemories);
     final nativeContext = HomeWidgetNativeContext(
       features: input.features,
+      aiHubAvailable: input.aiHubAvailable,
       languageCode: l10n.localeName,
       writableNotebooks: needsWritable
           ? await data.writableNotebooks()
           : const <String, String>{},
-      writableNotebookChapters: kinds.contains(HomeWidgetKind.quickCapture)
+      writableNotebookChapters: hasQuick
           ? await data.writableNotebookChapters()
           : const <String, Set<String>>{},
       readableNotebooks: needsRecent
@@ -102,7 +108,7 @@ class HomeWidgetSnapshotBuilder {
         : const <String, DayMood>{};
     final needsToday =
         kinds.contains(HomeWidgetKind.today) ||
-        kinds.contains(HomeWidgetKind.quickCapture) ||
+        hasQuick ||
         kinds.contains(HomeWidgetKind.glance) ||
         kinds.contains(HomeWidgetKind.week) ||
         kinds.contains(HomeWidgetKind.timeProgress);
@@ -118,14 +124,19 @@ class HomeWidgetSnapshotBuilder {
         input.features.anniversariesEnabled;
     final needsTodos =
         (kinds.contains(HomeWidgetKind.todos) ||
-            kinds.contains(HomeWidgetKind.glance)) &&
+            kinds.contains(HomeWidgetKind.glance) ||
+            hasQuick) &&
+        input.features.todos;
+    final needsHabits =
+        (kinds.contains(HomeWidgetKind.habits) || hasQuick) &&
         input.features.todos;
     final needsStats =
         (kinds.contains(HomeWidgetKind.writingStats) ||
             kinds.contains(HomeWidgetKind.glance)) &&
         input.features.explore;
     final needsFocus =
-        kinds.contains(HomeWidgetKind.focus) && input.features.todoFocusEnabled;
+        (kinds.contains(HomeWidgetKind.focus) || hasQuick) &&
+        input.features.todoFocusEnabled;
     final needsNotebooks =
         kinds.contains(HomeWidgetKind.notebook) &&
         input.features.notebooks &&
@@ -185,6 +196,23 @@ class HomeWidgetSnapshotBuilder {
           lists: await data.todoLists(),
           boundary: todoBoundary,
         ),
+      if (needsHabits)
+        'habits': buildHomeWidgetHabitsSection(
+          now: input.now,
+          l10n: l10n,
+          appSeed: input.appSeed,
+          habits: await data.todoHabits(),
+          checkins: await data.todoCheckins(),
+          boundary: todoBoundary,
+          priorityHabitIds: <String>{
+            for (final content in input.usedContents)
+              if (content is HabitsWidgetContent &&
+                  content.mode == HabitsWidgetMode.single &&
+                  content.habitId != null &&
+                  content.habitId!.isNotEmpty)
+                content.habitId!,
+          },
+        ),
       if (needsCalendar)
         'calendar': buildHomeWidgetMonthSection(
           now: input.now,
@@ -203,8 +231,16 @@ class HomeWidgetSnapshotBuilder {
           now: input.now,
           l10n: l10n,
           markers: await data.markersBetween(
-            homeWidgetYearRange(input.now, boundary: diaryBoundary).$1,
-            homeWidgetYearRange(input.now, boundary: diaryBoundary).$2,
+            homeWidgetYearRange(
+              input.now,
+              boundary: diaryBoundary,
+              firstWeekday: firstWeekday,
+            ).$1,
+            homeWidgetYearRange(
+              input.now,
+              boundary: diaryBoundary,
+              firstWeekday: firstWeekday,
+            ).$2,
           ),
           dayMoods: dayMoods,
           moodOptions: input.moodOptions,
@@ -214,12 +250,15 @@ class HomeWidgetSnapshotBuilder {
       if (needsStats) 'stats': await buildHomeWidgetStats(data, input),
       if (needsFocus)
         'focus': buildHomeWidgetFocusSection(
-          now: todoToday,
+          now: input.now,
+          logicalToday: todoToday,
           l10n: l10n,
           sessions: await data.focusSessionsOn(
             todoToday,
             boundary: todoBoundary,
           ),
+          activeRun: input.activeFocusRun,
+          boundary: todoBoundary,
         ),
       if (needsNotebooks)
         'notebooks': buildHomeWidgetNotebooksSection(

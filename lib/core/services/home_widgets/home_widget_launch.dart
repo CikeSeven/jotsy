@@ -40,9 +40,12 @@ sealed class HomeWidgetLaunch {
           capture: switch (query['with']) {
             'camera' => HomeWidgetCapture.camera,
             'voice' => HomeWidgetCapture.voice,
+            'mind_map' => HomeWidgetCapture.mindMap,
             _ => null,
           },
         );
+      case 'browse':
+        return const HomeWidgetBrowseDiariesLaunch();
       case 'diary':
         final id = query['id'];
         return id == null || id.isEmpty
@@ -60,8 +63,17 @@ sealed class HomeWidgetLaunch {
             : HomeWidgetTodoLaunch(todoId: id);
       case 'todos':
         return const HomeWidgetTodosLaunch();
+      case 'habits':
+        return const HomeWidgetHabitsLaunch();
+      case 'habit':
+        final id = query['id'];
+        return id == null || id.isEmpty
+            ? const HomeWidgetHabitsLaunch()
+            : HomeWidgetHabitDetailLaunch(todoId: id);
       case 'focus':
         return HomeWidgetFocusLaunch(start: query['start'] == '1');
+      case 'ai':
+        return const HomeWidgetAiLaunch();
       case 'notebook':
         final id = query['id'];
         return id == null || id.isEmpty
@@ -112,8 +124,13 @@ class HomeWidgetOpenAppLaunch extends HomeWidgetLaunch {
   const HomeWidgetOpenAppLaunch();
 }
 
-/// 新建日记后立即开始的拍摄方式（快速记录的“拍照记 / 录音记”）。
-enum HomeWidgetCapture { camera, voice }
+/// 新建日记后立即开始的动作（快速记录与单键快捷的“拍照记 / 录音记 / 新思维导图”）。
+enum HomeWidgetCapture { camera, voice, mindMap }
+
+/// 切回首页日记列表（浏览日记）。
+class HomeWidgetBrowseDiariesLaunch extends HomeWidgetLaunch {
+  const HomeWidgetBrowseDiariesLaunch();
+}
 
 /// 写日记；[notebookId] 为要写进的普通日记本，[chapterId] 为该本里要写进的
 /// 章节（只在指定了日记本时有效），[capture] 为打开编辑页后立即开始的拍照或
@@ -150,6 +167,23 @@ class HomeWidgetTodoLaunch extends HomeWidgetLaunch {
 /// 切到待办 Tab（待办清单大尺寸“更多”按钮、今日速览待办格）。
 class HomeWidgetTodosLaunch extends HomeWidgetLaunch {
   const HomeWidgetTodosLaunch();
+}
+
+/// 切到待办 Tab 的打卡视图（打卡动作、打卡小组件）。
+class HomeWidgetHabitsLaunch extends HomeWidgetLaunch {
+  const HomeWidgetHabitsLaunch();
+}
+
+/// 打开一个打卡的详情面板（先切到待办 Tab）。
+class HomeWidgetHabitDetailLaunch extends HomeWidgetLaunch {
+  const HomeWidgetHabitDetailLaunch({required this.todoId});
+
+  final String todoId;
+}
+
+/// 打开 AI 助手新对话（未配置模型时进 AI 设置页）。
+class HomeWidgetAiLaunch extends HomeWidgetLaunch {
+  const HomeWidgetAiLaunch();
 }
 
 /// 打开专注计时页；[start] 为 true 且当前未在计时时直接开始一轮自由专注。

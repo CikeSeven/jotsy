@@ -22,7 +22,6 @@ import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
-import androidx.glance.unit.ColorProvider
 import com.jotsy.diary.widgets.JotsyGlanceWidget
 import com.jotsy.diary.widgets.WidgetDates
 import com.jotsy.diary.widgets.WidgetFrame
@@ -35,11 +34,12 @@ import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 /**
- * 快速记录小组件（Expressive 重设计，见 `QuickCapture.dc.html`）：
- * - 1×1：形状即组件（无底框，直接用标志形状作整个小组件）；
- * - 2×1 / 4×1：一行胶囊，主动作占强调色大胶囊，其余动作排成各色标志形状；
- * - 2×2：上方强调色主卡（带九瓣饼干图标、标题与今天写作状态），下方最多 3 个标志形状；
- * - 4×2：左侧强调色大主卡 + 右侧 2×2 便当格（最多 4 个次要动作，每个块带反色形状图标）。
+ * 快速记录小组件（支持单键模式与 11 个动作库）：
+ * - 1×1：形状即组件（无底框，按动作库固定的形状与色槽直接画纯图标）；
+ * - 2×1 单键：小组件底色全圆角胶囊 + 左侧 52dp 动作徽章 + 动作名与当前状态；
+ * - 2×1 多键 / 4×1：一行胶囊，主动作占强调色大胶囊，其余动作排成动作库标志形状；
+ * - 2×2：上方强调色主卡 + 下方最多 3 个动作徽章；
+ * - 4×2：左侧强调色大主卡 + 右侧 2×2 便当格（最多 4 个次要动作）。
  */
 class QuickCaptureWidget :
   JotsyGlanceWidget(KIND, setOf(TINY, ROW, ROW_WIDE, SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL)) {
@@ -48,8 +48,16 @@ class QuickCaptureWidget :
     val actions = QuickAction.listOf(scope)
     val size = scope.size
     when {
-      size.width < SQUARE.width && size.height < SQUARE.height -> TinyLayout(scope, actions.first())
-      size.height < SQUARE.height -> RowLayout(scope, actions, size.width >= ROW_WIDE.width)
+      size.width < SQUARE.width && size.height < SQUARE.height ->
+        SingleShortcutTinyLayout(scope, actions.first())
+      size.height < SQUARE.height -> {
+        val wide = size.width >= ROW_WIDE.width
+        if (!wide && actions.size == 1) {
+          SingleShortcutPillLayout(scope, actions.first())
+        } else {
+          RowLayout(scope, actions, wide)
+        }
+      }
       size.width >= WIDE.width -> WideLayout(scope, actions)
       else -> SquareLayout(scope, actions)
     }
@@ -71,29 +79,6 @@ class QuickCaptureWidgetReceiver : HomeWidgetGlanceWidgetReceiver<QuickCaptureWi
   override val glanceAppWidget = QuickCaptureWidget()
 }
 
-private fun shapeOf(icon: String): WidgetShape? =
-  when (icon) {
-    "write" -> WidgetShape.COOKIE9
-    "camera" -> WidgetShape.CLOVER4
-    "voice" -> WidgetShape.SUNNY
-    else -> null
-  }
-
-private fun secondaryPalette(scope: WidgetScope, action: QuickAction, index: Int): Pair<ColorProvider, ColorProvider> {
-  val c = scope.colors
-  return when (action.icon) {
-    "camera" -> c.tertiaryTile to c.onTertiaryTile
-    "voice" -> c.secondaryTile to c.onSecondaryTile
-    "write" -> c.primaryTile to c.onPrimaryTile
-    else ->
-      when (index) {
-        0 -> c.tertiaryTile to c.onTertiaryTile
-        1 -> c.secondaryTile to c.onSecondaryTile
-        else -> c.neutralTile to c.onNeutralTile
-      }
-  }
-}
-
 private fun todaySubtitle(scope: WidgetScope): String {
   if (!scope.showGreeting()) return ""
   val key = WidgetDates.key(scope.today)
@@ -101,28 +86,78 @@ private fun todaySubtitle(scope: WidgetScope): String {
   return written ?: scope.snapshot.string("todayNotWritten", scope.greeting())
 }
 
+/** 1×1 单键：形状即组件，只放图标（动作名留给长按菜单与无障碍朗读）。 */
 @Composable
-private fun TinyLayout(scope: WidgetScope, primary: QuickAction) {
-  val colors = scope.colors
-  val side = minOf(scope.size.width, scope.size.height) - 2.dp
-  val shape = shapeOf(primary.icon) ?: WidgetShape.COOKIE9
-  val (bg, fg) =
-    when (primary.icon) {
-      "camera" -> colors.tertiaryTile to colors.onTertiaryTile
-      "voice" -> colors.secondaryTile to colors.onSecondaryTile
-      else -> colors.accent to colors.onAccent
-    }
+internal fun SingleShortcutTinyLayout(scope: WidgetScope, action: QuickAction) {
+  val side = (minOf(scope.size.width, scope.size.height) - 2.dp).coerceAtLeast(48.dp)
+  val (bg, fg) = action.palette(scope, isPrimary = true)
   Box(
     modifier =
       GlanceModifier.fillMaxSize()
         .appWidgetBackground()
-        .clickable(primary.action)
-        .semantics { contentDescription = primary.label },
+        .clickable(action.action)
+        .semantics { contentDescription = action.label },
     contentAlignment = Alignment.Center,
   ) {
-    WidgetShapeBox(scope, shape, side.coerceAtLeast(48.dp), bg) {
-      WidgetIcon(scope, primary.icon, 24.dp, fg)
+    ActionGlyphBadge(scope, action, side, 24.dp, bg, fg, cornerRadius = 22.dp)
+  }
+}
+
+/** 2×1 单键胶囊：小组件底色全圆角胶囊 + 左侧 52dp 动作徽章 + 右侧动作名与第二行状态。 */
+@Composable
+internal fun SingleShortcutPillLayout(scope: WidgetScope, action: QuickAction) {
+  val colors = scope.colors
+  val (bg, fg) = action.palette(scope, isPrimary = true)
+  val status = action.liveStatus(scope)
+  WidgetFrame(scope, action.action, padding = 10.dp) {
+    Row(
+      modifier = GlanceModifier.fillMaxSize().semantics { contentDescription = action.label },
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      ActionGlyphBadge(scope, action, 52.dp, 17.dp, bg, fg, cornerRadius = 16.dp)
+      Spacer(GlanceModifier.width(10.dp))
+      Column(modifier = GlanceModifier.defaultWeight()) {
+        WidgetText(scope, action.label, 14.5f, colors.content, FontWeight.Bold)
+        if (status.isNotEmpty()) {
+          Spacer(GlanceModifier.height(2.dp))
+          WidgetText(scope, status, 11f, colors.contentVariant)
+        }
+      }
     }
+  }
+}
+
+@Composable
+internal fun ActionGlyphBadge(
+  scope: WidgetScope,
+  action: QuickAction,
+  size: Dp,
+  iconSize: Dp,
+  bg: androidx.glance.unit.ColorProvider,
+  fg: androidx.glance.unit.ColorProvider,
+  cornerRadius: Dp = 14.dp,
+  modifier: GlanceModifier = GlanceModifier,
+) {
+  val shape = action.shape
+  when {
+    shape != null ->
+      WidgetShapeBox(scope, shape, size, bg, modifier = modifier) {
+        WidgetIcon(scope, action.icon, iconSize, fg)
+      }
+    action.glyphStyle == QuickActionGlyphStyle.CIRCLE ->
+      Box(
+        modifier = modifier.size(size).roundedBackground(bg, size / 2),
+        contentAlignment = Alignment.Center,
+      ) {
+        WidgetIcon(scope, action.icon, iconSize, fg)
+      }
+    else ->
+      Box(
+        modifier = modifier.size(size).roundedBackground(bg, cornerRadius),
+        contentAlignment = Alignment.Center,
+      ) {
+        WidgetIcon(scope, action.icon, iconSize, fg)
+      }
   }
 }
 
@@ -145,9 +180,15 @@ private fun RowLayout(scope: WidgetScope, actions: List<QuickAction>, wide: Bool
         horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
       ) {
         if (wide) {
-          WidgetShapeBox(scope, shapeOf(primary.icon) ?: WidgetShape.COOKIE9, 38.dp, colors.onAccent) {
-            WidgetIcon(scope, primary.icon, 15.dp, colors.accent)
-          }
+          ActionGlyphBadge(
+            scope,
+            primary,
+            38.dp,
+            15.dp,
+            colors.onAccent,
+            colors.accent,
+            cornerRadius = 12.dp,
+          )
           if (scope.showLabels()) {
             Spacer(GlanceModifier.width(10.dp))
             WidgetText(scope, primary.label, 15f, colors.onAccent, FontWeight.Bold)
@@ -160,9 +201,9 @@ private fun RowLayout(scope: WidgetScope, actions: List<QuickAction>, wide: Bool
           }
         }
       }
-      others.forEachIndexed { idx, action ->
+      others.forEach { action ->
         Spacer(GlanceModifier.width(if (wide) 8.dp else 6.dp))
-        SecondaryShapeButton(scope, action, idx, 48.dp)
+        SecondaryShapeButton(scope, action, 48.dp)
       }
     }
   }
@@ -186,9 +227,15 @@ private fun SquareLayout(scope: WidgetScope, actions: List<QuickAction>) {
             .semantics { contentDescription = primary.label },
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        WidgetShapeBox(scope, shapeOf(primary.icon) ?: WidgetShape.COOKIE9, 36.dp, colors.onAccent) {
-          WidgetIcon(scope, primary.icon, 15.dp, colors.accent)
-        }
+        ActionGlyphBadge(
+          scope,
+          primary,
+          36.dp,
+          15.dp,
+          colors.onAccent,
+          colors.accent,
+          cornerRadius = 12.dp,
+        )
         Spacer(GlanceModifier.width(7.dp))
         Column(modifier = GlanceModifier.defaultWeight()) {
           WidgetText(scope, primary.label, 15f, colors.onAccent, FontWeight.Bold)
@@ -208,7 +255,7 @@ private fun SquareLayout(scope: WidgetScope, actions: List<QuickAction>) {
           val btnSize = if (others.size >= 3) 42.dp else 48.dp
           others.forEachIndexed { idx, action ->
             if (idx > 0) Spacer(GlanceModifier.defaultWeight())
-            SecondaryShapeButton(scope, action, idx, btnSize)
+            SecondaryShapeButton(scope, action, btnSize)
           }
         }
       }
@@ -234,9 +281,15 @@ private fun WideLayout(scope: WidgetScope, actions: List<QuickAction>) {
             .padding(14.dp)
             .semantics { contentDescription = primary.label },
       ) {
-        WidgetShapeBox(scope, shapeOf(primary.icon) ?: WidgetShape.COOKIE9, 48.dp, colors.onAccent) {
-          WidgetIcon(scope, primary.icon, 20.dp, colors.accent)
-        }
+        ActionGlyphBadge(
+          scope,
+          primary,
+          48.dp,
+          20.dp,
+          colors.onAccent,
+          colors.accent,
+          cornerRadius = 14.dp,
+        )
         Spacer(GlanceModifier.defaultWeight())
         WidgetText(scope, primary.label, 19f, colors.onAccent, FontWeight.Bold)
         if (subtitle.isNotEmpty()) {
@@ -249,10 +302,10 @@ private fun WideLayout(scope: WidgetScope, actions: List<QuickAction>) {
         Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
           val topRow = others.take(2)
           val bottomRow = others.drop(2).take(2)
-          BentoActionRow(scope, topRow, 0, showLabels, GlanceModifier.fillMaxWidth().defaultWeight())
+          BentoActionRow(scope, topRow, showLabels, GlanceModifier.fillMaxWidth().defaultWeight())
           if (bottomRow.isNotEmpty()) {
             Spacer(GlanceModifier.height(8.dp))
-            BentoActionRow(scope, bottomRow, 2, showLabels, GlanceModifier.fillMaxWidth().defaultWeight())
+            BentoActionRow(scope, bottomRow, showLabels, GlanceModifier.fillMaxWidth().defaultWeight())
           }
         }
       }
@@ -264,15 +317,13 @@ private fun WideLayout(scope: WidgetScope, actions: List<QuickAction>) {
 private fun BentoActionRow(
   scope: WidgetScope,
   row: List<QuickAction>,
-  baseIndex: Int,
   showLabels: Boolean,
   modifier: GlanceModifier,
 ) {
   Row(modifier = modifier) {
     row.forEachIndexed { i, action ->
       if (i > 0) Spacer(GlanceModifier.width(8.dp))
-      val (bg, fg) = secondaryPalette(scope, action, baseIndex + i)
-      val shape = shapeOf(action.icon)
+      val (bg, fg) = action.palette(scope)
       Column(
         modifier =
           GlanceModifier.defaultWeight()
@@ -284,20 +335,7 @@ private fun BentoActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        if (shape != null) {
-          WidgetShapeBox(scope, shape, 30.dp, fg) {
-            WidgetIcon(scope, action.icon, 12.dp, bg)
-          }
-        } else {
-          Box(
-            modifier =
-              GlanceModifier.size(28.dp)
-                .roundedBackground(fg, if (action.icon == "calendar") 14.dp else 9.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            WidgetIcon(scope, action.icon, 12.dp, bg)
-          }
-        }
+        ActionGlyphBadge(scope, action, 30.dp, 12.dp, fg, bg, cornerRadius = 9.dp)
         if (showLabels) {
           Spacer(GlanceModifier.height(4.dp))
           WidgetText(scope, action.label, 11.5f, fg, FontWeight.Medium)
@@ -308,20 +346,8 @@ private fun BentoActionRow(
 }
 
 @Composable
-private fun SecondaryShapeButton(scope: WidgetScope, action: QuickAction, index: Int, size: Dp) {
-  val (bg, fg) = secondaryPalette(scope, action, index)
-  val shape = shapeOf(action.icon)
+private fun SecondaryShapeButton(scope: WidgetScope, action: QuickAction, size: Dp) {
+  val (bg, fg) = action.palette(scope)
   val clickMod = GlanceModifier.clickable(action.action).semantics { contentDescription = action.label }
-  if (shape != null) {
-    WidgetShapeBox(scope, shape, size, bg, modifier = clickMod) {
-      WidgetIcon(scope, action.icon, 17.dp, fg)
-    }
-  } else {
-    Box(
-      modifier = clickMod.size(size).roundedBackground(bg, 14.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      WidgetIcon(scope, action.icon, 17.dp, fg)
-    }
-  }
+  ActionGlyphBadge(scope, action, size, 17.dp, bg, fg, cornerRadius = 14.dp, modifier = clickMod)
 }

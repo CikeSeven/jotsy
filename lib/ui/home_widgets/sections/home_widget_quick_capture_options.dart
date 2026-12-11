@@ -8,6 +8,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
@@ -46,11 +47,16 @@ class HomeWidgetQuickCaptureOptions extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final features = ref.watch(appFeaturesProvider);
+    final aiAvailable = ref.watch(aiHubAvailableProvider);
     final actions = content.actions;
     final addable = <QuickCaptureAction>[
       for (final action in QuickCaptureAction.values)
         if (!actions.contains(action) &&
-            quickCaptureActionAvailable(action, features))
+            quickCaptureActionAvailable(
+              action,
+              features,
+              aiHubAvailable: aiAvailable,
+            ))
           action,
     ];
     final canAdd = actions.length < QuickCaptureContent.maxActions;
@@ -97,9 +103,7 @@ class HomeWidgetQuickCaptureOptions extends ConsumerWidget {
               if (features.notebooks &&
                   actions.any(
                     (QuickCaptureAction action) =>
-                        action == QuickCaptureAction.write ||
-                        action == QuickCaptureAction.camera ||
-                        action == QuickCaptureAction.voice,
+                        action.supportsNotebookTarget,
                   ))
                 HomeWidgetNotebookChoice(
                   notebookId: content.notebookId,

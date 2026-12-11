@@ -34,4 +34,8 @@
     <string name="widget_notebook_description">A notebook cover on your home screen, with goal progress and quick write.</string>
     <string name="widget_time_progress_name">Time progress</string>
     <string name="widget_time_progress_description">How much of today, this week, this month and this year has passed.</string>
+    <string name="widget_quick_shortcut_name">Single shortcut</string>
+    <string name="widget_quick_shortcut_description">One frequent action as a compact 1×1 icon or 2×1 status pill.</string>
+    <string name="widget_habits_name">Habits</string>
+    <string name="widget_habits_description">Tap a ring to log a habit right from your home screen.</string>
 </resources>

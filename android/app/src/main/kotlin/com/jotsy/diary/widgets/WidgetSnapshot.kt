@@ -104,6 +104,23 @@ class WidgetSnapshot private constructor(private val root: JSONObject, val isEmp
   /** 一个列表形式的数据节（如 `anniversaries`）；没有时为 null。 */
   fun array(name: String): org.json.JSONArray? = root.optJSONArray(name)
 
+  /** 快照里某个打卡已包含的记录 id（供 [WidgetOverlay] 逐笔对账乐观增量）。 */
+  fun habitCheckinIds(habitId: String): Set<String> {
+    val items = section("habits")?.optJSONArray("items") ?: return emptySet()
+    for (i in 0 until items.length()) {
+      val node = items.optJSONObject(i) ?: continue
+      if (node.optString("id") != habitId) continue
+      val ops = node.optJSONArray("ops") ?: return emptySet()
+      val ids = HashSet<String>(ops.length())
+      for (j in 0 until ops.length()) {
+        val id = ops.optString(j)
+        if (id.isNotEmpty()) ids += id
+      }
+      return ids
+    }
+    return emptySet()
+  }
+
   /**
    * 某个实例的配置：快照里有这个实例就用它，否则用该种类的默认（刚放到桌面、应用还没
    * 同步过），再没有就是全默认。
@@ -172,6 +189,7 @@ data class WidgetIconRef(val family: String, val codePoint: Int)
 class WidgetInstance(
   val kind: String,
   val disabled: Boolean,
+  val disabledIcon: String? = null,
   val style: WidgetStyle,
   val content: JSONObject,
 ) {
@@ -180,6 +198,7 @@ class WidgetInstance(
       WidgetInstance(
         kind = node.optString("kind"),
         disabled = node.optBoolean("disabled", false),
+        disabledIcon = node.optString("disabledIcon").ifEmpty { null },
         style = WidgetStyle.parse(node.optJSONObject("style")),
         content = node.optJSONObject("content") ?: JSONObject(),
       )

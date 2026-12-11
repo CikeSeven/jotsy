@@ -5,11 +5,13 @@ import '../controllers/home_widget_studio_controller.dart';
 import 'home_widget_anniversary_options.dart';
 import 'home_widget_focus_options.dart';
 import 'home_widget_glance_options.dart';
+import 'home_widget_habits_options.dart';
 import 'home_widget_mood_calendar_options.dart';
 import 'home_widget_notebook_options.dart';
 import 'home_widget_on_this_day_options.dart';
 import 'home_widget_photo_options.dart';
 import 'home_widget_quick_capture_options.dart';
+import 'home_widget_quick_shortcut_options.dart';
 import 'home_widget_recent_options.dart';
 import 'home_widget_stats_options.dart';
 import 'home_widget_time_progress_options.dart';
@@ -29,6 +31,10 @@ class HomeWidgetContentTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (controller.content) {
       final QuickCaptureContent content => HomeWidgetQuickCaptureOptions(
+        content: content,
+        onChanged: controller.updateContent,
+      ),
+      final QuickShortcutContent content => HomeWidgetQuickShortcutOptions(
         content: content,
         onChanged: controller.updateContent,
       ),
@@ -65,6 +71,10 @@ class HomeWidgetContentTab extends StatelessWidget {
         onChanged: controller.updateContent,
       ),
       final MoodCalendarContent content => HomeWidgetMoodCalendarOptions(
+        content: content,
+        onChanged: controller.updateContent,
+      ),
+      final HabitsWidgetContent content => HomeWidgetHabitsOptions(
         content: content,
         onChanged: controller.updateContent,
       ),

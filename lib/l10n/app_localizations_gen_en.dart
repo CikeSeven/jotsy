@@ -18403,7 +18403,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetsInstalledHint =>
-      'Changes appear on the home screen right away.';
+      'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.';
 
   @override
   String get homeWidgetsGalleryGroup => 'Widget gallery';
@@ -18449,6 +18449,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'Added to home screen';
+
+  @override
+  String get homeWidgetPinBlockedTitle => 'Could not add directly';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “$name” you add within 15 minutes will automatically use your setup.';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'App settings';
+
+  @override
   String get homeWidgetTabContent => 'Content';
 
   @override
@@ -18456,6 +18470,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'Preview size';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return 'Home screen size: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'Preview size only. Long-press the widget on your home screen to resize after adding.';
 
   @override
   String get homeWidgetStylePalette => 'Colors';
@@ -25987,4 +26010,331 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoSettingsRepeatLeadHint =>
       'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.';
+
+  @override
+  String get homeWidgetKindQuickShortcut => 'Single shortcut';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      'One frequent action as a compact 1×1 icon or 2×1 status pill. Place as many as you like.';
+
+  @override
+  String get homeWidgetKindHabits => 'Habits';
+
+  @override
+  String get homeWidgetKindHabitsDescription =>
+      'Tap a ring to log once without opening the app. Show one habit or all due today.';
+
+  @override
+  String get homeWidgetQuickActionBrowse => 'View entries';
+
+  @override
+  String get homeWidgetQuickActionHabit => 'Habits';
+
+  @override
+  String get homeWidgetQuickActionFocus => 'Start focus';
+
+  @override
+  String get homeWidgetQuickActionMindMap => 'New mind map';
+
+  @override
+  String get homeWidgetQuickActionAi => 'Ask AI';
+
+  @override
+  String get homeWidgetShortcutPickAction => 'Action';
+
+  @override
+  String get homeWidgetShortcutShowStatus => 'Show live status';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => 'All entries';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => 'Search entries';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => 'Blank canvas';
+
+  @override
+  String get homeWidgetShortcutStatusAi => 'New chat';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return 'Today $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '$minutes min today';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => 'Primary metric';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint =>
+      'Shown alone on 1×1 to 2×2 sizes';
+
+  @override
+  String get homeWidgetStatsMetricStreak => 'Streak';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => 'Days written';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => 'Total entries';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => 'Total words';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => 'Entries this month';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => 'Words this month';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => 'Entries this year';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => 'Total';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => 'All words';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => 'Days';
+
+  @override
+  String get homeWidgetStatsUnitDays => 'days';
+
+  @override
+  String get homeWidgetStatsUnitEntries => 'entries';
+
+  @override
+  String get homeWidgetStatsUnitWords => 'words';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Best $count days',
+      one: 'Best 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return 'Since $date';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return 'Month +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => 'This month';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => 'No entries yet';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => 'Mood · 13 weeks';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count good days',
+      one: '1 good day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => 'Focusing';
+
+  @override
+  String get homeWidgetFocusBreak => 'On a break';
+
+  @override
+  String get homeWidgetFocusPaused => 'Paused';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return 'Ends at $time';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => 'Ends';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => 'Today\'s habits';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total done';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left',
+      one: '1 left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => 'All done today';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '$step / tap';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => 'Done';
+
+  @override
+  String get homeWidgetHabitsRestToday => 'Rest day';
+
+  @override
+  String get homeWidgetHabitsOffToday => 'Not scheduled';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => 'No habits yet';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => 'Create one in To-dos';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => 'Nothing due today';
+
+  @override
+  String get homeWidgetHabitsWeekRate => 'This week';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times this week',
+      one: '1 time this week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => 'Log once';
+
+  @override
+  String get homeWidgetHabitsMode => 'Show';
+
+  @override
+  String get homeWidgetHabitsModeSingle => 'One habit';
+
+  @override
+  String get homeWidgetHabitsModeToday => 'All today';
+
+  @override
+  String get homeWidgetHabitsPick => 'Which habit';
+
+  @override
+  String get homeWidgetHabitsPickHint =>
+      'Falls back to all today if deleted later';
+
+  @override
+  String get homeWidgetHabitsTapRing => 'On ring tap';
+
+  @override
+  String get homeWidgetHabitsTapLog => 'Log once';
+
+  @override
+  String get homeWidgetHabitsTapOpen => 'Open details';
+
+  @override
+  String get homeWidgetNotebookSmallTap => 'Compact tap action';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => 'New entry';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => 'Open notebook';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more',
+      one: '1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => 'Drink water';
+
+  @override
+  String get homeWidgetSampleHabit2 => 'Running';
+
+  @override
+  String get homeWidgetSampleHabit3 => 'Vocabulary';
+
+  @override
+  String get homeWidgetSampleHabit4 => 'Sleep early';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => 'words';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count placed · Tap to edit',
+      one: '1 placed · Tap to edit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => 'All';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => 'Single shortcuts';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => 'Tap to pin directly';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return 'Supports $size';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count widgets',
+      one: '1 widget',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => 'New';
 }

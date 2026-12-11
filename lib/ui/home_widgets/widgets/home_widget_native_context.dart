@@ -6,6 +6,7 @@ import '../../../core/services/app_service.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/home_widgets/home_widget_style.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../viewmodels/home_widget_native_config.dart';
@@ -18,10 +19,12 @@ HomeWidgetNativeContext watchHomeWidgetNativeContext(
   AppLocalizations l10n,
 ) {
   final features = ref.watch(appFeaturesProvider);
+  final aiHubAvailable = ref.watch(aiHubAvailableProvider);
   final notebooks = ref.watch(notebooksProvider).value ?? const [];
   final tags = ref.watch(tagListProvider).value ?? const [];
   return HomeWidgetNativeContext(
     features: features,
+    aiHubAvailable: aiHubAvailable,
     languageCode: l10n.localeName,
     writableNotebooks: <String, String>{
       for (final notebook in notebooks)

@@ -12,6 +12,7 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/models/calendar_display_options.dart';
+import '../../todos/models/todo_focus_run.dart';
 
 class HomeWidgetSnapshotInput {
   const HomeWidgetSnapshotInput({
@@ -19,6 +20,7 @@ class HomeWidgetSnapshotInput {
     required this.l10n,
     required this.appSeed,
     required this.features,
+    this.aiHubAvailable = false,
     required this.appLocked,
     required this.settings,
     required this.installed,
@@ -28,12 +30,17 @@ class HomeWidgetSnapshotInput {
     this.previewContents = const <HomeWidgetContent>[],
     this.diaryDayBoundary = DayBoundary.midnight,
     this.todoDayBoundary = DayBoundary.midnight,
+    this.activeFocusRun,
   });
 
   final DateTime now;
   final AppLocalizations l10n;
   final Color appSeed;
   final AppFeatures features;
+
+  /// AI 助手主页入口是否真正可用（总开关开启 + 服务商已就绪 + 对话/回顾至少开其一，
+  /// 与 `aiHubAvailableProvider` 一致）。
+  final bool aiHubAvailable;
 
   /// 开启了应用锁：涉及日记标题、正文与照片的内容不进快照，原生显示锁定
   /// 占位（docs/rules/home_widgets.md「隐私」）。
@@ -60,6 +67,9 @@ class HomeWidgetSnapshotInput {
 
   /// 待办 / 打卡 / 专注生效的日分界点。
   final DayBoundary todoDayBoundary;
+
+  /// 正在进行的一段专注或休息（仅本机状态；未在计时时为 null）。
+  final TodoFocusRun? activeFocusRun;
 
   /// 桌面上的实例、待领取的设计与工作室草稿的全部内容。
   Iterable<HomeWidgetContent> get usedContents sync* {

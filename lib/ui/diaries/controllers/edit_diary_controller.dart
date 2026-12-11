@@ -169,6 +169,9 @@ class EditDiaryController {
     } else if (_state.widget.createSeed case final seed?) {
       // 带进来的内容代替模板；原样未动不算草稿（见 createSnapshotOf）。
       applyCreateSeed(seed);
+    } else if (_state.widget.createInitialAction ==
+        DiaryCreateInitialAction.mindMap) {
+      // 直接新建思维导图不自动套用文字模板，保持空白正文以便立即切入导图。
     } else {
       // 入口带来的模板或自动套用的模板要算进基线：原样未动时它不是草稿。
       await applyInitialTemplate();

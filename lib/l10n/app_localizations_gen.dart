@@ -28277,7 +28277,7 @@ abstract class AppLocalizations {
   /// Widget studio: note under the preview when editing a widget already on the home screen.
   ///
   /// In en, this message translates to:
-  /// **'Changes appear on the home screen right away.'**
+  /// **'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.'**
   String get homeWidgetsInstalledHint;
 
   /// Widgets page: group of all widget kinds.
@@ -28358,6 +28358,30 @@ abstract class AppLocalizations {
   /// **'Long-press an empty spot on your home screen, open Widgets and find Jotsy. The next “{name}” you add within 15 minutes uses the design you made here.'**
   String homeWidgetPinUnsupportedBody(String name);
 
+  /// Snackbar after the launcher silently pins a widget directly to the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to home screen'**
+  String get homeWidgetPinAdded;
+
+  /// Dialog title when the launcher ignores or blocks an in-app pin request.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add directly'**
+  String get homeWidgetPinBlockedTitle;
+
+  /// Dialog body guiding users on launchers that block or silently drop in-app widget pinning.
+  ///
+  /// In en, this message translates to:
+  /// **'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “{name}” you add within 15 minutes will automatically use your setup.'**
+  String homeWidgetPinBlockedBody(String name);
+
+  /// Dialog action that opens Android app details / shortcut permission settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings'**
+  String get homeWidgetPinOpenSettings;
+
   /// Widget studio tab: content options.
   ///
   /// In en, this message translates to:
@@ -28375,6 +28399,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview size'**
   String get homeWidgetPreviewSize;
+
+  /// Widget studio: read-only pill showing the actual home screen size of an installed widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen size: {size}'**
+  String homeWidgetCurrentSize(String size);
+
+  /// Widget studio: note under the size buttons when designing a new widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview size only. Long-press the widget on your home screen to resize after adding.'**
+  String get homeWidgetPreviewSizeHint;
 
   /// Widget style: color source.
   ///
@@ -40508,6 +40544,504 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.'**
   String get todoSettingsRepeatLeadHint;
+
+  /// Name of the 1x1/2x1 single-action shortcut home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Single shortcut'**
+  String get homeWidgetKindQuickShortcut;
+
+  /// Description of the single shortcut home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'One frequent action as a compact 1×1 icon or 2×1 status pill. Place as many as you like.'**
+  String get homeWidgetKindQuickShortcutDescription;
+
+  /// Name of the habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get homeWidgetKindHabits;
+
+  /// Description of the habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a ring to log once without opening the app. Show one habit or all due today.'**
+  String get homeWidgetKindHabitsDescription;
+
+  /// Quick capture / shortcut action: open the journal entry list.
+  ///
+  /// In en, this message translates to:
+  /// **'View entries'**
+  String get homeWidgetQuickActionBrowse;
+
+  /// Quick capture / shortcut action: open the habits view.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get homeWidgetQuickActionHabit;
+
+  /// Quick capture / shortcut action: start a focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Start focus'**
+  String get homeWidgetQuickActionFocus;
+
+  /// Quick capture / shortcut action: create a blank mind map entry.
+  ///
+  /// In en, this message translates to:
+  /// **'New mind map'**
+  String get homeWidgetQuickActionMindMap;
+
+  /// Quick capture / shortcut action: open AI assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask AI'**
+  String get homeWidgetQuickActionAi;
+
+  /// Studio option label for choosing the single shortcut action.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get homeWidgetShortcutPickAction;
+
+  /// Studio toggle for showing a second status line on the 2x1 shortcut pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Show live status'**
+  String get homeWidgetShortcutShowStatus;
+
+  /// 2x1 single shortcut subtitle for View entries.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get homeWidgetShortcutStatusBrowse;
+
+  /// 2x1 single shortcut subtitle for Search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search entries'**
+  String get homeWidgetShortcutStatusSearch;
+
+  /// 2x1 single shortcut subtitle for New mind map.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank canvas'**
+  String get homeWidgetShortcutStatusMindMap;
+
+  /// 2x1 single shortcut subtitle for Ask AI.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get homeWidgetShortcutStatusAi;
+
+  /// 2x1 single shortcut subtitle for Habits showing today's completion progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {done} / {total}'**
+  String homeWidgetShortcutStatusHabit(int done, int total);
+
+  /// 2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min today'**
+  String homeWidgetShortcutStatusFocus(int minutes);
+
+  /// Studio option title for choosing the primary writing stats metric.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary metric'**
+  String get homeWidgetStatsPrimaryMetric;
+
+  /// Studio hint under primary writing stats metric selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown alone on 1×1 to 2×2 sizes'**
+  String get homeWidgetStatsPrimaryMetricHint;
+
+  /// Writing stats primary metric option: current writing streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get homeWidgetStatsMetricStreak;
+
+  /// Writing stats primary metric option: total days with at least one entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Days written'**
+  String get homeWidgetStatsMetricWrittenDays;
+
+  /// Writing stats primary metric option: total entry count.
+  ///
+  /// In en, this message translates to:
+  /// **'Total entries'**
+  String get homeWidgetStatsMetricTotalEntries;
+
+  /// Writing stats primary metric option: total word count.
+  ///
+  /// In en, this message translates to:
+  /// **'Total words'**
+  String get homeWidgetStatsMetricTotalWords;
+
+  /// Writing stats primary metric option: entries written this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries this month'**
+  String get homeWidgetStatsMetricMonthEntries;
+
+  /// Writing stats primary metric option: words written this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Words this month'**
+  String get homeWidgetStatsMetricMonthWords;
+
+  /// Writing stats primary metric option: entries written this year.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries this year'**
+  String get homeWidgetStatsMetricYearEntries;
+
+  /// Short stat column label for total entries on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get homeWidgetStatsTotalEntriesShort;
+
+  /// Short stat column label for total words on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'All words'**
+  String get homeWidgetStatsTotalWordsShort;
+
+  /// Short stat column label for written days on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get homeWidgetStatsWrittenDaysShort;
+
+  /// Compact 1x1 unit label for day counts.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get homeWidgetStatsUnitDays;
+
+  /// Compact 1x1 unit label for entry counts.
+  ///
+  /// In en, this message translates to:
+  /// **'entries'**
+  String get homeWidgetStatsUnitEntries;
+
+  /// Compact 1x1 unit label for word counts.
+  ///
+  /// In en, this message translates to:
+  /// **'words'**
+  String get homeWidgetStatsUnitWords;
+
+  /// Subtitle on 2x1 writing stats widget showing the longest streak.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Best 1 day} other{Best {count} days}}'**
+  String homeWidgetStatsLongest(int count);
+
+  /// Subtitle showing the earliest month an entry was written.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}'**
+  String homeWidgetStatsSince(String date);
+
+  /// Subtitle showing this month's added entries or words.
+  ///
+  /// In en, this message translates to:
+  /// **'Month +{value}'**
+  String homeWidgetStatsMonthDelta(String value);
+
+  /// Top-right corner caption on 2x2 writing stats widget.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get homeWidgetStatsMonthLabel;
+
+  /// Fallback subtitle when no entries exist yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet'**
+  String get homeWidgetStatsNoEntriesYet;
+
+  /// Header on 2x2 Year in pixels widget showing the last 13 weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood · 13 weeks'**
+  String get homeWidgetYearPixelsRecent13Weeks;
+
+  /// Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 good day} other{{count} good days}}'**
+  String homeWidgetYearPixelsHappyDays(int count);
+
+  /// Focus widget title while a focus session is actively running.
+  ///
+  /// In en, this message translates to:
+  /// **'Focusing'**
+  String get homeWidgetFocusRunning;
+
+  /// Focus widget title while a break timer is running.
+  ///
+  /// In en, this message translates to:
+  /// **'On a break'**
+  String get homeWidgetFocusBreak;
+
+  /// Focus widget title while the timer is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get homeWidgetFocusPaused;
+
+  /// Focus widget subtitle showing when the active session ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends at {time}'**
+  String homeWidgetFocusEndsAt(String time);
+
+  /// Short label under the end time on the 1x1 active focus widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get homeWidgetFocusEndShort;
+
+  /// Focus widget subtitle showing remaining minutes when paused.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String homeWidgetFocusRemainingMin(int minutes);
+
+  /// Header title for the Habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s habits'**
+  String get homeWidgetHabitsTitle;
+
+  /// Completion counter on 4x2 Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} done'**
+  String homeWidgetHabitsDoneSummary(int done, int total);
+
+  /// Subtitle on 4x4 Habits widget showing how many habits remain today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 left} other{{count} left}}'**
+  String homeWidgetHabitsLeft(int count);
+
+  /// Subtitle when all habits due today are completed.
+  ///
+  /// In en, this message translates to:
+  /// **'All done today'**
+  String get homeWidgetHabitsAllDone;
+
+  /// Top-right hint on 2x2 single habit widget showing quick-log increment.
+  ///
+  /// In en, this message translates to:
+  /// **'{step} / tap'**
+  String homeWidgetHabitsStep(String step);
+
+  /// Status text for a completed habit tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get homeWidgetHabitsDone;
+
+  /// Status text when a habit has a rest day logged today.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest day'**
+  String get homeWidgetHabitsRestToday;
+
+  /// Status text when a single selected habit is not scheduled for today.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scheduled'**
+  String get homeWidgetHabitsOffToday;
+
+  /// Empty state title on the Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'No habits yet'**
+  String get homeWidgetHabitsEmptyTitle;
+
+  /// Empty state subtitle on the Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Create one in To-dos'**
+  String get homeWidgetHabitsEmptyHint;
+
+  /// Message when active habits exist but none are scheduled today.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due today'**
+  String get homeWidgetHabitsNoDueToday;
+
+  /// Footer label on 4x4 Habits widget for weekly completion rate.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeWidgetHabitsWeekRate;
+
+  /// Secondary progress text on 4x4 Habits widget for weekly frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 time this week} other{{count} times this week}}'**
+  String homeWidgetHabitsWeekTimes(int count);
+
+  /// Accessibility label for tapping a habit ring to log once.
+  ///
+  /// In en, this message translates to:
+  /// **'Log once'**
+  String get homeWidgetHabitsLogAction;
+
+  /// Studio section title for Habits widget display mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get homeWidgetHabitsMode;
+
+  /// Segmented button option for showing a single habit.
+  ///
+  /// In en, this message translates to:
+  /// **'One habit'**
+  String get homeWidgetHabitsModeSingle;
+
+  /// Segmented button option for showing all habits due today.
+  ///
+  /// In en, this message translates to:
+  /// **'All today'**
+  String get homeWidgetHabitsModeToday;
+
+  /// Studio section title for picking a single habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Which habit'**
+  String get homeWidgetHabitsPick;
+
+  /// Studio hint under single habit picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Falls back to all today if deleted later'**
+  String get homeWidgetHabitsPickHint;
+
+  /// Studio option title for choosing tap behavior on habit rings.
+  ///
+  /// In en, this message translates to:
+  /// **'On ring tap'**
+  String get homeWidgetHabitsTapRing;
+
+  /// Habit ring tap option: log one preset increment.
+  ///
+  /// In en, this message translates to:
+  /// **'Log once'**
+  String get homeWidgetHabitsTapLog;
+
+  /// Habit ring tap option: open habit detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open details'**
+  String get homeWidgetHabitsTapOpen;
+
+  /// Studio option for 1x1 and 2x1 Notebook widget tap behavior.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact tap action'**
+  String get homeWidgetNotebookSmallTap;
+
+  /// Compact Notebook widget tap option: write an entry in this notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get homeWidgetNotebookSmallTapWrite;
+
+  /// Compact Notebook widget tap option: open this notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Open notebook'**
+  String get homeWidgetNotebookSmallTapOpen;
+
+  /// Compact 2x1 and 4x1 To-do widget count of remaining open tasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more} other{{count} more}}'**
+  String homeWidgetTodosMoreLeft(int count);
+
+  /// Sample habit name 1 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink water'**
+  String get homeWidgetSampleHabit1;
+
+  /// Sample habit name 2 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get homeWidgetSampleHabit2;
+
+  /// Sample habit name 3 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get homeWidgetSampleHabit3;
+
+  /// Sample habit name 4 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep early'**
+  String get homeWidgetSampleHabit4;
+
+  /// Sample habit unit for Vocabulary habit in previews.
+  ///
+  /// In en, this message translates to:
+  /// **'words'**
+  String get homeWidgetSampleHabitUnit3;
+
+  /// Summary subtitle on the installed widgets entry tile.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 placed · Tap to edit} other{{count} placed · Tap to edit}}'**
+  String homeWidgetsInstalledSummary(int count);
+
+  /// Size filter chip label to show all widget sizes.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get homeWidgetsFilterAll;
+
+  /// Section title for the horizontal 1x1 quick shortcut strip in the widget library.
+  ///
+  /// In en, this message translates to:
+  /// **'Single shortcuts'**
+  String get homeWidgetsQuickShortcutsTitle;
+
+  /// Hint beside the single shortcuts section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to pin directly'**
+  String get homeWidgetsQuickShortcutsHint;
+
+  /// Filtered widget library section header showing which widgets fit the chosen size.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports {size}'**
+  String homeWidgetsSizeMatchTitle(String size);
+
+  /// Count badge beside the filtered widget library section header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 widget} other{{count} widgets}}'**
+  String homeWidgetsSizeMatchCount(int count);
+
+  /// Small badge next to newly added widget kinds in the widget library.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get homeWidgetsBadgeNew;
 }
 
 class _AppLocalizationsDelegate

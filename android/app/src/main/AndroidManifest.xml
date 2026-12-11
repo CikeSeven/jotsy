@@ -121,6 +121,28 @@
                 android:resource="@xml/widget_info_quick_capture" />
         </receiver>
         <receiver
+            android:name=".widgets.kinds.QuickShortcutWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_quick_shortcut_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_quick_shortcut" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.HabitsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_habits_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_habits" />
+        </receiver>
+        <receiver
             android:name=".widgets.kinds.TodayWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_today_name">
@@ -274,8 +296,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_time_progress" />
         </receiver>
-        <!-- 桌面上的操作（点心情脸等）交给 Dart 的后台回调写库。只接受本应用发出的
-             显式广播（不导出），其他应用不能借它改数据。 -->
+        <!-- 桌面上的操作（点心情脸、勾选待办、快捷打卡等）经精简无头引擎交给 Dart 写库并同步提醒，
+             不导出，仅接受本应用发出的显式广播。 -->
+        <receiver
+            android:name=".widgets.WidgetBackgroundActionReceiver"
+            android:exported="false" />
+        <!-- 接收系统 requestPinAppWidget 固定小组件成功回调（仅本应用内触发，不导出）。 -->
+        <receiver
+            android:name=".widgets.WidgetPinCallbackReceiver"
+            android:exported="false" />
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
             android:exported="false">

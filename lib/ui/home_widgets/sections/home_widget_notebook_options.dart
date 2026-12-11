@@ -12,6 +12,7 @@ import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_nav_tile.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
+import '../../widgets/expressive_button_group.dart';
 import 'home_widget_privacy_note.dart';
 
 /// 日记本小组件的内容选项：选择一本普通、非私密、未合上的日记本，以及目标与简介开关。
@@ -82,6 +83,25 @@ class HomeWidgetNotebookOptions extends ConsumerWidget {
               value: content.showDescription,
               onChanged: (bool value) =>
                   onChanged(content.copyWith(showDescription: value)),
+            ),
+            SettingsChoiceTile(
+              title: l10n.homeWidgetNotebookSmallTap,
+              child: ExpressiveButtonGroup<NotebookSmallTapAction>(
+                minSegmentWidth: 88,
+                segments: <ButtonSegment<NotebookSmallTapAction>>[
+                  ButtonSegment(
+                    value: NotebookSmallTapAction.write,
+                    label: Text(l10n.homeWidgetNotebookSmallTapWrite),
+                  ),
+                  ButtonSegment(
+                    value: NotebookSmallTapAction.open,
+                    label: Text(l10n.homeWidgetNotebookSmallTapOpen),
+                  ),
+                ],
+                selected: <NotebookSmallTapAction>{content.smallTapAction},
+                onSelectionChanged: (Set<NotebookSmallTapAction> value) =>
+                    onChanged(content.copyWith(smallTapAction: value.first)),
+              ),
             ),
           ],
         ),

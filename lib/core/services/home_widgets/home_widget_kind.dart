@@ -29,6 +29,14 @@ enum HomeWidgetKind {
     requirement: HomeWidgetRequirement.none,
   ),
 
+  /// 单键快捷：单个常用动作（默认 1×1 图标，可拉成 2×1 状态胶囊），独立放置多个。
+  quickShortcut(
+    id: 'quick_shortcut',
+    receiverName: 'QuickShortcutWidgetReceiver',
+    group: HomeWidgetGroup.capture,
+    requirement: HomeWidgetRequirement.none,
+  ),
+
   /// 日记本：选定一本非私密、可写的日记本，封面、目标进度与快捷写一篇。
   notebook(
     id: 'notebook',
@@ -101,6 +109,14 @@ enum HomeWidgetKind {
     receiverName: 'MoodCalendarWidgetReceiver',
     group: HomeWidgetGroup.time,
     requirement: HomeWidgetRequirement.calendar,
+  ),
+
+  /// 打卡：待办里的每日 / 每周打卡，点圆环直接记一次，无需打开应用。
+  habits(
+    id: 'habits',
+    receiverName: 'HabitsWidgetReceiver',
+    group: HomeWidgetGroup.todos,
+    requirement: HomeWidgetRequirement.todos,
   ),
 
   /// 待办清单：今天 / 计划 / 全部 / 某个清单的待办，在桌面上直接勾选完成。

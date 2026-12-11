@@ -23222,7 +23222,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "小组件页：桌面上没有小组件时的提示。"
   },
-  "homeWidgetsInstalledHint": "修改会立即同步到桌面。",
+  "homeWidgetsInstalledHint": "内容与样式修改会立即同步到桌面；调整大小请在桌面上长按小组件拖动边框。",
   "@homeWidgetsInstalledHint": {
     "description": "小组件工作室：编辑桌面上已有的小组件时预览下方的说明。"
   },
@@ -23283,6 +23283,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "已添加到桌面",
+  "@homeWidgetPinAdded": {
+    "description": "桌面无弹窗直接静默添加小组件成功后的提示。"
+  },
+  "homeWidgetPinBlockedTitle": "未能直接添加到桌面",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "国产系统桌面权限受限或静默拦截一键添加时的对话框标题。"
+  },
+  "homeWidgetPinBlockedBody": "当前手机桌面未响应应用内一键添加。部分系统需先在应用权限中开启「桌面快捷方式」，或长按桌面空白处 → 添加小组件 → 找到 Jotsy。15 分钟内手动添加的下一个「{name}」会自动套用你刚才的配置。",
+  "@homeWidgetPinBlockedBody": {
+    "description": "桌面拦截或未响应一键添加时的权限与手动添加指引。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "前往应用设置",
+  "@homeWidgetPinOpenSettings": {
+    "description": "引导用户前往系统应用权限设置以开启桌面快捷方式权限的按钮文案。"
+  },
   "homeWidgetTabContent": "内容",
   "@homeWidgetTabContent": {
     "description": "小组件工作室标签页：内容。"
@@ -23294,6 +23315,19 @@
   "homeWidgetPreviewSize": "预览尺寸",
   "@homeWidgetPreviewSize": {
     "description": "小组件工作室：预览尺寸按钮组的说明。"
+  },
+  "homeWidgetCurrentSize": "当前桌面尺寸 {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "小组件工作室：编辑桌面上已有小组件时显示的当前桌面尺寸只读胶囊。",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "仅切换预览尺寸，添加到桌面后可长按拖动调整大小。",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "小组件工作室：设计新小组件时在尺寸按钮下方说明仅用于预览。"
   },
   "homeWidgetStylePalette": "配色",
   "@homeWidgetStylePalette": {
@@ -33135,5 +33169,423 @@
   "todoSettingsRepeatLeadHint": "用于没单独设置显示时机的重复待办；一次性待办总是立即显示。",
   "@todoSettingsRepeatLeadHint": {
     "description": "Hint in the recurring to-do show-time sheet."
+  },
+  "homeWidgetKindQuickShortcut": "单键快捷",
+  "@homeWidgetKindQuickShortcut": {
+    "description": "Name of the 1x1/2x1 single-action shortcut home widget."
+  },
+  "homeWidgetKindQuickShortcutDescription": "把单个常用动作放上桌面：1×1 纯图标或 2×1 状态胶囊，可独立放多枚。",
+  "@homeWidgetKindQuickShortcutDescription": {
+    "description": "Description of the single shortcut home widget."
+  },
+  "homeWidgetKindHabits": "打卡",
+  "@homeWidgetKindHabits": {
+    "description": "Name of the habits home widget."
+  },
+  "homeWidgetKindHabitsDescription": "点圆环直接记一次，不用打开应用。可只放一项或放今天的全部。",
+  "@homeWidgetKindHabitsDescription": {
+    "description": "Description of the habits home widget."
+  },
+  "homeWidgetQuickActionBrowse": "浏览日记",
+  "@homeWidgetQuickActionBrowse": {
+    "description": "Quick capture / shortcut action: open the journal entry list."
+  },
+  "homeWidgetQuickActionHabit": "打卡",
+  "@homeWidgetQuickActionHabit": {
+    "description": "Quick capture / shortcut action: open the habits view."
+  },
+  "homeWidgetQuickActionFocus": "开始专注",
+  "@homeWidgetQuickActionFocus": {
+    "description": "Quick capture / shortcut action: start a focus session."
+  },
+  "homeWidgetQuickActionMindMap": "新思维导图",
+  "@homeWidgetQuickActionMindMap": {
+    "description": "Quick capture / shortcut action: create a blank mind map entry."
+  },
+  "homeWidgetQuickActionAi": "问 AI",
+  "@homeWidgetQuickActionAi": {
+    "description": "Quick capture / shortcut action: open AI assistant."
+  },
+  "homeWidgetShortcutPickAction": "动作",
+  "@homeWidgetShortcutPickAction": {
+    "description": "Studio option label for choosing the single shortcut action."
+  },
+  "homeWidgetShortcutShowStatus": "显示当前状态",
+  "@homeWidgetShortcutShowStatus": {
+    "description": "Studio toggle for showing a second status line on the 2x1 shortcut pill."
+  },
+  "homeWidgetShortcutStatusBrowse": "全部日记",
+  "@homeWidgetShortcutStatusBrowse": {
+    "description": "2x1 single shortcut subtitle for View entries."
+  },
+  "homeWidgetShortcutStatusSearch": "搜索日记",
+  "@homeWidgetShortcutStatusSearch": {
+    "description": "2x1 single shortcut subtitle for Search."
+  },
+  "homeWidgetShortcutStatusMindMap": "新建导图",
+  "@homeWidgetShortcutStatusMindMap": {
+    "description": "2x1 single shortcut subtitle for New mind map."
+  },
+  "homeWidgetShortcutStatusAi": "开始对话",
+  "@homeWidgetShortcutStatusAi": {
+    "description": "2x1 single shortcut subtitle for Ask AI."
+  },
+  "homeWidgetShortcutStatusHabit": "今天 {done} / {total}",
+  "@homeWidgetShortcutStatusHabit": {
+    "description": "2x1 single shortcut subtitle for Habits showing today's completion progress.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetShortcutStatusFocus": "今天 {minutes} 分钟",
+  "@homeWidgetShortcutStatusFocus": {
+    "description": "2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsPrimaryMetric": "主数字",
+  "@homeWidgetStatsPrimaryMetric": {
+    "description": "Studio option title for choosing the primary writing stats metric."
+  },
+  "homeWidgetStatsPrimaryMetricHint": "1×1 到 2×2 只放这一项",
+  "@homeWidgetStatsPrimaryMetricHint": {
+    "description": "Studio hint under primary writing stats metric selector."
+  },
+  "homeWidgetStatsMetricStreak": "连续天数",
+  "@homeWidgetStatsMetricStreak": {
+    "description": "Writing stats primary metric option: current writing streak."
+  },
+  "homeWidgetStatsMetricWrittenDays": "写过的天数",
+  "@homeWidgetStatsMetricWrittenDays": {
+    "description": "Writing stats primary metric option: total days with at least one entry."
+  },
+  "homeWidgetStatsMetricTotalEntries": "累计篇数",
+  "@homeWidgetStatsMetricTotalEntries": {
+    "description": "Writing stats primary metric option: total entry count."
+  },
+  "homeWidgetStatsMetricTotalWords": "累计字数",
+  "@homeWidgetStatsMetricTotalWords": {
+    "description": "Writing stats primary metric option: total word count."
+  },
+  "homeWidgetStatsMetricMonthEntries": "本月篇数",
+  "@homeWidgetStatsMetricMonthEntries": {
+    "description": "Writing stats primary metric option: entries written this month."
+  },
+  "homeWidgetStatsMetricMonthWords": "本月字数",
+  "@homeWidgetStatsMetricMonthWords": {
+    "description": "Writing stats primary metric option: words written this month."
+  },
+  "homeWidgetStatsMetricYearEntries": "今年篇数",
+  "@homeWidgetStatsMetricYearEntries": {
+    "description": "Writing stats primary metric option: entries written this year."
+  },
+  "homeWidgetStatsTotalEntriesShort": "累计篇",
+  "@homeWidgetStatsTotalEntriesShort": {
+    "description": "Short stat column label for total entries on writing stats widgets."
+  },
+  "homeWidgetStatsTotalWordsShort": "累计字",
+  "@homeWidgetStatsTotalWordsShort": {
+    "description": "Short stat column label for total words on writing stats widgets."
+  },
+  "homeWidgetStatsWrittenDaysShort": "写过天",
+  "@homeWidgetStatsWrittenDaysShort": {
+    "description": "Short stat column label for written days on writing stats widgets."
+  },
+  "homeWidgetStatsUnitDays": "天",
+  "@homeWidgetStatsUnitDays": {
+    "description": "Compact 1x1 unit label for day counts."
+  },
+  "homeWidgetStatsUnitEntries": "篇",
+  "@homeWidgetStatsUnitEntries": {
+    "description": "Compact 1x1 unit label for entry counts."
+  },
+  "homeWidgetStatsUnitWords": "字",
+  "@homeWidgetStatsUnitWords": {
+    "description": "Compact 1x1 unit label for word counts."
+  },
+  "homeWidgetStatsLongest": "最长 {count} 天",
+  "@homeWidgetStatsLongest": {
+    "description": "Subtitle on 2x1 writing stats widget showing the longest streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsSince": "始于 {date}",
+  "@homeWidgetStatsSince": {
+    "description": "Subtitle showing the earliest month an entry was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthDelta": "本月 +{value}",
+  "@homeWidgetStatsMonthDelta": {
+    "description": "Subtitle showing this month's added entries or words.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthLabel": "本月",
+  "@homeWidgetStatsMonthLabel": {
+    "description": "Top-right corner caption on 2x2 writing stats widget."
+  },
+  "homeWidgetStatsNoEntriesYet": "还没有日记",
+  "@homeWidgetStatsNoEntriesYet": {
+    "description": "Fallback subtitle when no entries exist yet."
+  },
+  "homeWidgetYearPixelsRecent13Weeks": "心情 · 近 13 周",
+  "@homeWidgetYearPixelsRecent13Weeks": {
+    "description": "Header on 2x2 Year in pixels widget showing the last 13 weeks."
+  },
+  "homeWidgetYearPixelsHappyDays": "{count} 天好心情",
+  "@homeWidgetYearPixelsHappyDays": {
+    "description": "Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRunning": "专注中",
+  "@homeWidgetFocusRunning": {
+    "description": "Focus widget title while a focus session is actively running."
+  },
+  "homeWidgetFocusBreak": "休息中",
+  "@homeWidgetFocusBreak": {
+    "description": "Focus widget title while a break timer is running."
+  },
+  "homeWidgetFocusPaused": "已暂停",
+  "@homeWidgetFocusPaused": {
+    "description": "Focus widget title while the timer is paused."
+  },
+  "homeWidgetFocusEndsAt": "{time} 结束",
+  "@homeWidgetFocusEndsAt": {
+    "description": "Focus widget subtitle showing when the active session ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetFocusEndShort": "结束",
+  "@homeWidgetFocusEndShort": {
+    "description": "Short label under the end time on the 1x1 active focus widget."
+  },
+  "homeWidgetFocusRemainingMin": "剩 {minutes} 分钟",
+  "@homeWidgetFocusRemainingMin": {
+    "description": "Focus widget subtitle showing remaining minutes when paused.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsTitle": "今日打卡",
+  "@homeWidgetHabitsTitle": {
+    "description": "Header title for the Habits home widget."
+  },
+  "homeWidgetHabitsDoneSummary": "{done} / {total} 完成",
+  "@homeWidgetHabitsDoneSummary": {
+    "description": "Completion counter on 4x2 Habits widget.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLeft": "还差 {count} 项",
+  "@homeWidgetHabitsLeft": {
+    "description": "Subtitle on 4x4 Habits widget showing how many habits remain today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsAllDone": "今天全部达成",
+  "@homeWidgetHabitsAllDone": {
+    "description": "Subtitle when all habits due today are completed."
+  },
+  "homeWidgetHabitsStep": "每次 {step}",
+  "@homeWidgetHabitsStep": {
+    "description": "Top-right hint on 2x2 single habit widget showing quick-log increment.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetHabitsDone": "已完成",
+  "@homeWidgetHabitsDone": {
+    "description": "Status text for a completed habit tile."
+  },
+  "homeWidgetHabitsRestToday": "今天休息",
+  "@homeWidgetHabitsRestToday": {
+    "description": "Status text when a habit has a rest day logged today."
+  },
+  "homeWidgetHabitsOffToday": "今天不用打",
+  "@homeWidgetHabitsOffToday": {
+    "description": "Status text when a single selected habit is not scheduled for today."
+  },
+  "homeWidgetHabitsEmptyTitle": "还没有打卡项",
+  "@homeWidgetHabitsEmptyTitle": {
+    "description": "Empty state title on the Habits widget."
+  },
+  "homeWidgetHabitsEmptyHint": "在待办里新建一项",
+  "@homeWidgetHabitsEmptyHint": {
+    "description": "Empty state subtitle on the Habits widget."
+  },
+  "homeWidgetHabitsNoDueToday": "今天没有要打的卡",
+  "@homeWidgetHabitsNoDueToday": {
+    "description": "Message when active habits exist but none are scheduled today."
+  },
+  "homeWidgetHabitsWeekRate": "本周完成率",
+  "@homeWidgetHabitsWeekRate": {
+    "description": "Footer label on 4x4 Habits widget for weekly completion rate."
+  },
+  "homeWidgetHabitsWeekTimes": "本周 {count} 次",
+  "@homeWidgetHabitsWeekTimes": {
+    "description": "Secondary progress text on 4x4 Habits widget for weekly frequency.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLogAction": "记一次",
+  "@homeWidgetHabitsLogAction": {
+    "description": "Accessibility label for tapping a habit ring to log once."
+  },
+  "homeWidgetHabitsMode": "显示",
+  "@homeWidgetHabitsMode": {
+    "description": "Studio section title for Habits widget display mode."
+  },
+  "homeWidgetHabitsModeSingle": "一项",
+  "@homeWidgetHabitsModeSingle": {
+    "description": "Segmented button option for showing a single habit."
+  },
+  "homeWidgetHabitsModeToday": "今天全部",
+  "@homeWidgetHabitsModeToday": {
+    "description": "Segmented button option for showing all habits due today."
+  },
+  "homeWidgetHabitsPick": "哪一项",
+  "@homeWidgetHabitsPick": {
+    "description": "Studio section title for picking a single habit."
+  },
+  "homeWidgetHabitsPickHint": "之后删掉的项退回今天全部",
+  "@homeWidgetHabitsPickHint": {
+    "description": "Studio hint under single habit picker."
+  },
+  "homeWidgetHabitsTapRing": "点圆环时",
+  "@homeWidgetHabitsTapRing": {
+    "description": "Studio option title for choosing tap behavior on habit rings."
+  },
+  "homeWidgetHabitsTapLog": "记一次",
+  "@homeWidgetHabitsTapLog": {
+    "description": "Habit ring tap option: log one preset increment."
+  },
+  "homeWidgetHabitsTapOpen": "打开详情",
+  "@homeWidgetHabitsTapOpen": {
+    "description": "Habit ring tap option: open habit detail sheet."
+  },
+  "homeWidgetNotebookSmallTap": "小尺寸点按时",
+  "@homeWidgetNotebookSmallTap": {
+    "description": "Studio option for 1x1 and 2x1 Notebook widget tap behavior."
+  },
+  "homeWidgetNotebookSmallTapWrite": "写一篇",
+  "@homeWidgetNotebookSmallTapWrite": {
+    "description": "Compact Notebook widget tap option: write an entry in this notebook."
+  },
+  "homeWidgetNotebookSmallTapOpen": "打开日记本",
+  "@homeWidgetNotebookSmallTapOpen": {
+    "description": "Compact Notebook widget tap option: open this notebook."
+  },
+  "homeWidgetTodosMoreLeft": "还有 {count} 件",
+  "@homeWidgetTodosMoreLeft": {
+    "description": "Compact 2x1 and 4x1 To-do widget count of remaining open tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleHabit1": "喝水",
+  "@homeWidgetSampleHabit1": {
+    "description": "Sample habit name 1 for widget previews."
+  },
+  "homeWidgetSampleHabit2": "跑步",
+  "@homeWidgetSampleHabit2": {
+    "description": "Sample habit name 2 for widget previews."
+  },
+  "homeWidgetSampleHabit3": "背单词",
+  "@homeWidgetSampleHabit3": {
+    "description": "Sample habit name 3 for widget previews."
+  },
+  "homeWidgetSampleHabit4": "早睡",
+  "@homeWidgetSampleHabit4": {
+    "description": "Sample habit name 4 for widget previews."
+  },
+  "homeWidgetSampleHabitUnit3": "个",
+  "@homeWidgetSampleHabitUnit3": {
+    "description": "Sample habit unit for Vocabulary habit in previews."
+  },
+  "homeWidgetsInstalledSummary": "已放 {count} 个 · 点按修改",
+  "@homeWidgetsInstalledSummary": {
+    "description": "Summary subtitle on the installed widgets entry tile.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsFilterAll": "全部",
+  "@homeWidgetsFilterAll": {
+    "description": "Size filter chip label to show all widget sizes."
+  },
+  "homeWidgetsQuickShortcutsTitle": "单键快捷",
+  "@homeWidgetsQuickShortcutsTitle": {
+    "description": "Section title for the horizontal 1x1 quick shortcut strip in the widget library."
+  },
+  "homeWidgetsQuickShortcutsHint": "点一下就放到桌面",
+  "@homeWidgetsQuickShortcutsHint": {
+    "description": "Hint beside the single shortcuts section title."
+  },
+  "homeWidgetsSizeMatchTitle": "能放成 {size} 的",
+  "@homeWidgetsSizeMatchTitle": {
+    "description": "Filtered widget library section header showing which widgets fit the chosen size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetsSizeMatchCount": "{count} 种",
+  "@homeWidgetsSizeMatchCount": {
+    "description": "Count badge beside the filtered widget library section header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsBadgeNew": "新",
+  "@homeWidgetsBadgeNew": {
+    "description": "Small badge next to newly added widget kinds in the widget library."
   }
 }

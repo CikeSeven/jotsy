@@ -2,6 +2,8 @@ package com.jotsy.diary.widgets
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -42,6 +44,88 @@ object WidgetOverlay {
   /** 记下一次待办的乐观更新。 */
   fun putTodo(context: Context, todoId: String, done: Boolean) =
     put(context, "todos", todoId, JSONObject().put("done", done))
+
+  /**
+   * 桌面上刚记的打卡增量：按单次点按（各自保留 `op` 与 `at`）逐笔对账，
+   * 只要某笔 `op` 已进入快照的 `ops` 或早于快照构建时刻即移除，不影响后一笔尚未入库的点击。
+   */
+  fun habitDelta(overlay: JSONObject?, snapshot: WidgetSnapshot, habitId: String, day: String): Double {
+    val habits = overlay?.optJSONObject("habits") ?: return 0.0
+    val appliedOps = snapshot.habitCheckinIds(habitId)
+    val rawArray = habits.optJSONArray(habitId)
+    if (rawArray != null) {
+      var sum = 0.0
+      for (i in 0 until rawArray.length()) {
+        val entry = rawArray.optJSONObject(i) ?: continue
+        if (!isHabitEntryPending(entry, snapshot, appliedOps, day)) continue
+        val step = entry.optDouble("delta", 0.0)
+        if (step.isFinite() && step > 0.0) sum += step
+      }
+      return sum
+    }
+    // 兼容旧格式单对象。
+    val legacy = habits.optJSONObject(habitId) ?: return 0.0
+    if (legacy.optLong("at") <= snapshot.builtAt) return 0.0
+    if (legacy.optString("day") != day) return 0.0
+    return legacy.optDouble("delta", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+  }
+
+  /** 记录单次打卡乐观增量，保留各自的操作号 [opId] 与点击时刻 [atMs]。 */
+  fun addHabitDelta(
+    context: Context,
+    habitId: String,
+    day: String,
+    step: Double,
+    opId: String = UUID.randomUUID().toString(),
+    atMs: Long = System.currentTimeMillis(),
+  ) {
+    if (!step.isFinite() || step <= 0.0) return
+    val preferences = WidgetState.homeWidgetPreferences(context)
+    val snapshot = WidgetSnapshot.read(preferences)
+    val root = read(preferences) ?: JSONObject()
+    val habits = root.optJSONObject("habits") ?: JSONObject()
+    val appliedOps = snapshot.habitCheckinIds(habitId)
+    val kept = JSONArray()
+
+    val existingArray = habits.optJSONArray(habitId)
+    if (existingArray != null) {
+      for (i in 0 until existingArray.length()) {
+        val entry = existingArray.optJSONObject(i) ?: continue
+        if (isHabitEntryPending(entry, snapshot, appliedOps, day)) {
+          kept.put(entry)
+        }
+      }
+    } else {
+      val legacy = habits.optJSONObject(habitId)
+      if (legacy != null && legacy.optString("day") == day && legacy.optLong("at") > snapshot.builtAt) {
+        kept.put(legacy)
+      }
+    }
+
+    kept.put(
+      JSONObject()
+        .put("op", opId)
+        .put("day", day)
+        .put("delta", step)
+        .put("at", atMs),
+    )
+    habits.put(habitId, kept)
+    root.put("habits", habits)
+    preferences.edit().putString(KEY, root.toString()).apply()
+  }
+
+  private fun isHabitEntryPending(
+    entry: JSONObject,
+    snapshot: WidgetSnapshot,
+    appliedOps: Set<String>,
+    day: String,
+  ): Boolean {
+    if (entry.optString("day") != day) return false
+    val op = entry.optString("op")
+    if (op.isNotEmpty() && op in appliedOps) return false
+    val at = entry.optLong("at", 0L)
+    return if (op.isNotEmpty()) at >= snapshot.builtAt else at > snapshot.builtAt
+  }
 
   fun read(preferences: SharedPreferences): JSONObject? =
     try {

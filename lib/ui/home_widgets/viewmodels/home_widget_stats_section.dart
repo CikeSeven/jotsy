@@ -96,6 +96,9 @@ Map<String, Object?> buildHomeWidgetStatsSection({
   var monthEntries = 0;
   var monthWords = 0;
   var yearEntries = 0;
+  var totalEntries = 0;
+  var totalWords = 0;
+  DateTime? firstDay;
   for (final marker in markers) {
     if (_sealed(marker, now)) continue;
     final created = boundary.dayOf(marker.createdAt);
@@ -105,6 +108,11 @@ Map<String, Object?> buildHomeWidgetStatsSection({
       entries: (day?.entries ?? 0) + 1,
       words: (day?.words ?? 0) + marker.wordCount,
     );
+    totalEntries += 1;
+    totalWords += marker.wordCount;
+    if (firstDay == null || created.isBefore(firstDay)) {
+      firstDay = created;
+    }
     if (created.year == today.year) {
       yearEntries += 1;
       if (created.month == today.month) {
@@ -138,26 +146,53 @@ Map<String, Object?> buildHomeWidgetStatsSection({
   final (streakDays, streakEnd) = streak;
   final best = (longestStreak ?? homeWidgetLongestStreak(days.keys.toSet()))
       .clamp(streakDays, 100000);
+  final writtenDaysCount = days.length;
   final monthEntriesText = decimal.format(monthEntries);
   final monthWordsText = _words(monthWords, l10n.localeName);
+  final totalEntriesText = decimal.format(totalEntries);
+  final totalWordsText = _totalWords(totalWords, l10n.localeName);
+  final yearEntriesText = decimal.format(yearEntries);
+  final writtenDaysText = decimal.format(writtenDaysCount);
   final halfYearStart = DateTime(today.year, today.month - 5);
   String shortMonth(DateTime date) => l10n.isZh
       ? '${date.month}月'
       : DateFormat.MMM(l10n.localeName).format(date);
+  String? firstWrittenLabel;
+  if (firstDay != null) {
+    final formattedDate = l10n.isZh
+        ? '${firstDay.year} 年 ${firstDay.month} 月'
+        : DateFormat.yMMM(l10n.localeName).format(firstDay);
+    firstWrittenLabel = l10n.homeWidgetStatsSince(formattedDate);
+  }
   return <String, Object?>{
     'streak': streakDays,
     'longestStreak': best,
     if (streakEnd != null) 'streakEnd': homeWidgetDayKey(streakEnd),
+    'writtenDays': writtenDaysText,
+    'writtenDaysCount': writtenDaysCount,
+    'writtenDaysCompact': _compactSmall(writtenDaysCount, l10n.localeName),
+    'totalEntries': totalEntriesText,
+    'totalEntriesCount': totalEntries,
+    'totalEntriesCompact': _compactSmall(totalEntries, l10n.localeName),
+    'totalWords': totalWordsText,
+    'totalWordsCount': totalWords,
+    'totalWordsCompact': _compactSmall(totalWords, l10n.localeName),
+    if (firstWrittenLabel != null) 'firstWrittenLabel': firstWrittenLabel,
     'month': '${today.year}-${today.month.toString().padLeft(2, '0')}',
     'monthEntries': monthEntriesText,
     'monthEntriesCount': monthEntries,
+    'monthEntriesCompact': _compactSmall(monthEntries, l10n.localeName),
     'monthWords': monthWordsText,
+    'monthWordsCount': monthWords,
+    'monthWordsCompact': _compactSmall(monthWords, l10n.localeName),
     'monthSummary': l10n.homeWidgetStatsMonthSummary(
       monthEntriesText,
       monthWordsText,
     ),
     'year': today.year,
-    'yearEntries': decimal.format(yearEntries),
+    'yearEntries': yearEntriesText,
+    'yearEntriesCount': yearEntries,
+    'yearEntriesCompact': _compactSmall(yearEntries, l10n.localeName),
     'halfYearRange': '${shortMonth(halfYearStart)} — ${shortMonth(today)}',
     'heat': <String, Object?>{
       'start': homeWidgetDayKey(heatStart),
@@ -183,8 +218,28 @@ bool _sealed(DiaryCalendarMarker marker, DateTime now) {
   return unlockAt != null && now.isBefore(unlockAt);
 }
 
-/// 字数：十万以内写全（带千分位），更多时用紧凑写法（“12万”“120K”），小组件的
+/// 本月字数：十万以内写全（带千分位），更多时用紧凑写法（“12万”“120K”），小组件的
 /// 数字格放得下。
 String _words(int words, String locale) => words < 100000
     ? NumberFormat.decimalPattern(locale).format(words)
     : NumberFormat.compact(locale: locale).format(words);
+
+/// 累计字数（2×2 等大号展示位）：百万以内写全，更多时用紧凑写法。
+String _totalWords(int words, String locale) => words < 1000000
+    ? NumberFormat.decimalPattern(locale).format(words)
+    : NumberFormat.compact(locale: locale).format(words);
+
+/// 1×1 爆炸形勋章里的紧凑写法：4 位以内写纯数字（不带千分位），超 4 位按语言缩写
+/// （中文/日文“万”、英文 K/k、俄文 тыс.）。
+String _compactSmall(int value, String locale) {
+  if (value < 10000) return '$value';
+  final lang = locale.split('_').first;
+  if (lang == 'zh' || lang == 'ja') {
+    final wan = value / 10000.0;
+    final formatted = wan >= 100
+        ? wan.round().toString()
+        : wan.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+    return '$formatted万';
+  }
+  return NumberFormat.compact(locale: locale).format(value);
+}

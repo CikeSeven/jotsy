@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
@@ -13,6 +15,8 @@ import 'package:node_diary/ui/home_widgets/controllers/home_widget_refresh_plan.
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_data_source.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_snapshot_builder.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_today_section.dart';
+import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
+import 'package:node_diary/ui/todos/models/todo_focus_run.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/fake_home_widget_gateway.dart';
@@ -188,7 +192,9 @@ void main() {
       await homeWidgetBackgroundCallback(
         Uri.parse('jotsy://widget-action/mood?day=2026-11-15&mood=good'),
       );
-      final rows = await database.watchDayMoods().first;
+      final rows = await database.watchDayMoods().firstWhere(
+        (List<DayMoodRow> list) => list.isNotEmpty,
+      );
       expect(rows.single.day, '2026-11-15');
       expect(rows.single.mood, 'good');
     },
@@ -210,5 +216,47 @@ void main() {
     );
     expect(progressTimes, contains(DateTime(2026, 11, 15, 10, 0, 5)));
     expect(progressTimes, contains(DateTime(2026, 11, 16, 0, 0, 5)));
+
+    // 进行中的专注会把结束时刻 +3s 排进专注与单键快捷的定时重画清单。
+    final endsAt = DateTime(2026, 11, 15, 9, 55);
+    final focusTimes = homeWidgetRedrawTimes(
+      HomeWidgetKind.focus,
+      now,
+      activeFocusEndsAt: endsAt,
+    );
+    expect(focusTimes, contains(endsAt.add(const Duration(seconds: 3))));
+    final shortcutTimes = homeWidgetRedrawTimes(
+      HomeWidgetKind.quickShortcut,
+      now,
+      activeFocusEndsAt: endsAt,
+    );
+    expect(shortcutTimes, contains(endsAt.add(const Duration(seconds: 3))));
   });
+
+  test(
+    'readStoredActiveFocusRun reloads latest SharedPreferences state',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      expect(await readStoredActiveFocusRun(prefs), isNull);
+
+      // 模拟另一个 isolate（主应用）向磁盘写入最新专注状态后，复用旧 prefs 实例重新读取。
+      final run = TodoFocusRun(
+        todoId: null,
+        round: 1,
+        phase: TodoFocusPhase.focus,
+        startedAt: DateTime(2026, 11, 15, 9, 30),
+        plannedSeconds: 25 * 60,
+        title: '专注写作',
+      );
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        TodoFocusController.storageKey: jsonEncode(<String, Object?>{
+          'run': run.toJson(),
+        }),
+      });
+      final reloaded = await readStoredActiveFocusRun(prefs);
+      expect(reloaded, isNotNull);
+      expect(reloaded!.title, '专注写作');
+      expect(reloaded.plannedSeconds, 25 * 60);
+    },
+  );
 }

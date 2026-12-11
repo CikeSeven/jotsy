@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.unit.DpSize
@@ -17,14 +20,22 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.RunCallbackAction
 import com.jotsy.diary.TodoReminderRecord
 import com.jotsy.diary.TodoReminderStore
+import com.jotsy.diary.widgets.kinds.ActiveFocusInfo
+import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidgetReceiver
+import com.jotsy.diary.widgets.kinds.HabitBoardSnapshot
+import com.jotsy.diary.widgets.kinds.HabitsWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidgetReceiver
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidgetReceiver
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickAction
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidgetReceiver
+import com.jotsy.diary.widgets.kinds.RecentDiariesWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodayWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TodoEntry
@@ -34,15 +45,16 @@ import com.jotsy.diary.widgets.kinds.WeekWidget
 import com.jotsy.diary.widgets.kinds.WeekWidgetReceiver
 import com.jotsy.diary.widgets.kinds.YearPixelsWidget
 import com.jotsy.diary.widgets.kinds.YearPixelsWidgetReceiver
-import es.antonborri.home_widget.HomeWidgetBackgroundReceiver
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -131,14 +143,16 @@ class WidgetActionsTest {
       listOf(
         WidgetActions.completeTodo("t1", "2026-11-15"),
         WidgetActions.reopenTodo("t1"),
+        WidgetActions.logHabit("h1", 250.0, "2026-11-15"),
         WidgetActions.setMood("2026-11-15", "good"),
         WidgetActions.shiftMonth(-1),
         WidgetActions.shufflePhoto(),
         WidgetActions.shiftEntry(1),
+        WidgetActions.shiftRecentEntry(1),
       )
 
     val classes = actions.map { (it as RunCallbackAction).callbackClass }.distinct()
-    assertEquals(6, classes.size)
+    assertEquals(8, classes.size)
     for (callbackClass in classes) {
       assertTrue(
         "${callbackClass.name} must implement ActionCallback",
@@ -219,7 +233,7 @@ class WidgetActionsTest {
 
     val completeBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("jotsy", completeBroadcast.data?.scheme)
     assertEquals("widget-action", completeBroadcast.data?.host)
@@ -236,7 +250,7 @@ class WidgetActionsTest {
     assertEquals(false, WidgetOverlay.todoDone(afterReopenOverlay, snapshot, firstOpen.id))
     val reopenBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/todo-reopen", reopenBroadcast.data?.path)
     assertEquals(firstOpen.id, reopenBroadcast.data?.getQueryParameter("id"))
@@ -253,7 +267,7 @@ class WidgetActionsTest {
 
     val broadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/todo-complete", broadcast.data?.path)
     assertEquals("todo-no-due", broadcast.data?.getQueryParameter("id"))
@@ -288,7 +302,7 @@ class WidgetActionsTest {
     )
     val setBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/mood", setBroadcast.data?.path)
     assertEquals(day, setBroadcast.data?.getQueryParameter("day"))
@@ -301,7 +315,7 @@ class WidgetActionsTest {
     assertNull(WidgetOverlay.mood(WidgetOverlay.read(prefs), snapshot, day))
     val clearBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("", clearBroadcast.data?.getQueryParameter("mood"))
   }
@@ -326,11 +340,354 @@ class WidgetActionsTest {
       .onAction(context, glanceId, shiftEntry.parameters)
     assertEquals(1, WidgetState.entryIndex(context, 45, WidgetDates.key(LocalDate.now())))
 
+    val recentId = bindWidget(RecentDiariesWidgetReceiver::class.java, 47)
+    val shiftRecent = WidgetActions.shiftRecentEntry(1) as RunCallbackAction
+    shiftRecent.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, recentId, shiftRecent.parameters)
+    assertEquals(1, WidgetState.recentEntryIndex(context, 47, WidgetDates.key(LocalDate.now())))
+
     assertTrue(
       shadowOf(context).broadcastIntents.none {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       },
     )
+  }
+
+  @Test
+  fun logHabitAccumulatesOverlayRedrawsWidgetsAndBroadcastsToDart() = runBlocking {
+    val snapshot = seedSnapshot(builtAt = 1_000L)
+    val habitsId = bindWidget(HabitsWidgetReceiver::class.java, 81)
+    val shortcutId = bindWidget(QuickShortcutWidgetReceiver::class.java, 82)
+    val day = "2026-11-15"
+
+    val logAction = WidgetActions.logHabit("habit-water", 250.0, day) as RunCallbackAction
+    logAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, habitsId, logAction.parameters)
+    logAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, habitsId, logAction.parameters)
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    val overlay = WidgetOverlay.read(prefs)
+    assertEquals(500.0, WidgetOverlay.habitDelta(overlay, snapshot, "habit-water", day), 0.001)
+    assertTrue(redrawn.contains(HabitsWidget.KIND to habitsId))
+    assertTrue(redrawn.contains(QuickShortcutWidget.KIND to shortcutId))
+
+    val scope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(81, HabitsWidget.KIND),
+        appWidgetId = 81,
+        size = DpSize(160.dp, 160.dp),
+        overlay = overlay,
+        now = LocalDateTime.of(2026, 11, 15, 14, 30),
+      )
+    val water = HabitBoardSnapshot.read(scope).items.first { it.id == "habit-water" }
+    assertEquals(2000.0, water.value, 0.001)
+    assertTrue(water.reached)
+
+    val broadcasts =
+      shadowOf(context).broadcastIntents.filter {
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
+      }
+    assertEquals(2, broadcasts.size)
+    val op1 = broadcasts[0].data?.getQueryParameter("op")
+    val op2 = broadcasts[1].data?.getQueryParameter("op")
+    assertTrue("first broadcast should carry op id", !op1.isNullOrEmpty())
+    assertTrue("second broadcast should carry op id", !op2.isNullOrEmpty())
+    assertNotEquals("each tap should get its own op id", op1, op2)
+
+    val broadcast = broadcasts.last()
+    assertEquals("/habit-log", broadcast.data?.path)
+    assertEquals("habit-water", broadcast.data?.getQueryParameter("id"))
+    assertEquals("250.0", broadcast.data?.getQueryParameter("value"))
+    assertEquals(day, broadcast.data?.getQueryParameter("day"))
+  }
+
+  @Test
+  fun habitOverlayReconcilesPerTapByOpId() {
+    seedSnapshot(builtAt = 1_000L)
+    val day = "2026-11-15"
+    WidgetOverlay.addHabitDelta(context, "habit-water", day, 250.0, opId = "op-1", atMs = 2_000L)
+    WidgetOverlay.addHabitDelta(context, "habit-water", day, 250.0, opId = "op-2", atMs = 3_000L)
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    val overlay = WidgetOverlay.read(prefs)
+
+    // 第一份新快照已含 op-1（即便 builtAt 紧贴第一次点按），只移除 op-1，保留 op-2。
+    fun snapshotWithOps(builtAt: Long, ops: List<String>): WidgetSnapshot {
+      val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+      val json = JSONObject(raw).put("builtAt", builtAt)
+      val items = json.getJSONObject("habits").getJSONArray("items")
+      for (i in 0 until items.length()) {
+        val node = items.getJSONObject(i)
+        if (node.getString("id") == "habit-water") {
+          node.put("ops", JSONArray(ops))
+        }
+      }
+      prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+      return WidgetSnapshot.read(prefs)
+    }
+
+    val snapAfterFirst = snapshotWithOps(builtAt = 2_500L, ops = listOf("op-1"))
+    assertEquals(
+      250.0,
+      WidgetOverlay.habitDelta(overlay, snapAfterFirst, "habit-water", day),
+      0.001,
+    )
+
+    // 即使 builtAt 恰好等于首次点按时刻，命中 ops 也会移除 op-1、保留 op-2。
+    val snapSameMs = snapshotWithOps(builtAt = 2_000L, ops = listOf("op-1"))
+    assertEquals(
+      250.0,
+      WidgetOverlay.habitDelta(overlay, snapSameMs, "habit-water", day),
+      0.001,
+    )
+
+    // 两笔都落库并进入快照后，乐观增量完全归零。
+    val snapAfterBoth = snapshotWithOps(builtAt = 3_500L, ops = listOf("op-1", "op-2"))
+    assertEquals(
+      0.0,
+      WidgetOverlay.habitDelta(overlay, snapAfterBoth, "habit-water", day),
+      0.001,
+    )
+  }
+
+  @Test
+  fun staleHabitSnapshotUsesPrecomputedScheduleAndDisablesQuickLogPastHorizon() {
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val json = JSONObject(raw).put("builtAt", 1_000L)
+    val habits = json.getJSONObject("habits")
+    habits.put("date", "2026-11-13")
+    habits.put("weekStart", "2026-11-09")
+    val fridayOnly =
+      JSONObject()
+        .put("id", "habit-friday")
+        .put("title", "周五复盘")
+        .put("icon", "habit_check")
+        .put("kind", "check")
+        .put("atLeast", true)
+        .put("period", "day")
+        .put("dueToday", true)
+        .put("scheduledToday", true)
+        .put("restToday", false)
+        .put("value", 0.0)
+        .put("goal", 1.0)
+        .put("step", 1.0)
+        .put("stepLabel", "+1")
+        .put("valueShort", "0")
+        .put("goalShort", "/ 1")
+        .put("progressLabel", "0 / 1")
+        .put(
+          "days",
+          JSONObject()
+            .put("2026-11-13", JSONObject().put("due", true).put("scheduled", true))
+            .put("2026-11-14", JSONObject().put("due", false).put("scheduled", false)),
+        )
+    habits.put("items", JSONArray().put(fridayOnly))
+    habits.put("doneCount", 0)
+    habits.put("dueCount", 1)
+    habits.put(
+      "dailyTotals",
+      JSONObject()
+        .put("2026-11-13", JSONObject().put("done", 0).put("due", 1))
+        .put("2026-11-14", JSONObject().put("done", 0).put("due", 0)),
+    )
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snapshot = WidgetSnapshot.read(prefs)
+
+    // 次日周六：从预计算 days 读出非打卡日，不可被误当成今天该打。
+    val saturdayScope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(null, HabitsWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(160.dp, 160.dp),
+        overlay = null,
+        now = LocalDateTime.of(2026, 11, 14, 10, 0),
+      )
+    val saturdayBoard = HabitBoardSnapshot.read(saturdayScope)
+    val satItem = saturdayBoard.items.single()
+    assertTrue(satItem.scheduleKnown)
+    assertFalse(satItem.dueToday)
+    assertFalse(satItem.scheduledToday)
+    assertTrue(satItem.isOffToday)
+    assertEquals(0, saturdayBoard.dueCount)
+
+    // 超出预算窗口：排期未知，禁止快捷记一次（只能打开详情）。
+    val staleScope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(null, HabitsWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(160.dp, 160.dp),
+        overlay = null,
+        now = LocalDateTime.of(2026, 12, 10, 10, 0),
+      )
+    val staleBoard = HabitBoardSnapshot.read(staleScope)
+    val staleItem = staleBoard.items.single()
+    assertFalse(staleItem.scheduleKnown)
+    assertFalse(staleItem.dueToday)
+    assertFalse(staleItem.scheduledToday)
+    assertFalse(staleItem.canQuickLog)
+  }
+
+  @Test
+  fun habitBoardUsesFullSnapshotCountsPlusOptimisticDelta() {
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val json = JSONObject(raw).put("builtAt", 1_000L)
+    val habits = json.getJSONObject("habits")
+    // 完整看板今天应打 17 项、已完成 15 项（快照仅截留其中 16 项，第 17 项未收录且未完成）。
+    habits.put("doneCount", 15)
+    habits.put("dueCount", 17)
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snapshot = WidgetSnapshot.read(prefs)
+
+    val beforeScope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(null, HabitsWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(328.dp, 160.dp),
+        overlay = null,
+        now = LocalDateTime.of(2026, 11, 15, 14, 30),
+      )
+    val before = HabitBoardSnapshot.read(beforeScope)
+    assertEquals(17, before.dueCount)
+    assertEquals(15, before.doneCount)
+
+    // 桌面乐观点击 habit-water +500ml 使其达标：仅在全量基准 15/17 上 +1 → 16/17。
+    WidgetOverlay.addHabitDelta(
+      context,
+      "habit-water",
+      "2026-11-15",
+      500.0,
+      opId = "op-full-count",
+      atMs = 2_000L,
+    )
+    val afterScope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(null, HabitsWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(328.dp, 160.dp),
+        overlay = WidgetOverlay.read(prefs),
+        now = LocalDateTime.of(2026, 11, 15, 14, 30),
+      )
+    val after = HabitBoardSnapshot.read(afterScope)
+    assertEquals(17, after.dueCount)
+    assertEquals(16, after.doneCount)
+  }
+
+  @Test
+  fun habitOverLimitOnVividUsesDistinctHighContrastDangerColor() {
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val json = JSONObject(raw).put("builtAt", 1_000L)
+    val items = json.getJSONObject("habits").getJSONArray("items")
+    for (i in 0 until items.length()) {
+      val node = items.getJSONObject(i)
+      if (node.getString("id") == "habit-coffee") {
+        // 至多 2 杯，已喝 3 杯触发超量态。
+        node.put("value", 3.0)
+      }
+    }
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snapshot = WidgetSnapshot.read(prefs)
+
+    val vividStyle = WidgetRenderSupport.styles.getValue("vivid-seed")
+    for (isDark in listOf(false, true)) {
+      val themed = WidgetRenderSupport.themed(context, isDark)
+      val scope =
+        WidgetScope(
+          context = themed,
+          snapshot = snapshot,
+          instance = WidgetRenderSupport.instance(snapshot, HabitsWidget.KIND, vividStyle),
+          appWidgetId = null,
+          size = DpSize(76.dp, 76.dp),
+          overlay = null,
+          now = LocalDateTime.of(2026, 11, 15, 14, 30),
+        )
+      val board = HabitBoardSnapshot.read(scope)
+      val coffee = board.items.first { it.id == "habit-coffee" }
+      val water = board.items.first { it.id == "habit-water" }
+      assertTrue(coffee.over)
+      assertFalse(water.over)
+
+      val overColors = coffee.colors(scope)
+      val normalColors = water.colors(scope)
+      assertEquals(
+        "vivid over accent should use vividDanger (dark=$isDark)",
+        scope.colors.vividDanger.getColor(themed),
+        overColors.accent.getColor(themed),
+      )
+      assertEquals(
+        "vivid over onAccent should use onVividDanger (dark=$isDark)",
+        scope.colors.onVividDanger.getColor(themed),
+        overColors.onAccent.getColor(themed),
+      )
+      assertNotEquals(
+        "vivid over accent must differ from normal vivid accent (dark=$isDark)",
+        normalColors.accent.getColor(themed),
+        overColors.accent.getColor(themed),
+      )
+    }
+  }
+
+  @Test
+  fun activeFocusInfoExpiresAutomaticallyPastEndsAt() {
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val now = LocalDateTime.of(2026, 11, 15, 14, 30)
+    val nowMs = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val futureEndsMs = nowMs + 15 * 60 * 1000L
+    val json = JSONObject(raw)
+    json.getJSONObject("focus").put(
+      "active",
+      JSONObject()
+        .put("phase", "focus")
+        .put("paused", false)
+        .put("plannedSeconds", 25 * 60)
+        .put("elapsedSeconds", 10 * 60)
+        .put("remainingMinutes", 15)
+        .put("endsAtMs", futureEndsMs)
+        .put("endsAtLabel", "14:45"),
+    )
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snap = WidgetSnapshot.read(prefs)
+
+    val activeScope =
+      WidgetScope(
+        context = context,
+        snapshot = snap,
+        instance = snap.instanceFor(null, FocusWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(76.dp, 76.dp),
+        overlay = null,
+        now = now,
+      )
+    val info = ActiveFocusInfo.read(activeScope)
+    assertNotNull(info)
+    assertEquals("14:45", info!!.endsAtLabel)
+
+    val expiredScope =
+      WidgetScope(
+        context = context,
+        snapshot = snap,
+        instance = snap.instanceFor(null, FocusWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(76.dp, 76.dp),
+        overlay = null,
+        now = now.plusMinutes(20),
+      )
+    assertNull(ActiveFocusInfo.read(expiredScope))
   }
 
   @Test
@@ -341,15 +698,17 @@ class WidgetActionsTest {
 
     WidgetActions.CompleteTodoAction().onAction(context, glanceId, empty)
     WidgetActions.ReopenTodoAction().onAction(context, glanceId, empty)
+    WidgetActions.LogHabitAction().onAction(context, glanceId, empty)
     WidgetActions.SetMoodAction().onAction(context, glanceId, empty)
     WidgetActions.ShiftMonthAction().onAction(context, glanceId, empty)
     WidgetActions.ShiftEntryAction().onAction(context, glanceId, empty)
+    WidgetActions.ShiftRecentEntryAction().onAction(context, glanceId, empty)
 
     assertNull(WidgetOverlay.read(WidgetState.homeWidgetPreferences(context)))
     assertEquals(0, WidgetState.monthOffset(context, 46))
     assertTrue(
       shadowOf(context).broadcastIntents.none {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       },
     )
   }
@@ -411,7 +770,7 @@ class WidgetActionsTest {
 
     val broadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/todo-complete", broadcast.data?.path)
     assertEquals("todo-only-pinned", broadcast.data?.getQueryParameter("id"))
@@ -463,7 +822,7 @@ class WidgetActionsTest {
     assertTrue(TodoReminderStore.loadAll(context).isEmpty())
     val completeBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/todo-complete", completeBroadcast.data?.path)
     assertEquals("todo-removed-widget", completeBroadcast.data?.getQueryParameter("id"))
@@ -482,7 +841,7 @@ class WidgetActionsTest {
     )
     val reopenBroadcast =
       shadowOf(context).broadcastIntents.last {
-        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+        it.component?.className == WidgetBackgroundActionReceiver::class.java.name
       }
     assertEquals("/todo-reopen", reopenBroadcast.data?.path)
     assertEquals("todo-removed-widget", reopenBroadcast.data?.getQueryParameter("id"))
@@ -611,5 +970,44 @@ class WidgetActionsTest {
     val orphanAction = QuickAction.listOf(orphanScope).single()
     assertNull(orphanAction.uri.getQueryParameter("notebook"))
     assertNull(orphanAction.uri.getQueryParameter("chapter"))
+  }
+
+  @Test
+  fun widgetPinHelperExtractsDesktopSizeDpFromOptions() {
+    // 1. 回退读取 MIN_WIDTH / MAX_HEIGHT（竖屏）与 MAX_WIDTH / MIN_HEIGHT（横屏）。
+    val legacy =
+      Bundle().apply {
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 168)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 76)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 220)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64)
+      }
+    assertEquals(168f to 76f, WidgetPinHelper.extractSizeDp(legacy, landscape = false))
+    assertEquals(220f to 64f, WidgetPinHelper.extractSizeDp(legacy, landscape = true))
+
+    // 2. Android 12+ 优先读取 OPTION_APPWIDGET_SIZES。
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val single =
+        Bundle().apply {
+          putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(SizeF(172f, 78f)),
+          )
+        }
+      assertEquals(172f to 78f, WidgetPinHelper.extractSizeDp(single, landscape = false))
+
+      val dual =
+        Bundle().apply {
+          putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(SizeF(164f, 80f), SizeF(230f, 62f)),
+          )
+        }
+      assertEquals(164f to 80f, WidgetPinHelper.extractSizeDp(dual, landscape = false))
+      assertEquals(230f to 62f, WidgetPinHelper.extractSizeDp(dual, landscape = true))
+    }
+
+    // 3. 空 options 返回 null（Dart 侧回退默认尺寸）。
+    assertNull(WidgetPinHelper.extractSizeDp(Bundle(), landscape = false))
   }
 }

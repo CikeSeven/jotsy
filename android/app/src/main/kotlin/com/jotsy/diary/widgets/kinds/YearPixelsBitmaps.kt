@@ -227,6 +227,58 @@ internal object YearPixelsBitmaps {
     return bmp
   }
 
+  /**
+   * 2×2 近 13 周像素阵（13 列 × 7 行，每列一周、自上而下按 firstWeekday 起排 7 天）。
+   * [recentBands] 长度 1..91，索引 `w * 7 + d`，超出长度的本周未来槽不绘制。
+   * [layer]: `0` = 未记、`1..5` = 五档心情。
+   */
+  fun recent13WeeksLayer(
+    context: Context,
+    recentBands: IntArray,
+    widthDp: Float,
+    heightDp: Float,
+    layer: Int,
+  ): Bitmap? {
+    if (recentBands.none { it == layer }) return null
+    val metrics = context.resources.displayMetrics
+    val d = metrics.density
+    val wPx = (widthDp * d).roundToInt().coerceIn(32, MAX_LAYER_WIDTH)
+    val hPx = (heightDp * d).roundToInt().coerceIn(24, 384)
+    val key = "yp_recent13|${recentBands.contentHashCode()}|${recentBands.size}|$wPx|$hPx|$layer"
+    cache.get(key)?.let { return it }
+
+    val bmp = Bitmap.createBitmap(metrics, wPx, hPx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+
+    val scale = wPx.toFloat() / (widthDp * d).coerceAtLeast(1f)
+    val effD = d * scale
+    val cols = 13
+    val rows = 7
+    val gap = 2.5f * effD
+    val cellW = (wPx - (cols - 1) * gap) / cols
+    val cellH = (hPx - (rows - 1) * gap) / rows
+    val cell = minOf(cellW, cellH).coerceAtLeast(2f)
+    val radius = (cell * 0.28f).coerceAtMost(2.5f * effD)
+    val totalW = cols * cell + (cols - 1) * gap
+    val totalH = rows * cell + (rows - 1) * gap
+    val ox = (wPx - totalW) / 2f
+    val oy = (hPx - totalH) / 2f
+
+    val count = minOf(recentBands.size, cols * rows)
+    for (slot in 0 until count) {
+      if (recentBands[slot] != layer) continue
+      val col = slot / rows
+      val row = slot % rows
+      val left = ox + col * (cell + gap)
+      val top = oy + row * (cell + gap)
+      canvas.drawRoundRect(RectF(left, top, left + cell, top + cell), radius, radius, paint)
+    }
+
+    cache.put(key, bmp)
+    return bmp
+  }
+
   private class MiniGridMetrics(w: Float, h: Float, d: Float) {
     val colGap = 10f * d
     val rowGap = 8f * d

@@ -7,11 +7,13 @@ import androidx.compose.ui.unit.dp
 import com.jotsy.diary.widgets.kinds.AnniversaryWidget
 import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
 import com.jotsy.diary.widgets.kinds.TimeProgressWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
@@ -55,12 +57,25 @@ private val LARGE4 = DpSize(328.dp, 328.dp)
 
 private val cases: List<RenderCase> =
   listOf(
-    RenderCase(TodayWidget.KIND, TodayWidget.KIND, { TodayWidget() }, listOf(ROW2, ROW4, SQ2, TALL2, WIDE4)),
+    RenderCase(TodayWidget.KIND, TodayWidget.KIND, { TodayWidget() }, listOf(S1, ROW2, ROW4, SQ2, TALL2, WIDE4)),
     RenderCase(
       QuickCaptureWidget.KIND,
       QuickCaptureWidget.KIND,
       { QuickCaptureWidget() },
       listOf(S1, ROW2, ROW4, SQ2, WIDE4),
+    ),
+    RenderCase(
+      QuickShortcutWidget.KIND,
+      QuickShortcutWidget.KIND,
+      { QuickShortcutWidget() },
+      listOf(S1, ROW2),
+    ),
+    RenderCase(
+      "quick_shortcut_habit",
+      QuickShortcutWidget.KIND,
+      { QuickShortcutWidget() },
+      listOf(ROW2),
+      JSONObject().put("action", "habit").put("status", true),
     ),
     RenderCase(
       AnniversaryWidget.KIND,
@@ -82,7 +97,20 @@ private val cases: List<RenderCase> =
       listOf(SQ2, SQ3, WIDE4, LARGE4),
       JSONObject().put("holiday", true),
     ),
-    RenderCase(TodosWidget.KIND, TodosWidget.KIND, { TodosWidget() }, listOf(SQ2, WIDE4, LARGE4)),
+    RenderCase(
+      HabitsWidget.KIND,
+      HabitsWidget.KIND,
+      { HabitsWidget() },
+      listOf(S1, ROW2, ROW4, SQ2, WIDE4, LARGE4),
+    ),
+    RenderCase(
+      "habits_single_at_most",
+      HabitsWidget.KIND,
+      { HabitsWidget() },
+      listOf(S1, SQ2),
+      JSONObject().put("mode", "single").put("habit", "habit-coffee").put("tap", "log"),
+    ),
+    RenderCase(TodosWidget.KIND, TodosWidget.KIND, { TodosWidget() }, listOf(ROW2, ROW4, SQ2, WIDE4, LARGE4)),
     RenderCase(
       "todos_all",
       TodosWidget.KIND,
@@ -97,24 +125,36 @@ private val cases: List<RenderCase> =
       listOf(ROW4, SQ2),
       JSONObject().put("actions", org.json.JSONArray(listOf("camera", "voice", "write"))),
     ),
-    RenderCase(OnThisDayWidget.KIND, OnThisDayWidget.KIND, { OnThisDayWidget() }, listOf(SQ2, WIDE4, LARGE4)),
+    RenderCase(OnThisDayWidget.KIND, OnThisDayWidget.KIND, { OnThisDayWidget() }, listOf(ROW2, SQ2, WIDE4, LARGE4)),
     // 第二篇（只有文字）：没有照片的版式。
     RenderCase(
       "on_this_day_text",
       OnThisDayWidget.KIND,
       { OnThisDayWidget() },
-      listOf(SQ2, WIDE4, LARGE4),
+      listOf(ROW2, SQ2, WIDE4),
       JSONObject().put("photo", false),
     ),
     RenderCase(
       RecentDiariesWidget.KIND,
       RecentDiariesWidget.KIND,
       { RecentDiariesWidget() },
-      listOf(WIDE4, LARGE4),
+      listOf(SQ2, WIDE4, LARGE4),
     ),
-    RenderCase("recent_locked", RecentDiariesWidget.KIND, { RecentDiariesWidget() }, listOf(WIDE4), redacted = true),
-    RenderCase("on_this_day_locked", OnThisDayWidget.KIND, { OnThisDayWidget() }, listOf(SQ2), redacted = true),
-    RenderCase(WritingStatsWidget.KIND, WritingStatsWidget.KIND, { WritingStatsWidget() }, listOf(SQ2, WIDE4, LARGE4)),
+    RenderCase("recent_locked", RecentDiariesWidget.KIND, { RecentDiariesWidget() }, listOf(SQ2), redacted = true),
+    RenderCase("on_this_day_locked", OnThisDayWidget.KIND, { OnThisDayWidget() }, listOf(ROW2), redacted = true),
+    RenderCase(
+      WritingStatsWidget.KIND,
+      WritingStatsWidget.KIND,
+      { WritingStatsWidget() },
+      listOf(S1, ROW2, ROW4, SQ2, WIDE4, LARGE4),
+    ),
+    RenderCase(
+      "writing_stats_total_words",
+      WritingStatsWidget.KIND,
+      { WritingStatsWidget() },
+      listOf(S1, ROW4),
+      JSONObject().put("metric", "totalWords"),
+    ),
     RenderCase(
       "writing_stats_words_plain",
       WritingStatsWidget.KIND,
@@ -126,7 +166,7 @@ private val cases: List<RenderCase> =
       PhotoMemoriesWidget.KIND,
       PhotoMemoriesWidget.KIND,
       { PhotoMemoriesWidget() },
-      listOf(S1, SQ2, WIDE4, LARGE4),
+      listOf(S1, ROW2, SQ2, WIDE4, LARGE4),
     ),
     RenderCase(
       "photo_memories_clover4",
@@ -153,23 +193,23 @@ private val cases: List<RenderCase> =
       "photo_memories_locked",
       PhotoMemoriesWidget.KIND,
       { PhotoMemoriesWidget() },
-      listOf(S1, SQ2),
+      listOf(S1, ROW2),
       redacted = true,
     ),
     RenderCase(GlanceWidget.KIND, GlanceWidget.KIND, { GlanceWidget() }, listOf(WIDE4, LARGE4)),
     RenderCase("glance_locked", GlanceWidget.KIND, { GlanceWidget() }, listOf(LARGE4), redacted = true),
     RenderCase(WeekWidget.KIND, WeekWidget.KIND, { WeekWidget() }, listOf(ROW4, WIDE4)),
-    RenderCase(YearPixelsWidget.KIND, YearPixelsWidget.KIND, { YearPixelsWidget() }, listOf(WIDE4, LARGE4)),
-    RenderCase(FocusWidget.KIND, FocusWidget.KIND, { FocusWidget() }, listOf(ROW4, SQ2, WIDE4)),
-    RenderCase(NotebookWidget.KIND, NotebookWidget.KIND, { NotebookWidget() }, listOf(SQ2, WIDE4)),
+    RenderCase(YearPixelsWidget.KIND, YearPixelsWidget.KIND, { YearPixelsWidget() }, listOf(SQ2, WIDE4, LARGE4)),
+    RenderCase(FocusWidget.KIND, FocusWidget.KIND, { FocusWidget() }, listOf(S1, ROW2, ROW4, SQ2, WIDE4)),
+    RenderCase(NotebookWidget.KIND, NotebookWidget.KIND, { NotebookWidget() }, listOf(S1, ROW2, SQ2, WIDE4)),
     RenderCase(
       "notebook_locked",
       NotebookWidget.KIND,
       { NotebookWidget() },
-      listOf(SQ2, WIDE4),
+      listOf(S1, WIDE4),
       redacted = true,
     ),
-    RenderCase(TimeProgressWidget.KIND, TimeProgressWidget.KIND, { TimeProgressWidget() }, listOf(ROW4, SQ2, WIDE4)),
+    RenderCase(TimeProgressWidget.KIND, TimeProgressWidget.KIND, { TimeProgressWidget() }, listOf(S1, ROW2, ROW4, SQ2, WIDE4)),
   )
 
 /** 按用例逐个组合：每种小组件 × 每档尺寸 × 每种外观 × 明暗。 */

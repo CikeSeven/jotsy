@@ -24,6 +24,8 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import com.jotsy.diary.widgets.JotsyGlanceWidget
+import com.jotsy.diary.widgets.WidgetActions
+import com.jotsy.diary.widgets.WidgetDates
 import com.jotsy.diary.widgets.WidgetEmptyState
 import com.jotsy.diary.widgets.WidgetFrame
 import com.jotsy.diary.widgets.WidgetIcon
@@ -33,18 +35,20 @@ import com.jotsy.diary.widgets.WidgetMoodFace
 import com.jotsy.diary.widgets.WidgetPhoto
 import com.jotsy.diary.widgets.WidgetPhotos
 import com.jotsy.diary.widgets.WidgetScope
+import com.jotsy.diary.widgets.WidgetState
 import com.jotsy.diary.widgets.WidgetText
 import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 /**
- * 最近日记（Expressive 重设计，见 `RecentDiaries.dc.html`）：
+ * 最近日记（支持 2×2 / 4×2 / 4×4）：
+ * - 2×2：展示单篇日记（日期眉标、标题、两行摘要、底部页码与翻页圆钮）；
+ * - 4×2：顶栏 + 2 行 44dp 列表项（有照片用缩略图，无照片用主容器日期块，元信息行附同源心情脸）；
  * - 4×4：顶栏大标题 + 34dp 强调色 + 钮；最新一篇做成带 100dp 大图的头条（左下角实色时间胶囊），
- *   下方接 2 行带缩略图 / 日期块的列表项；
- * - 4×2：顶栏 + 2 行 44dp 列表项（有照片用缩略图，无照片用主容器日期块，元信息行附同源心情脸）。
+ *   下方接 2 行带缩略图 / 日期块的列表项。
  */
 class RecentDiariesWidget :
-  JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+  JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
   override val featureIconKey: String = "diary"
 
   @Composable
@@ -75,15 +79,17 @@ class RecentDiariesWidget :
     }
     val showPhotos = scope.content.optBoolean("photos", true)
     val showExcerpt = scope.content.optBoolean("excerpt", true)
-    if (scope.size.height >= LARGE.height) {
-      LargeLayout(scope, title, entries, showPhotos, showExcerpt, write)
-    } else {
-      WideLayout(scope, title, entries, showPhotos, showExcerpt, write)
+    when {
+      scope.size.height >= LARGE.height -> LargeLayout(scope, title, entries, showPhotos, showExcerpt, write)
+      scope.size.width >= WIDE.width -> WideLayout(scope, title, entries, showPhotos, showExcerpt, write)
+      else -> SquareLayout(scope, entries, showExcerpt)
     }
   }
 
   companion object {
     const val KIND = "recent_diaries"
+    val SQUARE = DpSize(110.dp, 110.dp)
+    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
@@ -93,6 +99,48 @@ class RecentDiariesWidget :
 
 class RecentDiariesWidgetReceiver : HomeWidgetGlanceWidgetReceiver<RecentDiariesWidget>() {
   override val glanceAppWidget = RecentDiariesWidget()
+}
+
+@Composable
+private fun SquareLayout(
+  scope: WidgetScope,
+  entries: List<DiaryEntry>,
+  showExcerpt: Boolean,
+) {
+  val colors = scope.colors
+  val rawIndex =
+    scope.appWidgetId?.let { WidgetState.recentEntryIndex(scope.context, it, WidgetDates.key(scope.today)) } ?: 0
+  val index = Math.floorMod(rawIndex, entries.size)
+  val entry = entries[index]
+  val open = WidgetLaunch.action(scope.context, "diary", mapOf("id" to entry.id))
+  val dateEyebrow =
+    listOfNotNull(entry.monthDay.ifEmpty { null }, entry.weekdayShort)
+      .joinToString(" · ")
+      .ifEmpty { entry.relativeDate(scope) }
+
+  WidgetFrame(scope, open, padding = 14.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      WidgetText(scope, dateEyebrow, 12f, colors.accent, FontWeight.Medium)
+      Spacer(GlanceModifier.height(8.dp))
+      WidgetText(scope, entry.headline(scope.snapshot), 16f, colors.content, FontWeight.Bold)
+      if (showExcerpt) {
+        entry.body?.let {
+          Spacer(GlanceModifier.height(4.dp))
+          WidgetText(scope, it, 12.5f, colors.contentVariant, maxLines = 2)
+        }
+      }
+      Spacer(GlanceModifier.defaultWeight())
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WidgetText(scope, "${index + 1} / ${entries.size}", 11f, colors.contentVariant)
+        Spacer(GlanceModifier.defaultWeight())
+        if (entries.size > 1) {
+          MemoryCirclePagerButton(scope, "previous", WidgetActions.shiftRecentEntry(-1), "entryPrevious", size = 28.dp)
+          Spacer(GlanceModifier.width(6.dp))
+          MemoryCirclePagerButton(scope, "next", WidgetActions.shiftRecentEntry(1), "entryNext", size = 28.dp)
+        }
+      }
+    }
+  }
 }
 
 @Composable

@@ -103,7 +103,10 @@ Future<DiaryCreateEntryResult> runDiaryCreateEntryFlow(
   /// 新建空白：在日记本里时带上这本的默认模板（读不到、或模板功能关闭时
   /// 照常空白）。
   Future<DiaryCreateEntryResult> openBlank() async {
-    final template = notebookId == null || !features.templates
+    final template =
+        notebookId == null ||
+            !features.templates ||
+            initialAction == DiaryCreateInitialAction.mindMap
         ? null
         : await _notebookDefaultTemplate(
             database,

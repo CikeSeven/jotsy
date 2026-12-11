@@ -18,6 +18,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_service.dart';
 import '../../../core/services/home_widgets/home_widget_launch.dart';
+import '../../ai/controllers/ai_assistant_entry.dart';
+import '../../ai/pages/settings/ai_settings_page.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../anniversaries/controllers/anniversary_navigation.dart';
 import '../../calendar/providers/calendar_focus_request_provider.dart';
 import '../../diaries/controllers/diary_create_entry_flow.dart';
@@ -31,6 +34,9 @@ import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_focus_controller.dart';
 import '../../todos/controllers/todo_navigation.dart';
+import '../../todos/models/todo_view.dart';
+import '../../todos/providers/todo_reminder_providers.dart';
+import '../../todos/sections/todo_habit_detail_sheet.dart';
 import '../../todos/widgets/todo_quick_add_sheet.dart';
 import '../pages/home_widget_studio_page.dart';
 import '../pages/home_widgets_page.dart';
@@ -49,11 +55,15 @@ Future<void> openHomeWidgetLaunch(
   switch (launch) {
     case HomeWidgetOpenAppLaunch():
       return;
+    case HomeWidgetBrowseDiariesLaunch():
+      Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+      await switchToTab(HomeTab.diaries);
     case HomeWidgetWriteLaunch(
       :final notebookId,
       :final chapterId,
       :final capture,
     ):
+      if (capture == HomeWidgetCapture.mindMap && !features.mindMaps) return;
       final target = features.notebooks && notebookId != null
           ? await _resolveWriteTarget(ref, notebookId, chapterId)
           : (notebookId: null, chapterId: null);
@@ -66,6 +76,7 @@ Future<void> openHomeWidgetLaunch(
         initialAction: switch (capture) {
           HomeWidgetCapture.camera => DiaryCreateInitialAction.camera,
           HomeWidgetCapture.voice => DiaryCreateInitialAction.voice,
+          HomeWidgetCapture.mindMap => DiaryCreateInitialAction.mindMap,
           null => null,
         },
       );
@@ -94,6 +105,23 @@ Future<void> openHomeWidgetLaunch(
       if (!features.todos) return;
       Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
       await switchToTab(HomeTab.todos);
+    case HomeWidgetHabitsLaunch():
+      if (!features.todos) return;
+      Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+      ref
+          .read(todoViewRequestProvider.notifier)
+          .request(const TodoView.smart(TodoSmartView.habits));
+      await switchToTab(HomeTab.todos);
+    case HomeWidgetHabitDetailLaunch(:final todoId):
+      if (!features.todos) return;
+      Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+      ref
+          .read(todoViewRequestProvider.notifier)
+          .request(const TodoView.smart(TodoSmartView.habits));
+      if (!await switchToTab(HomeTab.todos) || !context.mounted) return;
+      final row = await ref.read(appDatabaseProvider).getTodo(todoId);
+      if (!context.mounted || row?.habit == null) return;
+      await showTodoHabitDetailSheet(context, todoId);
     case HomeWidgetFocusLaunch(:final start):
       if (!features.todoFocusEnabled) return;
       if (start && ref.read(todoFocusProvider).run == null) {
@@ -103,6 +131,15 @@ Future<void> openHomeWidgetLaunch(
       }
       if (!context.mounted) return;
       await openTodoFocusPage(context);
+    case HomeWidgetAiLaunch():
+      if (!features.ai) return;
+      if (ref.read(aiHubAvailableProvider)) {
+        await openAiAssistant(context, ref);
+      } else {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
+        );
+      }
     case HomeWidgetNotebookLaunch(:final notebookId):
       if (!features.notebooks) return;
       var tree = ref.read(notebookTreeProvider);

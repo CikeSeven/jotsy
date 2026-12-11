@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,84 @@ void main() {
       await tester.tap(find.text('idea'));
       await tester.pumpAndSettle();
       expect(find.byType(InputChip), findsOneWidget);
+    },
+  );
+
+  testWidgets('outline editing accessory bar toggles task without dismissing '
+      'editing and restores editing + caret after closing note sheet', (
+    tester,
+  ) async {
+    final controller = MindMapEditingController(sampleTree())
+      ..outlineView = true;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: MindMapWorkspace(controller: controller)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final id = idOf(controller.document, 'ABCDEFGHIJKLMNOP');
+    controller.startEditing(id, caretOffset: 4);
+    await tester.pump();
+    await tester.pump();
+    expect(controller.textSession.current!.selection.baseOffset, 4);
+
+    // 直接在编辑态切换待办：不断开编辑、光标不变。
+    await tester.tap(find.byTooltip('Checkbox'));
+    await tester.pump();
+    expect(controller.document.index[id]!.isTask, isTrue);
+    expect(controller.editingId, id);
+    expect(controller.textSession.current!.selection.baseOffset, 4);
+
+    // 直接在编辑态打开备注面板写备注，关掉面板后自动恢复编辑与原光标 4。
+    await tester.tap(find.byTooltip('Note'));
+    await tester.pumpAndSettle();
+    final noteField = find.byType(TextField).last;
+    await tester.enterText(noteField, 'Quick note');
+    await tester.pump();
+    Navigator.of(tester.element(noteField)).pop();
+    await tester.pumpAndSettle();
+    expect(controller.document.index[id]!.note, 'Quick note');
+    expect(controller.editingId, id);
+    expect(controller.textSession.current!.selection.baseOffset, 4);
+  });
+
+  testWidgets(
+    'desktop editing format bar exposes quick insert actions while editing',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final controller = MindMapEditingController(sampleTree())
+        ..outlineView = true;
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: expressiveTestTheme(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: MindMapWorkspace(controller: controller)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final id = idOf(controller.document, 'ABCDEFGHIJKLMNOP');
+      controller.startEditing(id, caretOffset: 2);
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Checkbox'));
+      await tester.pump();
+      expect(controller.document.index[id]!.isTask, isTrue);
+      expect(controller.editingId, id);
+      debugDefaultTargetPlatformOverride = null;
     },
   );
 }

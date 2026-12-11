@@ -74,7 +74,16 @@ void main() {
     addTearDown(controller.dispose);
     await pumpHost(tester, MindMapWorkspace(controller: controller));
     final id = await startEditing(tester, controller, 'Alpha Beta');
+    // 手机上默认收起格式条（省出一行高度），点“Aa / Format”后就地展开。
+    expect(find.byType(MindMapFormatBar), findsNothing);
+    expect(controller.textSession.panelExtent.value, 0);
+    await tester.tap(tooltip('Format'));
+    await tester.pumpAndSettle();
     expect(find.byType(MindMapFormatBar), findsOneWidget);
+    expect(
+      controller.textSession.panelExtent.value,
+      greaterThanOrEqualTo(MindMapFormatBar.height),
+    );
 
     controller.textSession.current!.selection = const TextSelection(
       baseOffset: 0,
@@ -101,6 +110,8 @@ void main() {
     addTearDown(controller.dispose);
     await pumpHost(tester, MindMapWorkspace(controller: controller));
     final id = await startEditing(tester, controller, 'Gamma');
+    await tester.tap(tooltip('Format'));
+    await tester.pumpAndSettle();
     await tester.tap(tooltip('Underline'));
     await tester.pump();
     expect(controller.document.index[id]!.delta, isNull);
@@ -126,6 +137,9 @@ void main() {
     addTearDown(controller.dispose);
     await pumpHost(tester, MindMapWorkspace(controller: controller));
     final id = await startEditing(tester, controller, 'Alpha Beta');
+    await tester.tap(tooltip('Format'));
+    await tester.pumpAndSettle();
+    final formatOnlyExtent = controller.textSession.panelExtent.value;
     controller.textSession.current!.selection = const TextSelection(
       baseOffset: 6,
       extentOffset: 10,
@@ -134,7 +148,10 @@ void main() {
     await tester.tap(tooltip('Text color'));
     await tester.pumpAndSettle();
     expect(find.byType(DiaryColorPanel), findsOneWidget);
-    expect(controller.textSession.panelExtent.value, greaterThan(0));
+    expect(
+      controller.textSession.panelExtent.value,
+      greaterThan(formatOnlyExtent),
+    );
     final swatches = find.descendant(
       of: find.byType(DiaryColorPanel),
       matching: find.byType(DiaryColorSwatch),
@@ -184,10 +201,14 @@ void main() {
     expect(runs.last.marks.color, '#FF00897B');
     expect(controller.editingId, id);
 
-    // 再点一次收起面板。
+    // 再点一次文字色收起颜色面板（格式条仍在），再点 Format 收起整个格式条。
     await tester.tap(tooltip('Text color'));
     await tester.pumpAndSettle();
     expect(find.byType(DiaryColorPanel), findsNothing);
+    expect(controller.textSession.panelExtent.value, formatOnlyExtent);
+    await tester.tap(tooltip('Format'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MindMapFormatBar), findsNothing);
     expect(controller.textSession.panelExtent.value, 0);
   });
 

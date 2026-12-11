@@ -151,7 +151,8 @@ void main() {
   testWidgets('Enter near the accessory bar reveals the new topic just above '
       'it instead of jumping it to the top', (tester) async {
     final controller = await pumpOutline(tester);
-    await tester.tap(find.text('T5'));
+    // 单行附件条省出一行空间，T7 正好落在附件条附近。
+    await tester.tap(find.text('T7'));
     await tester.pump();
     await tester.pump();
     await raiseKeyboard(tester);

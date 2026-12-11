@@ -24576,6 +24576,38 @@
   "@mindMapDone": {
     "description": "Mind map: button above the soft keyboard that finishes editing the topic text."
   },
+  "mindMapFormat": "書式",
+  "@mindMapFormat": {
+    "description": "Mind map: button on the editing accessory bar that expands or collapses the text formatting strip."
+  },
+  "mindMapImage": "画像",
+  "@mindMapImage": {
+    "description": "Mind map: action to attach or manage an image on a topic."
+  },
+  "mindMapImageView": "画像を表示",
+  "@mindMapImageView": {
+    "description": "Mind map: action to open the topic's attached image in the full-screen viewer."
+  },
+  "mindMapImageReplace": "画像を置き換え",
+  "@mindMapImageReplace": {
+    "description": "Mind map: action to replace the topic's attached image."
+  },
+  "mindMapImageRemove": "画像を削除",
+  "@mindMapImageRemove": {
+    "description": "Mind map: action to remove the image attached to a topic."
+  },
+  "mindMapImageFromGallery": "ライブラリから選択",
+  "@mindMapImageFromGallery": {
+    "description": "Mind map: source option to pick an image from the photo library."
+  },
+  "mindMapImageTakePhoto": "写真を撮る",
+  "@mindMapImageTakePhoto": {
+    "description": "Mind map: source option to capture a photo with the camera."
+  },
+  "mindMapImageImportFailed": "画像を追加できませんでした。",
+  "@mindMapImageImportFailed": {
+    "description": "Mind map: error message shown when importing a topic image fails."
+  },
   "mindMapStyleSheetTitle": "マップのスタイル",
   "@mindMapStyleSheetTitle": {
     "description": "Title of the mind map structure and color theme panel."

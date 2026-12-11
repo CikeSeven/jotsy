@@ -19469,6 +19469,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mindMapDone => 'Done';
 
   @override
+  String get mindMapFormat => 'Format';
+
+  @override
+  String get mindMapImage => 'Image';
+
+  @override
+  String get mindMapImageView => 'View image';
+
+  @override
+  String get mindMapImageReplace => 'Replace image';
+
+  @override
+  String get mindMapImageRemove => 'Remove image';
+
+  @override
+  String get mindMapImageFromGallery => 'Choose from gallery';
+
+  @override
+  String get mindMapImageTakePhoto => 'Take photo';
+
+  @override
+  String get mindMapImageImportFailed => 'Couldn\'t add the image.';
+
+  @override
   String get mindMapStyleSheetTitle => 'Mind map style';
 
   @override

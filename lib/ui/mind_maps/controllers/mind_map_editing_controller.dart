@@ -318,6 +318,14 @@ class MindMapEditingController extends ChangeNotifier {
     animate: coalesce == null,
   );
 
+  /// 切换节点是否为待办项（不是待办就开启，已是待办就取消）。
+  void toggleIsTask(String id) => updateNode(
+    id,
+    (node) => node.copyWith(
+      task: node.isTask ? null : const <String, Object?>{'done': false},
+    ),
+  );
+
   /// 切换待办完成状态（不是待办的节点不动）。
   void toggleTask(String id) => updateNode(id, (node) {
     if (!node.isTask) return node;

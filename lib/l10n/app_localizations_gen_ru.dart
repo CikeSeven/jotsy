@@ -20266,6 +20266,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mindMapDone => 'Готово';
 
   @override
+  String get mindMapFormat => 'Формат';
+
+  @override
+  String get mindMapImage => 'Изображение';
+
+  @override
+  String get mindMapImageView => 'Открыть изображение';
+
+  @override
+  String get mindMapImageReplace => 'Заменить изображение';
+
+  @override
+  String get mindMapImageRemove => 'Удалить изображение';
+
+  @override
+  String get mindMapImageFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get mindMapImageTakePhoto => 'Сделать фото';
+
+  @override
+  String get mindMapImageImportFailed => 'Не удалось добавить изображение.';
+
+  @override
   String get mindMapStyleSheetTitle => 'Стиль карты';
 
   @override

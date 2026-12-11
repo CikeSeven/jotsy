@@ -149,11 +149,13 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    // 键盘附件条（手机）里的格式条：字号在按钮行之上展开一排档位。
+    // 键盘附件条（手机）里先点“Aa / Format”展开格式条，字号在按钮行之上展开。
     await tester.tap(find.text('Gamma'));
     await tester.pump();
     await tester.pump();
     expect(controller.editingId, gamma);
+    await tester.tap(find.byTooltip('Format'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Size'));
     await tester.pumpAndSettle();
     expect(controller.textSession.panelExtent.value, greaterThan(0));

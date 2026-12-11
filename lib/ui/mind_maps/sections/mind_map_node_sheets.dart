@@ -200,12 +200,7 @@ Future<void> showMindMapInsertSheet(
               cell(
                 FontAwesomeIcons.squareCheck,
                 l10n.mindMapTask,
-                () => controller.updateNode(
-                  id,
-                  (n) => n.copyWith(
-                    task: n.isTask ? null : <String, Object?>{'done': false},
-                  ),
-                ),
+                () => controller.toggleIsTask(id),
                 selected: node.isTask,
               ),
             ],

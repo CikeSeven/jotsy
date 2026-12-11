@@ -30026,6 +30026,54 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get mindMapDone;
 
+  /// Mind map: button on the editing accessory bar that expands or collapses the text formatting strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get mindMapFormat;
+
+  /// Mind map: action to attach or manage an image on a topic.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get mindMapImage;
+
+  /// Mind map: action to open the topic's attached image in the full-screen viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'View image'**
+  String get mindMapImageView;
+
+  /// Mind map: action to replace the topic's attached image.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace image'**
+  String get mindMapImageReplace;
+
+  /// Mind map: action to remove the image attached to a topic.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get mindMapImageRemove;
+
+  /// Mind map: source option to pick an image from the photo library.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get mindMapImageFromGallery;
+
+  /// Mind map: source option to capture a photo with the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get mindMapImageTakePhoto;
+
+  /// Mind map: error message shown when importing a topic image fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add the image.'**
+  String get mindMapImageImportFailed;
+
   /// Title of the mind map structure and color theme panel.
   ///
   /// In en, this message translates to:

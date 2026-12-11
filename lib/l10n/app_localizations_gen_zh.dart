@@ -16914,6 +16914,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mindMapDone => '完成';
 
   @override
+  String get mindMapFormat => '格式';
+
+  @override
+  String get mindMapImage => '图片';
+
+  @override
+  String get mindMapImageView => '查看大图';
+
+  @override
+  String get mindMapImageReplace => '替换图片';
+
+  @override
+  String get mindMapImageRemove => '移除图片';
+
+  @override
+  String get mindMapImageFromGallery => '从相册选择';
+
+  @override
+  String get mindMapImageTakePhoto => '拍照';
+
+  @override
+  String get mindMapImageImportFailed => '添加图片失败。';
+
+  @override
   String get mindMapStyleSheetTitle => '导图样式';
 
   @override

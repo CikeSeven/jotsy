@@ -205,16 +205,83 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
     showMindMapInsertSheet(context, _controller, id);
   }
 
+  /// 在编辑文字途中打开某个节点面板，关闭后自动恢复原节点的编辑态与光标，
+  /// 不打断连续记录流程。
+  Future<void> _runSheetPreservingEdit(
+    String id,
+    Future<void> Function() open,
+  ) async {
+    final wasEditing = _controller.editingId == id;
+    final selection = wasEditing
+        ? _controller.textSession.current?.selection
+        : null;
+    final savedOffset = selection != null && selection.isValid
+        ? selection.extentOffset
+        : null;
+    if (wasEditing) _controller.stopEditing();
+    await open();
+    if (!mounted || !wasEditing) return;
+    if (_controller.document.index.contains(id)) {
+      _controller.startEditing(id, caretOffset: savedOffset);
+    }
+  }
+
+  MindMapEditInsertActions _editInsertActions() {
+    String? activeId() => _controller.editingId ?? _controller.selectedId;
+    return MindMapEditInsertActions(
+      onToggleTask: () {
+        final id = activeId();
+        if (id != null) _controller.toggleIsTask(id);
+      },
+      onLink: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () =>
+              showMindMapLinkSheet(context, _controller, id, onOpen: _openLink),
+        );
+      },
+      onNote: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapNoteSheet(context, _controller, id),
+        );
+      },
+      onMarkers: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapMarkerSheet(context, _controller, id),
+        );
+      },
+      onLabels: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapLabelsSheet(context, _controller, id),
+        );
+      },
+    );
+  }
+
   void _onNodePart(String id, MindMapNodePart part) {
     final node = _controller.document.index[id];
     if (node == null) return;
     switch (part) {
       case MindMapNodePart.note:
-        showMindMapNoteSheet(
-          context,
-          _controller,
+        _runSheetPreservingEdit(
           id,
-          readOnly: widget.readOnly,
+          () => showMindMapNoteSheet(
+            context,
+            _controller,
+            id,
+            readOnly: widget.readOnly,
+          ),
         );
       case MindMapNodePart.link:
         final href = node.href?.trim() ?? '';
@@ -527,8 +594,11 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                   onNodePart: (id, part) {
                     if (part == 'labels') {
                       if (!widget.readOnly) {
-                        _controller.stopEditing();
-                        showMindMapLabelsSheet(context, _controller, id);
+                        _runSheetPreservingEdit(
+                          id,
+                          () =>
+                              showMindMapLabelsSheet(context, _controller, id),
+                        );
                       }
                       return;
                     }
@@ -600,7 +670,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                           ],
                           if (showFormatBar)
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 380),
+                              constraints: const BoxConstraints(maxWidth: 640),
                               child: DiaryFloatingToolbarSurface(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -608,6 +678,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                                   ),
                                   child: MindMapFormatBar(
                                     controller: controller,
+                                    insertActions: _editInsertActions(),
                                   ),
                                 ),
                               ),
@@ -652,8 +723,14 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
               child: KeyboardInsetPadding(
                 child: SnackBarClearanceArea(
                   child: outline
-                      ? MindMapOutlineAccessoryBar(controller: controller)
-                      : MindMapEditingAccessoryBar(controller: controller),
+                      ? MindMapOutlineAccessoryBar(
+                          controller: controller,
+                          insertActions: _editInsertActions(),
+                        )
+                      : MindMapEditingAccessoryBar(
+                          controller: controller,
+                          insertActions: _editInsertActions(),
+                        ),
                 ),
               ),
             ),

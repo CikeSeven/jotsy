@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -17,21 +18,22 @@ import '../../widgets/rich_text/inline_rich_text_controller.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../models/mind_map_markers.dart';
-import '../models/mind_map_themes.dart';
 import '../viewmodels/mind_map_outline_style.dart';
-import '../viewmodels/mind_map_palette.dart';
 import '../viewmodels/mind_map_visuals.dart';
 import 'mind_map_outline_guides_painter.dart';
+import 'mind_map_outline_parts.dart';
 
 /// 大纲视图里的一行主题（见 MindMapOutlineView）。
 ///
 /// - 文字样式见 [mindMapOutlineTextStyle]（随正文排版、层级与主题字号）；
-///   行首的折叠箭头 / 圆点、待办框、贴纸与行尾的备注 / 链接标记都对齐到
+///   行首的折叠箭头 / 圆点、待办框、贴纸与行尾的旧版节点链接标记都对齐到
 ///   文字第一行的中线，字号与行距变了也不错开；二级及以下在左侧缩进区
 ///   经 [MindMapOutlineGuidesPainter] 绘制各祖先（一级起）的层级竖线；
-/// - 点一行编辑文字（只读时展开收起）；长按（手机）或右键（桌面）弹出与
-///   画布相同的主题菜单（[onNodeMenu]），正在编辑的这一行不弹，长按留给
-///   输入框选字；
+/// - 备注在文字下方以次级灰色小字预览（点按打开备注面板），标签胶囊紧随
+///   其后（点按打开标签面板）；
+/// - 点一行按点击坐标经 `RenderParagraph.getPositionForOffset` 精准落光标并
+///   编辑文字（只读时展开收起）；长按（手机）或右键（桌面）弹出与画布相同
+///   的主题菜单（[onNodeMenu]），正在编辑的这一行不弹，长按留给输入框选字；
 /// - 开始编辑时不主动滚动：输入框获得焦点、键盘升起、打字换行时自己把光标
 ///   露出来（只在被挡住时最小幅度地滚），[revealPadding] 是光标四周要让开
 ///   的距离（顶上盖着顶栏与视图切换）。为什么不用 `Scrollable.ensureVisible`
@@ -98,8 +100,10 @@ class MindMapOutlineRow extends StatefulWidget {
 }
 
 class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
+  final GlobalKey _textKey = GlobalKey();
   InlineRichTextController? _text;
   FocusNode? _focus;
+  Offset? _lastTapDownGlobal;
 
   MindMapEditingController get _controller => widget.controller;
   bool get _editing => _controller.editingId == widget.node.id;
@@ -124,10 +128,13 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
 
   void _syncEditor() {
     if (_editing && _text == null) {
+      final initialOffset =
+          (_controller.takeInitialCaretOffset() ?? widget.node.text.length)
+              .clamp(0, widget.node.text.length);
       final text = InlineRichTextController(
         runs: mindMapRunsOf(widget.node),
         onChanged: _onChanged,
-      )..selection = TextSelection.collapsed(offset: widget.node.text.length);
+      )..selection = TextSelection.collapsed(offset: initialOffset);
       _text = text;
       _controller.textSession.attach(text);
       _focus = FocusNode(onKeyEvent: _onKey);
@@ -139,6 +146,18 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     } else if (!_editing && _text != null) {
       _disposeEditor();
     }
+  }
+
+  /// 根据点击的全局坐标，在非编辑态已渲染的 [RenderParagraph] 上算出对应字符
+  /// 下标，让大纲点击一次即可就地落光标，不再总是跳到行尾。
+  int? _caretOffsetForTap(Offset? globalPosition) {
+    if (widget.node.text.isEmpty) return 0;
+    if (globalPosition == null) return null;
+    final render = _textKey.currentContext?.findRenderObject();
+    if (render is! RenderParagraph || !render.hasSize) return null;
+    final local = render.globalToLocal(globalPosition);
+    final position = render.getPositionForOffset(local);
+    return position.offset.clamp(0, widget.node.text.length);
   }
 
   void _disposeEditor() {
@@ -377,12 +396,47 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                           TextSpan(text: run.text, style: runStyle(run.marks)),
                       ],
                     ),
+                    key: _textKey,
                   ),
           );
     // 小号的 IconButton（compact）是 40dp 见方。
     const compactButton = 40.0;
     const markerSize = 18.0;
     final href = node.href?.trim() ?? '';
+    final note = node.note?.trim() ?? '';
+    final hasLabels = node.labels.any((label) => label.trim().isNotEmpty);
+    // 始终用 Column 包裹文字与附加内容，避免编辑途中增删备注 / 标签 / 图片
+    // 时改变 TextField 所在树结构导致输入框重新挂载、丢失焦点。
+    final Widget body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        text,
+        if (note.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MindMapOutlineNotePreview(
+              note: note,
+              fontFamily: style.fontFamily,
+              fontFamilyFallback: style.fontFamilyFallback,
+              onTap: widget.onNodePart == null
+                  ? null
+                  : () => widget.onNodePart!(node.id, 'note'),
+            ),
+          ),
+        if (hasLabels)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MindMapOutlineLabels(
+              labels: node.labels,
+              branchColor: widget.branchColor,
+              onTap: _controller.readOnly || widget.onNodePart == null
+                  ? null
+                  : () => widget.onNodePart!(node.id, 'labels'),
+            ),
+          ),
+      ],
+    );
     // 菜单手势始终挂着（不用时回调为 null），开始 / 结束编辑时这一行的子树
     // 不重新挂载。
     final menuEnabled =
@@ -421,12 +475,21 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
+              onTapDown: (details) =>
+                  _lastTapDownGlobal = details.globalPosition,
+              onTapCancel: () => _lastTapDownGlobal = null,
               onTap: () {
+                final tapGlobal = _lastTapDownGlobal;
+                _lastTapDownGlobal = null;
                 if (_controller.readOnly) {
                   if (hasChildren) widget.onToggle();
                   return;
                 }
-                _controller.startEditing(node.id);
+                if (_editing) return;
+                _controller.startEditing(
+                  node.id,
+                  caretOffset: _caretOffsetForTap(tapGlobal),
+                );
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -463,25 +526,13 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                         padding: alignTo(markerSize, right: 4),
                         child: SizedBox(
                           height: markerSize,
-                          child: Center(child: _OutlineMarker(marker: marker)),
-                        ),
-                      ),
-                    const SizedBox(width: 4),
-                    Expanded(child: text),
-                    if ((node.note ?? '').trim().isNotEmpty)
-                      Padding(
-                        padding: alignTo(compactButton),
-                        child: IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () =>
-                              widget.onNodePart?.call(node.id, 'note'),
-                          icon: FaIcon(
-                            FontAwesomeIcons.solidNoteSticky,
-                            size: 14,
-                            color: scheme.onSurfaceVariant,
+                          child: Center(
+                            child: MindMapOutlineMarker(marker: marker),
                           ),
                         ),
                       ),
+                    const SizedBox(width: 4),
+                    Expanded(child: body),
                     if (href.isNotEmpty)
                       Padding(
                         padding: alignTo(compactButton),
@@ -494,7 +545,7 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                                 ? FontAwesomeIcons.bookOpen
                                 : FontAwesomeIcons.link,
                             size: 14,
-                            color: scheme.onSurfaceVariant,
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -522,51 +573,5 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
         ),
       ),
     );
-  }
-}
-
-/// 大纲行里的一个贴纸（小号）。
-class _OutlineMarker extends StatelessWidget {
-  const _OutlineMarker({required this.marker});
-
-  final MindMapMarker marker;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final palette = MindMapPalette.of(
-      MindMapThemeSpec.of(MindMapThemeId.follow),
-      scheme,
-    );
-    return switch (marker.look) {
-      MindMapNumberLook(:final number, :final color) => CircleAvatar(
-        radius: 9,
-        backgroundColor: palette.marker(color).accent,
-        child: Text(
-          '$number',
-          style: TextStyle(
-            color: palette.marker(color).onAccent,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-      MindMapProgressLook(:final percent) => Text(
-        '$percent%',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: palette.marker(MindMapMarkerColor.blue).accent,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      MindMapGlyphLook(:final icon, :final color) => FaIcon(
-        icon,
-        size: 15,
-        color: palette.marker(color).accent,
-      ),
-      MindMapEmojiLook(:final emoji) => Text(
-        emoji,
-        style: const TextStyle(fontSize: 15, height: 1.1),
-      ),
-    };
   }
 }

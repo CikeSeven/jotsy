@@ -524,12 +524,21 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                         ? 20 + MindMapFormatBar.height + 12
                         : 20,
                   ),
-                  onNodePart: (id, part) => _onNodePart(
-                    id,
-                    part == 'note'
-                        ? MindMapNodePart.note
-                        : MindMapNodePart.link,
-                  ),
+                  onNodePart: (id, part) {
+                    if (part == 'labels') {
+                      if (!widget.readOnly) {
+                        _controller.stopEditing();
+                        showMindMapLabelsSheet(context, _controller, id);
+                      }
+                      return;
+                    }
+                    _onNodePart(
+                      id,
+                      part == 'note'
+                          ? MindMapNodePart.note
+                          : MindMapNodePart.link,
+                    );
+                  },
                   onNodeMenu: widget.readOnly ? null : _openNodeMenu,
                 ),
               ),

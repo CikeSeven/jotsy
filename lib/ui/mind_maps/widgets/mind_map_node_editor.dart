@@ -48,8 +48,12 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
   @override
   void initState() {
     super.initState();
-    // 桌面上选中全部文字（直接打字即替换），手机上光标放在末尾。
-    _text.selection = AppPlatform.isDesktop
+    // 若指定了初始光标（如打开插入面板后恢复编辑）则回到原位；否则桌面全选、
+    // 手机光标放末尾。
+    final initial = widget.controller.takeInitialCaretOffset();
+    _text.selection = initial != null
+        ? TextSelection.collapsed(offset: initial.clamp(0, _text.text.length))
+        : AppPlatform.isDesktop
         ? TextSelection(baseOffset: 0, extentOffset: _text.text.length)
         : TextSelection.collapsed(offset: _text.text.length);
     widget.controller.textSession.attach(_text);

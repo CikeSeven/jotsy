@@ -1,5 +1,8 @@
 import '../audio_embed_codec.dart';
 import '../file_embed_codec.dart';
+import '../mind_map/mind_map_blocks.dart';
+import '../mind_map/mind_map_image.dart';
+import '../mind_map/mind_map_schema.dart';
 import 'diary_blocks_codec.dart';
 import 'diary_blocks_schema.dart';
 import 'diary_blocks_walk.dart';
@@ -47,6 +50,10 @@ Iterable<DiaryBlockMedia> diaryNodeMedia(Map<String, Object?> node) sync* {
         final media = diaryBlockMediaOf(entry.key, entry.value);
         if (media != null) yield media;
       }
+    }
+  } else if (type == kDiaryBlockMindMap) {
+    for (final path in mindMapImagePaths(mindMapOfBlockData(data))) {
+      yield DiaryBlockMedia(DiaryBlockMediaKind.image, path);
     }
   } else {
     final media = diaryBlockMediaOf(type, data);
@@ -129,6 +136,17 @@ Future<void> rewriteDiaryBlocksMediaPaths(
       }
       node[kDiaryBlockDataKey] = Map<String, Object?>.of(data)
         ..[kDiaryBlockValueKey] = updated;
+      continue;
+    }
+    if (node[kDiaryBlockTypeKey] == kDiaryBlockMindMap) {
+      final updated = await rewriteMindMapImagePathsAsync(
+        mindMapOfBlockData(data),
+        (path) => rewrite(DiaryBlockMediaKind.image, path),
+      );
+      if (updated != null) {
+        node[kDiaryBlockDataKey] = Map<String, Object?>.of(data)
+          ..[kMindMapBlockMapKey] = updated.toJson();
+      }
       continue;
     }
     final media = diaryBlockMediaOf(node[kDiaryBlockTypeKey], data);

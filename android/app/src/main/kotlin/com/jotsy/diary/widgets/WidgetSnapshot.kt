@@ -172,6 +172,7 @@ data class WidgetIconRef(val family: String, val codePoint: Int)
 class WidgetInstance(
   val kind: String,
   val disabled: Boolean,
+  val disabledIcon: String? = null,
   val style: WidgetStyle,
   val content: JSONObject,
 ) {
@@ -180,6 +181,7 @@ class WidgetInstance(
       WidgetInstance(
         kind = node.optString("kind"),
         disabled = node.optBoolean("disabled", false),
+        disabledIcon = node.optString("disabledIcon").ifEmpty { null },
         style = WidgetStyle.parse(node.optJSONObject("style")),
         content = node.optJSONObject("content") ?: JSONObject(),
       )

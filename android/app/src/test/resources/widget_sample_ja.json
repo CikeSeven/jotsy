@@ -73,6 +73,17 @@
     "actionTodo": "ToDo",
     "actionCalendar": "カレンダー",
     "actionSearch": "検索",
+    "actionBrowse": "日記を見る",
+    "actionHabit": "習慣",
+    "actionFocus": "集中を開始",
+    "actionMindMap": "新しいマインドマップ",
+    "actionAi": "AI に聞く",
+    "shortcutStatusBrowse": "すべての日記",
+    "shortcutStatusSearch": "日記を検索",
+    "shortcutStatusMindMap": "白紙から作成",
+    "shortcutStatusAi": "新しいチャット",
+    "shortcutStatusHabit": "今日 %1$s / %2$s",
+    "shortcutStatusFocus": "今日 %s 分",
     "todayNotWritten": "今日はまだ書いていません",
     "yearProgress": "今年の %s が経過",
     "featureOff": "機能管理でオフになっています",
@@ -123,6 +134,22 @@
     "statsMonthShort": "今月",
     "statsMonthWordsShort": "文字数",
     "statsYearShort": "今年",
+    "statsTotalEntriesShort": "累計記事",
+    "statsTotalWordsShort": "累計文字",
+    "statsWrittenDaysShort": "書いた日",
+    "statsMetricStreak": "連続日数",
+    "statsMetricWrittenDays": "書いた日数",
+    "statsMetricTotalEntries": "累計記事数",
+    "statsMetricTotalWords": "累計文字数",
+    "statsMetricMonthEntries": "今月の記事数",
+    "statsMetricMonthWords": "今月の文字数",
+    "statsMetricYearEntries": "今年の記事数",
+    "statsUnitDays": "日",
+    "statsUnitEntries": "件",
+    "statsUnitWords": "字",
+    "statsMonthDelta": "今月 +%s",
+    "statsMonthLabel": "今月",
+    "statsNoEntriesYet": "まだ日記がありません",
     "statsHalfYear": "過去半年",
     "statsBestLabel": "最長",
     "statsRecordNew": "最長記録を更新中",
@@ -141,16 +168,35 @@
     "weekTitle": "今週",
     "weekNumber": "第 %s 週",
     "yearPixelsTitle": "%s 気分年暦",
+    "yearPixelsRecent13Weeks": "気分・直近13週",
     "yearPixelsSad": "つらい",
     "yearPixelsHappy": "最高",
     "focusTitle": "今日の集中",
     "focusStart": "集中を開始",
     "focusStartShort": "開始",
+    "focusRunning": "集中中",
+    "focusBreak": "休憩中",
+    "focusPaused": "一時停止中",
+    "focusEndsAt": "%s に終了",
+    "focusEndShort": "終了",
+    "focusRemainingMin": "残り %s 分",
     "focusMinutesUnit": "分",
     "focusMinutesShort": "%s 分",
     "focusSummary": "今日 %s 分集中",
     "focusGoalRounds": "目標 %1$s・%2$s 回完了",
     "focusEmpty": "今日の集中記録はありません",
+    "habitsTitle": "今日の習慣",
+    "habitsDoneSummary": "%1$s / %2$s 達成",
+    "habitsAllDone": "今日はすべて達成",
+    "habitsStep": "1回 %s",
+    "habitsDone": "達成",
+    "habitsRestToday": "今日はお休み",
+    "habitsOffToday": "今日は予定なし",
+    "habitsEmptyTitle": "習慣がまだありません",
+    "habitsEmptyHint": "やることから作成",
+    "habitsNoDueToday": "今日の予定はありません",
+    "habitsWeekRate": "今週の達成率",
+    "habitsLogAction": "1回記録",
     "notebookTitle": "ノート",
     "notebookEmpty": "書き込めるノートがありません",
     "notebookUpdated": "%s更新",
@@ -185,11 +231,26 @@
     "streakHeading": {
       "other": "%d 日連続"
     },
+    "statsLongest": {
+      "other": "最長 %d 日"
+    },
     "recentWeeks": {
       "other": "最近 %d 週間"
     },
     "todosRemaining": {
       "other": "残り %d 件"
+    },
+    "todosMoreLeft": {
+      "other": "ほか %d 件"
+    },
+    "habitsLeft": {
+      "other": "あと %d 件"
+    },
+    "habitsWeekTimes": {
+      "other": "今週 %d 回"
+    },
+    "yearPixelsHappyDays": {
+      "other": "良い気分 %d 日"
     },
     "weekWrittenDays": {
       "other": "%d 日書いた"
@@ -341,6 +402,38 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61450
     },
+    "browse": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61474
+    },
+    "habit": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62068
+    },
+    "calendarCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62068
+    },
+    "mindMap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61672
+    },
+    "ai": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58058
+    },
+    "moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "pause": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61516
+    },
+    "mug": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
     "nb_book": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61485
@@ -472,6 +565,102 @@
     "nb_listCheck": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61614
+    },
+    "habit_check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
+    "habit_water": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61507
+    },
+    "habit_run": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "habit_bike": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63562
+    },
+    "habit_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "habit_walk": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62804
+    },
+    "habit_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "habit_language": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61867
+    },
+    "habit_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "habit_brain": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62940
+    },
+    "habit_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "habit_sleep": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62006
+    },
+    "habit_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "habit_meditate": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62907
+    },
+    "habit_fruit": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62929
+    },
+    "habit_pill": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62596
+    },
+    "habit_coffee": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "habit_phone": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62415
+    },
+    "habit_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "habit_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "habit_money": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62675
+    },
+    "habit_broom": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62746
+    },
+    "habit_code": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61729
+    },
+    "habit_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
     }
   },
   "instances": {},
@@ -501,6 +690,28 @@
         "greeting": true
       }
     },
+    "quick_shortcut": {
+      "kind": "quick_shortcut",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "actions": [
+          "write"
+        ],
+        "labels": true,
+        "greeting": true,
+        "status": true
+      }
+    },
     "notebook": {
       "kind": "notebook",
       "disabled": false,
@@ -516,7 +727,8 @@
       },
       "content": {
         "goal": true,
-        "desc": true
+        "desc": true,
+        "smallTap": "write"
       }
     },
     "on_this_day": {
@@ -675,6 +887,24 @@
         "holiday": false
       }
     },
+    "habits": {
+      "kind": "habits",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "mode": "today",
+        "tap": "log"
+      }
+    },
     "todos": {
       "kind": "todos",
       "disabled": false,
@@ -728,7 +958,8 @@
       "content": {
         "basis": "entries",
         "heatmap": true,
-        "goal": 20
+        "goal": 20,
+        "metric": "streak"
       }
     },
     "year_pixels": {
@@ -1049,6 +1280,154 @@
         "id": "sample-todo-5",
         "title": "朝のランニング",
         "due": "2026-11-15"
+      }
+    ]
+  },
+  "habits": {
+    "date": "2026-11-15",
+    "doneCount": 1,
+    "dueCount": 4,
+    "weekPercent": 57,
+    "items": [
+      {
+        "id": "sample-habit-water",
+        "title": "水を飲む",
+        "icon": "habit_water",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 1500.0,
+        "goal": 2000.0,
+        "unit": "ml",
+        "step": 250.0,
+        "stepLabel": "+250 ml",
+        "valueShort": "1500 ml",
+        "goalShort": "/ 2000 ml",
+        "progressLabel": "1500 / 2000 ml",
+        "streak": 0,
+        "streakUnit": "day",
+        "weekDoneCount": 3,
+        "weekDots": "xxoooxt",
+        "colors": {
+          "light": {
+            "accent": 4278216822,
+            "onAccent": 4294967295,
+            "container": 4288802815,
+            "onContainer": 4278210137,
+            "track": 687892598
+          },
+          "dark": {
+            "accent": 4286829539,
+            "onAccent": 4278203966,
+            "container": 4278210137,
+            "onContainer": 4288802815,
+            "track": 696505315
+          }
+        }
+      },
+      {
+        "id": "sample-habit-run",
+        "title": "ランニング",
+        "icon": "habit_run",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 3.2,
+        "goal": 5.0,
+        "unit": "km",
+        "step": 1.0,
+        "stepLabel": "+1 km",
+        "valueShort": "3.2 km",
+        "goalShort": "/ 5 km",
+        "progressLabel": "3.2 / 5 km",
+        "streak": 2,
+        "streakUnit": "day",
+        "weekDoneCount": 3,
+        "weekDots": "xxoxoot",
+        "colors": {
+          "light": {
+            "accent": 4287254563,
+            "onAccent": 4294967295,
+            "container": 4294958278,
+            "onContainer": 4285413645,
+            "track": 696930339
+          },
+          "dark": {
+            "accent": 4294948742,
+            "onAccent": 4283442176,
+            "container": 4285413645,
+            "onContainer": 4294958278,
+            "track": 704624518
+          }
+        }
+      },
+      {
+        "id": "sample-habit-words",
+        "title": "単語学習",
+        "icon": "habit_language",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 30.0,
+        "goal": 50.0,
+        "unit": "語",
+        "step": 10.0,
+        "stepLabel": "+10 語",
+        "valueShort": "30 語",
+        "goalShort": "/ 50 語",
+        "progressLabel": "30 / 50 語",
+        "streak": 1,
+        "streakUnit": "day",
+        "weekDoneCount": 3,
+        "weekDots": "xxooxot",
+        "colors": {
+          "light": {
+            "accent": 4282083641,
+            "onAccent": 4294967295,
+            "container": 4290572468,
+            "onContainer": 4280569892,
+            "track": 691759417
+          },
+          "dark": {
+            "accent": 4288795546,
+            "onAccent": 4278860047,
+            "container": 4280569892,
+            "onContainer": 4290572468,
+            "track": 698471322
+          }
+        }
+      },
+      {
+        "id": "sample-habit-sleep",
+        "title": "早寝",
+        "icon": "habit_sleep",
+        "kind": "check",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 1.0,
+        "goal": 1.0,
+        "unit": "",
+        "step": 1.0,
+        "stepLabel": "+1 回",
+        "valueShort": "1",
+        "goalShort": "/ 1 回",
+        "progressLabel": "1 / 1 回",
+        "streak": 12,
+        "streakUnit": "day",
+        "weekDoneCount": 7,
+        "weekDots": "ooooooo"
       }
     ]
   },
@@ -1476,6 +1855,9 @@
   "yearMoods": {
     "year": 2026,
     "days": "04105204330450150254034054055201502503340540550543044041052405505403440410520433045015025405204304450150250334054055054302503304540550540344041052043305403405410520430445015025033404304404150250330454055054034404304501550540340541052043044501505405520430440415025033045405504105250330450155054034054105201502540344541540000000000000000000000000000000000000000000000",
+    "recentStart": "2026-08-23",
+    "recentDays": "4304450150540552043044041502503304540550410525033045015505403405410520150254034454154",
+    "recentHappyCount": 42,
     "firstWeekday": 7,
     "monthLabels": [
       "1月",
@@ -1500,13 +1882,28 @@
     "streak": 7,
     "longestStreak": 25,
     "streakEnd": "2026-11-15",
+    "writtenDays": "255",
+    "writtenDaysCount": 255,
+    "writtenDaysCompact": "255",
+    "totalEntries": "255",
+    "totalEntriesCount": 255,
+    "totalEntriesCompact": "255",
+    "totalWords": "209,531",
+    "totalWordsCount": 209531,
+    "totalWordsCompact": "21万",
+    "firstWrittenLabel": "2025年10月から",
     "month": "2026-11",
     "monthEntries": "12",
     "monthEntriesCount": 12,
+    "monthEntriesCompact": "12",
     "monthWords": "9,555",
+    "monthWordsCount": 9555,
+    "monthWordsCompact": "9555",
     "monthSummary": "今月 12 件・9,555 文字",
     "year": 2026,
     "yearEntries": "206",
+    "yearEntriesCount": 206,
+    "yearEntriesCompact": "206",
     "halfYearRange": "6月 — 11月",
     "heat": {
       "start": "2025-11-16",

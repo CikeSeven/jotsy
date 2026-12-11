@@ -13,21 +13,30 @@
 // （`todo_notification_actions.dart`）。
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_features.dart';
+import '../../../core/services/app_platform.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_action.dart';
 import '../../../core/services/home_widgets/home_widget_gateway_plugin.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/services/todo_reminders/todo_habit_notification_actions.dart';
 import '../../../core/services/todo_reminders/todo_notification_actions.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway_plugin.dart';
+import '../../../l10n/app_localizations_gen.dart';
+import '../../todos/controllers/todo_focus_controller.dart';
+import '../../todos/models/todo_focus_run.dart';
+import '../../todos/models/todo_settings.dart';
 import '../viewmodels/home_widget_data_source.dart';
 import '../viewmodels/home_widget_snapshot_builder.dart';
 import 'home_widget_sync_controller.dart';
@@ -118,11 +127,52 @@ Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
         debugPrint('home widgets: cancelling reminders failed: $error');
       }
     }
-    await _refreshFromBackground(database);
+    final settings = await SettingsService.create();
+    if (wrote && action is HomeWidgetLogHabitAction) {
+      await _reconcileBackgroundHabitReminders(
+        database: database,
+        settings: settings,
+        todoId: action.todoId,
+      );
+    }
+    await _refreshFromBackground(database, settings);
   } catch (error, stack) {
     debugPrint('home widgets: background action failed: $error\n$stack');
   } finally {
     await database.close();
+  }
+}
+
+Future<void> _reconcileBackgroundHabitReminders({
+  required AppDatabase database,
+  required SettingsService settings,
+  required String todoId,
+}) async {
+  try {
+    final l10n = lookupAppLocalizations(settings.localeNotifier.value);
+    final dayStart = DayStartSettings.decode(settings.dayStartSettingsRaw);
+    final todoSettings = TodoSettings.decode(
+      settings.todoSettingsRawNotifier.value,
+    );
+    final gateway = PluginTodoNotificationGateway.forBackground(
+      todoNotificationTextsOf(l10n),
+    );
+    await reconcileBackgroundTodoHabitReminders(
+      database: database,
+      gateway: gateway,
+      todoId: todoId,
+      now: DateTime.now(),
+      l10n: l10n,
+      hideOnLockScreen: todoSettings.hideContentOnLockScreen,
+      androidExact: AppPlatform.isAndroid
+          ? await gateway.exactAlarmsAllowed()
+          : null,
+      boundary: dayStart.todoBoundary,
+    );
+  } on MissingPluginException {
+    // 后台引擎未注册自定义通知通道时跳过，由下次前台对账兜底。
+  } catch (error) {
+    debugPrint('home widgets: reconciling habit reminders failed: $error');
   }
 }
 
@@ -140,10 +190,25 @@ Future<bool> _forwardToMainIsolate(Uri uri) async {
   }
 }
 
+Future<TodoFocusRun?> _readStoredActiveFocusRun() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(TodoFocusController.storageKey);
+    if (raw == null || raw.isEmpty) return null;
+    final node = jsonDecode(raw);
+    return node is Map ? TodoFocusRun.fromJson(node['run']) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 后台写库之后按同一套口径重建快照并刷新桌面上的小组件（应用没在运行，没有
 /// 常驻的同步控制器）。
-Future<void> _refreshFromBackground(AppDatabase database) async {
-  final settings = await SettingsService.create();
+Future<void> _refreshFromBackground(
+  AppDatabase database,
+  SettingsService settings,
+) async {
+  final activeRun = await _readStoredActiveFocusRun();
   final controller = HomeWidgetSyncController(
     gateway: PluginHomeWidgetGateway(),
     settingsService: settings,
@@ -154,6 +219,7 @@ Future<void> _refreshFromBackground(AppDatabase database) async {
     readSettings: () =>
         HomeWidgetSettings.decode(settings.homeWidgetsRawNotifier.value),
     previewing: () => false,
+    readActiveFocusRun: () => activeRun,
     onInstalledChanged: () {},
   );
   try {

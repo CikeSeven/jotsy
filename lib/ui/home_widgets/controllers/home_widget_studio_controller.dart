@@ -33,9 +33,14 @@ class HomeWidgetStudioController extends ChangeNotifier {
     required this.readSettings,
     required HomeWidgetInstance initial,
     this.widgetId,
+    HomeWidgetCellSize? initialSize,
     this.now = DateTime.now,
   }) : _instance = initial,
-       _size = HomeWidgetCellSize.sizesOf(initial.kind).first;
+       _size =
+           initialSize != null &&
+               HomeWidgetCellSize.sizesOf(initial.kind).contains(initialSize)
+           ? initialSize
+           : HomeWidgetCellSize.defaultSizeOf(initial.kind);
 
   final SettingsService settingsService;
 
@@ -134,16 +139,32 @@ class HomeWidgetStudioController extends ChangeNotifier {
 
   /// 暂存当前设计并请求系统把小组件添加到桌面。启动器不支持时同样暂存：
   /// 用户照提示手动添加的同类小组件在有效期内领走这份设计。
-  Future<HomeWidgetPinResult> requestPin(HomeWidgetGateway gateway) async {
+  Future<HomeWidgetPinResult> requestPin(HomeWidgetGateway gateway) =>
+      requestPinInstance(
+        settingsService: settingsService,
+        readSettings: readSettings,
+        gateway: gateway,
+        instance: _instance,
+        now: now,
+      );
+
+  /// 暂存一份小组件配置并请求系统固定到桌面（工作室与组件库单键快捷共用）。
+  static Future<HomeWidgetPinResult> requestPinInstance({
+    required SettingsService settingsService,
+    required HomeWidgetSettings Function() readSettings,
+    required HomeWidgetGateway gateway,
+    required HomeWidgetInstance instance,
+    DateTime Function() now = DateTime.now,
+  }) async {
     await saveHomeWidgetSettings(
       settingsService,
-      readSettings().withPending(_instance, now()),
+      readSettings().withPending(instance, now()),
     );
     try {
       if (!await gateway.canRequestPin()) {
         return HomeWidgetPinResult.unsupported;
       }
-      await gateway.requestPin(_instance.kind);
+      await gateway.requestPin(instance.kind);
       return HomeWidgetPinResult.requested;
     } catch (error) {
       debugPrint('home widgets: pin request failed: $error');

@@ -136,5 +136,83 @@ void main() {
         isFalse,
       );
     });
+
+    test('parses habit-log links and rejects invalid values', () {
+      final parsed =
+          HomeWidgetAction.parse(
+                Uri.parse(
+                  'jotsy://widget-action/habit-log?id=h1&value=250&day=2026-11-15',
+                ),
+              )!
+              as HomeWidgetLogHabitAction;
+      expect(parsed.todoId, 'h1');
+      expect(parsed.value, 250);
+      expect(parsed.day, DateTime(2026, 11, 15));
+
+      for (final bad in <String>[
+        'jotsy://widget-action/habit-log?id=h1&value=0&day=2026-11-15',
+        'jotsy://widget-action/habit-log?id=h1&value=-5&day=2026-11-15',
+        'jotsy://widget-action/habit-log?id=h1&value=NaN&day=2026-11-15',
+        'jotsy://widget-action/habit-log?id=h1&value=1&day=2026-02-31',
+        'jotsy://widget-action/habit-log?value=1&day=2026-11-15',
+      ]) {
+        expect(HomeWidgetAction.parse(Uri.parse(bad)), isNull, reason: bad);
+      }
+    });
+
+    test('logs a checkin for an active habit and skips non-habits', () async {
+      final habitId = await database.createTodoHabit(
+        TodoHabitInput(
+          title: '喝水',
+          habit: TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 2000,
+            unit: 'ml',
+            presets: const <double>[250],
+          ),
+        ),
+      );
+      final plainTodoId = await addTodo(due: '2026-11-15');
+      expect(
+        await applyHomeWidgetAction(
+          database,
+          HomeWidgetLogHabitAction(
+            todoId: habitId,
+            value: 250,
+            day: DateTime(2026, 11, 15),
+          ),
+        ),
+        isTrue,
+      );
+      final checkins = await database.watchAllTodoCheckins().first;
+      expect(checkins, hasLength(1));
+      expect(checkins.single.todoId, habitId);
+      expect(checkins.single.value, 250);
+      expect(checkins.single.day, '2026-11-15');
+
+      // 普通待办与不存在的 id 不写入打卡记录。
+      expect(
+        await applyHomeWidgetAction(
+          database,
+          HomeWidgetLogHabitAction(
+            todoId: plainTodoId,
+            value: 1,
+            day: DateTime(2026, 11, 15),
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        await applyHomeWidgetAction(
+          database,
+          HomeWidgetLogHabitAction(
+            todoId: 'missing',
+            value: 1,
+            day: DateTime(2026, 11, 15),
+          ),
+        ),
+        isFalse,
+      );
+    });
   });
 }

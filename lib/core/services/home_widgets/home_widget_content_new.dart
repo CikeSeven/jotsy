@@ -218,11 +218,15 @@ class FocusContent extends HomeWidgetContent {
   int get hashCode => Object.hash(dailyGoalMinutes, showSessions);
 }
 
+/// 日记本小组件在 1×1 / 2×1 小尺寸上点按的行为。
+enum NotebookSmallTapAction { write, open }
+
 class NotebookWidgetContent extends HomeWidgetContent {
   const NotebookWidgetContent({
     this.notebookId,
     this.showGoal = true,
     this.showDescription = true,
+    this.smallTapAction = NotebookSmallTapAction.write,
   });
 
   static const NotebookWidgetContent defaults = NotebookWidgetContent();
@@ -236,14 +240,19 @@ class NotebookWidgetContent extends HomeWidgetContent {
   /// 4×2 显示简介。
   final bool showDescription;
 
+  /// 1×1 / 2×1 点按时是直接在这本里写一篇，还是打开这本日记本。
+  final NotebookSmallTapAction smallTapAction;
+
   NotebookWidgetContent copyWith({
     String? Function()? notebookId,
     bool? showGoal,
     bool? showDescription,
+    NotebookSmallTapAction? smallTapAction,
   }) => NotebookWidgetContent(
     notebookId: notebookId == null ? this.notebookId : notebookId(),
     showGoal: showGoal ?? this.showGoal,
     showDescription: showDescription ?? this.showDescription,
+    smallTapAction: smallTapAction ?? this.smallTapAction,
   );
 
   @override
@@ -251,6 +260,7 @@ class NotebookWidgetContent extends HomeWidgetContent {
     'notebook': ?notebookId,
     'goal': showGoal,
     'desc': showDescription,
+    'smallTap': smallTapAction.name,
   };
 
   static NotebookWidgetContent _fromJson(Map<Object?, Object?> json) {
@@ -259,6 +269,11 @@ class NotebookWidgetContent extends HomeWidgetContent {
       notebookId: notebook is String && notebook.isNotEmpty ? notebook : null,
       showGoal: _bool(json['goal'], defaults.showGoal),
       showDescription: _bool(json['desc'], defaults.showDescription),
+      smallTapAction: _pick(
+        NotebookSmallTapAction.values,
+        json['smallTap'],
+        defaults.smallTapAction,
+      ),
     );
   }
 
@@ -267,10 +282,12 @@ class NotebookWidgetContent extends HomeWidgetContent {
       other is NotebookWidgetContent &&
       other.notebookId == notebookId &&
       other.showGoal == showGoal &&
-      other.showDescription == showDescription;
+      other.showDescription == showDescription &&
+      other.smallTapAction == smallTapAction;
 
   @override
-  int get hashCode => Object.hash(notebookId, showGoal, showDescription);
+  int get hashCode =>
+      Object.hash(notebookId, showGoal, showDescription, smallTapAction);
 }
 
 /// 时光进度在 2×2 与 4×1 小尺寸上聚焦的时间维度（4×2 固定并排显示四条）。

@@ -6,8 +6,7 @@ import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
 import '../../widgets/expressive_button_group.dart';
 
-/// 写作统计的内容选项：是否显示热力图，以及热力图按篇数还是字数着色（与探索页
-/// 热力图的“着色依据”同样两种）。
+/// 写作统计的内容选项：1×1–2×2 的主数字、是否显示热力图、热力图着色依据与 4×4 本月目标。
 class HomeWidgetStatsOptions extends StatelessWidget {
   const HomeWidgetStatsOptions({
     super.key,
@@ -25,9 +24,50 @@ class HomeWidgetStatsOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                l10n.homeWidgetStatsPrimaryMetric,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                l10n.homeWidgetStatsPrimaryMetricHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (final metric in WritingStatsMetric.values)
+              ChoiceChip(
+                label: Text(_metricLabel(l10n, metric)),
+                selected: content.primaryMetric == metric,
+                onSelected: (bool selected) {
+                  if (!selected) return;
+                  onChanged(content.copyWith(primaryMetric: metric));
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
         SettingsCardGroup(
           children: <Widget>[
             SettingsSwitchTile(
@@ -94,3 +134,14 @@ class HomeWidgetStatsOptions extends StatelessWidget {
     );
   }
 }
+
+String _metricLabel(AppLocalizations l10n, WritingStatsMetric metric) =>
+    switch (metric) {
+      WritingStatsMetric.streak => l10n.homeWidgetStatsMetricStreak,
+      WritingStatsMetric.writtenDays => l10n.homeWidgetStatsMetricWrittenDays,
+      WritingStatsMetric.totalEntries => l10n.homeWidgetStatsMetricTotalEntries,
+      WritingStatsMetric.totalWords => l10n.homeWidgetStatsMetricTotalWords,
+      WritingStatsMetric.monthEntries => l10n.homeWidgetStatsMetricMonthEntries,
+      WritingStatsMetric.monthWords => l10n.homeWidgetStatsMetricMonthWords,
+      WritingStatsMetric.yearEntries => l10n.homeWidgetStatsMetricYearEntries,
+    };

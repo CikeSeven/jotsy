@@ -32,4 +32,8 @@
     <string name="widget_notebook_description">把常写的日记本放在桌面上，看目标进度并直接写一篇。</string>
     <string name="widget_time_progress_name">时光进度</string>
     <string name="widget_time_progress_description">今天、本周、本月、今年分别过去了多少，四条波浪线并排。</string>
+    <string name="widget_quick_shortcut_name">单键快捷</string>
+    <string name="widget_quick_shortcut_description">把单个常用动作做成 1×1 图标或 2×1 状态胶囊放到桌面。</string>
+    <string name="widget_habits_name">打卡</string>
+    <string name="widget_habits_description">点圆环在桌面上直接记一次打卡，支持单项或今日全部。</string>
 </resources>

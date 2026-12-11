@@ -22795,4 +22795,286 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoSettingsRepeatLeadHint => '用于没单独设置显示时机的重复待办；一次性待办总是立即显示。';
+
+  @override
+  String get homeWidgetKindQuickShortcut => '单键快捷';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      '把单个常用动作放上桌面：1×1 纯图标或 2×1 状态胶囊，可独立放多枚。';
+
+  @override
+  String get homeWidgetKindHabits => '打卡';
+
+  @override
+  String get homeWidgetKindHabitsDescription => '点圆环直接记一次，不用打开应用。可只放一项或放今天的全部。';
+
+  @override
+  String get homeWidgetQuickActionBrowse => '浏览日记';
+
+  @override
+  String get homeWidgetQuickActionHabit => '打卡';
+
+  @override
+  String get homeWidgetQuickActionFocus => '开始专注';
+
+  @override
+  String get homeWidgetQuickActionMindMap => '新思维导图';
+
+  @override
+  String get homeWidgetQuickActionAi => '问 AI';
+
+  @override
+  String get homeWidgetShortcutPickAction => '动作';
+
+  @override
+  String get homeWidgetShortcutShowStatus => '显示当前状态';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => '全部日记';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => '搜索日记';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => '新建导图';
+
+  @override
+  String get homeWidgetShortcutStatusAi => '开始对话';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return '今天 $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '今天 $minutes 分钟';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => '主数字';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint => '1×1 到 2×2 只放这一项';
+
+  @override
+  String get homeWidgetStatsMetricStreak => '连续天数';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => '写过的天数';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => '累计篇数';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => '累计字数';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => '本月篇数';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => '本月字数';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => '今年篇数';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => '累计篇';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => '累计字';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => '写过天';
+
+  @override
+  String get homeWidgetStatsUnitDays => '天';
+
+  @override
+  String get homeWidgetStatsUnitEntries => '篇';
+
+  @override
+  String get homeWidgetStatsUnitWords => '字';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    return '最长 $count 天';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return '始于 $date';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return '本月 +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => '本月';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => '还没有日记';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => '心情 · 近 13 周';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    return '$count 天好心情';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => '专注中';
+
+  @override
+  String get homeWidgetFocusBreak => '休息中';
+
+  @override
+  String get homeWidgetFocusPaused => '已暂停';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return '$time 结束';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => '结束';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '剩 $minutes 分钟';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => '今日打卡';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total 完成';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    return '还差 $count 项';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => '今天全部达成';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '每次 $step';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => '已完成';
+
+  @override
+  String get homeWidgetHabitsRestToday => '今天休息';
+
+  @override
+  String get homeWidgetHabitsOffToday => '今天不用打';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => '还没有打卡项';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => '在待办里新建一项';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => '今天没有要打的卡';
+
+  @override
+  String get homeWidgetHabitsWeekRate => '本周完成率';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    return '本周 $count 次';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => '记一次';
+
+  @override
+  String get homeWidgetHabitsMode => '显示';
+
+  @override
+  String get homeWidgetHabitsModeSingle => '一项';
+
+  @override
+  String get homeWidgetHabitsModeToday => '今天全部';
+
+  @override
+  String get homeWidgetHabitsPick => '哪一项';
+
+  @override
+  String get homeWidgetHabitsPickHint => '之后删掉的项退回今天全部';
+
+  @override
+  String get homeWidgetHabitsTapRing => '点圆环时';
+
+  @override
+  String get homeWidgetHabitsTapLog => '记一次';
+
+  @override
+  String get homeWidgetHabitsTapOpen => '打开详情';
+
+  @override
+  String get homeWidgetNotebookSmallTap => '小尺寸点按时';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => '写一篇';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => '打开日记本';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    return '还有 $count 件';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => '喝水';
+
+  @override
+  String get homeWidgetSampleHabit2 => '跑步';
+
+  @override
+  String get homeWidgetSampleHabit3 => '背单词';
+
+  @override
+  String get homeWidgetSampleHabit4 => '早睡';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => '个';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    return '已放 $count 个 · 点按修改';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => '全部';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => '单键快捷';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => '点一下就放到桌面';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return '能放成 $size 的';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    return '$count 种';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => '新';
 }

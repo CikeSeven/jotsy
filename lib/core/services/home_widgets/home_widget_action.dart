@@ -42,6 +42,19 @@ sealed class HomeWidgetAction {
       case 'todo-reopen':
         final id = query['id'] ?? '';
         return id.isEmpty ? null : HomeWidgetReopenTodoAction(todoId: id);
+      case 'habit-log':
+        final id = query['id'] ?? '';
+        final value = double.tryParse(query['value'] ?? '');
+        final rawDay = query['day'] ?? '';
+        final day = rawDay.isEmpty ? null : parseAnniversaryDate(rawDay);
+        if (id.isEmpty ||
+            value == null ||
+            !value.isFinite ||
+            value <= 0 ||
+            (rawDay.isNotEmpty && day == null)) {
+          return null;
+        }
+        return HomeWidgetLogHabitAction(todoId: id, value: value, day: day);
       default:
         return null;
     }
@@ -71,11 +84,25 @@ class HomeWidgetReopenTodoAction extends HomeWidgetAction {
   final String todoId;
 }
 
+/// 在桌面上直接为打卡记一次（[value] 为点击时的步长，[day] 为小组件当前日）。
+class HomeWidgetLogHabitAction extends HomeWidgetAction {
+  const HomeWidgetLogHabitAction({
+    required this.todoId,
+    required this.value,
+    this.day,
+  });
+
+  final String todoId;
+  final double value;
+  final DateTime? day;
+}
+
 /// 按动作写库；返回是否写了库。
 Future<bool> applyHomeWidgetAction(
   AppDatabase database,
-  HomeWidgetAction action,
-) async {
+  HomeWidgetAction action, {
+  DateTime? now,
+}) async {
   switch (action) {
     case HomeWidgetSetMoodAction(:final day, :final mood):
       if (mood == null) {
@@ -85,15 +112,51 @@ Future<bool> applyHomeWidgetAction(
       return true;
     case HomeWidgetCompleteTodoAction(:final todoId, :final occurrence):
       final row = await database.getTodo(todoId);
-      if (row == null || row.completedAt != null) return false;
+      if (row == null || row.completedAt != null || row.habit != null) {
+        return false;
+      }
       // 只完成小组件上显示的那一次：另一台设备或应用里已经完成、重复待办已经
       // 推到下一次时不再重复完成（与通知上的“完成”同一口径）。
       if (row.dueDate != occurrence) return false;
       return await database.completeTodo(todoId) != null;
     case HomeWidgetReopenTodoAction(:final todoId):
       final row = await database.getTodo(todoId);
-      if (row == null || row.completedAt == null) return false;
+      if (row == null || row.completedAt == null || row.habit != null) {
+        return false;
+      }
       await database.uncompleteTodo(todoId);
       return true;
+    case HomeWidgetLogHabitAction(:final todoId, :final value, :final day):
+      return database.transaction(() async {
+        final row = await database.getTodo(todoId);
+        final habit = TodoHabit.decode(row?.habit);
+        // 在同一事务校验配置与快捷步长：已删除、已结束或快捷步长已被修改时不写。
+        if (row == null ||
+            row.completedAt != null ||
+            habit == null ||
+            habit.quickLogValue == null ||
+            (value - habit.quickLogValue!).abs() > 1e-6) {
+          return false;
+        }
+        final at = (now ?? DateTime.now()).toLocal();
+        final targetDay = day ?? DateTime(at.year, at.month, at.day);
+        final dayKey = formatAnniversaryDate(targetDay);
+        final existing = await database.getTodoCheckinsSince(todoId, targetDay);
+        final restToday = existing.any(
+          (TodoCheckinRow c) =>
+              c.day == dayKey &&
+              TodoCheckinKind.of(c.kind) == TodoCheckinKind.rest,
+        );
+        if (restToday) return false;
+        return await database.addTodoCheckin(
+              TodoCheckinInput(
+                todoId: todoId,
+                day: targetDay,
+                value: value,
+                at: at,
+              ),
+            ) !=
+            null;
+      });
   }
 }

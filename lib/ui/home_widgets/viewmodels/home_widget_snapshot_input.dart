@@ -12,6 +12,7 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/models/calendar_display_options.dart';
+import '../../todos/models/todo_focus_run.dart';
 
 class HomeWidgetSnapshotInput {
   const HomeWidgetSnapshotInput({
@@ -28,6 +29,7 @@ class HomeWidgetSnapshotInput {
     this.previewContents = const <HomeWidgetContent>[],
     this.diaryDayBoundary = DayBoundary.midnight,
     this.todoDayBoundary = DayBoundary.midnight,
+    this.activeFocusRun,
   });
 
   final DateTime now;
@@ -60,6 +62,9 @@ class HomeWidgetSnapshotInput {
 
   /// 待办 / 打卡 / 专注生效的日分界点。
   final DayBoundary todoDayBoundary;
+
+  /// 正在进行的一段专注或休息（仅本机状态；未在计时时为 null）。
+  final TodoFocusRun? activeFocusRun;
 
   /// 桌面上的实例、待领取的设计与工作室草稿的全部内容。
   Iterable<HomeWidgetContent> get usedContents sync* {

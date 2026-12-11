@@ -55,7 +55,7 @@ class HomeWidgetStudioPreview extends ConsumerWidget {
       instance,
       watchHomeWidgetNativeContext(ref, l10n),
     );
-    final sizes = HomeWidgetCellSize.sizesOf(instance.kind);
+    final sizes = HomeWidgetCellSize.orderedSizesOf(instance.kind);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomPadding),
       child: Column(
@@ -88,18 +88,24 @@ class HomeWidgetStudioPreview extends ConsumerWidget {
           const SizedBox(height: 12),
           Semantics(
             label: l10n.homeWidgetPreviewSize,
-            child: ExpressiveButtonGroup<HomeWidgetCellSize>(
-              dense: true,
-              segments: <ButtonSegment<HomeWidgetCellSize>>[
-                for (final size in sizes)
-                  ButtonSegment<HomeWidgetCellSize>(
-                    value: size,
-                    label: Text(size.label),
-                  ),
-              ],
-              selected: <HomeWidgetCellSize>{controller.size},
-              onSelectionChanged: (Set<HomeWidgetCellSize> selected) =>
-                  controller.size = selected.first,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ExpressiveButtonGroup<HomeWidgetCellSize>(
+                dense: true,
+                segmentPadding: sizes.length >= 5
+                    ? const EdgeInsets.symmetric(horizontal: 8)
+                    : null,
+                segments: <ButtonSegment<HomeWidgetCellSize>>[
+                  for (final size in sizes)
+                    ButtonSegment<HomeWidgetCellSize>(
+                      value: size,
+                      label: Text(size.label),
+                    ),
+                ],
+                selected: <HomeWidgetCellSize>{controller.size},
+                onSelectionChanged: (Set<HomeWidgetCellSize> selected) =>
+                    controller.size = selected.first,
+              ),
             ),
           ),
           const SizedBox(height: 12),

@@ -62,9 +62,13 @@ void main() {
     final l10n = h.l10n;
     expect(find.text(l10n.homeWidgetsInstalledGroup), findsOneWidget);
     expect(find.text(l10n.homeWidgetsInstalledEmpty), findsNothing);
-    // 桌面上的今日一行 + 组件库里的今日卡片。
-    expect(find.text(l10n.homeWidgetKindToday), findsWidgets);
+    expect(find.text(l10n.homeWidgetsInstalledSummary(1)), findsOneWidget);
     expect(find.text(l10n.homeWidgetKindQuickCapture), findsWidgets);
+
+    // 点进独立已添加清单页可以看到桌面上的今日与外观摘要。
+    await tester.tap(find.text(l10n.homeWidgetsInstalledGroup));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.homeWidgetKindToday), findsOneWidget);
     expect(
       find.text(
         '${l10n.homeWidgetPaletteApp} · ${l10n.homeWidgetBackgroundSurface}',
@@ -73,6 +77,129 @@ void main() {
     );
     await h.unmount();
   });
+
+  testWidgets(
+    'size filter narrows gallery cards and shortcut strip pins 1x1 directly',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.physicalSize = const Size(420, 2400);
+      addTearDown(tester.view.reset);
+      final gateway = FakeHomeWidgetGateway();
+      await h.pump(
+        HomeWidgetsPage(settingsService: h.settings),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+
+      // 切到 1×1 筛选：只显示支持 1×1 的小组件（不含 4×2 起的今日速览）。
+      await tester.tap(find.widgetWithText(ChoiceChip, '1×1'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.homeWidgetsSizeMatchTitle('1×1')), findsOneWidget);
+      expect(find.text(l10n.homeWidgetKindWritingStats), findsWidgets);
+      expect(find.text(l10n.homeWidgetKindGlance), findsNothing);
+
+      // 点按单键快捷条带里的“拍照记”直接固定单键快捷小组件。
+      await tester.tap(find.text(l10n.homeWidgetQuickActionCamera).first);
+      await h.settle();
+      expect(gateway.pinRequests, <HomeWidgetKind>[
+        HomeWidgetKind.quickShortcut,
+      ]);
+      final stored = HomeWidgetSettings.decode(
+        h.settings.homeWidgetsRawNotifier.value,
+      );
+      expect(
+        (stored.pending.single.instance.content as QuickShortcutContent).action,
+        QuickCaptureAction.camera,
+      );
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'stats, habits and notebook studios persist new content options',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      _wide(tester);
+      final gateway = FakeHomeWidgetGateway(
+        installed: const <InstalledHomeWidget>[
+          InstalledHomeWidget(widgetId: 11, kind: HomeWidgetKind.writingStats),
+          InstalledHomeWidget(widgetId: 12, kind: HomeWidgetKind.habits),
+          InstalledHomeWidget(widgetId: 13, kind: HomeWidgetKind.notebook),
+        ],
+      );
+      final l10n = h.l10n;
+
+      await h.pump(
+        HomeWidgetStudioPage(
+          key: const ValueKey<String>('stats-studio'),
+          settingsService: h.settings,
+          kind: HomeWidgetKind.writingStats,
+          widgetId: 11,
+        ),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      await _openTab(tester, l10n.homeWidgetTabContent);
+      await _tapInPanel(
+        tester,
+        find.text(l10n.homeWidgetStatsMetricTotalWords),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(
+        (HomeWidgetSettings.decode(
+                  h.settings.homeWidgetsRawNotifier.value,
+                ).instances[11]!.content
+                as WritingStatsContent)
+            .primaryMetric,
+        WritingStatsMetric.totalWords,
+      );
+
+      await h.pump(
+        HomeWidgetStudioPage(
+          key: const ValueKey<String>('habits-studio'),
+          settingsService: h.settings,
+          kind: HomeWidgetKind.habits,
+          widgetId: 12,
+        ),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      await _openTab(tester, l10n.homeWidgetTabContent);
+      await _tapInPanel(tester, find.text(l10n.homeWidgetHabitsTapOpen));
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(
+        (HomeWidgetSettings.decode(
+                  h.settings.homeWidgetsRawNotifier.value,
+                ).instances[12]!.content
+                as HabitsWidgetContent)
+            .tapAction,
+        HabitsTapAction.open,
+      );
+
+      await h.pump(
+        HomeWidgetStudioPage(
+          key: const ValueKey<String>('notebook-studio'),
+          settingsService: h.settings,
+          kind: HomeWidgetKind.notebook,
+          widgetId: 13,
+        ),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      await _openTab(tester, l10n.homeWidgetTabContent);
+      await _tapInPanel(tester, find.text(l10n.homeWidgetNotebookSmallTapOpen));
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(
+        (HomeWidgetSettings.decode(
+                  h.settings.homeWidgetsRawNotifier.value,
+                ).instances[13]!.content
+                as NotebookWidgetContent)
+            .smallTapAction,
+        NotebookSmallTapAction.open,
+      );
+      await h.unmount();
+    },
+  );
 
   testWidgets('the gallery only offers kinds whose feature is on', (
     tester,

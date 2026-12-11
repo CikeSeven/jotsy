@@ -97,9 +97,7 @@ class HomeWidgetQuickCaptureOptions extends ConsumerWidget {
               if (features.notebooks &&
                   actions.any(
                     (QuickCaptureAction action) =>
-                        action == QuickCaptureAction.write ||
-                        action == QuickCaptureAction.camera ||
-                        action == QuickCaptureAction.voice,
+                        action.supportsNotebookTarget,
                   ))
                 HomeWidgetNotebookChoice(
                   notebookId: content.notebookId,

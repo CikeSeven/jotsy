@@ -43,6 +43,30 @@ object WidgetOverlay {
   fun putTodo(context: Context, todoId: String, done: Boolean) =
     put(context, "todos", todoId, JSONObject().put("done", done))
 
+  /**
+   * 桌面上刚记的打卡增量（同一天内连点会累加，快照追上后归零）。
+   */
+  fun habitDelta(overlay: JSONObject?, snapshot: WidgetSnapshot, habitId: String, day: String): Double {
+    val entry = overlay?.optJSONObject("habits")?.optJSONObject(habitId) ?: return 0.0
+    if (entry.optLong("at") <= snapshot.builtAt) return 0.0
+    if (entry.optString("day") != day) return 0.0
+    return entry.optDouble("delta", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+  }
+
+  /** 累加一次打卡的乐观增量。 */
+  fun addHabitDelta(context: Context, habitId: String, day: String, step: Double) {
+    if (!step.isFinite() || step <= 0.0) return
+    val preferences = WidgetState.homeWidgetPreferences(context)
+    val snapshot = WidgetSnapshot.read(preferences)
+    val current = habitDelta(read(preferences), snapshot, habitId, day)
+    put(
+      context,
+      "habits",
+      habitId,
+      JSONObject().put("day", day).put("delta", current + step),
+    )
+  }
+
   fun read(preferences: SharedPreferences): JSONObject? =
     try {
       preferences.getString(KEY, null)?.let { JSONObject(it) }

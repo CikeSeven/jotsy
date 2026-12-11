@@ -2393,6 +2393,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       case DiaryCreateInitialAction.voice when _recordingAvailable:
         if (!_recordingPanelOpen) _toggleRecordingPanel();
         await _controller.startRecording();
+      case DiaryCreateInitialAction.mindMap
+          when ref.read(appFeaturesProvider).mindMaps:
+        _convertToMindMap(null);
       case _:
         _contentFocusNode.requestFocus();
     }

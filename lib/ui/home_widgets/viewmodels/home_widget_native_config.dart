@@ -62,16 +62,35 @@ bool homeWidgetKindAvailable(HomeWidgetKind kind, AppFeatures features) =>
       HomeWidgetRequirement.notebooks => features.notebooks,
     };
 
-/// 快速记录在当前功能开关下可用的动作。
+/// 快速记录与单键快捷在当前功能开关下可用的动作。
 bool quickCaptureActionAvailable(
   QuickCaptureAction action,
   AppFeatures features,
 ) => switch (action) {
-  QuickCaptureAction.write || QuickCaptureAction.search => true,
+  QuickCaptureAction.write ||
+  QuickCaptureAction.search ||
+  QuickCaptureAction.browse => true,
   QuickCaptureAction.camera => AppPlatform.supportsCameraCapture,
   QuickCaptureAction.voice => AppPlatform.supportsAudioRecording,
-  QuickCaptureAction.todo => features.todos,
+  QuickCaptureAction.todo || QuickCaptureAction.habit => features.todos,
+  QuickCaptureAction.focus => features.todoFocusEnabled,
   QuickCaptureAction.calendar => features.calendar,
+  QuickCaptureAction.mindMap => features.mindMaps,
+  QuickCaptureAction.ai => features.ai,
+};
+
+String _quickActionIconKey(QuickCaptureAction action) => switch (action) {
+  QuickCaptureAction.write => 'write',
+  QuickCaptureAction.camera => 'camera',
+  QuickCaptureAction.voice => 'voice',
+  QuickCaptureAction.todo => 'todo',
+  QuickCaptureAction.calendar => 'calendar',
+  QuickCaptureAction.search => 'search',
+  QuickCaptureAction.browse => 'browse',
+  QuickCaptureAction.habit => 'habit',
+  QuickCaptureAction.focus => 'play',
+  QuickCaptureAction.mindMap => 'mindMap',
+  QuickCaptureAction.ai => 'ai',
 };
 
 /// 最近日记一个实例实际取数的来源键：`all`、`pinned`、`notebook:<id>` 或
@@ -97,17 +116,42 @@ Map<String, Object?> homeWidgetNativeConfig(
   HomeWidgetInstance instance,
   HomeWidgetNativeContext context,
 ) {
+  var disabled = !homeWidgetKindAvailable(instance.kind, context.features);
+  String? disabledIcon;
+  if (!disabled) {
+    final content = instance.content;
+    if (content is QuickShortcutContent &&
+        !quickCaptureActionAvailable(content.action, context.features)) {
+      disabled = true;
+      disabledIcon = _quickActionIconKey(content.action);
+    } else if (content is QuickCaptureContent &&
+        content.actions.isNotEmpty &&
+        content.actions.every(
+          (QuickCaptureAction action) =>
+              !quickCaptureActionAvailable(action, context.features),
+        )) {
+      disabled = true;
+      disabledIcon = _quickActionIconKey(content.actions.first);
+    }
+  }
   return <String, Object?>{
     'kind': instance.kind.id,
-    'disabled': !homeWidgetKindAvailable(instance.kind, context.features),
+    'disabled': disabled,
+    if (disabledIcon != null) 'disabledIcon': disabledIcon,
     'style': instance.style.toNative(),
     'content': switch (instance.content) {
       final QuickCaptureContent content => _quickCapture(content, context),
+      final QuickShortcutContent content => _quickShortcut(content, context),
       final TodayContent content => _today(content, context),
       final AnniversaryContent content => <String, Object?>{
         'display': content.display.name,
         'id': ?content.anniversaryId,
         'date': content.showDate,
+      },
+      final HabitsWidgetContent content => <String, Object?>{
+        'mode': content.mode.name,
+        'habit': ?content.habitId,
+        'tap': content.tapAction.name,
       },
       final TodoListContent content => <String, Object?>{
         'view': content.view.name,
@@ -130,6 +174,7 @@ Map<String, Object?> homeWidgetNativeConfig(
         'basis': content.basis.name,
         'heatmap': content.showHeatmap,
         'goal': content.monthlyGoal,
+        'metric': content.primaryMetric.name,
       },
       final PhotoMemoriesContent content => <String, Object?>{
         'source': homeWidgetPhotoSourceKey(content, context),
@@ -164,11 +209,43 @@ Map<String, Object?> homeWidgetNativeConfig(
           'notebook': content.notebookId,
         'goal': content.showGoal,
         'desc': content.showDescription,
+        'smallTap': content.smallTapAction.name,
       },
       final TimeProgressContent content => <String, Object?>{
         'period': content.period.name,
       },
     },
+  };
+}
+
+Map<String, Object?> _quickShortcut(
+  QuickShortcutContent content,
+  HomeWidgetNativeContext context,
+) {
+  final notebook = content.action.supportsNotebookTarget
+      ? content.notebookId
+      : null;
+  final validNotebook =
+      notebook != null &&
+          context.features.notebooks &&
+          context.writableNotebooks.containsKey(notebook)
+      ? notebook
+      : null;
+  final chapter = content.chapterId;
+  final validChapter =
+      validNotebook != null &&
+          chapter != null &&
+          (context.writableNotebookChapters[validNotebook]?.contains(chapter) ??
+              false)
+      ? chapter
+      : null;
+  return <String, Object?>{
+    'actions': <String>[content.action.name],
+    if (validNotebook != null) 'notebook': validNotebook,
+    if (validChapter != null) 'chapter': validChapter,
+    'labels': true,
+    'greeting': content.showStatus,
+    'status': content.showStatus,
   };
 }
 

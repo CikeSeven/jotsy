@@ -16,6 +16,7 @@ import '../../../core/database/app_database.dart' show DayMood;
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/widgets/day_mood_face.dart' show dayMoodLabel;
 import '../../notebooks/models/notebook_icon.dart';
+import '../../todos/viewmodels/todo_habit_style.dart' show TodoHabitIcon;
 
 String _twoArgTemplate(String formatted) =>
     formatted.replaceFirst('11111', '%1\$s').replaceFirst('22222', '%2\$s');
@@ -35,6 +36,21 @@ Map<String, String> homeWidgetStringsOf(
   'actionTodo': l10n.homeWidgetQuickActionTodo,
   'actionCalendar': l10n.homeWidgetQuickActionCalendar,
   'actionSearch': l10n.homeWidgetQuickActionSearch,
+  'actionBrowse': l10n.homeWidgetQuickActionBrowse,
+  'actionHabit': l10n.homeWidgetQuickActionHabit,
+  'actionFocus': l10n.homeWidgetQuickActionFocus,
+  'actionMindMap': l10n.homeWidgetQuickActionMindMap,
+  'actionAi': l10n.homeWidgetQuickActionAi,
+  'shortcutStatusBrowse': l10n.homeWidgetShortcutStatusBrowse,
+  'shortcutStatusSearch': l10n.homeWidgetShortcutStatusSearch,
+  'shortcutStatusMindMap': l10n.homeWidgetShortcutStatusMindMap,
+  'shortcutStatusAi': l10n.homeWidgetShortcutStatusAi,
+  'shortcutStatusHabit': _twoArgTemplate(
+    l10n.homeWidgetShortcutStatusHabit(11111, 22222),
+  ),
+  'shortcutStatusFocus': l10n
+      .homeWidgetShortcutStatusFocus(11111)
+      .replaceFirst('11111', '%s'),
   'todayNotWritten': l10n.homeWidgetTodayNotWritten,
   'yearProgress': l10n.homeWidgetYearProgress('%s'),
   'featureOff': l10n.homeWidgetFeatureOff,
@@ -83,6 +99,22 @@ Map<String, String> homeWidgetStringsOf(
   'statsMonthShort': l10n.homeWidgetStatsMonthShort,
   'statsMonthWordsShort': l10n.homeWidgetStatsMonthWordsShort,
   'statsYearShort': l10n.homeWidgetStatsYearShort,
+  'statsTotalEntriesShort': l10n.homeWidgetStatsTotalEntriesShort,
+  'statsTotalWordsShort': l10n.homeWidgetStatsTotalWordsShort,
+  'statsWrittenDaysShort': l10n.homeWidgetStatsWrittenDaysShort,
+  'statsMetricStreak': l10n.homeWidgetStatsMetricStreak,
+  'statsMetricWrittenDays': l10n.homeWidgetStatsMetricWrittenDays,
+  'statsMetricTotalEntries': l10n.homeWidgetStatsMetricTotalEntries,
+  'statsMetricTotalWords': l10n.homeWidgetStatsMetricTotalWords,
+  'statsMetricMonthEntries': l10n.homeWidgetStatsMetricMonthEntries,
+  'statsMetricMonthWords': l10n.homeWidgetStatsMetricMonthWords,
+  'statsMetricYearEntries': l10n.homeWidgetStatsMetricYearEntries,
+  'statsUnitDays': l10n.homeWidgetStatsUnitDays,
+  'statsUnitEntries': l10n.homeWidgetStatsUnitEntries,
+  'statsUnitWords': l10n.homeWidgetStatsUnitWords,
+  'statsMonthDelta': l10n.homeWidgetStatsMonthDelta('%s'),
+  'statsMonthLabel': l10n.homeWidgetStatsMonthLabel,
+  'statsNoEntriesYet': l10n.homeWidgetStatsNoEntriesYet,
   'statsHalfYear': l10n.homeWidgetStatsHalfYear,
   'statsBestLabel': l10n.homeWidgetStatsBestLabel,
   'statsRecordNew': l10n.homeWidgetStatsRecordNew,
@@ -105,11 +137,20 @@ Map<String, String> homeWidgetStringsOf(
   'weekTitle': l10n.homeWidgetKindWeek,
   'weekNumber': l10n.homeWidgetWeekNumber(11111).replaceFirst('11111', '%s'),
   'yearPixelsTitle': l10n.homeWidgetYearPixelsTitle('%s'),
+  'yearPixelsRecent13Weeks': l10n.homeWidgetYearPixelsRecent13Weeks,
   'yearPixelsSad': l10n.homeWidgetYearPixelsSad,
   'yearPixelsHappy': l10n.homeWidgetYearPixelsHappy,
   'focusTitle': l10n.homeWidgetFocusTitle,
   'focusStart': l10n.homeWidgetFocusStart,
   'focusStartShort': l10n.homeWidgetFocusStartShort,
+  'focusRunning': l10n.homeWidgetFocusRunning,
+  'focusBreak': l10n.homeWidgetFocusBreak,
+  'focusPaused': l10n.homeWidgetFocusPaused,
+  'focusEndsAt': l10n.homeWidgetFocusEndsAt('%s'),
+  'focusEndShort': l10n.homeWidgetFocusEndShort,
+  'focusRemainingMin': l10n
+      .homeWidgetFocusRemainingMin(11111)
+      .replaceFirst('11111', '%s'),
   'focusMinutesUnit': l10n.homeWidgetFocusMinutesUnit,
   'focusMinutesShort': l10n
       .homeWidgetFocusMinutesShort(11111)
@@ -121,6 +162,20 @@ Map<String, String> homeWidgetStringsOf(
     l10n.homeWidgetFocusGoalRounds(11111, 22222),
   ),
   'focusEmpty': l10n.homeWidgetFocusEmpty,
+  'habitsTitle': l10n.homeWidgetHabitsTitle,
+  'habitsDoneSummary': _twoArgTemplate(
+    l10n.homeWidgetHabitsDoneSummary(11111, 22222),
+  ),
+  'habitsAllDone': l10n.homeWidgetHabitsAllDone,
+  'habitsStep': l10n.homeWidgetHabitsStep('%s'),
+  'habitsDone': l10n.homeWidgetHabitsDone,
+  'habitsRestToday': l10n.homeWidgetHabitsRestToday,
+  'habitsOffToday': l10n.homeWidgetHabitsOffToday,
+  'habitsEmptyTitle': l10n.homeWidgetHabitsEmptyTitle,
+  'habitsEmptyHint': l10n.homeWidgetHabitsEmptyHint,
+  'habitsNoDueToday': l10n.homeWidgetHabitsNoDueToday,
+  'habitsWeekRate': l10n.homeWidgetHabitsWeekRate,
+  'habitsLogAction': l10n.homeWidgetHabitsLogAction,
   'notebookTitle': l10n.homeWidgetKindNotebook,
   'notebookEmpty': l10n.homeWidgetNotebookEmpty,
   'notebookUpdated': l10n.homeWidgetNotebookUpdated('%s'),
@@ -178,5 +233,15 @@ Map<String, Object?> homeWidgetIcons() => <String, Object?>{
   'book': _icon(FontAwesomeIcons.book),
   'hourglass': _icon(FontAwesomeIcons.hourglassHalf),
   'grid': _icon(FontAwesomeIcons.tableCells),
+  'browse': _icon(FontAwesomeIcons.solidRectangleList),
+  'habit': _icon(FontAwesomeIcons.solidCalendarCheck),
+  'calendarCheck': _icon(FontAwesomeIcons.calendarCheck),
+  'mindMap': _icon(FontAwesomeIcons.sitemap),
+  'ai': _icon(FontAwesomeIcons.wandMagicSparkles),
+  'moon': _icon(FontAwesomeIcons.solidMoon),
+  'pause': _icon(FontAwesomeIcons.pause),
+  'mug': _icon(FontAwesomeIcons.mugHot),
   for (final icon in NotebookIcon.values) 'nb_${icon.name}': _icon(icon.data),
+  for (final icon in TodoHabitIcon.values)
+    'habit_${icon.name}': _icon(icon.data),
 };

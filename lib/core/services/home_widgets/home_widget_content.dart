@@ -13,6 +13,7 @@ part 'home_widget_content_stats.dart';
 part 'home_widget_content_time.dart';
 part 'home_widget_content_todos.dart';
 part 'home_widget_content_new.dart';
+part 'home_widget_content_habits.dart';
 
 /// 农历、节气与法定节假日的显示口径：与日历页的同名选项一致，`locale`
 /// 只在中文界面显示（只与中国相关的能力不随界面语言改变内容，只决定默认
@@ -26,6 +27,7 @@ sealed class HomeWidgetContent {
 
   static HomeWidgetContent defaultsFor(HomeWidgetKind kind) => switch (kind) {
     HomeWidgetKind.quickCapture => QuickCaptureContent.defaults,
+    HomeWidgetKind.quickShortcut => QuickShortcutContent.defaults,
     HomeWidgetKind.notebook => NotebookWidgetContent.defaults,
     HomeWidgetKind.onThisDay => OnThisDayContent.defaults,
     HomeWidgetKind.recentDiaries => RecentDiariesContent.defaults,
@@ -35,6 +37,7 @@ sealed class HomeWidgetContent {
     HomeWidgetKind.timeProgress => TimeProgressContent.defaults,
     HomeWidgetKind.anniversary => AnniversaryContent.defaults,
     HomeWidgetKind.moodCalendar => MoodCalendarContent.defaults,
+    HomeWidgetKind.habits => HabitsWidgetContent.defaults,
     HomeWidgetKind.todos => TodoListContent.defaults,
     HomeWidgetKind.focus => FocusContent.defaults,
     HomeWidgetKind.writingStats => WritingStatsContent.defaults,
@@ -46,6 +49,7 @@ sealed class HomeWidgetContent {
     final map = json is Map ? json : const <Object?, Object?>{};
     return switch (kind) {
       HomeWidgetKind.quickCapture => QuickCaptureContent._fromJson(map),
+      HomeWidgetKind.quickShortcut => QuickShortcutContent._fromJson(map),
       HomeWidgetKind.notebook => NotebookWidgetContent._fromJson(map),
       HomeWidgetKind.onThisDay => OnThisDayContent._fromJson(map),
       HomeWidgetKind.recentDiaries => RecentDiariesContent._fromJson(map),
@@ -55,6 +59,7 @@ sealed class HomeWidgetContent {
       HomeWidgetKind.timeProgress => TimeProgressContent._fromJson(map),
       HomeWidgetKind.anniversary => AnniversaryContent._fromJson(map),
       HomeWidgetKind.moodCalendar => MoodCalendarContent._fromJson(map),
+      HomeWidgetKind.habits => HabitsWidgetContent._fromJson(map),
       HomeWidgetKind.todos => TodoListContent._fromJson(map),
       HomeWidgetKind.focus => FocusContent._fromJson(map),
       HomeWidgetKind.writingStats => WritingStatsContent._fromJson(map),
@@ -76,7 +81,7 @@ bool _bool(Object? raw, bool fallback) => raw is bool ? raw : fallback;
 int _int(Object? raw, int fallback, int min, int max) =>
     raw is int ? raw.clamp(min, max) : fallback;
 
-/// 快速记录上的一个动作。枚举名即持久化值。
+/// 快速记录与单键快捷上的一个动作。枚举名即持久化值。
 enum QuickCaptureAction {
   /// 写日记（可指定写进哪个日记本与章节）。
   write,
@@ -95,6 +100,25 @@ enum QuickCaptureAction {
 
   /// 搜索日记。
   search,
+
+  /// 浏览日记：打开首页日记列表。
+  browse,
+
+  /// 打卡：打开待办的打卡视图（待办功能开启时）。
+  habit,
+
+  /// 开始专注：直接开始一轮专注（待办与专注计时开启时）。
+  focus,
+
+  /// 新思维导图：新建一篇空白思维导图日记（思维导图开启时）。
+  mindMap,
+
+  /// 问 AI：打开 AI 助手的新对话（AI 助手开启时）。
+  ai;
+
+  /// 是否属于“新建日记”类动作（可绑定目标日记本与章节）。
+  bool get supportsNotebookTarget =>
+      this == write || this == camera || this == voice || this == mindMap;
 }
 
 class QuickCaptureContent extends HomeWidgetContent {

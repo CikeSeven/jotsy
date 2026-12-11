@@ -39,6 +39,7 @@ void main() {
       'today',
       'anniversaries',
       'todos',
+      'habits',
       'calendar',
       'yearMoods',
       'focus',

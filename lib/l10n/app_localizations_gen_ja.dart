@@ -23056,4 +23056,287 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get todoSettingsRepeatLeadHint =>
       '表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。';
+
+  @override
+  String get homeWidgetKindQuickShortcut => 'シングルショートカット';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      'よく使う1つの操作を1×1アイコンや2×1カプセルで配置できます。';
+
+  @override
+  String get homeWidgetKindHabits => '習慣';
+
+  @override
+  String get homeWidgetKindHabitsDescription =>
+      'リングをタップしてアプリを開かずに記録。1つまたは今日のすべてを表示。';
+
+  @override
+  String get homeWidgetQuickActionBrowse => '日記を見る';
+
+  @override
+  String get homeWidgetQuickActionHabit => '習慣';
+
+  @override
+  String get homeWidgetQuickActionFocus => '集中を開始';
+
+  @override
+  String get homeWidgetQuickActionMindMap => '新しいマインドマップ';
+
+  @override
+  String get homeWidgetQuickActionAi => 'AI に聞く';
+
+  @override
+  String get homeWidgetShortcutPickAction => '操作';
+
+  @override
+  String get homeWidgetShortcutShowStatus => '現在の状態を表示';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => 'すべての日記';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => '日記を検索';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => '白紙から作成';
+
+  @override
+  String get homeWidgetShortcutStatusAi => '新しいチャット';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return '今日 $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '今日 $minutes 分';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => 'メイン指標';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint => '1×1〜2×2ではこの指標を表示';
+
+  @override
+  String get homeWidgetStatsMetricStreak => '連続日数';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => '書いた日数';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => '累計記事数';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => '累計文字数';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => '今月の記事数';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => '今月の文字数';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => '今年の記事数';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => '累計記事';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => '累計文字';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => '書いた日';
+
+  @override
+  String get homeWidgetStatsUnitDays => '日';
+
+  @override
+  String get homeWidgetStatsUnitEntries => '件';
+
+  @override
+  String get homeWidgetStatsUnitWords => '字';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    return '最長 $count 日';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return '$dateから';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return '今月 +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => '今月';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => 'まだ日記がありません';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => '気分・直近13週';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    return '良い気分 $count 日';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => '集中中';
+
+  @override
+  String get homeWidgetFocusBreak => '休憩中';
+
+  @override
+  String get homeWidgetFocusPaused => '一時停止中';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return '$time に終了';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => '終了';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '残り $minutes 分';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => '今日の習慣';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total 達成';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    return 'あと $count 件';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => '今日はすべて達成';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '1回 $step';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => '達成';
+
+  @override
+  String get homeWidgetHabitsRestToday => '今日はお休み';
+
+  @override
+  String get homeWidgetHabitsOffToday => '今日は予定なし';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => '習慣がまだありません';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => 'やることから作成';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => '今日の予定はありません';
+
+  @override
+  String get homeWidgetHabitsWeekRate => '今週の達成率';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    return '今週 $count 回';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => '1回記録';
+
+  @override
+  String get homeWidgetHabitsMode => '表示';
+
+  @override
+  String get homeWidgetHabitsModeSingle => '1つ';
+
+  @override
+  String get homeWidgetHabitsModeToday => '今日のすべて';
+
+  @override
+  String get homeWidgetHabitsPick => 'どの習慣';
+
+  @override
+  String get homeWidgetHabitsPickHint => '削除された場合は「今日のすべて」に戻ります';
+
+  @override
+  String get homeWidgetHabitsTapRing => 'リングをタップ時';
+
+  @override
+  String get homeWidgetHabitsTapLog => '1回記録';
+
+  @override
+  String get homeWidgetHabitsTapOpen => '詳細を開く';
+
+  @override
+  String get homeWidgetNotebookSmallTap => '小サイズタップ時';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => '新しく書く';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => 'ノートを開く';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    return 'ほか $count 件';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => '水を飲む';
+
+  @override
+  String get homeWidgetSampleHabit2 => 'ランニング';
+
+  @override
+  String get homeWidgetSampleHabit3 => '単語学習';
+
+  @override
+  String get homeWidgetSampleHabit4 => '早寝';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => '語';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    return '$count個配置済み・タップして編集';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => 'すべて';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => 'シングルショートカット';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => 'タップですぐホームに追加';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return '$size に対応';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    return '$count 種類';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => '新着';
 }

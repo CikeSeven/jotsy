@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.SizeMode
 import com.jotsy.diary.R
+import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.TimeProgressWidget
@@ -207,6 +208,82 @@ class WidgetSizingTest {
       "TimeProgress 2x2 wavy bar width (${timeSquareBar.width}) should stretch near 156dp",
       timeSquareBar.width >= (150f * density).roundToInt(),
     )
+
+    // TimeProgress 2×1：胶囊里的短波浪条也应随容器拉宽。
+    val timePillRoot =
+      WidgetRenderSupport.render(
+        context,
+        TimeProgressWidget(),
+        size = DpSize(150.dp, 76.dp),
+        state = timeSquareState,
+        layoutSize = DpSize(210.dp, 76.dp),
+      )
+    val timePillBar =
+      collectViews<ImageView>(timePillRoot).firstOrNull {
+        abs(it.height - thinBarHeightPx) <= 2 && it.width > it.height * 2
+      } ?: error("missing TimeProgress 2x1 wavy bar ImageView")
+    assertTrue(
+      "TimeProgress 2x1 wavy bar width (${timePillBar.width}) should stretch past 110dp",
+      timePillBar.width >= (110f * density).roundToInt(),
+    )
+  }
+
+  @Test
+  fun focusWidgetRendersActiveSessionAtAllFiveSizes() {
+    val context = RuntimeEnvironment.getApplication()
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val now = java.time.LocalDateTime.of(2026, 11, 15, 14, 30)
+    val nowMs = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val style = WidgetRenderSupport.styles.getValue("surface")
+    val sizes =
+      listOf(
+        DpSize(76.dp, 76.dp),
+        DpSize(160.dp, 76.dp),
+        DpSize(328.dp, 76.dp),
+        DpSize(160.dp, 160.dp),
+        DpSize(328.dp, 160.dp),
+      )
+
+    for (paused in listOf(false, true)) {
+      val json = JSONObject(raw)
+      json.getJSONObject("focus").put(
+        "active",
+        JSONObject()
+          .put("phase", "focus")
+          .put("paused", paused)
+          .put("plannedSeconds", 25 * 60)
+          .put("elapsedSeconds", 10 * 60)
+          .put("remainingMinutes", 15)
+          .put("endsAtMs", nowMs + 15 * 60 * 1000L)
+          .put("endsAtLabel", "14:45"),
+      )
+      val prefs = context.getSharedPreferences("widget-focus-active-test-$paused", android.content.Context.MODE_PRIVATE)
+      prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+      val snapshot = WidgetSnapshot.read(prefs)
+      val expectedStatus = snapshot.string(if (paused) "focusPaused" else "focusRunning")
+      val expectedEndShort = snapshot.string("focusEndShort")
+
+      for (isDark in listOf(false, true)) {
+        val themed = WidgetRenderSupport.themed(context, isDark)
+        val instance = WidgetRenderSupport.instance(snapshot, FocusWidget.KIND, style)
+        val state = WidgetPreviewState(snapshot, instance, now = now)
+        for (size in sizes) {
+          val root = WidgetRenderSupport.render(themed, FocusWidget(), size, state)
+          val texts = collectViews<TextView>(root).map { it.text.toString() }
+          val descs = collectAllViews(root).mapNotNull { it.contentDescription?.toString() }
+          assertTrue(
+            "Focus active (paused=$paused) at $size dark=$isDark should expose status '$expectedStatus', got texts=$texts descs=$descs",
+            texts.any { it.contains(expectedStatus) } || descs.any { it.contains(expectedStatus) },
+          )
+          if (!paused) {
+            assertTrue(
+              "Focus running at $size dark=$isDark should show end time or end label, got texts=$texts",
+              texts.any { it.contains("14:45") || it.contains(expectedEndShort) },
+            )
+          }
+        }
+      }
+    }
   }
 
   @Test
@@ -253,11 +330,13 @@ class WidgetSizingTest {
         "anniversary" to R.xml.widget_info_anniversary,
         "focus" to R.xml.widget_info_focus,
         "glance" to R.xml.widget_info_glance,
+        "habits" to R.xml.widget_info_habits,
         "mood_calendar" to R.xml.widget_info_mood_calendar,
         "notebook" to R.xml.widget_info_notebook,
         "on_this_day" to R.xml.widget_info_on_this_day,
         "photo_memories" to R.xml.widget_info_photo_memories,
         "quick_capture" to R.xml.widget_info_quick_capture,
+        "quick_shortcut" to R.xml.widget_info_quick_shortcut,
         "recent_diaries" to R.xml.widget_info_recent_diaries,
         "time_progress" to R.xml.widget_info_time_progress,
         "today" to R.xml.widget_info_today,

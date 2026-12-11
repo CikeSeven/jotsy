@@ -129,6 +129,17 @@
     "actionTodo": "新待办",
     "actionCalendar": "日历",
     "actionSearch": "搜索",
+    "actionBrowse": "浏览日记",
+    "actionHabit": "打卡",
+    "actionFocus": "开始专注",
+    "actionMindMap": "新思维导图",
+    "actionAi": "问 AI",
+    "shortcutStatusBrowse": "全部日记",
+    "shortcutStatusSearch": "搜索日记",
+    "shortcutStatusMindMap": "新建导图",
+    "shortcutStatusAi": "开始对话",
+    "shortcutStatusHabit": "今天 %1$s / %2$s",
+    "shortcutStatusFocus": "今天 %s 分钟",
     "todayNotWritten": "今天还没写",
     "yearProgress": "今年已过 %s",
     "featureOff": "已在功能管理中关闭",
@@ -179,6 +190,22 @@
     "statsMonthShort": "本月篇",
     "statsMonthWordsShort": "本月字",
     "statsYearShort": "今年篇",
+    "statsTotalEntriesShort": "累计篇",
+    "statsTotalWordsShort": "累计字",
+    "statsWrittenDaysShort": "写过天",
+    "statsMetricStreak": "连续天数",
+    "statsMetricWrittenDays": "写过的天数",
+    "statsMetricTotalEntries": "累计篇数",
+    "statsMetricTotalWords": "累计字数",
+    "statsMetricMonthEntries": "本月篇数",
+    "statsMetricMonthWords": "本月字数",
+    "statsMetricYearEntries": "今年篇数",
+    "statsUnitDays": "天",
+    "statsUnitEntries": "篇",
+    "statsUnitWords": "字",
+    "statsMonthDelta": "本月 +%s",
+    "statsMonthLabel": "本月",
+    "statsNoEntriesYet": "还没有日记",
     "statsHalfYear": "近半年",
     "statsBestLabel": "最长",
     "statsRecordNew": "已刷新最长记录",
@@ -197,16 +224,35 @@
     "weekTitle": "本周",
     "weekNumber": "第 %s 周",
     "yearPixelsTitle": "%s 心情年历",
+    "yearPixelsRecent13Weeks": "心情 · 近 13 周",
     "yearPixelsSad": "难过",
     "yearPixelsHappy": "开心",
     "focusTitle": "今日专注",
     "focusStart": "开始专注",
     "focusStartShort": "开始",
+    "focusRunning": "专注中",
+    "focusBreak": "休息中",
+    "focusPaused": "已暂停",
+    "focusEndsAt": "%s 结束",
+    "focusEndShort": "结束",
+    "focusRemainingMin": "剩 %s 分钟",
     "focusMinutesUnit": "分钟",
     "focusMinutesShort": "%s 分",
     "focusSummary": "今日专注 %s 分钟",
     "focusGoalRounds": "目标 %1$s · 已完成 %2$s 轮",
     "focusEmpty": "今天还没有专注记录",
+    "habitsTitle": "今日打卡",
+    "habitsDoneSummary": "%1$s / %2$s 完成",
+    "habitsAllDone": "今天全部达成",
+    "habitsStep": "每次 %s",
+    "habitsDone": "已完成",
+    "habitsRestToday": "今天休息",
+    "habitsOffToday": "今天不用打",
+    "habitsEmptyTitle": "还没有打卡项",
+    "habitsEmptyHint": "在待办里新建一项",
+    "habitsNoDueToday": "今天没有要打的卡",
+    "habitsWeekRate": "本周完成率",
+    "habitsLogAction": "记一次",
     "notebookTitle": "日记本",
     "notebookEmpty": "还没有可写的日记本",
     "notebookUpdated": "%s更新",
@@ -241,11 +287,26 @@
     "streakHeading": {
       "other": "连续 %d 天"
     },
+    "statsLongest": {
+      "other": "最长 %d 天"
+    },
     "recentWeeks": {
       "other": "最近 %d 周"
     },
     "todosRemaining": {
       "other": "还剩 %d 项"
+    },
+    "todosMoreLeft": {
+      "other": "还有 %d 件"
+    },
+    "habitsLeft": {
+      "other": "还差 %d 项"
+    },
+    "habitsWeekTimes": {
+      "other": "本周 %d 次"
+    },
+    "yearPixelsHappyDays": {
+      "other": "%d 天好心情"
     },
     "weekWrittenDays": {
       "other": "写了 %d 天"
@@ -397,6 +458,38 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61450
     },
+    "browse": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61474
+    },
+    "habit": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62068
+    },
+    "calendarCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62068
+    },
+    "mindMap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61672
+    },
+    "ai": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58058
+    },
+    "moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "pause": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61516
+    },
+    "mug": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
     "nb_book": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61485
@@ -528,6 +621,102 @@
     "nb_listCheck": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61614
+    },
+    "habit_check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
+    "habit_water": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61507
+    },
+    "habit_run": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "habit_bike": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63562
+    },
+    "habit_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "habit_walk": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62804
+    },
+    "habit_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "habit_language": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61867
+    },
+    "habit_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "habit_brain": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62940
+    },
+    "habit_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "habit_sleep": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62006
+    },
+    "habit_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "habit_meditate": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62907
+    },
+    "habit_fruit": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62929
+    },
+    "habit_pill": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62596
+    },
+    "habit_coffee": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "habit_phone": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62415
+    },
+    "habit_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "habit_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "habit_money": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62675
+    },
+    "habit_broom": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62746
+    },
+    "habit_code": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61729
+    },
+    "habit_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
     }
   },
   "instances": {
@@ -689,7 +878,8 @@
       "content": {
         "basis": "entries",
         "heatmap": true,
-        "goal": 20
+        "goal": 20,
+        "metric": "streak"
       }
     },
     "9": {
@@ -803,7 +993,8 @@
       },
       "content": {
         "goal": true,
-        "desc": true
+        "desc": true,
+        "smallTap": "write"
       }
     },
     "15": {
@@ -821,6 +1012,46 @@
       },
       "content": {
         "period": "year"
+      }
+    },
+    "16": {
+      "kind": "quick_shortcut",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "actions": [
+          "write"
+        ],
+        "labels": true,
+        "greeting": true,
+        "status": true
+      }
+    },
+    "17": {
+      "kind": "habits",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "mode": "today",
+        "tap": "log"
       }
     }
   },
@@ -850,6 +1081,28 @@
         "greeting": true
       }
     },
+    "quick_shortcut": {
+      "kind": "quick_shortcut",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "actions": [
+          "write"
+        ],
+        "labels": true,
+        "greeting": true,
+        "status": true
+      }
+    },
     "notebook": {
       "kind": "notebook",
       "disabled": false,
@@ -865,7 +1118,8 @@
       },
       "content": {
         "goal": true,
-        "desc": true
+        "desc": true,
+        "smallTap": "write"
       }
     },
     "on_this_day": {
@@ -1024,6 +1278,24 @@
         "holiday": true
       }
     },
+    "habits": {
+      "kind": "habits",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "mode": "today",
+        "tap": "log"
+      }
+    },
     "todos": {
       "kind": "todos",
       "disabled": false,
@@ -1077,7 +1349,8 @@
       "content": {
         "basis": "entries",
         "heatmap": true,
-        "goal": 20
+        "goal": 20,
+        "metric": "streak"
       }
     },
     "year_pixels": {
@@ -1392,14 +1665,14 @@
     },
     "open": [
       {
-        "id": "todo-16",
+        "id": "todo-40",
         "title": "交房租",
         "due": "2026-11-14",
         "dueLabel": "11月14日",
         "priority": 2
       },
       {
-        "id": "todo-18",
+        "id": "todo-42",
         "title": "跑步 5 公里",
         "due": "2026-11-15",
         "dueLabel": "11月15日",
@@ -1407,33 +1680,197 @@
         "repeat": true
       },
       {
-        "id": "todo-17",
+        "id": "todo-41",
         "title": "给妈妈打电话",
         "due": "2026-11-15",
         "dueLabel": "11月15日",
         "time": "19:30"
       },
       {
-        "id": "todo-19",
+        "id": "todo-43",
         "title": "买菜",
         "due": "2026-11-16",
         "dueLabel": "11月16日"
       },
       {
-        "id": "todo-21",
+        "id": "todo-45",
         "title": "整理照片"
       },
       {
-        "id": "todo-20",
+        "id": "todo-44",
         "title": "读完《额尔古纳河右岸》",
         "list": "list-reading"
       }
     ],
     "done": [
       {
-        "id": "todo-22",
+        "id": "todo-46",
         "title": "晨间日记",
         "due": "2026-11-15"
+      }
+    ]
+  },
+  "habits": {
+    "date": "2026-11-15",
+    "doneCount": 2,
+    "dueCount": 4,
+    "weekPercent": 50,
+    "items": [
+      {
+        "id": "habit-water",
+        "title": "喝水",
+        "icon": "habit_water",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 1500.0,
+        "goal": 2000.0,
+        "unit": "ml",
+        "step": 250.0,
+        "stepLabel": "+250 ml",
+        "valueShort": "1500 ml",
+        "goalShort": "/ 2000 ml",
+        "progressLabel": "1500 / 2000 ml",
+        "streak": 6,
+        "streakUnit": "day",
+        "weekDoneCount": 6,
+        "weekDots": "oooooot",
+        "colors": {
+          "light": {
+            "accent": 4278216822,
+            "onAccent": 4294967295,
+            "container": 4288802815,
+            "onContainer": 4278210137,
+            "track": 687892598
+          },
+          "dark": {
+            "accent": 4286829539,
+            "onAccent": 4278203966,
+            "container": 4278210137,
+            "onContainer": 4288802815,
+            "track": 696505315
+          }
+        }
+      },
+      {
+        "id": "habit-run",
+        "title": "跑步",
+        "icon": "habit_run",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 2.0,
+        "goal": 5.0,
+        "unit": "km",
+        "step": 1.0,
+        "stepLabel": "+1 km",
+        "valueShort": "2 km",
+        "goalShort": "/ 5 km",
+        "progressLabel": "2 / 5 km",
+        "streak": 0,
+        "streakUnit": "day",
+        "weekDoneCount": 0,
+        "weekDots": "xxxxxxt",
+        "colors": {
+          "light": {
+            "accent": 4287254563,
+            "onAccent": 4294967295,
+            "container": 4294958278,
+            "onContainer": 4285413645,
+            "track": 696930339
+          },
+          "dark": {
+            "accent": 4294948742,
+            "onAccent": 4283442176,
+            "container": 4285413645,
+            "onContainer": 4294958278,
+            "track": 704624518
+          }
+        }
+      },
+      {
+        "id": "habit-words",
+        "title": "背单词",
+        "icon": "habit_language",
+        "kind": "amount",
+        "atLeast": true,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 50.0,
+        "goal": 50.0,
+        "unit": "个",
+        "step": 10.0,
+        "stepLabel": "+10 个",
+        "valueShort": "50 个",
+        "goalShort": "/ 50 个",
+        "progressLabel": "50 / 50 个",
+        "streak": 1,
+        "streakUnit": "day",
+        "weekDoneCount": 1,
+        "weekDots": "xxxxxxo",
+        "colors": {
+          "light": {
+            "accent": 4282083641,
+            "onAccent": 4294967295,
+            "container": 4290572468,
+            "onContainer": 4280569892,
+            "track": 691759417
+          },
+          "dark": {
+            "accent": 4288795546,
+            "onAccent": 4278860047,
+            "container": 4280569892,
+            "onContainer": 4290572468,
+            "track": 698471322
+          }
+        }
+      },
+      {
+        "id": "habit-coffee",
+        "title": "少喝咖啡",
+        "icon": "habit_coffee",
+        "kind": "amount",
+        "atLeast": false,
+        "period": "day",
+        "dueToday": true,
+        "scheduledToday": true,
+        "restToday": false,
+        "value": 1.0,
+        "goal": 2.0,
+        "unit": "杯",
+        "step": 1.0,
+        "stepLabel": "+1 杯",
+        "valueShort": "1 杯",
+        "goalShort": "/ 2 杯",
+        "progressLabel": "1 / 2 杯",
+        "streak": 319,
+        "streakUnit": "day",
+        "weekDoneCount": 1,
+        "weekDots": "ooooooo",
+        "colors": {
+          "light": {
+            "accent": 4286140289,
+            "onAccent": 4294967295,
+            "container": 4294760191,
+            "onContainer": 4284495720,
+            "track": 695816065
+          },
+          "dark": {
+            "accent": 4293441007,
+            "onAccent": 4282851664,
+            "container": 4284495720,
+            "onContainer": 4294760191,
+            "track": 703116783
+          }
+        }
       }
     ]
   },
@@ -1807,6 +2244,9 @@
   "yearMoods": {
     "year": 2026,
     "days": "05032044051304405503240450130441024045013204405102440550320513044055032404501304440510240432044051024405503204450130440524045013044405102404550320440514055032044501304405510240450134051024045503204405130440550324013044055102404501320440510244032044051304405503240450130444024045013204405102440550320445014500200040013040000000000000000000000000000000000000000000000",
+    "recentStart": "2026-08-17",
+    "recentDays": "0132044051024403204405130440550324045013044402404501320440510244055032044501450020004001304",
+    "recentHappyCount": 35,
     "firstWeekday": 1,
     "monthLabels": [
       "1月",
@@ -1831,13 +2271,28 @@
     "streak": 2,
     "longestStreak": 3,
     "streakEnd": "2026-11-15",
+    "writtenDays": "211",
+    "writtenDaysCount": 211,
+    "writtenDaysCompact": "211",
+    "totalEntries": "211",
+    "totalEntriesCount": 211,
+    "totalEntriesCompact": "211",
+    "totalWords": "192,859",
+    "totalWordsCount": 192859,
+    "totalWordsCompact": "19.3万",
+    "firstWrittenLabel": "始于 2025 年 11 月",
     "month": "2026-11",
     "monthEntries": "8",
     "monthEntriesCount": 8,
+    "monthEntriesCompact": "8",
     "monthWords": "2,400",
+    "monthWordsCount": 2400,
+    "monthWordsCompact": "2400",
     "monthSummary": "本月 8 篇 · 2,400 字",
     "year": 2026,
     "yearEntries": "180",
+    "yearEntriesCount": 180,
+    "yearEntriesCompact": "180",
     "halfYearRange": "6月 — 11月",
     "heat": {
       "start": "2025-11-10",

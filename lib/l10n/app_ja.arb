@@ -33135,5 +33135,423 @@
   "todoSettingsRepeatLeadHint": "表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。",
   "@todoSettingsRepeatLeadHint": {
     "description": "Hint in the recurring to-do show-time sheet."
+  },
+  "homeWidgetKindQuickShortcut": "シングルショートカット",
+  "@homeWidgetKindQuickShortcut": {
+    "description": "Name of the 1x1/2x1 single-action shortcut home widget."
+  },
+  "homeWidgetKindQuickShortcutDescription": "よく使う1つの操作を1×1アイコンや2×1カプセルで配置できます。",
+  "@homeWidgetKindQuickShortcutDescription": {
+    "description": "Description of the single shortcut home widget."
+  },
+  "homeWidgetKindHabits": "習慣",
+  "@homeWidgetKindHabits": {
+    "description": "Name of the habits home widget."
+  },
+  "homeWidgetKindHabitsDescription": "リングをタップしてアプリを開かずに記録。1つまたは今日のすべてを表示。",
+  "@homeWidgetKindHabitsDescription": {
+    "description": "Description of the habits home widget."
+  },
+  "homeWidgetQuickActionBrowse": "日記を見る",
+  "@homeWidgetQuickActionBrowse": {
+    "description": "Quick capture / shortcut action: open the journal entry list."
+  },
+  "homeWidgetQuickActionHabit": "習慣",
+  "@homeWidgetQuickActionHabit": {
+    "description": "Quick capture / shortcut action: open the habits view."
+  },
+  "homeWidgetQuickActionFocus": "集中を開始",
+  "@homeWidgetQuickActionFocus": {
+    "description": "Quick capture / shortcut action: start a focus session."
+  },
+  "homeWidgetQuickActionMindMap": "新しいマインドマップ",
+  "@homeWidgetQuickActionMindMap": {
+    "description": "Quick capture / shortcut action: create a blank mind map entry."
+  },
+  "homeWidgetQuickActionAi": "AI に聞く",
+  "@homeWidgetQuickActionAi": {
+    "description": "Quick capture / shortcut action: open AI assistant."
+  },
+  "homeWidgetShortcutPickAction": "操作",
+  "@homeWidgetShortcutPickAction": {
+    "description": "Studio option label for choosing the single shortcut action."
+  },
+  "homeWidgetShortcutShowStatus": "現在の状態を表示",
+  "@homeWidgetShortcutShowStatus": {
+    "description": "Studio toggle for showing a second status line on the 2x1 shortcut pill."
+  },
+  "homeWidgetShortcutStatusBrowse": "すべての日記",
+  "@homeWidgetShortcutStatusBrowse": {
+    "description": "2x1 single shortcut subtitle for View entries."
+  },
+  "homeWidgetShortcutStatusSearch": "日記を検索",
+  "@homeWidgetShortcutStatusSearch": {
+    "description": "2x1 single shortcut subtitle for Search."
+  },
+  "homeWidgetShortcutStatusMindMap": "白紙から作成",
+  "@homeWidgetShortcutStatusMindMap": {
+    "description": "2x1 single shortcut subtitle for New mind map."
+  },
+  "homeWidgetShortcutStatusAi": "新しいチャット",
+  "@homeWidgetShortcutStatusAi": {
+    "description": "2x1 single shortcut subtitle for Ask AI."
+  },
+  "homeWidgetShortcutStatusHabit": "今日 {done} / {total}",
+  "@homeWidgetShortcutStatusHabit": {
+    "description": "2x1 single shortcut subtitle for Habits showing today's completion progress.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetShortcutStatusFocus": "今日 {minutes} 分",
+  "@homeWidgetShortcutStatusFocus": {
+    "description": "2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsPrimaryMetric": "メイン指標",
+  "@homeWidgetStatsPrimaryMetric": {
+    "description": "Studio option title for choosing the primary writing stats metric."
+  },
+  "homeWidgetStatsPrimaryMetricHint": "1×1〜2×2ではこの指標を表示",
+  "@homeWidgetStatsPrimaryMetricHint": {
+    "description": "Studio hint under primary writing stats metric selector."
+  },
+  "homeWidgetStatsMetricStreak": "連続日数",
+  "@homeWidgetStatsMetricStreak": {
+    "description": "Writing stats primary metric option: current writing streak."
+  },
+  "homeWidgetStatsMetricWrittenDays": "書いた日数",
+  "@homeWidgetStatsMetricWrittenDays": {
+    "description": "Writing stats primary metric option: total days with at least one entry."
+  },
+  "homeWidgetStatsMetricTotalEntries": "累計記事数",
+  "@homeWidgetStatsMetricTotalEntries": {
+    "description": "Writing stats primary metric option: total entry count."
+  },
+  "homeWidgetStatsMetricTotalWords": "累計文字数",
+  "@homeWidgetStatsMetricTotalWords": {
+    "description": "Writing stats primary metric option: total word count."
+  },
+  "homeWidgetStatsMetricMonthEntries": "今月の記事数",
+  "@homeWidgetStatsMetricMonthEntries": {
+    "description": "Writing stats primary metric option: entries written this month."
+  },
+  "homeWidgetStatsMetricMonthWords": "今月の文字数",
+  "@homeWidgetStatsMetricMonthWords": {
+    "description": "Writing stats primary metric option: words written this month."
+  },
+  "homeWidgetStatsMetricYearEntries": "今年の記事数",
+  "@homeWidgetStatsMetricYearEntries": {
+    "description": "Writing stats primary metric option: entries written this year."
+  },
+  "homeWidgetStatsTotalEntriesShort": "累計記事",
+  "@homeWidgetStatsTotalEntriesShort": {
+    "description": "Short stat column label for total entries on writing stats widgets."
+  },
+  "homeWidgetStatsTotalWordsShort": "累計文字",
+  "@homeWidgetStatsTotalWordsShort": {
+    "description": "Short stat column label for total words on writing stats widgets."
+  },
+  "homeWidgetStatsWrittenDaysShort": "書いた日",
+  "@homeWidgetStatsWrittenDaysShort": {
+    "description": "Short stat column label for written days on writing stats widgets."
+  },
+  "homeWidgetStatsUnitDays": "日",
+  "@homeWidgetStatsUnitDays": {
+    "description": "Compact 1x1 unit label for day counts."
+  },
+  "homeWidgetStatsUnitEntries": "件",
+  "@homeWidgetStatsUnitEntries": {
+    "description": "Compact 1x1 unit label for entry counts."
+  },
+  "homeWidgetStatsUnitWords": "字",
+  "@homeWidgetStatsUnitWords": {
+    "description": "Compact 1x1 unit label for word counts."
+  },
+  "homeWidgetStatsLongest": "最長 {count} 日",
+  "@homeWidgetStatsLongest": {
+    "description": "Subtitle on 2x1 writing stats widget showing the longest streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsSince": "{date}から",
+  "@homeWidgetStatsSince": {
+    "description": "Subtitle showing the earliest month an entry was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthDelta": "今月 +{value}",
+  "@homeWidgetStatsMonthDelta": {
+    "description": "Subtitle showing this month's added entries or words.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthLabel": "今月",
+  "@homeWidgetStatsMonthLabel": {
+    "description": "Top-right corner caption on 2x2 writing stats widget."
+  },
+  "homeWidgetStatsNoEntriesYet": "まだ日記がありません",
+  "@homeWidgetStatsNoEntriesYet": {
+    "description": "Fallback subtitle when no entries exist yet."
+  },
+  "homeWidgetYearPixelsRecent13Weeks": "気分・直近13週",
+  "@homeWidgetYearPixelsRecent13Weeks": {
+    "description": "Header on 2x2 Year in pixels widget showing the last 13 weeks."
+  },
+  "homeWidgetYearPixelsHappyDays": "良い気分 {count} 日",
+  "@homeWidgetYearPixelsHappyDays": {
+    "description": "Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRunning": "集中中",
+  "@homeWidgetFocusRunning": {
+    "description": "Focus widget title while a focus session is actively running."
+  },
+  "homeWidgetFocusBreak": "休憩中",
+  "@homeWidgetFocusBreak": {
+    "description": "Focus widget title while a break timer is running."
+  },
+  "homeWidgetFocusPaused": "一時停止中",
+  "@homeWidgetFocusPaused": {
+    "description": "Focus widget title while the timer is paused."
+  },
+  "homeWidgetFocusEndsAt": "{time} に終了",
+  "@homeWidgetFocusEndsAt": {
+    "description": "Focus widget subtitle showing when the active session ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetFocusEndShort": "終了",
+  "@homeWidgetFocusEndShort": {
+    "description": "Short label under the end time on the 1x1 active focus widget."
+  },
+  "homeWidgetFocusRemainingMin": "残り {minutes} 分",
+  "@homeWidgetFocusRemainingMin": {
+    "description": "Focus widget subtitle showing remaining minutes when paused.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsTitle": "今日の習慣",
+  "@homeWidgetHabitsTitle": {
+    "description": "Header title for the Habits home widget."
+  },
+  "homeWidgetHabitsDoneSummary": "{done} / {total} 達成",
+  "@homeWidgetHabitsDoneSummary": {
+    "description": "Completion counter on 4x2 Habits widget.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLeft": "あと {count} 件",
+  "@homeWidgetHabitsLeft": {
+    "description": "Subtitle on 4x4 Habits widget showing how many habits remain today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsAllDone": "今日はすべて達成",
+  "@homeWidgetHabitsAllDone": {
+    "description": "Subtitle when all habits due today are completed."
+  },
+  "homeWidgetHabitsStep": "1回 {step}",
+  "@homeWidgetHabitsStep": {
+    "description": "Top-right hint on 2x2 single habit widget showing quick-log increment.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetHabitsDone": "達成",
+  "@homeWidgetHabitsDone": {
+    "description": "Status text for a completed habit tile."
+  },
+  "homeWidgetHabitsRestToday": "今日はお休み",
+  "@homeWidgetHabitsRestToday": {
+    "description": "Status text when a habit has a rest day logged today."
+  },
+  "homeWidgetHabitsOffToday": "今日は予定なし",
+  "@homeWidgetHabitsOffToday": {
+    "description": "Status text when a single selected habit is not scheduled for today."
+  },
+  "homeWidgetHabitsEmptyTitle": "習慣がまだありません",
+  "@homeWidgetHabitsEmptyTitle": {
+    "description": "Empty state title on the Habits widget."
+  },
+  "homeWidgetHabitsEmptyHint": "やることから作成",
+  "@homeWidgetHabitsEmptyHint": {
+    "description": "Empty state subtitle on the Habits widget."
+  },
+  "homeWidgetHabitsNoDueToday": "今日の予定はありません",
+  "@homeWidgetHabitsNoDueToday": {
+    "description": "Message when active habits exist but none are scheduled today."
+  },
+  "homeWidgetHabitsWeekRate": "今週の達成率",
+  "@homeWidgetHabitsWeekRate": {
+    "description": "Footer label on 4x4 Habits widget for weekly completion rate."
+  },
+  "homeWidgetHabitsWeekTimes": "今週 {count} 回",
+  "@homeWidgetHabitsWeekTimes": {
+    "description": "Secondary progress text on 4x4 Habits widget for weekly frequency.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLogAction": "1回記録",
+  "@homeWidgetHabitsLogAction": {
+    "description": "Accessibility label for tapping a habit ring to log once."
+  },
+  "homeWidgetHabitsMode": "表示",
+  "@homeWidgetHabitsMode": {
+    "description": "Studio section title for Habits widget display mode."
+  },
+  "homeWidgetHabitsModeSingle": "1つ",
+  "@homeWidgetHabitsModeSingle": {
+    "description": "Segmented button option for showing a single habit."
+  },
+  "homeWidgetHabitsModeToday": "今日のすべて",
+  "@homeWidgetHabitsModeToday": {
+    "description": "Segmented button option for showing all habits due today."
+  },
+  "homeWidgetHabitsPick": "どの習慣",
+  "@homeWidgetHabitsPick": {
+    "description": "Studio section title for picking a single habit."
+  },
+  "homeWidgetHabitsPickHint": "削除された場合は「今日のすべて」に戻ります",
+  "@homeWidgetHabitsPickHint": {
+    "description": "Studio hint under single habit picker."
+  },
+  "homeWidgetHabitsTapRing": "リングをタップ時",
+  "@homeWidgetHabitsTapRing": {
+    "description": "Studio option title for choosing tap behavior on habit rings."
+  },
+  "homeWidgetHabitsTapLog": "1回記録",
+  "@homeWidgetHabitsTapLog": {
+    "description": "Habit ring tap option: log one preset increment."
+  },
+  "homeWidgetHabitsTapOpen": "詳細を開く",
+  "@homeWidgetHabitsTapOpen": {
+    "description": "Habit ring tap option: open habit detail sheet."
+  },
+  "homeWidgetNotebookSmallTap": "小サイズタップ時",
+  "@homeWidgetNotebookSmallTap": {
+    "description": "Studio option for 1x1 and 2x1 Notebook widget tap behavior."
+  },
+  "homeWidgetNotebookSmallTapWrite": "新しく書く",
+  "@homeWidgetNotebookSmallTapWrite": {
+    "description": "Compact Notebook widget tap option: write an entry in this notebook."
+  },
+  "homeWidgetNotebookSmallTapOpen": "ノートを開く",
+  "@homeWidgetNotebookSmallTapOpen": {
+    "description": "Compact Notebook widget tap option: open this notebook."
+  },
+  "homeWidgetTodosMoreLeft": "ほか {count} 件",
+  "@homeWidgetTodosMoreLeft": {
+    "description": "Compact 2x1 and 4x1 To-do widget count of remaining open tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleHabit1": "水を飲む",
+  "@homeWidgetSampleHabit1": {
+    "description": "Sample habit name 1 for widget previews."
+  },
+  "homeWidgetSampleHabit2": "ランニング",
+  "@homeWidgetSampleHabit2": {
+    "description": "Sample habit name 2 for widget previews."
+  },
+  "homeWidgetSampleHabit3": "単語学習",
+  "@homeWidgetSampleHabit3": {
+    "description": "Sample habit name 3 for widget previews."
+  },
+  "homeWidgetSampleHabit4": "早寝",
+  "@homeWidgetSampleHabit4": {
+    "description": "Sample habit name 4 for widget previews."
+  },
+  "homeWidgetSampleHabitUnit3": "語",
+  "@homeWidgetSampleHabitUnit3": {
+    "description": "Sample habit unit for Vocabulary habit in previews."
+  },
+  "homeWidgetsInstalledSummary": "{count}個配置済み・タップして編集",
+  "@homeWidgetsInstalledSummary": {
+    "description": "Summary subtitle on the installed widgets entry tile.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsFilterAll": "すべて",
+  "@homeWidgetsFilterAll": {
+    "description": "Size filter chip label to show all widget sizes."
+  },
+  "homeWidgetsQuickShortcutsTitle": "シングルショートカット",
+  "@homeWidgetsQuickShortcutsTitle": {
+    "description": "Section title for the horizontal 1x1 quick shortcut strip in the widget library."
+  },
+  "homeWidgetsQuickShortcutsHint": "タップですぐホームに追加",
+  "@homeWidgetsQuickShortcutsHint": {
+    "description": "Hint beside the single shortcuts section title."
+  },
+  "homeWidgetsSizeMatchTitle": "{size} に対応",
+  "@homeWidgetsSizeMatchTitle": {
+    "description": "Filtered widget library section header showing which widgets fit the chosen size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetsSizeMatchCount": "{count} 種類",
+  "@homeWidgetsSizeMatchCount": {
+    "description": "Count badge beside the filtered widget library section header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsBadgeNew": "新着",
+  "@homeWidgetsBadgeNew": {
+    "description": "Small badge next to newly added widget kinds in the widget library."
   }
 }

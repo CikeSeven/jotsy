@@ -135,6 +135,12 @@ abstract class HomeWidgetDataSource {
   /// 可写（普通、非私密含继承、未合上）的日记本详情，按书架顺序。
   Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async =>
       const <HomeWidgetNotebookSummary>[];
+
+  /// 全部打卡行（按拖动顺序）。
+  Future<List<TodoRow>> todoHabits() async => const <TodoRow>[];
+
+  /// 全部打卡记录。
+  Future<List<TodoCheckinRow>> todoCheckins() async => const <TodoCheckinRow>[];
 }
 
 class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
@@ -413,4 +419,11 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
     }
     return result;
   }
+
+  @override
+  Future<List<TodoRow>> todoHabits() => _db.getTodoHabits();
+
+  @override
+  Future<List<TodoCheckinRow>> todoCheckins() =>
+      _db.watchAllTodoCheckins().first;
 }

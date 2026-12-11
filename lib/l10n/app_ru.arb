@@ -33135,5 +33135,423 @@
   "todoSettingsRepeatLeadHint": "Для повторяющихся задач без своего времени показа. Разовые задачи показываются сразу.",
   "@todoSettingsRepeatLeadHint": {
     "description": "Hint in the recurring to-do show-time sheet."
+  },
+  "homeWidgetKindQuickShortcut": "Быстрая кнопка",
+  "@homeWidgetKindQuickShortcut": {
+    "description": "Name of the 1x1/2x1 single-action shortcut home widget."
+  },
+  "homeWidgetKindQuickShortcutDescription": "Одно частое действие в виде значка 1×1 или капсулы 2×1 со статусом.",
+  "@homeWidgetKindQuickShortcutDescription": {
+    "description": "Description of the single shortcut home widget."
+  },
+  "homeWidgetKindHabits": "Привычки",
+  "@homeWidgetKindHabits": {
+    "description": "Name of the habits home widget."
+  },
+  "homeWidgetKindHabitsDescription": "Нажмите на кольцо, чтобы отметить привычку прямо с рабочего стола.",
+  "@homeWidgetKindHabitsDescription": {
+    "description": "Description of the habits home widget."
+  },
+  "homeWidgetQuickActionBrowse": "Все записи",
+  "@homeWidgetQuickActionBrowse": {
+    "description": "Quick capture / shortcut action: open the journal entry list."
+  },
+  "homeWidgetQuickActionHabit": "Привычки",
+  "@homeWidgetQuickActionHabit": {
+    "description": "Quick capture / shortcut action: open the habits view."
+  },
+  "homeWidgetQuickActionFocus": "Начать фокус",
+  "@homeWidgetQuickActionFocus": {
+    "description": "Quick capture / shortcut action: start a focus session."
+  },
+  "homeWidgetQuickActionMindMap": "Новая карта",
+  "@homeWidgetQuickActionMindMap": {
+    "description": "Quick capture / shortcut action: create a blank mind map entry."
+  },
+  "homeWidgetQuickActionAi": "Спросить ИИ",
+  "@homeWidgetQuickActionAi": {
+    "description": "Quick capture / shortcut action: open AI assistant."
+  },
+  "homeWidgetShortcutPickAction": "Действие",
+  "@homeWidgetShortcutPickAction": {
+    "description": "Studio option label for choosing the single shortcut action."
+  },
+  "homeWidgetShortcutShowStatus": "Показывать статус",
+  "@homeWidgetShortcutShowStatus": {
+    "description": "Studio toggle for showing a second status line on the 2x1 shortcut pill."
+  },
+  "homeWidgetShortcutStatusBrowse": "Все записи",
+  "@homeWidgetShortcutStatusBrowse": {
+    "description": "2x1 single shortcut subtitle for View entries."
+  },
+  "homeWidgetShortcutStatusSearch": "Поиск записей",
+  "@homeWidgetShortcutStatusSearch": {
+    "description": "2x1 single shortcut subtitle for Search."
+  },
+  "homeWidgetShortcutStatusMindMap": "Чистый холст",
+  "@homeWidgetShortcutStatusMindMap": {
+    "description": "2x1 single shortcut subtitle for New mind map."
+  },
+  "homeWidgetShortcutStatusAi": "Новый диалог",
+  "@homeWidgetShortcutStatusAi": {
+    "description": "2x1 single shortcut subtitle for Ask AI."
+  },
+  "homeWidgetShortcutStatusHabit": "Сегодня {done} / {total}",
+  "@homeWidgetShortcutStatusHabit": {
+    "description": "2x1 single shortcut subtitle for Habits showing today's completion progress.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetShortcutStatusFocus": "Сегодня {minutes} мин",
+  "@homeWidgetShortcutStatusFocus": {
+    "description": "2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsPrimaryMetric": "Главный показатель",
+  "@homeWidgetStatsPrimaryMetric": {
+    "description": "Studio option title for choosing the primary writing stats metric."
+  },
+  "homeWidgetStatsPrimaryMetricHint": "Показывается на размерах от 1×1 до 2×2",
+  "@homeWidgetStatsPrimaryMetricHint": {
+    "description": "Studio hint under primary writing stats metric selector."
+  },
+  "homeWidgetStatsMetricStreak": "Серия дней",
+  "@homeWidgetStatsMetricStreak": {
+    "description": "Writing stats primary metric option: current writing streak."
+  },
+  "homeWidgetStatsMetricWrittenDays": "Дней с записями",
+  "@homeWidgetStatsMetricWrittenDays": {
+    "description": "Writing stats primary metric option: total days with at least one entry."
+  },
+  "homeWidgetStatsMetricTotalEntries": "Всего записей",
+  "@homeWidgetStatsMetricTotalEntries": {
+    "description": "Writing stats primary metric option: total entry count."
+  },
+  "homeWidgetStatsMetricTotalWords": "Всего слов",
+  "@homeWidgetStatsMetricTotalWords": {
+    "description": "Writing stats primary metric option: total word count."
+  },
+  "homeWidgetStatsMetricMonthEntries": "Записей за месяц",
+  "@homeWidgetStatsMetricMonthEntries": {
+    "description": "Writing stats primary metric option: entries written this month."
+  },
+  "homeWidgetStatsMetricMonthWords": "Слов за месяц",
+  "@homeWidgetStatsMetricMonthWords": {
+    "description": "Writing stats primary metric option: words written this month."
+  },
+  "homeWidgetStatsMetricYearEntries": "Записей за год",
+  "@homeWidgetStatsMetricYearEntries": {
+    "description": "Writing stats primary metric option: entries written this year."
+  },
+  "homeWidgetStatsTotalEntriesShort": "Всего",
+  "@homeWidgetStatsTotalEntriesShort": {
+    "description": "Short stat column label for total entries on writing stats widgets."
+  },
+  "homeWidgetStatsTotalWordsShort": "Все слова",
+  "@homeWidgetStatsTotalWordsShort": {
+    "description": "Short stat column label for total words on writing stats widgets."
+  },
+  "homeWidgetStatsWrittenDaysShort": "Дней",
+  "@homeWidgetStatsWrittenDaysShort": {
+    "description": "Short stat column label for written days on writing stats widgets."
+  },
+  "homeWidgetStatsUnitDays": "дн.",
+  "@homeWidgetStatsUnitDays": {
+    "description": "Compact 1x1 unit label for day counts."
+  },
+  "homeWidgetStatsUnitEntries": "зап.",
+  "@homeWidgetStatsUnitEntries": {
+    "description": "Compact 1x1 unit label for entry counts."
+  },
+  "homeWidgetStatsUnitWords": "слов",
+  "@homeWidgetStatsUnitWords": {
+    "description": "Compact 1x1 unit label for word counts."
+  },
+  "homeWidgetStatsLongest": "{count, plural, one{Рекорд {count} день} few{Рекорд {count} дня} many{Рекорд {count} дней} other{Рекорд {count} дня}}",
+  "@homeWidgetStatsLongest": {
+    "description": "Subtitle on 2x1 writing stats widget showing the longest streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsSince": "С {date}",
+  "@homeWidgetStatsSince": {
+    "description": "Subtitle showing the earliest month an entry was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthDelta": "Месяц +{value}",
+  "@homeWidgetStatsMonthDelta": {
+    "description": "Subtitle showing this month's added entries or words.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthLabel": "За месяц",
+  "@homeWidgetStatsMonthLabel": {
+    "description": "Top-right corner caption on 2x2 writing stats widget."
+  },
+  "homeWidgetStatsNoEntriesYet": "Пока нет записей",
+  "@homeWidgetStatsNoEntriesYet": {
+    "description": "Fallback subtitle when no entries exist yet."
+  },
+  "homeWidgetYearPixelsRecent13Weeks": "Настроение · 13 нед.",
+  "@homeWidgetYearPixelsRecent13Weeks": {
+    "description": "Header on 2x2 Year in pixels widget showing the last 13 weeks."
+  },
+  "homeWidgetYearPixelsHappyDays": "{count, plural, one{{count} хороший день} few{{count} хороших дня} many{{count} хороших дней} other{{count} хороших дня}}",
+  "@homeWidgetYearPixelsHappyDays": {
+    "description": "Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRunning": "Фокус",
+  "@homeWidgetFocusRunning": {
+    "description": "Focus widget title while a focus session is actively running."
+  },
+  "homeWidgetFocusBreak": "Перерыв",
+  "@homeWidgetFocusBreak": {
+    "description": "Focus widget title while a break timer is running."
+  },
+  "homeWidgetFocusPaused": "Пауза",
+  "@homeWidgetFocusPaused": {
+    "description": "Focus widget title while the timer is paused."
+  },
+  "homeWidgetFocusEndsAt": "До {time}",
+  "@homeWidgetFocusEndsAt": {
+    "description": "Focus widget subtitle showing when the active session ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetFocusEndShort": "Конец",
+  "@homeWidgetFocusEndShort": {
+    "description": "Short label under the end time on the 1x1 active focus widget."
+  },
+  "homeWidgetFocusRemainingMin": "Осталось {minutes} мин",
+  "@homeWidgetFocusRemainingMin": {
+    "description": "Focus widget subtitle showing remaining minutes when paused.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsTitle": "Привычки сегодня",
+  "@homeWidgetHabitsTitle": {
+    "description": "Header title for the Habits home widget."
+  },
+  "homeWidgetHabitsDoneSummary": "Выполнено {done} / {total}",
+  "@homeWidgetHabitsDoneSummary": {
+    "description": "Completion counter on 4x2 Habits widget.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLeft": "{count, plural, one{Осталась {count}} few{Осталось {count}} many{Осталось {count}} other{Осталось {count}}}",
+  "@homeWidgetHabitsLeft": {
+    "description": "Subtitle on 4x4 Habits widget showing how many habits remain today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsAllDone": "Все цели выполнены",
+  "@homeWidgetHabitsAllDone": {
+    "description": "Subtitle when all habits due today are completed."
+  },
+  "homeWidgetHabitsStep": "{step} за нажатие",
+  "@homeWidgetHabitsStep": {
+    "description": "Top-right hint on 2x2 single habit widget showing quick-log increment.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetHabitsDone": "Готово",
+  "@homeWidgetHabitsDone": {
+    "description": "Status text for a completed habit tile."
+  },
+  "homeWidgetHabitsRestToday": "Выходной",
+  "@homeWidgetHabitsRestToday": {
+    "description": "Status text when a habit has a rest day logged today."
+  },
+  "homeWidgetHabitsOffToday": "Не на сегодня",
+  "@homeWidgetHabitsOffToday": {
+    "description": "Status text when a single selected habit is not scheduled for today."
+  },
+  "homeWidgetHabitsEmptyTitle": "Пока нет привычек",
+  "@homeWidgetHabitsEmptyTitle": {
+    "description": "Empty state title on the Habits widget."
+  },
+  "homeWidgetHabitsEmptyHint": "Создайте в задачах",
+  "@homeWidgetHabitsEmptyHint": {
+    "description": "Empty state subtitle on the Habits widget."
+  },
+  "homeWidgetHabitsNoDueToday": "На сегодня ничего нет",
+  "@homeWidgetHabitsNoDueToday": {
+    "description": "Message when active habits exist but none are scheduled today."
+  },
+  "homeWidgetHabitsWeekRate": "За эту неделю",
+  "@homeWidgetHabitsWeekRate": {
+    "description": "Footer label on 4x4 Habits widget for weekly completion rate."
+  },
+  "homeWidgetHabitsWeekTimes": "{count, plural, one{{count} раз на неделе} few{{count} раза на неделе} many{{count} раз на неделе} other{{count} раза на неделе}}",
+  "@homeWidgetHabitsWeekTimes": {
+    "description": "Secondary progress text on 4x4 Habits widget for weekly frequency.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLogAction": "Отметить",
+  "@homeWidgetHabitsLogAction": {
+    "description": "Accessibility label for tapping a habit ring to log once."
+  },
+  "homeWidgetHabitsMode": "Показать",
+  "@homeWidgetHabitsMode": {
+    "description": "Studio section title for Habits widget display mode."
+  },
+  "homeWidgetHabitsModeSingle": "Одну",
+  "@homeWidgetHabitsModeSingle": {
+    "description": "Segmented button option for showing a single habit."
+  },
+  "homeWidgetHabitsModeToday": "Все сегодня",
+  "@homeWidgetHabitsModeToday": {
+    "description": "Segmented button option for showing all habits due today."
+  },
+  "homeWidgetHabitsPick": "Какую привычку",
+  "@homeWidgetHabitsPick": {
+    "description": "Studio section title for picking a single habit."
+  },
+  "homeWidgetHabitsPickHint": "Если удалить позже, вернутся все на сегодня",
+  "@homeWidgetHabitsPickHint": {
+    "description": "Studio hint under single habit picker."
+  },
+  "homeWidgetHabitsTapRing": "При нажатии на кольцо",
+  "@homeWidgetHabitsTapRing": {
+    "description": "Studio option title for choosing tap behavior on habit rings."
+  },
+  "homeWidgetHabitsTapLog": "Отметить",
+  "@homeWidgetHabitsTapLog": {
+    "description": "Habit ring tap option: log one preset increment."
+  },
+  "homeWidgetHabitsTapOpen": "Открыть",
+  "@homeWidgetHabitsTapOpen": {
+    "description": "Habit ring tap option: open habit detail sheet."
+  },
+  "homeWidgetNotebookSmallTap": "Нажатие на компактном",
+  "@homeWidgetNotebookSmallTap": {
+    "description": "Studio option for 1x1 and 2x1 Notebook widget tap behavior."
+  },
+  "homeWidgetNotebookSmallTapWrite": "Новая запись",
+  "@homeWidgetNotebookSmallTapWrite": {
+    "description": "Compact Notebook widget tap option: write an entry in this notebook."
+  },
+  "homeWidgetNotebookSmallTapOpen": "Открыть блокнот",
+  "@homeWidgetNotebookSmallTapOpen": {
+    "description": "Compact Notebook widget tap option: open this notebook."
+  },
+  "homeWidgetTodosMoreLeft": "{count, plural, one{Ещё {count}} few{Ещё {count}} many{Ещё {count}} other{Ещё {count}}}",
+  "@homeWidgetTodosMoreLeft": {
+    "description": "Compact 2x1 and 4x1 To-do widget count of remaining open tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleHabit1": "Вода",
+  "@homeWidgetSampleHabit1": {
+    "description": "Sample habit name 1 for widget previews."
+  },
+  "homeWidgetSampleHabit2": "Бег",
+  "@homeWidgetSampleHabit2": {
+    "description": "Sample habit name 2 for widget previews."
+  },
+  "homeWidgetSampleHabit3": "Слова",
+  "@homeWidgetSampleHabit3": {
+    "description": "Sample habit name 3 for widget previews."
+  },
+  "homeWidgetSampleHabit4": "Ранний сон",
+  "@homeWidgetSampleHabit4": {
+    "description": "Sample habit name 4 for widget previews."
+  },
+  "homeWidgetSampleHabitUnit3": "слов",
+  "@homeWidgetSampleHabitUnit3": {
+    "description": "Sample habit unit for Vocabulary habit in previews."
+  },
+  "homeWidgetsInstalledSummary": "{count, plural, one{Добавлен {count} · Изменить} few{Добавлено {count} · Изменить} many{Добавлено {count} · Изменить} other{Добавлено {count} · Изменить}}",
+  "@homeWidgetsInstalledSummary": {
+    "description": "Summary subtitle on the installed widgets entry tile.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsFilterAll": "Все",
+  "@homeWidgetsFilterAll": {
+    "description": "Size filter chip label to show all widget sizes."
+  },
+  "homeWidgetsQuickShortcutsTitle": "Быстрые кнопки",
+  "@homeWidgetsQuickShortcutsTitle": {
+    "description": "Section title for the horizontal 1x1 quick shortcut strip in the widget library."
+  },
+  "homeWidgetsQuickShortcutsHint": "Нажмите, чтобы добавить",
+  "@homeWidgetsQuickShortcutsHint": {
+    "description": "Hint beside the single shortcuts section title."
+  },
+  "homeWidgetsSizeMatchTitle": "Доступно в {size}",
+  "@homeWidgetsSizeMatchTitle": {
+    "description": "Filtered widget library section header showing which widgets fit the chosen size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetsSizeMatchCount": "{count, plural, one{{count} виджет} few{{count} виджета} many{{count} виджетов} other{{count} виджета}}",
+  "@homeWidgetsSizeMatchCount": {
+    "description": "Count badge beside the filtered widget library section header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsBadgeNew": "Новое",
+  "@homeWidgetsBadgeNew": {
+    "description": "Small badge next to newly added widget kinds in the widget library."
   }
 }

@@ -121,6 +121,28 @@
                 android:resource="@xml/widget_info_quick_capture" />
         </receiver>
         <receiver
+            android:name=".widgets.kinds.QuickShortcutWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_quick_shortcut_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_quick_shortcut" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.HabitsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_habits_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_habits" />
+        </receiver>
+        <receiver
             android:name=".widgets.kinds.TodayWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_today_name">

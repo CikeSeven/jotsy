@@ -16,9 +16,13 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import com.jotsy.diary.TodoReminderManager
 import com.jotsy.diary.TodoSystemCalendarManager
 import com.jotsy.diary.widgets.kinds.GlanceWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
+import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
+import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodosWidget
 import com.jotsy.diary.widgets.kinds.WeekWidget
@@ -54,8 +58,13 @@ object WidgetActions {
   fun shiftEntry(delta: Int): Action =
     actionRunCallback<ShiftEntryAction>(actionParametersOf(DeltaKey to delta))
 
+  /** 最近日记 2×2 翻到上一篇 / 下一篇（[delta] 为 -1 / +1，首尾相接）。 */
+  fun shiftRecentEntry(delta: Int): Action =
+    actionRunCallback<ShiftRecentEntryAction>(actionParametersOf(DeltaKey to delta))
+
   private val TodoKey = ActionParameters.Key<String>("todo")
   private val DueKey = ActionParameters.Key<String>("due")
+  private val HabitValueKey = ActionParameters.Key<Double>("value")
 
   /** 勾选一条待办的这一次（[due] 为小组件上显示的截止日，没有为空串）。 */
   fun completeTodo(todoId: String, due: String?): Action =
@@ -64,6 +73,12 @@ object WidgetActions {
   /** 把今天完成的一条恢复为未完成。 */
   fun reopenTodo(todoId: String): Action =
     actionRunCallback<ReopenTodoAction>(actionParametersOf(TodoKey to todoId))
+
+  /** 桌面上为打卡直接记一次（[value] 为快捷步长，[day] 为逻辑今天）。 */
+  fun logHabit(todoId: String, value: Double, day: String): Action =
+    actionRunCallback<LogHabitAction>(
+      actionParametersOf(TodoKey to todoId, HabitValueKey to value, DayKey to day),
+    )
 
   /** 交给 Dart 写库：`jotsy://widget-action/<动作>?参数`（Dart `HomeWidgetAction.parse`）。 */
   private fun sendToDart(context: Context, action: String, params: Map<String, String>) {
@@ -99,6 +114,8 @@ object WidgetActions {
       WidgetOverlay.putTodo(context, todoId, done = true)
       WidgetState.redrawAll(context, TodosWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, GlanceWidget())
+      WidgetState.redrawAll(context, QuickCaptureWidget())
+      WidgetState.redrawAll(context, QuickShortcutWidget())
       TodoReminderManager.cancelOccurrence(context, todoId, due.ifEmpty { null })
       TodoSystemCalendarManager.cancelOccurrenceIfPermitted(context, todoId, due.ifEmpty { null })
       sendToDart(context, "todo-complete", mapOf("id" to todoId, "due" to due))
@@ -111,7 +128,35 @@ object WidgetActions {
       WidgetOverlay.putTodo(context, todoId, done = false)
       WidgetState.redrawAll(context, TodosWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, GlanceWidget())
+      WidgetState.redrawAll(context, QuickCaptureWidget())
+      WidgetState.redrawAll(context, QuickShortcutWidget())
       sendToDart(context, "todo-reopen", mapOf("id" to todoId))
+    }
+  }
+
+  class LogHabitAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+      val todoId = parameters[TodoKey] ?: return
+      val value = parameters[HabitValueKey] ?: return
+      val day = parameters[DayKey] ?: return
+      if (!value.isFinite() || value <= 0.0) return
+      WidgetOverlay.addHabitDelta(context, todoId, day, value)
+      WidgetState.redrawAll(context, HabitsWidget(), guaranteedId = glanceId)
+      WidgetState.redrawAll(context, QuickCaptureWidget())
+      WidgetState.redrawAll(context, QuickShortcutWidget())
+      sendToDart(context, "habit-log", mapOf("id" to todoId, "value" to value.toString(), "day" to day))
+    }
+  }
+
+  class ShiftRecentEntryAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+      val delta = parameters[DeltaKey] ?: return
+      val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+      val snapshot = WidgetSnapshot.read(WidgetState.homeWidgetPreferences(context))
+      val today = WidgetDates.key(snapshot.diaryToday(java.time.LocalDateTime.now()))
+      val next = WidgetState.recentEntryIndex(context, appWidgetId, today) + delta
+      WidgetState.setRecentEntryIndex(context, appWidgetId, today, next)
+      WidgetState.redraw(context, RecentDiariesWidget(), glanceId)
     }
   }
 
@@ -179,6 +224,17 @@ object WidgetState {
 
   fun setEntryIndex(context: Context, appWidgetId: Int, day: String, index: Int) {
     own(context).edit().putString("entry.$appWidgetId", "$day|$index").apply()
+  }
+
+  /** 最近日记 2×2 翻到了第几篇；换了一天回到最新一篇（0）。 */
+  fun recentEntryIndex(context: Context, appWidgetId: Int, day: String): Int {
+    val raw = own(context).getString("recent.$appWidgetId", null) ?: return 0
+    val parts = raw.split('|')
+    return if (parts.getOrNull(0) == day) parts.getOrNull(1)?.toIntOrNull() ?: 0 else 0
+  }
+
+  fun setRecentEntryIndex(context: Context, appWidgetId: Int, day: String, index: Int) {
+    own(context).edit().putString("recent.$appWidgetId", "$day|$index").apply()
   }
 
   /**

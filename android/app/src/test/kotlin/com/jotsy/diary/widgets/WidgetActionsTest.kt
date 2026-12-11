@@ -17,14 +17,22 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.RunCallbackAction
 import com.jotsy.diary.TodoReminderRecord
 import com.jotsy.diary.TodoReminderStore
+import com.jotsy.diary.widgets.kinds.ActiveFocusInfo
+import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidgetReceiver
+import com.jotsy.diary.widgets.kinds.HabitBoardSnapshot
+import com.jotsy.diary.widgets.kinds.HabitsWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidgetReceiver
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidgetReceiver
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickAction
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidgetReceiver
+import com.jotsy.diary.widgets.kinds.RecentDiariesWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodayWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TodoEntry
@@ -131,14 +139,16 @@ class WidgetActionsTest {
       listOf(
         WidgetActions.completeTodo("t1", "2026-11-15"),
         WidgetActions.reopenTodo("t1"),
+        WidgetActions.logHabit("h1", 250.0, "2026-11-15"),
         WidgetActions.setMood("2026-11-15", "good"),
         WidgetActions.shiftMonth(-1),
         WidgetActions.shufflePhoto(),
         WidgetActions.shiftEntry(1),
+        WidgetActions.shiftRecentEntry(1),
       )
 
     val classes = actions.map { (it as RunCallbackAction).callbackClass }.distinct()
-    assertEquals(6, classes.size)
+    assertEquals(8, classes.size)
     for (callbackClass in classes) {
       assertTrue(
         "${callbackClass.name} must implement ActionCallback",
@@ -326,11 +336,109 @@ class WidgetActionsTest {
       .onAction(context, glanceId, shiftEntry.parameters)
     assertEquals(1, WidgetState.entryIndex(context, 45, WidgetDates.key(LocalDate.now())))
 
+    val recentId = bindWidget(RecentDiariesWidgetReceiver::class.java, 47)
+    val shiftRecent = WidgetActions.shiftRecentEntry(1) as RunCallbackAction
+    shiftRecent.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, recentId, shiftRecent.parameters)
+    assertEquals(1, WidgetState.recentEntryIndex(context, 47, WidgetDates.key(LocalDate.now())))
+
     assertTrue(
       shadowOf(context).broadcastIntents.none {
         it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
       },
     )
+  }
+
+  @Test
+  fun logHabitAccumulatesOverlayRedrawsWidgetsAndBroadcastsToDart() = runBlocking {
+    val snapshot = seedSnapshot(builtAt = 1_000L)
+    val habitsId = bindWidget(HabitsWidgetReceiver::class.java, 81)
+    val shortcutId = bindWidget(QuickShortcutWidgetReceiver::class.java, 82)
+    val day = "2026-11-15"
+
+    val logAction = WidgetActions.logHabit("habit-water", 250.0, day) as RunCallbackAction
+    logAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, habitsId, logAction.parameters)
+    logAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, habitsId, logAction.parameters)
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    val overlay = WidgetOverlay.read(prefs)
+    assertEquals(500.0, WidgetOverlay.habitDelta(overlay, snapshot, "habit-water", day), 0.001)
+    assertTrue(redrawn.contains(HabitsWidget.KIND to habitsId))
+    assertTrue(redrawn.contains(QuickShortcutWidget.KIND to shortcutId))
+
+    val scope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = snapshot.instanceFor(81, HabitsWidget.KIND),
+        appWidgetId = 81,
+        size = DpSize(160.dp, 160.dp),
+        overlay = overlay,
+        now = LocalDateTime.of(2026, 11, 15, 14, 30),
+      )
+    val water = HabitBoardSnapshot.read(scope).items.first { it.id == "habit-water" }
+    assertEquals(2000.0, water.value, 0.001)
+    assertTrue(water.reached)
+
+    val broadcast =
+      shadowOf(context).broadcastIntents.last {
+        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+      }
+    assertEquals("/habit-log", broadcast.data?.path)
+    assertEquals("habit-water", broadcast.data?.getQueryParameter("id"))
+    assertEquals("250.0", broadcast.data?.getQueryParameter("value"))
+    assertEquals(day, broadcast.data?.getQueryParameter("day"))
+  }
+
+  @Test
+  fun activeFocusInfoExpiresAutomaticallyPastEndsAt() {
+    val raw = javaClass.classLoader!!.getResource("widget_snapshot_fixture.json")!!.readText()
+    val now = LocalDateTime.of(2026, 11, 15, 14, 30)
+    val nowMs = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val futureEndsMs = nowMs + 15 * 60 * 1000L
+    val json = JSONObject(raw)
+    json.getJSONObject("focus").put(
+      "active",
+      JSONObject()
+        .put("phase", "focus")
+        .put("paused", false)
+        .put("plannedSeconds", 25 * 60)
+        .put("elapsedSeconds", 10 * 60)
+        .put("remainingMinutes", 15)
+        .put("endsAtMs", futureEndsMs)
+        .put("endsAtLabel", "14:45"),
+    )
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    prefs.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()
+    val snap = WidgetSnapshot.read(prefs)
+
+    val activeScope =
+      WidgetScope(
+        context = context,
+        snapshot = snap,
+        instance = snap.instanceFor(null, FocusWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(76.dp, 76.dp),
+        overlay = null,
+        now = now,
+      )
+    val info = ActiveFocusInfo.read(activeScope)
+    assertNotNull(info)
+    assertEquals("14:45", info!!.endsAtLabel)
+
+    val expiredScope =
+      WidgetScope(
+        context = context,
+        snapshot = snap,
+        instance = snap.instanceFor(null, FocusWidget.KIND),
+        appWidgetId = null,
+        size = DpSize(76.dp, 76.dp),
+        overlay = null,
+        now = now.plusMinutes(20),
+      )
+    assertNull(ActiveFocusInfo.read(expiredScope))
   }
 
   @Test
@@ -341,9 +449,11 @@ class WidgetActionsTest {
 
     WidgetActions.CompleteTodoAction().onAction(context, glanceId, empty)
     WidgetActions.ReopenTodoAction().onAction(context, glanceId, empty)
+    WidgetActions.LogHabitAction().onAction(context, glanceId, empty)
     WidgetActions.SetMoodAction().onAction(context, glanceId, empty)
     WidgetActions.ShiftMonthAction().onAction(context, glanceId, empty)
     WidgetActions.ShiftEntryAction().onAction(context, glanceId, empty)
+    WidgetActions.ShiftRecentEntryAction().onAction(context, glanceId, empty)
 
     assertNull(WidgetOverlay.read(WidgetState.homeWidgetPreferences(context)))
     assertEquals(0, WidgetState.monthOffset(context, 46))

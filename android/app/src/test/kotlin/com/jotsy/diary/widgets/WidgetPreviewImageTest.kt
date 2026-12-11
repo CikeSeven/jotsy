@@ -6,11 +6,13 @@ import androidx.compose.ui.unit.dp
 import com.jotsy.diary.widgets.kinds.AnniversaryWidget
 import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
 import com.jotsy.diary.widgets.kinds.TimeProgressWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
@@ -49,6 +51,7 @@ class WidgetPreviewImageTest {
   private val previews: List<Triple<String, () -> JotsyGlanceWidget, DpSize>> =
     listOf(
       Triple(QuickCaptureWidget.KIND, { QuickCaptureWidget() }, SQUARE),
+      Triple(QuickShortcutWidget.KIND, { QuickShortcutWidget() }, TINY),
       Triple(NotebookWidget.KIND, { NotebookWidget() }, SQUARE),
       Triple(OnThisDayWidget.KIND, { OnThisDayWidget() }, SQUARE),
       Triple(RecentDiariesWidget.KIND, { RecentDiariesWidget() }, WIDE),
@@ -58,6 +61,7 @@ class WidgetPreviewImageTest {
       Triple(TimeProgressWidget.KIND, { TimeProgressWidget() }, WIDE),
       Triple(AnniversaryWidget.KIND, { AnniversaryWidget() }, SQUARE),
       Triple(MoodCalendarWidget.KIND, { MoodCalendarWidget() }, MEDIUM),
+      Triple(HabitsWidget.KIND, { HabitsWidget() }, SQUARE),
       Triple(TodosWidget.KIND, { TodosWidget() }, WIDE),
       Triple(FocusWidget.KIND, { FocusWidget() }, SQUARE),
       Triple(WritingStatsWidget.KIND, { WritingStatsWidget() }, SQUARE),
@@ -85,6 +89,7 @@ class WidgetPreviewImageTest {
   }
 
   private companion object {
+    val TINY = DpSize(76.dp, 76.dp)
     val SQUARE = DpSize(160.dp, 160.dp)
     val MEDIUM = DpSize(244.dp, 244.dp)
     val WIDE = DpSize(328.dp, 160.dp)

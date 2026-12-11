@@ -210,5 +210,20 @@ void main() {
     );
     expect(progressTimes, contains(DateTime(2026, 11, 15, 10, 0, 5)));
     expect(progressTimes, contains(DateTime(2026, 11, 16, 0, 0, 5)));
+
+    // 进行中的专注会把结束时刻 +3s 排进专注与单键快捷的定时重画清单。
+    final endsAt = DateTime(2026, 11, 15, 9, 55);
+    final focusTimes = homeWidgetRedrawTimes(
+      HomeWidgetKind.focus,
+      now,
+      activeFocusEndsAt: endsAt,
+    );
+    expect(focusTimes, contains(endsAt.add(const Duration(seconds: 3))));
+    final shortcutTimes = homeWidgetRedrawTimes(
+      HomeWidgetKind.quickShortcut,
+      now,
+      activeFocusEndsAt: endsAt,
+    );
+    expect(shortcutTimes, contains(endsAt.add(const Duration(seconds: 3))));
   });
 }

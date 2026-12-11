@@ -30,46 +30,115 @@ enum HomeWidgetCellSize {
 
   /// 某种类可用的尺寸（与 `res/xml/widget_info_*.xml` 的缩放范围一致），
   /// 第一个是放到桌面时的默认尺寸。
-  static List<HomeWidgetCellSize> sizesOf(
-    HomeWidgetKind kind,
-  ) => switch (kind) {
-    HomeWidgetKind.quickCapture => const <HomeWidgetCellSize>[
-      s2x2,
-      s1x1,
-      s2x1,
-      s4x1,
-      s4x2,
-    ],
-    HomeWidgetKind.notebook => const <HomeWidgetCellSize>[s2x2, s4x2],
-    HomeWidgetKind.onThisDay => const <HomeWidgetCellSize>[s2x2, s4x2, s4x4],
-    HomeWidgetKind.recentDiaries => const <HomeWidgetCellSize>[s4x2, s4x4],
-    HomeWidgetKind.glance => const <HomeWidgetCellSize>[s4x2, s4x4],
-    HomeWidgetKind.today => const <HomeWidgetCellSize>[s2x2, s2x1, s4x1, s4x2],
-    HomeWidgetKind.week => const <HomeWidgetCellSize>[s4x2, s4x1],
-    HomeWidgetKind.timeProgress => const <HomeWidgetCellSize>[s4x2, s2x2, s4x1],
-    HomeWidgetKind.anniversary => const <HomeWidgetCellSize>[
-      s2x2,
-      s1x1,
-      s2x1,
-      s4x1,
-      s4x2,
-      s4x4,
-    ],
-    HomeWidgetKind.moodCalendar => const <HomeWidgetCellSize>[
-      s3x3,
-      s2x2,
-      s4x2,
-      s4x4,
-    ],
-    HomeWidgetKind.todos => const <HomeWidgetCellSize>[s4x2, s2x2, s4x4],
-    HomeWidgetKind.focus => const <HomeWidgetCellSize>[s2x2, s4x1, s4x2],
-    HomeWidgetKind.writingStats => const <HomeWidgetCellSize>[s2x2, s4x2, s4x4],
-    HomeWidgetKind.yearPixels => const <HomeWidgetCellSize>[s4x2, s4x4],
-    HomeWidgetKind.photoMemories => const <HomeWidgetCellSize>[
-      s2x2,
-      s1x1,
-      s4x2,
-      s4x4,
-    ],
-  };
+  static List<HomeWidgetCellSize> sizesOf(HomeWidgetKind kind) =>
+      switch (kind) {
+        HomeWidgetKind.quickCapture => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+        ],
+        HomeWidgetKind.quickShortcut => const <HomeWidgetCellSize>[s1x1, s2x1],
+        HomeWidgetKind.notebook => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x2,
+        ],
+        HomeWidgetKind.onThisDay => const <HomeWidgetCellSize>[
+          s2x2,
+          s2x1,
+          s4x2,
+          s4x4,
+        ],
+        HomeWidgetKind.recentDiaries => const <HomeWidgetCellSize>[
+          s4x2,
+          s2x2,
+          s4x4,
+        ],
+        HomeWidgetKind.glance => const <HomeWidgetCellSize>[s4x2, s4x4],
+        HomeWidgetKind.today => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+        ],
+        HomeWidgetKind.week => const <HomeWidgetCellSize>[s4x2, s4x1],
+        HomeWidgetKind.timeProgress => const <HomeWidgetCellSize>[
+          s4x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s2x2,
+        ],
+        HomeWidgetKind.anniversary => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+          s4x4,
+        ],
+        HomeWidgetKind.moodCalendar => const <HomeWidgetCellSize>[
+          s3x3,
+          s2x2,
+          s4x2,
+          s4x4,
+        ],
+        HomeWidgetKind.habits => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+          s4x4,
+        ],
+        HomeWidgetKind.todos => const <HomeWidgetCellSize>[
+          s4x2,
+          s2x1,
+          s4x1,
+          s2x2,
+          s4x4,
+        ],
+        HomeWidgetKind.focus => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+        ],
+        HomeWidgetKind.writingStats => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x1,
+          s4x2,
+          s4x4,
+        ],
+        HomeWidgetKind.yearPixels => const <HomeWidgetCellSize>[
+          s4x2,
+          s2x2,
+          s4x4,
+        ],
+        HomeWidgetKind.photoMemories => const <HomeWidgetCellSize>[
+          s2x2,
+          s1x1,
+          s2x1,
+          s4x2,
+          s4x4,
+        ],
+      };
+
+  /// 某种类可用的尺寸，按由小到大（1×1 → 4×4）排列，用于尺寸按钮组与筛选标签展示。
+  static List<HomeWidgetCellSize> orderedSizesOf(HomeWidgetKind kind) {
+    final list = List<HomeWidgetCellSize>.of(sizesOf(kind));
+    list.sort((a, b) => a.index.compareTo(b.index));
+    return list;
+  }
+
+  /// 某种类放到桌面时的默认尺寸（与 `res/xml/widget_info_*.xml` 一致）。
+  static HomeWidgetCellSize defaultSizeOf(HomeWidgetKind kind) =>
+      sizesOf(kind).first;
 }

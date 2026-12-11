@@ -28277,7 +28277,7 @@ abstract class AppLocalizations {
   /// Widget studio: note under the preview when editing a widget already on the home screen.
   ///
   /// In en, this message translates to:
-  /// **'Changes appear on the home screen right away.'**
+  /// **'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.'**
   String get homeWidgetsInstalledHint;
 
   /// Widgets page: group of all widget kinds.
@@ -28399,6 +28399,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview size'**
   String get homeWidgetPreviewSize;
+
+  /// Widget studio: read-only pill showing the actual home screen size of an installed widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen size: {size}'**
+  String homeWidgetCurrentSize(String size);
+
+  /// Widget studio: note under the size buttons when designing a new widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview size only. Long-press the widget on your home screen to resize after adding.'**
+  String get homeWidgetPreviewSizeHint;
 
   /// Widget style: color source.
   ///

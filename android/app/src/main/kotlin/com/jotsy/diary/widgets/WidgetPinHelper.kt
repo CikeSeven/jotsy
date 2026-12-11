@@ -8,8 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
+import android.util.SizeF
 import androidx.annotation.Keep
 import com.jotsy.diary.TodoNotificationsChannel
 import java.util.Locale
@@ -65,6 +68,66 @@ object WidgetPinHelper {
     } catch (_: Throwable) {
       "failed"
     }
+  }
+
+  /**
+   * 批量读取桌面上各实例的当前宽高（单位 dp），供应用内“已在桌面上”列表与工作室对齐桌面真实尺寸。
+   * 未获取到有效尺寸的实例不写入结果（Dart 侧回退为该种类的默认尺寸）。
+   */
+  fun installedSizes(context: Context, widgetIds: List<Int>): Map<Int, List<Double>> {
+    if (widgetIds.isEmpty()) return emptyMap()
+    val appContext = context.applicationContext
+    val manager = AppWidgetManager.getInstance(appContext) ?: return emptyMap()
+    val landscape = appContext.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val result = HashMap<Int, List<Double>>(widgetIds.size)
+    for (id in widgetIds) {
+      val options = runCatching { manager.getAppWidgetOptions(id) }.getOrNull() ?: continue
+      val pair = extractSizeDp(options, landscape) ?: continue
+      result[id] = listOf(pair.first.toDouble(), pair.second.toDouble())
+    }
+    return result
+  }
+
+  /**
+   * 从 `AppWidgetManager.getAppWidgetOptions` 提取当前方向下的小组件宽高（dp）：
+   * 1. Android 12+ 优先读取 `OPTION_APPWIDGET_SIZES`（启动器给出的精确容器列表）；
+   * 2. 回退读取 `MIN_WIDTH` / `MAX_HEIGHT`（竖屏）或 `MAX_WIDTH` / `MIN_HEIGHT`（横屏）。
+   */
+  internal fun extractSizeDp(options: Bundle, landscape: Boolean): Pair<Float, Float>? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val sizes =
+        try {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+          } else {
+            @Suppress("DEPRECATION")
+            options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+          }
+        } catch (_: Throwable) {
+          null
+        }
+      val valid = sizes?.filter { it.width > 0f && it.height > 0f }.orEmpty()
+      if (valid.size == 1) {
+        return valid[0].width to valid[0].height
+      }
+      if (valid.size > 1) {
+        val chosen =
+          if (landscape) {
+            valid.maxWith(compareBy<SizeF> { it.width }.thenBy { -it.height })
+          } else {
+            valid.minWith(compareBy<SizeF> { it.width }.thenBy { -it.height })
+          }
+        return chosen.width to chosen.height
+      }
+    }
+
+    val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).toFloat()
+    val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0).toFloat()
+    val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0).toFloat()
+    val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).toFloat()
+    val width = if (landscape) (if (maxW > 0f) maxW else minW) else (if (minW > 0f) minW else maxW)
+    val height = if (landscape) (if (minH > 0f) minH else maxH) else (if (maxH > 0f) maxH else minH)
+    return if (width > 0f && height > 0f) width to height else null
   }
 
   /** 打开系统权限页（小米优先直达权限管理，其余机型落回系统应用详情页）。 */

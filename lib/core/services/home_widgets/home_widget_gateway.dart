@@ -10,20 +10,32 @@ import 'home_widget_kind.dart';
 
 /// 桌面上的一个实例。
 class InstalledHomeWidget {
-  const InstalledHomeWidget({required this.widgetId, required this.kind});
+  const InstalledHomeWidget({
+    required this.widgetId,
+    required this.kind,
+    this.widthDp,
+    this.heightDp,
+  });
 
   /// 启动器分配的 appWidgetId，在这台设备上唯一。
   final int widgetId;
   final HomeWidgetKind kind;
 
+  /// 桌面上该实例当前的实际宽高（dp）；启动器尚未上报时为 null。
+  final double? widthDp;
+  final double? heightDp;
+
   @override
   bool operator ==(Object other) =>
       other is InstalledHomeWidget &&
       other.widgetId == widgetId &&
-      other.kind == kind;
+      other.kind == kind &&
+      other.widthDp?.round() == widthDp?.round() &&
+      other.heightDp?.round() == heightDp?.round();
 
   @override
-  int get hashCode => Object.hash(widgetId, kind);
+  int get hashCode =>
+      Object.hash(widgetId, kind, widthDp?.round(), heightDp?.round());
 }
 
 abstract class HomeWidgetGateway {

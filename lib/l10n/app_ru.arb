@@ -23222,7 +23222,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "Widgets page: shown when no widget is on the home screen."
   },
-  "homeWidgetsInstalledHint": "Изменения сразу появятся на главном экране.",
+  "homeWidgetsInstalledHint": "Изменения содержимого и стиля применяются сразу. Чтобы изменить размер, удерживайте виджет на главном экране.",
   "@homeWidgetsInstalledHint": {
     "description": "Widget studio: note under the preview when editing a widget already on the home screen."
   },
@@ -23315,6 +23315,19 @@
   "homeWidgetPreviewSize": "Размер предпросмотра",
   "@homeWidgetPreviewSize": {
     "description": "Widget studio: label of the preview size buttons."
+  },
+  "homeWidgetCurrentSize": "Размер на экране: {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "Widget studio: read-only pill showing the actual home screen size of an installed widget.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "Только размер предпросмотра. После добавления размер меняется долгим нажатием на главном экране.",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "Widget studio: note under the size buttons when designing a new widget."
   },
   "homeWidgetStylePalette": "Цвета",
   "@homeWidgetStylePalette": {

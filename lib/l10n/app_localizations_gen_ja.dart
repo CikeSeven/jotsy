@@ -16183,7 +16183,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'ホーム画面にはまだウィジェットがありません。下のギャラリーから選んでください。';
 
   @override
-  String get homeWidgetsInstalledHint => '変更はすぐにホーム画面に反映されます。';
+  String get homeWidgetsInstalledHint =>
+      '内容とスタイルの変更はすぐに反映されます。サイズ変更はホーム画面で長押ししてドラッグしてください。';
 
   @override
   String get homeWidgetsGalleryGroup => 'ウィジェットギャラリー';
@@ -16249,6 +16250,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'プレビューのサイズ';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return '現在のサイズ: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'プレビュー表示のみの切り替えです。追加後はホーム画面で長押ししてサイズを変更できます。';
 
   @override
   String get homeWidgetStylePalette => '配色';

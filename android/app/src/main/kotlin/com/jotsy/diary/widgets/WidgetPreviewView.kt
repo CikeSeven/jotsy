@@ -79,6 +79,11 @@ class WidgetPreviewFactory(
           "openPinPermissionSettings" -> {
             result.success(WidgetPinHelper.openPinPermissionSettings(appContext, activityProvider()))
           }
+          "installedSizes" -> {
+            val rawIds = call.argument<List<*>>("widgetIds").orEmpty()
+            val ids = rawIds.mapNotNull { (it as? Number)?.toInt() }
+            result.success(WidgetPinHelper.installedSizes(appContext, ids))
+          }
           else -> result.notImplemented()
         }
       }

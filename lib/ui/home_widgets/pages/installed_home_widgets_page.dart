@@ -4,7 +4,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_gateway.dart';
-import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/home_widgets/home_widget_style.dart';
 import '../../../core/services/settings_service.dart';
@@ -15,6 +14,7 @@ import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_nav_tile.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/form_width.dart';
+import '../models/home_widget_cell_size.dart';
 import '../providers/home_widget_providers.dart';
 import '../widgets/home_widget_kind_labels.dart';
 import 'home_widget_studio_page.dart';
@@ -32,21 +32,40 @@ class InstalledHomeWidgetsPage extends ConsumerStatefulWidget {
 
 class _InstalledHomeWidgetsPageState
     extends ConsumerState<InstalledHomeWidgetsPage> {
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.invalidate(installedHomeWidgetsProvider);
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.invalidate(installedHomeWidgetsProvider);
     });
   }
 
-  Future<void> _openStudio(HomeWidgetKind kind, int widgetId) async {
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openStudio(InstalledHomeWidget item) async {
+    final size = HomeWidgetCellSize.fromActualDp(
+      item.kind,
+      item.widthDp,
+      item.heightDp,
+    );
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => HomeWidgetStudioPage(
           settingsService: widget.settingsService,
-          kind: kind,
-          widgetId: widgetId,
+          kind: item.kind,
+          widgetId: item.widgetId,
+          initialSize: size,
         ),
       ),
     );
@@ -103,7 +122,7 @@ class _InstalledHomeWidgetsPageState
                             item.widgetId,
                             item.kind,
                           ),
-                          onTap: () => _openStudio(item.kind, item.widgetId),
+                          onTap: () => _openStudio(item),
                         ),
                     ],
                   ),
@@ -138,10 +157,19 @@ class _InstalledTile extends StatelessWidget {
     final icon = content is QuickShortcutContent
         ? quickCaptureActionIcon(content.action)
         : homeWidgetKindIcon(item.kind);
+    final actualSize = HomeWidgetCellSize.fromActualDp(
+      item.kind,
+      item.widthDp,
+      item.heightDp,
+    );
+    final styleSummary = homeWidgetStyleSummary(l10n, instance.style);
+    final subtitle = actualSize == null
+        ? styleSummary
+        : '${actualSize.label} · $styleSummary';
     return SettingsNavTile(
       icon: icon,
       title: title,
-      subtitle: homeWidgetStyleSummary(l10n, instance.style),
+      subtitle: subtitle,
       onTap: onTap,
     );
   }

@@ -67,11 +67,13 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     super.initState();
     final widgetId = widget.widgetId;
     final settings = ref.read(homeWidgetSettingsProvider);
+    final initialSize =
+        widget.initialSize ?? _cachedInstalledSize(widgetId, widget.kind);
     _controller = HomeWidgetStudioController(
       settingsService: widget.settingsService,
       readSettings: () => ref.read(homeWidgetSettingsProvider),
       widgetId: widgetId,
-      initialSize: widget.initialSize,
+      initialSize: initialSize,
       initial: widgetId == null
           ? (widget.initialInstance ??
                 HomeWidgetInstance.defaultsFor(widget.kind))
@@ -85,8 +87,55 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     // 理由同 HomeWidgetPreviewDemandMixin。
     _previewContent = ref.read(homeWidgetPreviewContentProvider.notifier);
     _controller.addListener(_showPreviewContent);
-    _lifecycle = AppLifecycleListener(onInactive: _controller.flushNow);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showPreviewContent());
+    _lifecycle = AppLifecycleListener(
+      onInactive: _controller.flushNow,
+      onResume: _refreshDesktopSize,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showPreviewContent();
+      unawaited(_refreshDesktopSize());
+    });
+  }
+
+  HomeWidgetCellSize? _cachedInstalledSize(int? widgetId, HomeWidgetKind kind) {
+    if (widgetId == null) return null;
+    final installed = ref.read(installedHomeWidgetsProvider).value;
+    if (installed == null) return null;
+    for (final item in installed) {
+      if (item.widgetId == widgetId) {
+        return HomeWidgetCellSize.fromActualDp(
+          kind,
+          item.widthDp,
+          item.heightDp,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// 编辑桌面上已有实例时，向系统重新读取该实例当前占格尺寸（用户在桌面拉宽后切回即可同步预览）。
+  Future<void> _refreshDesktopSize() async {
+    final widgetId = widget.widgetId;
+    if (widgetId == null || !mounted) return;
+    final gateway = ref.read(homeWidgetGatewayProvider);
+    if (gateway == null) return;
+    try {
+      final installed = await gateway.installed();
+      if (!mounted) return;
+      for (final item in installed) {
+        if (item.widgetId == widgetId) {
+          final actual = HomeWidgetCellSize.fromActualDp(
+            widget.kind,
+            item.widthDp,
+            item.heightDp,
+          );
+          if (actual != null) _controller.size = actual;
+          break;
+        }
+      }
+    } catch (_) {
+      // 读取失败时保留当前尺寸，不打断编辑。
+    }
   }
 
   late final HomeWidgetStyleLibraryController _library;

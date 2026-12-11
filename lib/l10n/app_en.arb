@@ -23222,7 +23222,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "Widgets page: shown when no widget is on the home screen."
   },
-  "homeWidgetsInstalledHint": "Changes appear on the home screen right away.",
+  "homeWidgetsInstalledHint": "Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.",
   "@homeWidgetsInstalledHint": {
     "description": "Widget studio: note under the preview when editing a widget already on the home screen."
   },
@@ -23315,6 +23315,19 @@
   "homeWidgetPreviewSize": "Preview size",
   "@homeWidgetPreviewSize": {
     "description": "Widget studio: label of the preview size buttons."
+  },
+  "homeWidgetCurrentSize": "Home screen size: {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "Widget studio: read-only pill showing the actual home screen size of an installed widget.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "Preview size only. Long-press the widget on your home screen to resize after adding.",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "Widget studio: note under the size buttons when designing a new widget."
   },
   "homeWidgetStylePalette": "Colors",
   "@homeWidgetStylePalette": {

@@ -8,13 +8,16 @@ import 'package:node_diary/core/services/home_widgets/home_widget_gateway.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_kind.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_settings.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_style.dart';
+import 'package:node_diary/ui/home_widgets/models/home_widget_cell_size.dart';
+import 'package:node_diary/ui/home_widgets/models/home_widget_style_library.dart';
 import 'package:node_diary/ui/home_widgets/pages/home_widget_studio_page.dart';
 import 'package:node_diary/ui/home_widgets/pages/home_widgets_page.dart';
-import 'package:node_diary/ui/home_widgets/models/home_widget_style_library.dart';
+import 'package:node_diary/ui/home_widgets/pages/installed_home_widgets_page.dart';
 import 'package:node_diary/ui/home_widgets/providers/home_widget_providers.dart';
 import 'package:node_diary/ui/home_widgets/sections/home_widget_gallery_card.dart';
 import 'package:node_diary/ui/home_widgets/sections/home_widget_quick_capture_options.dart';
 import 'package:node_diary/ui/settings/sections/settings_home_groups.dart';
+import 'package:node_diary/ui/widgets/expressive_button_group.dart';
 
 import '../../support/diary_drafts_harness.dart';
 import '../../support/fake_home_widget_gateway.dart';
@@ -592,6 +595,113 @@ void main() {
       await tester.pump(const Duration(milliseconds: 80));
       await h.settle();
       expect(find.text(l10n.homeWidgetPinAdded), findsOneWidget);
+      await h.unmount();
+    },
+  );
+
+  test(
+    'HomeWidgetCellSize.fromActualDp maps desktop bounds to widget buckets',
+    () {
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.quickShortcut, 76, 76),
+        HomeWidgetCellSize.s1x1,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.quickShortcut, 168, 76),
+        HomeWidgetCellSize.s2x1,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.quickShortcut, 280, 76),
+        HomeWidgetCellSize.s2x1,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.habits, 328, 328),
+        HomeWidgetCellSize.s4x4,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.moodCalendar, 210, 210),
+        HomeWidgetCellSize.s3x3,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.quickShortcut, null, 76),
+        isNull,
+      );
+      expect(
+        HomeWidgetCellSize.fromActualDp(HomeWidgetKind.quickShortcut, 0, 76),
+        isNull,
+      );
+    },
+  );
+
+  testWidgets(
+    'editing an installed widget reads its actual desktop size and hides size picker',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      _wide(tester);
+      final gateway = FakeHomeWidgetGateway(
+        installed: const <InstalledHomeWidget>[
+          InstalledHomeWidget(
+            widgetId: 12,
+            kind: HomeWidgetKind.quickShortcut,
+            widthDp: 168,
+            heightDp: 76,
+          ),
+        ],
+      );
+      await h.pump(
+        InstalledHomeWidgetsPage(settingsService: h.settings),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      expect(find.textContaining('2×1'), findsOneWidget);
+
+      await tester.tap(find.textContaining(l10n.homeWidgetKindQuickShortcut));
+      await h.settle();
+
+      // 编辑已有实例时：读取真实桌面尺寸 2×1、隐藏可切换尺寸按钮组，并给出桌面拖动说明。
+      expect(find.text(l10n.homeWidgetCurrentSize('2×1')), findsOneWidget);
+      expect(find.text(l10n.homeWidgetsInstalledHint), findsOneWidget);
+      expect(
+        find.byType(ExpressiveButtonGroup<HomeWidgetCellSize>),
+        findsNothing,
+      );
+
+      // 模拟用户在桌面上把它缩回 1×1 后切回应用：自动同步为 1×1。
+      gateway.installedWidgets = const <InstalledHomeWidget>[
+        InstalledHomeWidget(
+          widgetId: 12,
+          kind: HomeWidgetKind.quickShortcut,
+          widthDp: 76,
+          heightDp: 76,
+        ),
+      ];
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await h.settle();
+      expect(find.text(l10n.homeWidgetCurrentSize('1×1')), findsOneWidget);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'new widget studio keeps preview size switcher with preview-only hint',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      _wide(tester);
+      final gateway = FakeHomeWidgetGateway();
+      await h.pump(
+        HomeWidgetStudioPage(
+          settingsService: h.settings,
+          kind: HomeWidgetKind.quickShortcut,
+        ),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      expect(
+        find.byType(ExpressiveButtonGroup<HomeWidgetCellSize>),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.homeWidgetPreviewSizeHint), findsOneWidget);
       await h.unmount();
     },
   );

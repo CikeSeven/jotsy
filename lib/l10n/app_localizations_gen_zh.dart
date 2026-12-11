@@ -15965,7 +15965,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetsInstalledEmpty => '桌面上还没有小组件，从下面的组件库挑一个吧。';
 
   @override
-  String get homeWidgetsInstalledHint => '修改会立即同步到桌面。';
+  String get homeWidgetsInstalledHint => '内容与样式修改会立即同步到桌面；调整大小请在桌面上长按小组件拖动边框。';
 
   @override
   String get homeWidgetsGalleryGroup => '组件库';
@@ -16030,6 +16030,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => '预览尺寸';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return '当前桌面尺寸 $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint => '仅切换预览尺寸，添加到桌面后可长按拖动调整大小。';
 
   @override
   String get homeWidgetStylePalette => '配色';

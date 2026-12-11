@@ -23222,7 +23222,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "小组件页：桌面上没有小组件时的提示。"
   },
-  "homeWidgetsInstalledHint": "修改会立即同步到桌面。",
+  "homeWidgetsInstalledHint": "内容与样式修改会立即同步到桌面；调整大小请在桌面上长按小组件拖动边框。",
   "@homeWidgetsInstalledHint": {
     "description": "小组件工作室：编辑桌面上已有的小组件时预览下方的说明。"
   },
@@ -23315,6 +23315,19 @@
   "homeWidgetPreviewSize": "预览尺寸",
   "@homeWidgetPreviewSize": {
     "description": "小组件工作室：预览尺寸按钮组的说明。"
+  },
+  "homeWidgetCurrentSize": "当前桌面尺寸 {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "小组件工作室：编辑桌面上已有小组件时显示的当前桌面尺寸只读胶囊。",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "仅切换预览尺寸，添加到桌面后可长按拖动调整大小。",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "小组件工作室：设计新小组件时在尺寸按钮下方说明仅用于预览。"
   },
   "homeWidgetStylePalette": "配色",
   "@homeWidgetStylePalette": {

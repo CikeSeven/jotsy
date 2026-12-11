@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.unit.DpSize
@@ -967,5 +970,44 @@ class WidgetActionsTest {
     val orphanAction = QuickAction.listOf(orphanScope).single()
     assertNull(orphanAction.uri.getQueryParameter("notebook"))
     assertNull(orphanAction.uri.getQueryParameter("chapter"))
+  }
+
+  @Test
+  fun widgetPinHelperExtractsDesktopSizeDpFromOptions() {
+    // 1. 回退读取 MIN_WIDTH / MAX_HEIGHT（竖屏）与 MAX_WIDTH / MIN_HEIGHT（横屏）。
+    val legacy =
+      Bundle().apply {
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 168)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 76)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 220)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64)
+      }
+    assertEquals(168f to 76f, WidgetPinHelper.extractSizeDp(legacy, landscape = false))
+    assertEquals(220f to 64f, WidgetPinHelper.extractSizeDp(legacy, landscape = true))
+
+    // 2. Android 12+ 优先读取 OPTION_APPWIDGET_SIZES。
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val single =
+        Bundle().apply {
+          putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(SizeF(172f, 78f)),
+          )
+        }
+      assertEquals(172f to 78f, WidgetPinHelper.extractSizeDp(single, landscape = false))
+
+      val dual =
+        Bundle().apply {
+          putParcelableArrayList(
+            AppWidgetManager.OPTION_APPWIDGET_SIZES,
+            arrayListOf(SizeF(164f, 80f), SizeF(230f, 62f)),
+          )
+        }
+      assertEquals(164f to 80f, WidgetPinHelper.extractSizeDp(dual, landscape = false))
+      assertEquals(230f to 62f, WidgetPinHelper.extractSizeDp(dual, landscape = true))
+    }
+
+    // 3. 空 options 返回 null（Dart 侧回退默认尺寸）。
+    assertNull(WidgetPinHelper.extractSizeDp(Bundle(), landscape = false))
   }
 }

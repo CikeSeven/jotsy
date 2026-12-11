@@ -19169,7 +19169,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetsInstalledHint =>
-      'Изменения сразу появятся на главном экране.';
+      'Изменения содержимого и стиля применяются сразу. Чтобы изменить размер, удерживайте виджет на главном экране.';
 
   @override
   String get homeWidgetsGalleryGroup => 'Галерея виджетов';
@@ -19237,6 +19237,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'Размер предпросмотра';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return 'Размер на экране: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'Только размер предпросмотра. После добавления размер меняется долгим нажатием на главном экране.';
 
   @override
   String get homeWidgetStylePalette => 'Цвета';

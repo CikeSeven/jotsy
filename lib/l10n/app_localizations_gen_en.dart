@@ -18403,7 +18403,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetsInstalledHint =>
-      'Changes appear on the home screen right away.';
+      'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.';
 
   @override
   String get homeWidgetsGalleryGroup => 'Widget gallery';
@@ -18470,6 +18470,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'Preview size';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return 'Home screen size: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'Preview size only. Long-press the widget on your home screen to resize after adding.';
 
   @override
   String get homeWidgetStylePalette => 'Colors';

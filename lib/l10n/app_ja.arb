@@ -23222,7 +23222,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "Widgets page: shown when no widget is on the home screen."
   },
-  "homeWidgetsInstalledHint": "変更はすぐにホーム画面に反映されます。",
+  "homeWidgetsInstalledHint": "内容とスタイルの変更はすぐに反映されます。サイズ変更はホーム画面で長押ししてドラッグしてください。",
   "@homeWidgetsInstalledHint": {
     "description": "Widget studio: note under the preview when editing a widget already on the home screen."
   },
@@ -23315,6 +23315,19 @@
   "homeWidgetPreviewSize": "プレビューのサイズ",
   "@homeWidgetPreviewSize": {
     "description": "Widget studio: label of the preview size buttons."
+  },
+  "homeWidgetCurrentSize": "現在のサイズ: {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "Widget studio: read-only pill showing the actual home screen size of an installed widget.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "プレビュー表示のみの切り替えです。追加後はホーム画面で長押ししてサイズを変更できます。",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "Widget studio: note under the size buttons when designing a new widget."
   },
   "homeWidgetStylePalette": "配色",
   "@homeWidgetStylePalette": {

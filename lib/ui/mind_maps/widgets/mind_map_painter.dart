@@ -46,6 +46,7 @@ final class MindMapPaintOptions {
     this.drag,
     this.grid = false,
     this.highlightIds = const <String>{},
+    this.resolveImage,
   });
 
   final MindMapPalette palette;
@@ -61,6 +62,10 @@ final class MindMapPaintOptions {
 
   /// 查找命中的节点（淡色高亮）。
   final Set<String> highlightIds;
+
+  /// 同步获取节点图片的 `ui.Image`（画布与缩略图由 `MindMapImageCache` 提供，
+  /// PNG / PDF 导出由离屏预解码映射提供）。
+  final ui.Image? Function(String url)? resolveImage;
 }
 
 /// 在 [canvas] 上画一帧。[zoom] 为当前缩放（点阵按屏幕像素保持大小）。
@@ -304,6 +309,7 @@ void _paintNode(
     scene,
     options.palette,
     drawText: options.editingId != scene.id,
+    resolveImage: options.resolveImage,
   );
   if (opacity < 0.99) canvas.restore();
   canvas.restore();
@@ -467,14 +473,17 @@ class MindMapCanvasPainter extends CustomPainter {
     required this.options,
     required this.transform,
     required Listenable repaint,
+    this.onBeginPaint,
   }) : super(repaint: repaint);
 
   final MindMapFrame Function() frame;
   final MindMapPaintOptions Function() options;
   final Matrix4 Function() transform;
+  final VoidCallback? onBeginPaint;
 
   @override
   void paint(Canvas canvas, Size size) {
+    onBeginPaint?.call();
     final matrix = transform();
     final inverse = Matrix4.tryInvert(matrix);
     final visible = inverse == null
@@ -503,6 +512,7 @@ void _paintContent(
   MindMapSceneNode scene,
   MindMapPalette palette, {
   required bool drawText,
+  ui.Image? Function(String url)? resolveImage,
 }) {
   final content = scene.content;
   final visual = scene.visual;
@@ -583,6 +593,15 @@ void _paintContent(
       ink.withValues(alpha: ink.a * 0.7),
     );
   }
+  if (content.image case final item?) {
+    _paintNodeImage(
+      canvas,
+      item.rect,
+      resolveImage?.call(item.image.url),
+      longImage: item.image.isLongImage,
+      palette: palette,
+    );
+  }
   for (final (painter, box) in content.labels) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(box, Radius.circular(box.height / 2)),
@@ -590,6 +609,55 @@ void _paintContent(
     );
     painter.paint(canvas, Offset(box.left + 6, box.top + 2));
   }
+}
+
+/// 在节点框内画圆角图片：已解码时按原比例 cover 绘制（长图顶部对齐），
+/// 加载中或缺失时画柔和占位底与居中图片图标。
+void _paintNodeImage(
+  Canvas canvas,
+  Rect rect,
+  ui.Image? image, {
+  required bool longImage,
+  required MindMapPalette palette,
+}) {
+  final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+  canvas.save();
+  canvas.clipRRect(rrect);
+  if (image != null) {
+    final srcSize = Size(image.width.toDouble(), image.height.toDouble());
+    final fitted = applyBoxFit(BoxFit.cover, srcSize, rect.size);
+    final src = (longImage ? Alignment.topCenter : Alignment.center).inscribe(
+      fitted.source,
+      Offset.zero & srcSize,
+    );
+    final dst = Alignment.center.inscribe(fitted.destination, rect);
+    canvas.drawImageRect(
+      image,
+      src,
+      dst,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  } else {
+    canvas.drawRect(
+      rect,
+      Paint()..color = palette.onSurface.withValues(alpha: 0.08),
+    );
+    final iconSide = math.min(24.0, math.min(rect.width, rect.height) * 0.36);
+    _paintGlyph(
+      canvas,
+      FontAwesomeIcons.image,
+      Rect.fromCenter(center: rect.center, width: iconSide, height: iconSide),
+      palette.onSurface.withValues(alpha: 0.38),
+    );
+  }
+  canvas.restore();
+  canvas.drawRRect(
+    rrect,
+    Paint()
+      ..color = palette.onSurface.withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8,
+  );
 }
 
 void _paintMarker(

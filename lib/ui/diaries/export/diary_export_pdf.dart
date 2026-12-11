@@ -23,6 +23,8 @@ import 'diary_export_media.dart';
 import 'diary_export_pdf_body.dart';
 import 'diary_export_pdf_comments.dart';
 import 'diary_export_pdf_emoji.dart';
+import 'diary_export_pdf_inline.dart';
+import 'diary_export_pdf_line_break.dart';
 import 'diary_export_pdf_text_effects.dart';
 import 'diary_export_quotes.dart';
 
@@ -265,6 +267,7 @@ class DiaryPdfWriter {
       images: images,
       imageCache: imageCache,
       emoji: emoji,
+      textEffects: textEffects,
       panguSpacing: typography.panguSpacing,
       wrapTitle: wrapTitle,
     );
@@ -638,16 +641,38 @@ class DiaryPdfWriter {
     required List<Uint8List> images,
     required Map<String, Uint8List?> imageCache,
     required DiaryPdfEmoji emoji,
+    required DiaryPdfTextEffects textEffects,
     bool panguSpacing = false,
     pw.Widget Function(pw.Widget title)? wrapTitle,
   }) async {
     const muted = pw.TextStyle(fontSize: 10.5, color: PdfColors.grey700);
-    final title = buildDiaryPdfText(
-      labels.titleOf(entry),
-      emoji: emoji,
-      panguSpacing: panguSpacing,
-      style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+    final titleStyle = pw.TextStyle(
+      fontSize: 20,
+      fontWeight: pw.FontWeight.bold,
     );
+    final title = entry.titleInlines.isEmpty
+        ? buildDiaryPdfText(
+            labels.titleOf(entry),
+            emoji: emoji,
+            panguSpacing: panguSpacing,
+            style: titleStyle,
+          )
+        : textEffects.wrap(
+            pw.RichText(
+              softWrap: true,
+              overflow: pw.TextOverflow.span,
+              lineSplitter: diaryPdfLineSplitter,
+              text: pw.TextSpan(
+                children: buildDiaryPdfInlines(
+                  _flattenColors(entry.titleInlines),
+                  titleStyle,
+                  effects: textEffects,
+                  bodyFontSize: titleStyle.fontSize ?? 20,
+                  panguSpacing: panguSpacing,
+                ),
+              ),
+            ),
+          );
     final widgets = <pw.Widget>[
       wrapTitle == null ? title : wrapTitle(title),
       if (entry.dated) ...<pw.Widget>[

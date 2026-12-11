@@ -17137,6 +17137,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mindMapDone => '完了';
 
   @override
+  String get mindMapFormat => '書式';
+
+  @override
+  String get mindMapImage => '画像';
+
+  @override
+  String get mindMapImageView => '画像を表示';
+
+  @override
+  String get mindMapImageReplace => '画像を置き換え';
+
+  @override
+  String get mindMapImageRemove => '画像を削除';
+
+  @override
+  String get mindMapImageFromGallery => 'ライブラリから選択';
+
+  @override
+  String get mindMapImageTakePhoto => '写真を撮る';
+
+  @override
+  String get mindMapImageImportFailed => '画像を追加できませんでした。';
+
+  @override
   String get mindMapStyleSheetTitle => 'マップのスタイル';
 
   @override

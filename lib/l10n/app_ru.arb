@@ -24576,6 +24576,38 @@
   "@mindMapDone": {
     "description": "Mind map: button above the soft keyboard that finishes editing the topic text."
   },
+  "mindMapFormat": "Формат",
+  "@mindMapFormat": {
+    "description": "Mind map: button on the editing accessory bar that expands or collapses the text formatting strip."
+  },
+  "mindMapImage": "Изображение",
+  "@mindMapImage": {
+    "description": "Mind map: action to attach or manage an image on a topic."
+  },
+  "mindMapImageView": "Открыть изображение",
+  "@mindMapImageView": {
+    "description": "Mind map: action to open the topic's attached image in the full-screen viewer."
+  },
+  "mindMapImageReplace": "Заменить изображение",
+  "@mindMapImageReplace": {
+    "description": "Mind map: action to replace the topic's attached image."
+  },
+  "mindMapImageRemove": "Удалить изображение",
+  "@mindMapImageRemove": {
+    "description": "Mind map: action to remove the image attached to a topic."
+  },
+  "mindMapImageFromGallery": "Выбрать из галереи",
+  "@mindMapImageFromGallery": {
+    "description": "Mind map: source option to pick an image from the photo library."
+  },
+  "mindMapImageTakePhoto": "Сделать фото",
+  "@mindMapImageTakePhoto": {
+    "description": "Mind map: source option to capture a photo with the camera."
+  },
+  "mindMapImageImportFailed": "Не удалось добавить изображение.",
+  "@mindMapImageImportFailed": {
+    "description": "Mind map: error message shown when importing a topic image fails."
+  },
   "mindMapStyleSheetTitle": "Стиль карты",
   "@mindMapStyleSheetTitle": {
     "description": "Title of the mind map structure and color theme panel."

@@ -267,26 +267,48 @@ List<ExportBlock> _mindMapOutline(
 }) {
   final out = <ExportBlock>[];
   for (final line in mindMapOutlineLines(map)) {
-    if (line.text.isEmpty) continue;
+    final image = mindMapImageOf(line.node);
+    if (line.text.isEmpty && image == null) continue;
     if (line.depth == 0) {
-      if (!withRoot) continue;
-      out.add(
-        ExportBlock._(
-          kind: ExportBlockKind.paragraph,
-          inlines: _mindMapInlines(line.node, bold: true),
-          indent: depth,
-          standIn: true,
-        ),
-      );
+      if (withRoot && line.text.isNotEmpty) {
+        out.add(
+          ExportBlock._(
+            kind: ExportBlockKind.paragraph,
+            inlines: _mindMapInlines(line.node, bold: true),
+            indent: depth,
+            standIn: true,
+          ),
+        );
+      }
+      if (image != null) {
+        out.add(
+          ExportBlock._(
+            kind: ExportBlockKind.image,
+            source: image.url,
+            indent: depth,
+          ),
+        );
+      }
       continue;
     }
-    out.add(
-      ExportBlock._(
-        kind: ExportBlockKind.bullet,
-        inlines: _mindMapInlines(line.node),
-        indent: depth + line.depth - 1,
-      ),
-    );
+    if (line.text.isNotEmpty) {
+      out.add(
+        ExportBlock._(
+          kind: ExportBlockKind.bullet,
+          inlines: _mindMapInlines(line.node),
+          indent: depth + line.depth - 1,
+        ),
+      );
+    }
+    if (image != null) {
+      out.add(
+        ExportBlock._(
+          kind: ExportBlockKind.image,
+          source: image.url,
+          indent: depth + line.depth - 1,
+        ),
+      );
+    }
   }
   return out;
 }
@@ -295,22 +317,38 @@ List<ExportBlock> _mindMapOutline(
 /// [bold] 为这一行默认加粗（嵌入导图的中心主题）。文字颜色与高亮与正文
 /// 同一套、按原色写出（半透明的高亮由各写出器叠在纸面上，同正文）；主题
 /// 字号（小 / 大 / 特大）写成正文同名的行内字号，支持字号的写出器照写。
-List<ExportInline> _mindMapInlines(MindMapNode node, {bool bold = false}) {
+List<ExportInline> _mindMapInlines(
+  MindMapNode node, {
+  bool bold = false,
+  bool includeSize = true,
+}) {
   final style = MindMapNodeStyle(node.style);
-  final size = switch (style.size) {
-    MindMapTextSize.small => DiaryFontSize.small,
-    MindMapTextSize.medium => DiaryFontSize.normal,
-    MindMapTextSize.large => DiaryFontSize.large,
-    MindMapTextSize.huge => DiaryFontSize.huge,
-  }.attributeValue;
+  final size = includeSize
+      ? switch (style.size) {
+          MindMapTextSize.small => DiaryFontSize.small,
+          MindMapTextSize.medium => DiaryFontSize.normal,
+          MindMapTextSize.large => DiaryFontSize.large,
+          MindMapTextSize.huge => DiaryFontSize.huge,
+        }.attributeValue
+      : null;
+  final legacyHref = node.href?.trim() ?? '';
+  final legacyExternal =
+      legacyHref.isNotEmpty && !DiaryLinkTarget.isLink(legacyHref)
+      ? legacyHref
+      : null;
   ExportInline inline(InlineTextRun run) {
     final marks = run.marks;
+    final runHref = marks.href?.trim() ?? '';
+    final link = runHref.isNotEmpty
+        ? (DiaryLinkTarget.isLink(runHref) ? null : runHref)
+        : legacyExternal;
     return ExportInline(
       run.text,
       bold: marks.bold ?? (bold || style.bold == true),
       italic: marks.italic ?? style.italic ?? false,
       underline: marks.underline ?? style.underline ?? false,
       strike: marks.strike ?? style.strike ?? false,
+      link: link,
       color: MindMapNodeStyle.parseColor(marks.color) ?? style.color,
       background:
           MindMapNodeStyle.parseColor(marks.highlight) ?? style.highlight,
@@ -321,4 +359,24 @@ List<ExportInline> _mindMapInlines(MindMapNode node, {bool bold = false}) {
   return <ExportInline>[
     for (final run in oneLineMindMapRuns(mindMapRunsOf(node))) inline(run),
   ];
+}
+
+/// 中心主题用作文档标题时的行内片段（保留局部样式与外部链接，过滤内部
+/// `jotsy://` 链接；不写主题字号以免把文档标题缩成正文字号）。中心主题没有
+/// 文字但带有旧版外部链接时，用 [fallbackTitle] 作为链接文字。
+List<ExportInline> _mindMapTitleInlines(
+  MindMapDocument map, {
+  String fallbackTitle = '',
+}) {
+  final root = map.root;
+  final inlines = _mindMapInlines(root, includeSize: false);
+  if (inlines.isNotEmpty) return List<ExportInline>.unmodifiable(inlines);
+  final legacyHref = root.href?.trim() ?? '';
+  if (legacyHref.isNotEmpty && !DiaryLinkTarget.isLink(legacyHref)) {
+    final label = fallbackTitle.trim();
+    return List<ExportInline>.unmodifiable(<ExportInline>[
+      ExportInline(label.isEmpty ? legacyHref : label, link: legacyHref),
+    ]);
+  }
+  return const <ExportInline>[];
 }

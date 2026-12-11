@@ -71,10 +71,13 @@ class DiaryHtmlBody {
     int entryIndex = 0,
   }) {
     final quotes = DiaryExportQuotes.resolve(entry, entryIndex: entryIndex);
+    final titleHtml = entry.titleInlines.isEmpty
+        ? _text(labels.titleOf(entry))
+        : markup.inlines(entry.titleInlines);
     out
       ..write(anchor == null ? '<article>\n' : '<article id="$anchor">\n')
       ..write('<header>\n')
-      ..write('<h$titleLevel>${_text(labels.titleOf(entry))}</h$titleLevel>\n');
+      ..write('<h$titleLevel>$titleHtml</h$titleLevel>\n');
     if (entry.dated) {
       out.write(
         '<p class="meta"><time datetime="${_attr(entry.createdAt.toLocal().toIso8601String())}">'

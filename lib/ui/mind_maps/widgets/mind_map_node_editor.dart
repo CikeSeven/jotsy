@@ -28,11 +28,15 @@ class MindMapNodeEditor extends StatefulWidget {
     required this.controller,
     required this.viewport,
     required this.node,
+    this.notebookLinks = true,
+    this.onLinkShortcut,
   });
 
   final MindMapEditingController controller;
   final MindMapViewportController viewport;
   final MindMapSceneNode node;
+  final bool notebookLinks;
+  final VoidCallback? onLinkShortcut;
 
   @override
   State<MindMapNodeEditor> createState() => _MindMapNodeEditorState();
@@ -48,8 +52,12 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
   @override
   void initState() {
     super.initState();
-    // 桌面上选中全部文字（直接打字即替换），手机上光标放在末尾。
-    _text.selection = AppPlatform.isDesktop
+    // 若指定了初始光标（如打开插入面板后恢复编辑）则回到原位；否则桌面全选、
+    // 手机光标放末尾。
+    final initial = widget.controller.takeInitialCaretOffset();
+    _text.selection = initial != null
+        ? TextSelection.collapsed(offset: initial.clamp(0, _text.text.length))
+        : AppPlatform.isDesktop
         ? TextSelection(baseOffset: 0, extentOffset: _text.text.length)
         : TextSelection.collapsed(offset: _text.text.length);
     widget.controller.textSession.attach(_text);
@@ -101,6 +109,16 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
       _text.toggle(mark);
       return KeyEventResult.handled;
     }
+    if (AppPlatform.isDesktop &&
+        event is KeyDownEvent &&
+        key == LogicalKeyboardKey.keyK &&
+        (keys.isControlPressed || keys.isMetaPressed) &&
+        !keys.isAltPressed &&
+        !keys.isShiftPressed &&
+        widget.onLinkShortcut != null) {
+      widget.onLinkShortcut!();
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape) {
       widget.controller.stopEditing();
       return KeyEventResult.handled;
@@ -122,7 +140,11 @@ class _MindMapNodeEditorState extends State<MindMapNodeEditor> {
   Widget build(BuildContext context) {
     final visual = widget.node.visual;
     // 局部样式按导图配色画；整条样式的取值决定格式按钮的状态。
-    final styles = MindMapLook.of(context, widget.controller.document).styles;
+    final styles = MindMapLook.of(
+      context,
+      widget.controller.document,
+      notebookLinks: widget.notebookLinks,
+    ).styles;
     _text
       ..runStyle = ((marks) => styles.runStyle(
         marks,

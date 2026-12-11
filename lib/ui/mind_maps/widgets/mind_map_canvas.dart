@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/services/app_platform.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../controllers/mind_map_viewport_controller.dart';
 import '../controllers/mind_map_viewport_gesture_tracker.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_node_content.dart';
 import '../layout/mind_map_scene.dart';
@@ -47,6 +49,10 @@ class MindMapCanvas extends StatefulWidget {
     this.onNodeMenu,
     this.onCanvasMenu,
     this.onNodePart,
+    this.onOpenInlineLink,
+    this.onLinkShortcut,
+    this.notebookLinks = true,
+    this.openNotebookLinks,
     this.onViewportGesture,
     this.onEmptyTap,
     this.interactive = true,
@@ -71,6 +77,20 @@ class MindMapCanvas extends StatefulWidget {
   /// 点了节点里的备注或链接标记（待办框在画布里直接勾选）。只读时也会
   /// 调用（查看备注、打开链接）。
   final void Function(String id, MindMapNodePart part)? onNodePart;
+
+  /// 点了节点文字中的行内链接（只读时单击打开；编辑态需先选中该节点再单
+  /// 击链接文字打开，避免误触打断选中与拖动）。
+  final ValueChanged<String>? onOpenInlineLink;
+
+  /// 编辑节点文字时按下桌面 Ctrl / ⌘ + K。
+  final VoidCallback? onLinkShortcut;
+
+  /// 日记本功能是否开着：关着时日记本行内链接按普通文字画、不可点。
+  final bool notebookLinks;
+
+  /// 当前页面是否允许点击打开日记本链接（编辑态为 false，避免消费点击却无响应）；
+  /// 未传时跟随 [notebookLinks]。
+  final bool? openNotebookLinks;
 
   /// 画布平移超过这个屏幕距离（dp）才触发 [onViewportGesture] 收起顶栏，与
   /// `FloatingTopBarHost.hideScrollThreshold` 保持同一手感。
@@ -100,6 +120,7 @@ class MindMapCanvas extends StatefulWidget {
 class MindMapCanvasState extends State<MindMapCanvas>
     with TickerProviderStateMixin {
   final MindMapTextCache _texts = MindMapTextCache();
+  final MindMapImageCache _images = MindMapImageCache();
   late final AnimationController _transition = AnimationController.unbounded(
     vsync: this,
     value: 1,
@@ -115,6 +136,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
   Size _size = Size.zero;
 
   String? _hoverId;
+  bool _hoverLink = false;
   String? _revealedSelection;
   String? _lastEditingId;
 
@@ -197,6 +219,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
     widget.viewport.detach();
     _transition.dispose();
     _interaction.dispose();
+    _images.dispose();
     _texts.dispose();
     super.dispose();
   }
@@ -364,6 +387,46 @@ class MindMapCanvasState extends State<MindMapCanvas>
     final touch = details.kind == PointerDeviceKind.touch;
     final hit = _hitAt(details.localPosition, touch: touch);
     final controller = widget.controller;
+    final canOpenNotebookLinks =
+        widget.openNotebookLinks ?? widget.notebookLinks;
+
+    void handleNodeTap(String id) {
+      final frameNode = _frame.byId[id];
+      final contentPoint = widget.viewport.toContent(details.localPosition);
+      final inlineHref = frameNode?.scene.inlineHrefAt(
+        contentPoint - frameNode.rect.topLeft,
+        notebookLinks: canOpenNotebookLinks,
+      );
+      if (!widget.interactive) {
+        if (inlineHref != null && !doubleTap) {
+          widget.onOpenInlineLink?.call(inlineHref);
+          return;
+        }
+        if (doubleTap) _focusNode(id);
+        return;
+      }
+      // 已选中该节点且不是双击时，点中活跃行内链接直接打开（避免未选中点
+      // 按误跳打断选中与拖动，也允许通过双击进入编辑）。
+      if (inlineHref != null &&
+          !doubleTap &&
+          controller.selectedId == id &&
+          controller.editingId == null) {
+        widget.onOpenInlineLink?.call(inlineHref);
+        return;
+      }
+      // 双击，或在触屏上再点一下已选中的节点：编辑文字。
+      final tapSelected =
+          touch && controller.selectedId == id && controller.editingId == null;
+      if (doubleTap || tapSelected) {
+        controller.startEditing(id);
+        return;
+      }
+      if (controller.editingId != null && controller.editingId != id) {
+        controller.stopEditing();
+      }
+      controller.select(id);
+    }
+
     switch (hit) {
       case MindMapPartHit(:final id, :final part):
         if (part == MindMapNodePart.checkbox) {
@@ -372,29 +435,38 @@ class MindMapCanvasState extends State<MindMapCanvas>
           controller.toggleTask(id);
           return;
         }
+        if (part == MindMapNodePart.link) {
+          final href = controller.document.index[id]?.href?.trim() ?? '';
+          if (!mindMapLinkActive(
+            href,
+            notebooksEnabled: canOpenNotebookLinks,
+          )) {
+            handleNodeTap(id);
+            return;
+          }
+        }
+        if (part == MindMapNodePart.image && widget.interactive) {
+          // 交互画布上未选中节点时先选中节点（避免拖动/点选误开大图），已选中
+          // 再点图片打开看图。
+          if (controller.selectedId != id) {
+            if (controller.editingId != null && controller.editingId != id) {
+              controller.stopEditing();
+            }
+            controller.select(id);
+            return;
+          }
+          if (doubleTap) {
+            controller.startEditing(id);
+            return;
+          }
+        }
         widget.onNodePart?.call(id, part);
       case MindMapToggleHit(:final id):
         if (!widget.interactive) return;
         controller.select(id);
         controller.toggleCollapsed(id);
       case MindMapNodeHit(:final id):
-        if (!widget.interactive) {
-          if (doubleTap) _focusNode(id);
-          return;
-        }
-        // 双击，或在触屏上再点一下已选中的节点：编辑文字。
-        final tapSelected =
-            touch &&
-            controller.selectedId == id &&
-            controller.editingId == null;
-        if (doubleTap || tapSelected) {
-          controller.startEditing(id);
-          return;
-        }
-        if (controller.editingId != null && controller.editingId != id) {
-          controller.stopEditing();
-        }
-        controller.select(id);
+        handleNodeTap(id);
       case MindMapEmptyHit():
         _viewportGesture.resetWheel();
         widget.onEmptyTap?.call();
@@ -645,15 +717,50 @@ class MindMapCanvasState extends State<MindMapCanvas>
   }
 
   void _onHover(PointerHoverEvent event) {
-    if (!widget.interactive) return;
     final hit = _hitAt(event.localPosition);
     final id = switch (hit) {
       MindMapNodeHit(:final id) || MindMapPartHit(:final id) => id,
       _ => null,
     };
-    if (id != _hoverId) {
-      _hoverId = id;
+    final canOpenNotebookLinks =
+        widget.openNotebookLinks ?? widget.notebookLinks;
+    var overLink = false;
+    if (hit case MindMapNodeHit(:final id)) {
+      final canOpen = !widget.interactive || widget.controller.selectedId == id;
+      if (canOpen && widget.controller.editingId == null) {
+        final frameNode = _frame.byId[id];
+        if (frameNode != null) {
+          final local =
+              widget.viewport.toContent(event.localPosition) -
+              frameNode.rect.topLeft;
+          overLink =
+              frameNode.scene.inlineHrefAt(
+                local,
+                notebookLinks: canOpenNotebookLinks,
+              ) !=
+              null;
+        }
+      }
+    } else if (hit case MindMapPartHit(:final id, part: MindMapNodePart.link)) {
+      final href = widget.controller.document.index[id]?.href?.trim() ?? '';
+      overLink =
+          widget.controller.editingId == null &&
+          href.isNotEmpty &&
+          mindMapLinkActive(href, notebooksEnabled: canOpenNotebookLinks);
+    } else if (hit case MindMapPartHit(
+      :final id,
+      part: MindMapNodePart.image,
+    )) {
+      final canOpen = !widget.interactive || widget.controller.selectedId == id;
+      overLink = canOpen && widget.controller.editingId == null;
+    }
+    final nextHover = widget.interactive ? id : null;
+    if (nextHover != _hoverId) {
+      _hoverId = nextHover;
       _interaction.value++;
+    }
+    if (overLink != _hoverLink) {
+      setState(() => _hoverLink = overLink);
     }
   }
 
@@ -667,6 +774,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
       editingId: controller.editingId,
       hoverId: _hoverId,
       grid: look.grid,
+      resolveImage: _images.resolve,
       drag: drag == null
           ? null
           : MindMapDragPaint(
@@ -679,7 +787,11 @@ class MindMapCanvasState extends State<MindMapCanvas>
 
   @override
   Widget build(BuildContext context) {
-    final look = MindMapLook.of(context, widget.controller.document);
+    final look = MindMapLook.of(
+      context,
+      widget.controller.document,
+      notebookLinks: widget.notebookLinks,
+    );
     _look = look;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -704,10 +816,12 @@ class MindMapCanvasState extends State<MindMapCanvas>
             frame: () => _frame,
             options: _paintOptions,
             transform: () => widget.viewport.transform,
+            onBeginPaint: _images.beginFrame,
             repaint: Listenable.merge(<Listenable>[
               widget.viewport,
               _transition,
               _interaction,
+              _images,
             ]),
           ),
         );
@@ -717,11 +831,16 @@ class MindMapCanvasState extends State<MindMapCanvas>
             Listener(
               onPointerSignal: _onPointerSignal,
               child: MouseRegion(
+                cursor: _hoverLink
+                    ? SystemMouseCursors.click
+                    : MouseCursor.defer,
                 onHover: AppPlatform.isDesktop ? _onHover : null,
                 onExit: (_) {
-                  if (_hoverId == null) return;
-                  _hoverId = null;
-                  _interaction.value++;
+                  if (_hoverId != null) {
+                    _hoverId = null;
+                    _interaction.value++;
+                  }
+                  if (_hoverLink) setState(() => _hoverLink = false);
                 },
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -748,6 +867,8 @@ class MindMapCanvasState extends State<MindMapCanvas>
                 controller: widget.controller,
                 viewport: widget.viewport,
                 node: scene.byId[editingId]!,
+                notebookLinks: widget.notebookLinks,
+                onLinkShortcut: widget.onLinkShortcut,
               ),
           ],
         );

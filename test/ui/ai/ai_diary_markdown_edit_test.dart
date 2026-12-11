@@ -3,6 +3,10 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_image.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_ops.dart';
 import 'package:node_diary/core/services/ai/ai_vision.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/tools/ai_diary_markdown.dart';
@@ -411,6 +415,60 @@ void main() {
       expect(
         () => edit(document, [('文字A', '[图片 9]')]),
         fails(contains('[图片 9]')),
+      );
+    });
+
+    test('mind map with node images keeps its mind map mark and refuses '
+        'deleting photo numbers inside the mark', () {
+      var map = MindMapDocument.blank(text: '旅行计划');
+      final (withChild, childId) = MindMapOps.addChild(
+        map,
+        map.root.id,
+        text: '海边日落',
+      );
+      map = MindMapOps.setImage(
+        withChild,
+        childId!,
+        const MindMapNodeImage(url: '/mm/sunset.jpg', width: 800, height: 600),
+      );
+      final mapBlock = mindMapBlockNode(map);
+      final mapDoc = doc([para('前言'), mapBlock, image('/body.jpg')]);
+
+      // 图片编号与 view_images 一致，但导图块仍保留独立的思维导图标记与主题摘要。
+      expect(AiVisionImages.sourcesOf(jsonEncode(mapDoc)), [
+        '/mm/sunset.jpg',
+        '/body.jpg',
+      ]);
+      final rendered = markdown(mapDoc);
+      expect(rendered, '前言\n[思维导图 1: 旅行计划 / 海边日落 / [图片 1]]\n[图片 2]');
+
+      // 试图删掉导图标记内的 [图片 1] 会被拒绝，整张导图不被空段落替换。
+      expect(
+        () => edit(mapDoc, [('[图片 1]', '')]),
+        fails(contains('Nothing was written')),
+      );
+
+      // 改旁边段落时，导图块及节点图片原样保留。
+      final kept = edit(mapDoc, [('前言', '开头')]);
+      expect(top(kept.document)[1], mapBlock);
+      expect(kept.removedMarks, isEmpty);
+
+      // 显式删除整行导图标记才会删除导图块，并在 removedMarks 报告导图标记。
+      final deleted = edit(mapDoc, [('[思维导图 1: 旅行计划 / 海边日落 / [图片 1]]', '')]);
+      expect(top(deleted.document), [para('前言'), image('/body.jpg')]);
+      expect(deleted.removedMarks, ['[思维导图 1: 旅行计划 / 海边日落 / [图片 1]]']);
+
+      // 纯图片无文字的导图同样保留导图块身份，删 [图片 1] 仍拒绝。
+      final imgOnlyMap = MindMapOps.setImage(
+        MindMapDocument.blank(),
+        MindMapDocument.blank().root.id,
+        const MindMapNodeImage(url: '/mm/only.jpg'),
+      );
+      final imgOnlyDoc = doc([mindMapBlockNode(imgOnlyMap)]);
+      expect(markdown(imgOnlyDoc), '[思维导图 1: [图片 1]]');
+      expect(
+        () => edit(imgOnlyDoc, [('[图片 1]', '')]),
+        fails(contains('Nothing was written')),
       );
     });
   });

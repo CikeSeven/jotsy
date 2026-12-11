@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/database/diary_blocks/diary_link_target.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../core/services/app_platform.dart';
@@ -15,6 +16,7 @@ import '../../app_surface/widgets/app_glass_surface.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../diaries/providers/diary_typography_provider.dart';
 import '../../diaries/widgets/diary_floating_toolbar_surface.dart';
+import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/external_link.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../../widgets/floating_top_bar/floating_top_bar_host.dart';
@@ -26,7 +28,9 @@ import '../controllers/mind_map_ai_scope.dart';
 import '../controllers/mind_map_ai_session.dart';
 import '../controllers/mind_map_clipboard.dart';
 import '../controllers/mind_map_editing_controller.dart';
+import '../controllers/mind_map_image_flow.dart';
 import '../controllers/mind_map_io_flow.dart';
+import '../controllers/mind_map_link_flow.dart';
 import '../controllers/mind_map_viewport_controller.dart';
 import '../models/mind_map_templates.dart';
 import '../layout/mind_map_node_content.dart';
@@ -205,32 +209,115 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
     showMindMapInsertSheet(context, _controller, id);
   }
 
+  /// 在编辑文字途中打开某个节点面板，关闭后自动恢复原节点的编辑态与光标，
+  /// 不打断连续记录流程。
+  Future<void> _runSheetPreservingEdit(
+    String id,
+    Future<void> Function() open,
+  ) async {
+    final wasEditing = _controller.editingId == id;
+    final selection = wasEditing
+        ? _controller.textSession.current?.selection
+        : null;
+    final savedOffset = selection != null && selection.isValid
+        ? selection.extentOffset
+        : null;
+    if (wasEditing) _controller.stopEditing();
+    await open();
+    if (!mounted || !wasEditing) return;
+    if (_controller.document.index.contains(id)) {
+      _controller.startEditing(id, caretOffset: savedOffset);
+    }
+  }
+
+  MindMapEditInsertActions _editInsertActions() {
+    String? activeId() => _controller.editingId ?? _controller.selectedId;
+    return MindMapEditInsertActions(
+      onToggleTask: () {
+        final id = activeId();
+        if (id != null) _controller.toggleIsTask(id);
+      },
+      onLink: () {
+        final id = activeId();
+        if (id == null) return;
+        editMindMapInlineLink(context, _controller, id);
+      },
+      onImage: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => manageMindMapNodeImage(context, _controller, id),
+        );
+      },
+      onNote: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapNoteSheet(context, _controller, id),
+        );
+      },
+      onMarkers: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapMarkerSheet(context, _controller, id),
+        );
+      },
+      onLabels: () {
+        final id = activeId();
+        if (id == null) return;
+        _runSheetPreservingEdit(
+          id,
+          () => showMindMapLabelsSheet(context, _controller, id),
+        );
+      },
+    );
+  }
+
   void _onNodePart(String id, MindMapNodePart part) {
     final node = _controller.document.index[id];
     if (node == null) return;
     switch (part) {
       case MindMapNodePart.note:
-        showMindMapNoteSheet(
-          context,
-          _controller,
+        _runSheetPreservingEdit(
           id,
-          readOnly: widget.readOnly,
+          () => showMindMapNoteSheet(
+            context,
+            _controller,
+            id,
+            readOnly: widget.readOnly,
+          ),
         );
       case MindMapNodePart.link:
         final href = node.href?.trim() ?? '';
         if (href.isNotEmpty) _openLink(href);
+      case MindMapNodePart.image:
+        openMindMapImageViewer(context, _controller.document, id);
       case MindMapNodePart.checkbox:
         _controller.toggleTask(id);
     }
   }
 
   void _openLink(String href) {
+    final canOpenNotebookLinks =
+        widget.readOnly && ref.read(appFeaturesProvider).notebooks;
+    if (!mindMapLinkActive(href, notebooksEnabled: canOpenNotebookLinks)) {
+      return;
+    }
     final target = DiaryLinkTarget.tryParse(href);
     if (target != null) {
       openDiaryLinkTarget(context, ref, target, fromEditor: !widget.readOnly);
       return;
     }
     openExternalLink(context, href);
+  }
+
+  void _openLinkShortcut() {
+    final id = _controller.editingId;
+    if (id != null) editMindMapInlineLink(context, _controller, id);
   }
 
   void _copy() {
@@ -477,6 +564,11 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
     final outline = controller.outlineView;
     // 大纲按正文排版排字（编辑器设置里改了即时生效）。
     final appearance = ref.watch(diaryTextAppearanceProvider);
+    final notebookLinks = ref.watch(
+      appFeaturesProvider.select((features) => features.notebooks),
+    );
+    // 编辑态按日记链接规范不打开日记本，只读查看页且开启日记本功能时才可点击打开。
+    final openNotebookLinks = widget.readOnly && notebookLinks;
     final editing = controller.editingId != null;
     final keyboardUp = KeyboardVisibility.of(context);
     // 还只有中心主题时浮出模板起步卡（中心主题写了字也一样：套用模板保留它）。
@@ -524,13 +616,43 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                         ? 20 + MindMapFormatBar.height + 12
                         : 20,
                   ),
-                  onNodePart: (id, part) => _onNodePart(
-                    id,
-                    part == 'note'
-                        ? MindMapNodePart.note
-                        : MindMapNodePart.link,
-                  ),
+                  onNodePart: (id, part) {
+                    switch (part) {
+                      case 'labels':
+                        if (!widget.readOnly) {
+                          _runSheetPreservingEdit(
+                            id,
+                            () => showMindMapLabelsSheet(
+                              context,
+                              _controller,
+                              id,
+                            ),
+                          );
+                        }
+                      case 'image':
+                        _onNodePart(id, MindMapNodePart.image);
+                      case 'image_manage':
+                        if (!widget.readOnly) {
+                          _runSheetPreservingEdit(
+                            id,
+                            () => manageMindMapNodeImage(
+                              context,
+                              _controller,
+                              id,
+                            ),
+                          );
+                        }
+                      case 'note':
+                        _onNodePart(id, MindMapNodePart.note);
+                      case 'link':
+                        _onNodePart(id, MindMapNodePart.link);
+                    }
+                  },
                   onNodeMenu: widget.readOnly ? null : _openNodeMenu,
+                  onOpenInlineLink: _openLink,
+                  onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
+                  notebookLinks: notebookLinks,
+                  openNotebookLinks: openNotebookLinks,
                 ),
               ),
             )
@@ -546,6 +668,10 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                 interactive: !widget.readOnly,
                 onNodeMenu: _openNodeMenu,
                 onNodePart: _onNodePart,
+                onOpenInlineLink: _openLink,
+                onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
+                notebookLinks: notebookLinks,
+                openNotebookLinks: openNotebookLinks,
                 onViewportGesture: () => _requestTopBar(revealed: false),
                 onEmptyTap: () => _requestTopBar(revealed: true),
               ),
@@ -591,7 +717,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                           ],
                           if (showFormatBar)
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 380),
+                              constraints: const BoxConstraints(maxWidth: 640),
                               child: DiaryFloatingToolbarSurface(
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -599,6 +725,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                                   ),
                                   child: MindMapFormatBar(
                                     controller: controller,
+                                    insertActions: _editInsertActions(),
                                   ),
                                 ),
                               ),
@@ -643,8 +770,14 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
               child: KeyboardInsetPadding(
                 child: SnackBarClearanceArea(
                   child: outline
-                      ? MindMapOutlineAccessoryBar(controller: controller)
-                      : MindMapEditingAccessoryBar(controller: controller),
+                      ? MindMapOutlineAccessoryBar(
+                          controller: controller,
+                          insertActions: _editInsertActions(),
+                        )
+                      : MindMapEditingAccessoryBar(
+                          controller: controller,
+                          insertActions: _editInsertActions(),
+                        ),
                 ),
               ),
             ),

@@ -1,3 +1,6 @@
+import '../mind_map/mind_map_blocks.dart';
+import '../mind_map/mind_map_image.dart';
+import '../mind_map/mind_map_schema.dart';
 import 'diary_blocks_media.dart';
 import 'diary_blocks_schema.dart';
 import 'diary_blocks_walk.dart';
@@ -73,8 +76,21 @@ _NodeMatch _matchNode(
   bool Function(DiaryBlockMediaKind kind, String path) shouldRemove,
 ) {
   final data = diaryBlockData(node);
-  if (node[kDiaryBlockTypeKey] != kDiaryBlockUnknownEmbed) {
-    final media = diaryBlockMediaOf(node[kDiaryBlockTypeKey], data);
+  final type = node[kDiaryBlockTypeKey];
+  if (type == kDiaryBlockMindMap) {
+    // 导图节点图片被存储管理删除时只清空命中节点的 image 字段，绝不删除
+    // 整张思维导图或丢失节点文字。
+    final updated = rewriteMindMapImagePaths(
+      mindMapOfBlockData(data),
+      (path) => shouldRemove(DiaryBlockMediaKind.image, path) ? null : path,
+    );
+    if (updated == null) return _NodeMatch.keep;
+    node[kDiaryBlockDataKey] = Map<String, Object?>.of(data)
+      ..[kMindMapBlockMapKey] = updated.toJson();
+    return _NodeMatch.trimmed;
+  }
+  if (type != kDiaryBlockUnknownEmbed) {
+    final media = diaryBlockMediaOf(type, data);
     final path = media?.path;
     if (media == null || path == null || !shouldRemove(media.kind, path)) {
       return _NodeMatch.keep;

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/providers/app_features_provider.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_scene.dart';
 import '../layout/mind_map_text_cache.dart';
@@ -27,6 +30,7 @@ class MindMapThumbnail extends StatefulWidget {
     this.alignment = Alignment.center,
     this.overrideStructure,
     this.overrideTheme,
+    this.notebookLinks,
   });
 
   final MindMapDocument document;
@@ -38,6 +42,9 @@ class MindMapThumbnail extends StatefulWidget {
   final String? overrideStructure;
   final String? overrideTheme;
 
+  /// 是否按链接样式绘制日记本链接；未传时跟随 `appFeaturesProvider.notebooks`。
+  final bool? notebookLinks;
+
   static const int thumbnailNodeLimit = 300;
 
   @override
@@ -46,12 +53,17 @@ class MindMapThumbnail extends StatefulWidget {
 
 class _MindMapThumbnailState extends State<MindMapThumbnail> {
   final MindMapTextCache _texts = MindMapTextCache();
+  final MindMapImageCache _images = MindMapImageCache(
+    maxEntries: 24,
+    maxExtent: 360,
+  );
   MindMapScene? _scene;
   MindMapDocument? _layoutDocument;
   MindMapLook? _layoutLook;
 
   @override
   void dispose() {
+    _images.dispose();
     _texts.dispose();
     super.dispose();
   }
@@ -77,8 +89,32 @@ class _MindMapThumbnailState extends State<MindMapThumbnail> {
 
   @override
   Widget build(BuildContext context) {
+    final explicit = widget.notebookLinks;
+    if (explicit != null) {
+      return _buildWith(context, notebookLinks: explicit);
+    }
+    if (context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+            null) {
+      return Consumer(
+        builder: (BuildContext context, WidgetRef ref, Widget? _) {
+          final enabled = ref.watch(
+            appFeaturesProvider.select((features) => features.notebooks),
+          );
+          return _buildWith(context, notebookLinks: enabled);
+        },
+      );
+    }
+    return _buildWith(context, notebookLinks: true);
+  }
+
+  Widget _buildWith(BuildContext context, {required bool notebookLinks}) {
     final document = _effectiveDocument;
-    final look = MindMapLook.of(context, document);
+    final look = MindMapLook.of(
+      context,
+      document,
+      notebookLinks: notebookLinks,
+    );
     if (!identical(widget.document, _layoutDocument) ||
         look != _layoutLook ||
         _scene == null) {
@@ -98,10 +134,15 @@ class _MindMapThumbnailState extends State<MindMapThumbnail> {
           size: Size.infinite,
           painter: _ThumbnailPainter(
             frame: MindMapFrame.still(scene),
-            options: MindMapPaintOptions(palette: look.palette),
+            options: MindMapPaintOptions(
+              palette: look.palette,
+              resolveImage: _images.resolve,
+            ),
             padding: widget.padding,
             maxScale: widget.maxScale,
             alignment: widget.alignment,
+            repaint: _images,
+            onBeginPaint: _images.beginFrame,
           ),
         ),
       ),
@@ -116,16 +157,20 @@ class _ThumbnailPainter extends CustomPainter {
     required this.padding,
     required this.maxScale,
     required this.alignment,
-  });
+    required Listenable repaint,
+    this.onBeginPaint,
+  }) : super(repaint: repaint);
 
   final MindMapFrame frame;
   final MindMapPaintOptions options;
   final EdgeInsets padding;
   final double maxScale;
   final Alignment alignment;
+  final VoidCallback? onBeginPaint;
 
   @override
   void paint(Canvas canvas, Size size) {
+    onBeginPaint?.call();
     final bounds = _bounds;
     final area = padding.deflateRect(Offset.zero & size);
     if (bounds.isEmpty || area.isEmpty) return;

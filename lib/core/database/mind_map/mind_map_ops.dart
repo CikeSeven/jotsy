@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../../utils/text_truncate.dart';
 import 'mind_map_document.dart';
+import 'mind_map_image.dart';
 import 'mind_map_rich_text.dart';
 import 'mind_map_schema.dart';
 
@@ -88,6 +89,17 @@ abstract final class MindMapOps {
       formatRuns(mindMapRunsOf(node), start, end, update),
     );
   }
+
+  /// 设置或清除节点图片（null 为清除）。
+  static MindMapDocument setImage(
+    MindMapDocument document,
+    String id,
+    MindMapNodeImage? image,
+  ) => updateNode(document, id, (node) {
+    final current = mindMapImageOf(node);
+    if (current == image) return node;
+    return node.copyWith(image: image?.toJson());
+  });
 
   /// 整条样式里与文字有关、局部样式里也有的几项（见 [setStyle]）。
   static const Set<String> textStyleKeys = <String>{

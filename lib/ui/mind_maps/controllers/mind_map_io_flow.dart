@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -25,9 +26,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_truncate.dart';
 import '../../diaries/export/diary_export_format.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/image_export_messages.dart';
+import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_text_cache.dart';
 import '../viewmodels/mind_map_frame.dart';
@@ -99,9 +102,20 @@ Future<Uint8List> renderMindMapPng(
   MindMapDocument document, {
   double pixelRatio = 2,
 }) async {
-  final look = MindMapLook.of(context, document);
+  final hasScope =
+      context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+      context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+          null;
+  final notebookLinks = hasScope
+      ? ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(appFeaturesProvider).notebooks
+      : true;
+  final look = MindMapLook.of(context, document, notebookLinks: notebookLinks);
   final background = Theme.of(context).colorScheme.surface;
   final texts = MindMapTextCache();
+  Map<String, ImageInfo> preloaded = const <String, ImageInfo>{};
   try {
     final scene = layoutMindMap(document, look.config(texts));
     final bounds = scene.bounds.inflate(40);
@@ -112,6 +126,8 @@ Future<Uint8List> renderMindMapPng(
     if (totalPixels > _maxImagePixels) {
       scale *= math.sqrt(_maxImagePixels / totalPixels);
     }
+    // 布局并确定最终输出缩放后再按可见节点与像素预算预解码图片，收起分支不解码。
+    preloaded = await preloadMindMapImages(scene, scale: scale);
     final width = math.max(1, (bounds.width * scale).ceil());
     final height = math.max(1, (bounds.height * scale).ceil());
     final recorder = ui.PictureRecorder();
@@ -125,7 +141,10 @@ Future<Uint8List> renderMindMapPng(
     paintMindMap(
       canvas,
       MindMapFrame.still(scene),
-      MindMapPaintOptions(palette: look.palette),
+      MindMapPaintOptions(
+        palette: look.palette,
+        resolveImage: (url) => preloaded[url]?.image,
+      ),
       zoom: scale,
     );
     final picture = recorder.endRecording();
@@ -142,6 +161,7 @@ Future<Uint8List> renderMindMapPng(
       image.dispose();
     }
   } finally {
+    disposePreloadedMindMapImages(preloaded);
     texts.dispose();
   }
 }

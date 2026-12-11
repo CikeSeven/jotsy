@@ -6,6 +6,10 @@ import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_table.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_walk.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_image.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_ops.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_markdown_source.dart';
@@ -652,6 +656,29 @@ void main() {
         ),
         1,
       );
+    });
+
+    test('embedded mind map with node images keeps its mind map mark in source '
+        'mode', () {
+      var map = MindMapDocument.blank(text: 'Trip');
+      final (d1, childId) = MindMapOps.addChild(map, map.root.id, text: 'Bay');
+      map = MindMapOps.setImage(
+        d1,
+        childId!,
+        const MindMapNodeImage(url: '/mm/bay.jpg', width: 400, height: 300),
+      );
+      final mapBlock = mindMapBlockNode(map);
+      final doc = <String, Object?>{
+        kDiaryBlocksDocumentKey: <String, Object?>{
+          kDiaryBlockTypeKey: kDiaryBlockPage,
+          kDiaryBlockChildrenKey: <Map<String, Object?>>[mapBlock],
+        },
+      };
+      final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+      expect(session.initialText, '[Mind map 1: Trip / Bay]');
+      final parsed = session.apply(session.initialText);
+      expect(parsed.changed, isFalse);
+      expect(parsed.document, doc);
     });
   });
 }

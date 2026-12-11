@@ -55,7 +55,7 @@ Future<Uint8List> buildMindMapOutlineDocument(
     title: title,
     options: DiaryExportOptions(
       format: format,
-      includeMedia: false,
+      includeMedia: true,
       includeMeta: false,
       includeComments: false,
     ),
@@ -84,6 +84,10 @@ DiaryExportEntry mindMapOutlineExportEntry(
 }) => DiaryExportEntry(
   diaryId: '',
   title: title,
+  titleInlines: ExportBlockParser.parseMindMapTitleInlines(
+    document,
+    fallbackTitle: title,
+  ),
   createdAt: now,
   updatedAt: now,
   blocks: ExportBlockParser.parseMindMapOutline(document),

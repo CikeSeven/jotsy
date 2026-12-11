@@ -47,6 +47,17 @@ class MindMapEditingController extends ChangeNotifier {
       ? _editingId
       : null;
 
+  /// 下一次进入文字编辑时的一次性初始光标位置（如大纲点击文字就地落点、
+  /// 打开插入面板后恢复原光标）；为 null 时按视图默认（大纲行尾、画布桌面
+  /// 全选）。由输入框初始化时经 [takeInitialCaretOffset] 消费。
+  int? _initialCaretOffset;
+
+  int? takeInitialCaretOffset() {
+    final offset = _initialCaretOffset;
+    _initialCaretOffset = null;
+    return offset;
+  }
+
   /// 下一次重新布局是否带转场动画（打字时为假：节点随字变宽直接到位，
   /// 输入框才不会追着节点晃）。画布读过后自行复位。
   bool animateNextLayout = true;
@@ -97,6 +108,7 @@ class MindMapEditingController extends ChangeNotifier {
     _redo.clear();
     _lastCoalesceKey = null;
     _editingId = null;
+    _initialCaretOffset = null;
     revision++;
     animateNextLayout = false;
     notifyListeners();
@@ -144,6 +156,7 @@ class MindMapEditingController extends ChangeNotifier {
     _document = snapshot.document;
     _selectedId = snapshot.selectedId;
     _editingId = null;
+    _initialCaretOffset = null;
     _lastCoalesceKey = null;
     revision++;
     animateNextLayout = true;
@@ -153,15 +166,19 @@ class MindMapEditingController extends ChangeNotifier {
 
   void select(String? id) {
     if (id == _selectedId && _editingId == null) return;
-    if (id != _editingId) _editingId = null;
+    if (id != _editingId) {
+      _editingId = null;
+      _initialCaretOffset = null;
+    }
     _selectedId = id;
     notifyListeners();
   }
 
-  void startEditing(String id) {
+  void startEditing(String id, {int? caretOffset}) {
     if (readOnly || !_document.index.contains(id)) return;
     _selectedId = id;
     _editingId = id;
+    _initialCaretOffset = caretOffset;
     _lastCoalesceKey = null;
     notifyListeners();
   }
@@ -169,6 +186,7 @@ class MindMapEditingController extends ChangeNotifier {
   void stopEditing() {
     if (_editingId == null) return;
     _editingId = null;
+    _initialCaretOffset = null;
     _lastCoalesceKey = null;
     notifyListeners();
   }
@@ -298,6 +316,14 @@ class MindMapEditingController extends ChangeNotifier {
     MindMapOps.updateNode(_document, id, update),
     coalesce: coalesce,
     animate: coalesce == null,
+  );
+
+  /// 切换节点是否为待办项（不是待办就开启，已是待办就取消）。
+  void toggleIsTask(String id) => updateNode(
+    id,
+    (node) => node.copyWith(
+      task: node.isTask ? null : const <String, Object?>{'done': false},
+    ),
   );
 
   /// 切换待办完成状态（不是待办的节点不动）。

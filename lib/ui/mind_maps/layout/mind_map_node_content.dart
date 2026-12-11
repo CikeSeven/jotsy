@@ -4,16 +4,19 @@ import 'package:flutter/painting.dart';
 
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_image.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../models/mind_map_markers.dart';
 import '../models/mind_map_options.dart';
 import '../viewmodels/mind_map_visuals.dart';
 import 'mind_map_text_cache.dart';
 
-/// 节点里可以点的部件（待办框、备注、链接、任务进度）。
-enum MindMapNodePart { checkbox, note, link }
+/// 节点里可以点的部件（待办框、备注、链接、图片）。
+enum MindMapNodePart { checkbox, note, link, image }
 
 /// 一个节点框里的内容排版：一行“待办框 · 贴纸 · 文字 · 进度 / 备注 / 链接
-/// 标记”，其下一行标签胶囊。矩形都相对节点左上角（未缩放的导图坐标）。
+/// 标记”，其下依次为节点图片与标签胶囊。矩形都相对节点左上角（未缩放的导图
+/// 坐标）。
 ///
 /// 测量与绘制、命中测试共用这一份结果：布局时算好，画的时候只按比例平移。
 final class MindMapNodeContent {
@@ -26,6 +29,7 @@ final class MindMapNodeContent {
     this.progress,
     this.note,
     this.link,
+    this.image,
     this.labels = const <(TextPainter, Rect)>[],
     this.taskDone = false,
     this.diaryLink = false,
@@ -44,6 +48,9 @@ final class MindMapNodeContent {
   final ({int done, int total, Rect rect})? progress;
   final Rect? note;
   final Rect? link;
+
+  /// 节点附带的图片及其在节点内的排版矩形（同步由宽高元数据算出，不抖动）。
+  final ({MindMapNodeImage image, Rect rect})? image;
   final List<(TextPainter, Rect)> labels;
   final bool taskDone;
 
@@ -57,6 +64,9 @@ final class MindMapNodeContent {
     if (hit(checkbox)) return MindMapNodePart.checkbox;
     if (hit(note)) return MindMapNodePart.note;
     if (hit(link)) return MindMapNodePart.link;
+    if (image != null && image!.rect.contains(local)) {
+      return MindMapNodePart.image;
+    }
     return null;
   }
 }
@@ -70,6 +80,7 @@ MindMapNodeContent measureMindMapNodeContent({
   required double minTextWidth,
   required MindMapTextCache texts,
   ({int done, int total})? progress,
+  bool notebookLinks = true,
 }) {
   final fontSize = visual.textStyle.fontSize ?? 14;
   final iconSize = (fontSize * 1.05).roundToDouble();
@@ -116,8 +127,22 @@ MindMapNodeContent measureMindMapNodeContent({
   final hasNote = (node.note ?? '').trim().isNotEmpty;
   final noteRect = hasNote ? trailing() : null;
   final href = node.href?.trim() ?? '';
-  final linkRect = href.isEmpty ? null : trailing();
+  final linkRect =
+      href.isNotEmpty &&
+          mindMapLinkActive(href, notebooksEnabled: notebookLinks)
+      ? trailing()
+      : null;
   final rowWidth = x;
+
+  // 节点图片：放在文字行正下方，按保存的宽高元数据同步算定尺寸（加载时不抖动）。
+  final nodeImage = mindMapImageOf(node);
+  final Size? imageSize = nodeImage == null
+      ? null
+      : mindMapCanvasImageSize(nodeImage, maxWidth: visual.maxTextWidth);
+  final imageGap = imageSize == null ? 0.0 : gap * 1.1;
+  final imageTop = rowHeight + imageGap;
+  final imageHeight = imageSize?.height ?? 0.0;
+  final imageWidth = imageSize?.width ?? 0.0;
 
   // 标签：一行排不下就换行，最宽不超过文字区的最大宽度。
   final labels = <(TextPainter, Rect)>[];
@@ -130,7 +155,10 @@ MindMapNodeContent measureMindMapNodeContent({
       decoration: TextDecoration.none,
       fontStyle: FontStyle.normal,
     );
-    final maxWidth = math.max(rowWidth, visual.maxTextWidth);
+    final maxWidth = math.max(
+      math.max(rowWidth, imageWidth),
+      visual.maxTextWidth,
+    );
     var lx = 0.0;
     var ly = 0.0;
     var lineHeight = 0.0;
@@ -157,9 +185,10 @@ MindMapNodeContent measureMindMapNodeContent({
     labelsHeight = ly + lineHeight;
   }
 
-  final contentWidth = math.max(rowWidth, labelsWidth);
+  final contentWidth = math.max(math.max(rowWidth, imageWidth), labelsWidth);
   final rowTop = 0.0;
-  final labelsTop = rowHeight + (labels.isEmpty ? 0 : gap * 0.8);
+  final afterImageBottom = imageTop + imageHeight;
+  final labelsTop = afterImageBottom + (labels.isEmpty ? 0 : gap * 0.8);
   final contentHeight = labelsTop + labelsHeight;
   final padding = visual.padding;
   var width = contentWidth + padding.horizontal;
@@ -177,6 +206,16 @@ MindMapNodeContent measureMindMapNodeContent({
     padding.left + extraX + (centered ? (contentWidth - rowWidth) / 2 : 0),
     padding.top + extraY + rowTop,
   );
+  final imageRect = imageSize == null
+      ? null
+      : Rect.fromLTWH(
+          padding.left +
+              extraX +
+              (centered ? (contentWidth - imageWidth) / 2 : 0),
+          padding.top + extraY + imageTop,
+          imageWidth,
+          imageHeight,
+        );
   final labelsShift = Offset(
     padding.left + extraX + (centered ? (contentWidth - labelsWidth) / 2 : 0),
     padding.top + extraY + labelsTop,
@@ -199,12 +238,51 @@ MindMapNodeContent measureMindMapNodeContent({
           ),
     note: shift(noteRect),
     link: shift(linkRect),
+    image: nodeImage == null || imageRect == null
+        ? null
+        : (image: nodeImage, rect: imageRect),
     labels: <(TextPainter, Rect)>[
       for (final (painter, rect) in labels) (painter, rect.shift(labelsShift)),
     ],
     taskDone: node.taskDone,
     diaryLink: DiaryLinkTarget.isLink(href),
   );
+}
+
+/// 画布节点内图片的同步排版尺寸（纯计算）：
+/// - 长图以固定 4:5 竖卡裁切顶部显示，避免缩成一条细线；
+/// - 普通图在 [maxWidth] × [maxHeight] 内按原比例缩放，且留有最小可见边长；
+/// - 无宽高元数据时回落 4:3 默认盒。
+Size mindMapCanvasImageSize(
+  MindMapNodeImage image, {
+  required double maxWidth,
+  double maxHeight = 180,
+}) {
+  final limitW = math.min(maxWidth, 240.0).clamp(120.0, 260.0);
+  if (image.isLongImage) {
+    final w = math.min(limitW, 144.0);
+    return Size(w, math.min(maxHeight, w * 1.25));
+  }
+  final ratio = image.aspectRatio;
+  if (ratio == null) {
+    final w = math.min(limitW, 160.0);
+    return Size(w, w * 0.75);
+  }
+  var w = limitW;
+  var h = w / ratio;
+  if (h > maxHeight) {
+    h = maxHeight;
+    w = h * ratio;
+  }
+  const minSide = 56.0;
+  if (w < minSide) {
+    w = minSide;
+    h = (w / ratio).clamp(minSide, maxHeight);
+  } else if (h < minSide) {
+    h = minSide;
+    w = (h * ratio).clamp(minSide, limitW);
+  }
+  return Size(w.roundToDouble(), h.roundToDouble());
 }
 
 /// 每个节点的子孙里待办的完成情况（一次后序遍历算完；没有待办的节点不在

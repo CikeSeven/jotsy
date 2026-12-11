@@ -32,6 +32,10 @@ class MindMapOutlineView extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.onNodePart,
     this.onNodeMenu,
+    this.onOpenInlineLink,
+    this.onLinkShortcut,
+    this.notebookLinks = true,
+    this.openNotebookLinks,
     this.revealPadding = const EdgeInsets.all(20),
   });
 
@@ -42,11 +46,24 @@ class MindMapOutlineView extends StatefulWidget {
   final DiaryTextAppearance appearance;
   final EdgeInsets padding;
 
-  /// 点了一行的备注 / 链接标记。
+  /// 点了一行的备注 / 链接标记 / 标签。
   final void Function(String id, String part)? onNodePart;
 
   /// 长按或右键一行时弹主题菜单（只读时不弹）。
   final void Function(String id, Offset globalPosition)? onNodeMenu;
+
+  /// 点了一行文字中的行内链接。
+  final ValueChanged<String>? onOpenInlineLink;
+
+  /// 编辑文字时按下桌面 Ctrl / ⌘ + K。
+  final VoidCallback? onLinkShortcut;
+
+  /// 日记本功能是否开着：关着时日记本链接按普通文字画、不可点。
+  final bool notebookLinks;
+
+  /// 当前页面是否允许点击打开日记本链接（编辑态为 false，避免消费点击却无响应）；
+  /// 未传时跟随 [notebookLinks]。
+  final bool? openNotebookLinks;
 
   /// 编辑中的光标要露在视口里哪一块之内（四周让开的距离，盖在列表上的
   /// 顶栏、视图切换与桌面的格式条），见 [MindMapOutlineRow.revealPadding]。
@@ -176,7 +193,11 @@ class _MindMapOutlineViewState extends State<MindMapOutlineView> {
       listenable: controller,
       builder: (BuildContext context, Widget? _) {
         final document = controller.document;
-        final look = MindMapLook.of(context, document);
+        final look = MindMapLook.of(
+          context,
+          document,
+          notebookLinks: widget.notebookLinks,
+        );
         final styles = look.styles;
         final rows = _rows(document);
         return ListView.builder(
@@ -204,6 +225,10 @@ class _MindMapOutlineViewState extends State<MindMapOutlineView> {
               onToggle: () => _toggle(node),
               onNodePart: widget.onNodePart,
               onNodeMenu: widget.onNodeMenu,
+              onOpenInlineLink: widget.onOpenInlineLink,
+              onLinkShortcut: widget.onLinkShortcut,
+              notebookLinks: widget.notebookLinks,
+              openNotebookLinks: widget.openNotebookLinks,
               revealPadding: widget.revealPadding,
               previousVisible: i == 0 ? null : rows[i - 1].$1.id,
             );

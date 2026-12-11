@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/expressive_motion.dart';
-import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
+import '../../../core/database/mind_map/mind_map_image.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
-import '../../diaries/widgets/diary_link/diary_link_search_view.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/expressive_button_group.dart';
 import '../../widgets/keyboard_visibility.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../controllers/mind_map_editing_controller.dart';
+import '../controllers/mind_map_image_flow.dart';
+import '../controllers/mind_map_link_flow.dart';
 import '../models/mind_map_markers.dart';
 import '../models/mind_map_options.dart';
 import '../models/mind_map_themes.dart';
@@ -174,6 +175,12 @@ Future<void> showMindMapInsertSheet(
             childAspectRatio: 1.25,
             children: <Widget>[
               cell(
+                FontAwesomeIcons.image,
+                l10n.mindMapImage,
+                () => then((c) => manageMindMapNodeImage(c, controller, id)),
+                selected: mindMapImageOf(node) != null,
+              ),
+              cell(
                 FontAwesomeIcons.faceSmile,
                 l10n.mindMapMarkers,
                 () => then((c) => showMindMapMarkerSheet(c, controller, id)),
@@ -194,18 +201,13 @@ Future<void> showMindMapInsertSheet(
               cell(
                 FontAwesomeIcons.link,
                 l10n.mindMapLink,
-                () => then((c) => showMindMapLinkSheet(c, controller, id)),
-                selected: (node.href ?? '').trim().isNotEmpty,
+                () => then((c) => editMindMapInlineLink(c, controller, id)),
+                selected: mindMapHasAnyLink(node),
               ),
               cell(
                 FontAwesomeIcons.squareCheck,
                 l10n.mindMapTask,
-                () => controller.updateNode(
-                  id,
-                  (n) => n.copyWith(
-                    task: n.isTask ? null : <String, Object?>{'done': false},
-                  ),
-                ),
+                () => controller.toggleIsTask(id),
                 selected: node.isTask,
               ),
             ],
@@ -396,13 +398,25 @@ Future<void> showMindMapNodeStyleSheet(
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              onPressed: node.style.isEmpty && !mindMapHasRichText(node)
+              onPressed:
+                  node.style.isEmpty &&
+                      mindMapRunsOf(node).every(
+                        (run) =>
+                            run.marks.bold == null &&
+                            run.marks.italic == null &&
+                            run.marks.underline == null &&
+                            run.marks.strike == null &&
+                            run.marks.color == null &&
+                            run.marks.highlight == null,
+                      )
                   ? null
                   : () => controller.updateNode(
                       id,
                       (n) => n.copyWith(
                         style: const <String, Object?>{},
-                        delta: null,
+                        delta: encodeInlineDelta(
+                          clearMindMapFormattingMarks(mindMapRunsOf(n)),
+                        ),
                       ),
                     ),
               icon: const FaIcon(FontAwesomeIcons.arrowRotateLeft, size: 14),
@@ -899,152 +913,6 @@ class _NoteSheetState extends State<_NoteSheet> {
               counterText: '',
             ),
             onChanged: _changed,
-          ),
-      ],
-    );
-  }
-}
-
-// ---------------- 链接 ----------------
-
-/// 链接：网址或一篇日记；已有链接时可打开（由 [onOpen] 处理）或移除。
-Future<void> showMindMapLinkSheet(
-  BuildContext context,
-  MindMapEditingController controller,
-  String id, {
-  ValueChanged<String>? onOpen,
-}) => _showSheet(
-  context,
-  (BuildContext context) =>
-      _LinkSheet(controller: controller, id: id, onOpen: onOpen),
-);
-
-enum _LinkKind { url, diary }
-
-class _LinkSheet extends StatefulWidget {
-  const _LinkSheet({required this.controller, required this.id, this.onOpen});
-
-  final MindMapEditingController controller;
-  final String id;
-  final ValueChanged<String>? onOpen;
-
-  @override
-  State<_LinkSheet> createState() => _LinkSheetState();
-}
-
-class _LinkSheetState extends State<_LinkSheet> {
-  late final String _current =
-      widget.controller.document.index[widget.id]?.href?.trim() ?? '';
-  late _LinkKind _kind = DiaryLinkTarget.isLink(_current)
-      ? _LinkKind.diary
-      : _LinkKind.url;
-  late final TextEditingController _url = TextEditingController(
-    text: DiaryLinkTarget.isLink(_current) ? '' : _current,
-  );
-  String? _error;
-
-  @override
-  void dispose() {
-    _url.dispose();
-    super.dispose();
-  }
-
-  void _write(String? href) {
-    widget.controller.updateNode(widget.id, (n) => n.copyWith(href: href));
-    Navigator.of(context).maybePop();
-  }
-
-  void _saveUrl() {
-    var value = _url.text.trim();
-    if (value.isEmpty) return;
-    if (!value.contains('://')) value = 'https://$value';
-    final uri = Uri.tryParse(value);
-    if (uri == null || uri.host.isEmpty) {
-      setState(() => _error = context.l10n.mindMapLinkInvalid);
-      return;
-    }
-    _write(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return _SheetBody(
-      title: l10n.mindMapLink,
-      children: <Widget>[
-        if (_current.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: <Widget>[
-                if (widget.onOpen != null)
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      style: AppGlassField.tonalButtonStyle(context),
-                      onPressed: () {
-                        Navigator.of(context).maybePop();
-                        widget.onOpen!(_current);
-                      },
-                      icon: const FaIcon(
-                        FontAwesomeIcons.arrowUpRightFromSquare,
-                        size: 14,
-                      ),
-                      label: Text(l10n.mindMapLinkOpen),
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: () => _write(null),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                  icon: const FaIcon(FontAwesomeIcons.linkSlash, size: 14),
-                  label: Text(l10n.mindMapLinkRemove),
-                ),
-              ],
-            ),
-          ),
-        ExpressiveButtonGroup<_LinkKind>(
-          minSegmentWidth: 72,
-          segments: <ButtonSegment<_LinkKind>>[
-            ButtonSegment<_LinkKind>(
-              value: _LinkKind.url,
-              label: Text(l10n.mindMapLinkUrl),
-            ),
-            ButtonSegment<_LinkKind>(
-              value: _LinkKind.diary,
-              label: Text(l10n.mindMapLinkDiary),
-            ),
-          ],
-          selected: <_LinkKind>{_kind},
-          onSelectionChanged: (value) => setState(() => _kind = value.first),
-        ),
-        const SizedBox(height: 12),
-        if (_kind == _LinkKind.url)
-          TextField(
-            controller: _url,
-            autofocus: true,
-            keyboardType: TextInputType.url,
-            contextMenuBuilder: appTextContextMenuBuilder,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              hintText: 'https://',
-              errorText: _error,
-              suffixIcon: IconButton(
-                tooltip: l10n.mindMapAdd,
-                onPressed: _saveUrl,
-                icon: const FaIcon(FontAwesomeIcons.check, size: 16),
-              ),
-            ),
-            onSubmitted: (_) => _saveUrl(),
-          )
-        else
-          SizedBox(
-            height: 360,
-            child: DiaryLinkSearchView(
-              kind: DiaryLinkKind.diary,
-              onPick: (candidate) => _write(candidate.target.toHref()),
-            ),
           ),
       ],
     );

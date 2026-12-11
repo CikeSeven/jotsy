@@ -28,10 +28,15 @@ final class MindMapLook {
     required this.baseText,
     required this.rootPlaceholder,
     required this.nodePlaceholder,
+    this.notebookLinks = true,
   });
 
   /// 按文档设置与 [context] 的主题解析。
-  factory MindMapLook.of(BuildContext context, MindMapDocument document) {
+  factory MindMapLook.of(
+    BuildContext context,
+    MindMapDocument document, {
+    bool notebookLinks = true,
+  }) {
     final theme = Theme.of(context);
     final spec = MindMapThemeSpec.of(MindMapThemeId.resolve(document.theme));
     final structure = MindMapStructure.resolve(document.structure);
@@ -53,6 +58,7 @@ final class MindMapLook {
       ),
       rootPlaceholder: context.l10n.mindMapRootPlaceholder,
       nodePlaceholder: context.l10n.mindMapNodePlaceholder,
+      notebookLinks: notebookLinks,
     );
   }
 
@@ -70,6 +76,7 @@ final class MindMapLook {
   final TextStyle baseText;
   final String rootPlaceholder;
   final String nodePlaceholder;
+  final bool notebookLinks;
 
   MindMapThemeSpec get spec => MindMapThemeSpec.of(theme);
 
@@ -80,6 +87,7 @@ final class MindMapLook {
     palette: palette,
     rainbow: rainbow,
     baseText: baseText,
+    notebookLinks: notebookLinks,
   );
 
   MindMapLayoutConfig config(MindMapTextCache texts) => MindMapLayoutConfig(
@@ -104,7 +112,8 @@ final class MindMapLook {
       other.scheme == scheme &&
       other.baseText == baseText &&
       other.rootPlaceholder == rootPlaceholder &&
-      other.nodePlaceholder == nodePlaceholder;
+      other.nodePlaceholder == nodePlaceholder &&
+      other.notebookLinks == notebookLinks;
 
   @override
   int get hashCode => Object.hash(
@@ -118,5 +127,6 @@ final class MindMapLook {
     baseText,
     rootPlaceholder,
     nodePlaceholder,
+    notebookLinks,
   );
 }

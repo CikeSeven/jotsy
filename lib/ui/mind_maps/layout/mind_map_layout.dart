@@ -208,6 +208,7 @@ final class _Engine {
       minTextWidth: minText,
       texts: config.texts,
       progress: _progress[node.id],
+      notebookLinks: config.styles.notebookLinks,
     );
     final hidden = node.collapsed && node.children.isNotEmpty
         ? index.descendantCountOf(node.id)

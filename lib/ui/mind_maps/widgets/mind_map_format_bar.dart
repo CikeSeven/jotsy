@@ -13,6 +13,7 @@ import '../../diaries/providers/diary_saved_colors_provider.dart';
 import '../../diaries/widgets/diary_color_panel/diary_color_host.dart';
 import '../../diaries/widgets/diary_color_panel/diary_color_panel.dart';
 import '../controllers/mind_map_editing_controller.dart';
+import '../../widgets/desktop_horizontal_scroll.dart';
 import '../../widgets/expressive_button_group.dart';
 import '../../widgets/rich_text/inline_format_button.dart';
 import '../../widgets/rich_text/inline_rich_text_controller.dart';
@@ -22,9 +23,29 @@ import '../viewmodels/mind_map_labels.dart';
 import '../viewmodels/mind_map_visuals.dart';
 import '../viewmodels/mind_map_text_colors.dart';
 
+/// 编辑主题文字时工具栏里的快捷插入 / 属性操作回调（手机附件条与桌面浮动
+/// 编辑栏共用），让用户在编辑途中无需先点“完成”退出即可操作节点富内容。
+class MindMapEditInsertActions {
+  const MindMapEditInsertActions({
+    required this.onToggleTask,
+    required this.onLink,
+    required this.onNote,
+    required this.onMarkers,
+    required this.onLabels,
+    this.onImage,
+  });
+
+  final VoidCallback onToggleTask;
+  final VoidCallback onLink;
+  final VoidCallback onNote;
+  final VoidCallback onMarkers;
+  final VoidCallback onLabels;
+  final VoidCallback? onImage;
+}
+
 /// 编辑主题文字时的格式条（一行 [height] 高）：粗体、斜体、下划线、删除线
-/// | 文字颜色、高亮 | 字号。手机上是键盘附件条的上一行，桌面上编辑时替换
-/// 底部的工具坞。
+/// | 文字颜色、高亮 | 字号；桌面上还可附上 [insertActions]（待办、链接、
+/// 图片、备注、贴纸、标签），编辑文字时不用先退出即可操作。
 ///
 /// - 作用对象是 [MindMapEditingController.textSession] 里正在编辑的输入框：
 ///   有选区时改选中的字，没有时设“接下来打的字”的样式（见
@@ -37,12 +58,17 @@ import '../viewmodels/mind_map_text_colors.dart';
 /// - 字号按钮同样在按钮行之上展开一排档位（小 / 中 / 大 / 特大，与主题样式
 ///   面板同一份 `style.size`），改的是正在编辑的整个主题（局部文字没有
 ///   字号），画布与大纲都按它放大；与颜色面板同一时间只开一个；
-/// - 面板高度经 [MindMapTextSession.setPanelExtent] 报给画布，正在编辑的
-///   节点一并让开；
+/// - 面板高度经 [onPanelExtentChanged]（缺省时直接经
+///   [MindMapTextSession.setPanelExtent]）报给宿主，正在编辑的节点一并让开；
 /// - 整条包在 [TextFieldTapRegion] 里：桌面上用鼠标点它不会让输入框失焦
 ///   （手机上触摸本就不会）。
 class MindMapFormatBar extends ConsumerStatefulWidget {
-  const MindMapFormatBar({super.key, required this.controller});
+  const MindMapFormatBar({
+    super.key,
+    required this.controller,
+    this.onPanelExtentChanged,
+    this.insertActions,
+  });
 
   /// 按钮行的高度。
   static const double height = 44;
@@ -55,6 +81,14 @@ class MindMapFormatBar extends ConsumerStatefulWidget {
   static const double _panelInset = 8;
 
   final MindMapEditingController controller;
+
+  /// 展开的颜色 / 字号子面板高度变化时回调；为 null 时直接写入
+  /// [MindMapTextSession.setPanelExtent]。手机附件条借此把格式行自身高度与
+  /// 子面板高度合并上报。
+  final ValueChanged<double>? onPanelExtentChanged;
+
+  /// 可选的快捷插入动作（桌面端编辑浮动栏使用）；为 null 时只显示格式按钮。
+  final MindMapEditInsertActions? insertActions;
 
   @override
   ConsumerState<MindMapFormatBar> createState() => _MindMapFormatBarState();
@@ -75,7 +109,11 @@ class _MindMapFormatBarState extends ConsumerState<MindMapFormatBar> {
 
   @override
   void dispose() {
-    if (_reportedExtent != 0) _session.setPanelExtent(0);
+    if (_reportedExtent != 0) {
+      if (widget.onPanelExtentChanged == null) {
+        _session.setPanelExtent(0);
+      }
+    }
     super.dispose();
   }
 
@@ -133,7 +171,12 @@ class _MindMapFormatBarState extends ConsumerState<MindMapFormatBar> {
   void _report(double extent) {
     if (extent == _reportedExtent) return;
     _reportedExtent = extent;
-    _session.setPanelExtent(extent);
+    final callback = widget.onPanelExtentChanged;
+    if (callback != null) {
+      callback(extent);
+    } else {
+      _session.setPanelExtent(extent);
+    }
   }
 
   @override
@@ -292,8 +335,14 @@ class _MindMapFormatBarState extends ConsumerState<MindMapFormatBar> {
   Widget _buttons(InlineRichTextController? text) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    Widget toggle(FaIconData icon, String label, InlineMark mark) => Expanded(
-      child: InlineFormatButton(
+    final insert = widget.insertActions;
+
+    Widget slot(Widget child) => insert == null
+        ? Expanded(child: child)
+        : SizedBox(width: 42, height: MindMapFormatBar.height, child: child);
+
+    Widget toggle(FaIconData icon, String label, InlineMark mark) => slot(
+      InlineFormatButton(
         icon: icon,
         label: label,
         selected: text?.isActive(mark) ?? false,
@@ -304,8 +353,8 @@ class _MindMapFormatBarState extends ConsumerState<MindMapFormatBar> {
       final value = parseDiaryColorValue(
         text?.colorOf(mindMapColorMarkOf(target)),
       );
-      return Expanded(
-        child: InlineFormatButton(
+      return slot(
+        InlineFormatButton(
           icon: icon,
           label: label,
           selected: _target == target,
@@ -315,50 +364,127 @@ class _MindMapFormatBarState extends ConsumerState<MindMapFormatBar> {
       );
     }
 
+    Widget divider() => Container(
+      width: 1,
+      height: 20,
+      margin: EdgeInsets.symmetric(horizontal: insert == null ? 0 : 4),
+      color: scheme.outlineVariant.withValues(alpha: 0.6),
+    );
+
+    final formatChildren = <Widget>[
+      toggle(FontAwesomeIcons.bold, l10n.mindMapBold, InlineMark.bold),
+      toggle(FontAwesomeIcons.italic, l10n.mindMapItalic, InlineMark.italic),
+      toggle(
+        FontAwesomeIcons.underline,
+        l10n.mindMapUnderline,
+        InlineMark.underline,
+      ),
+      toggle(
+        FontAwesomeIcons.strikethrough,
+        l10n.mindMapStrike,
+        InlineMark.strike,
+      ),
+      divider(),
+      color(
+        FontAwesomeIcons.font,
+        l10n.mindMapTextColor,
+        DiaryColorTarget.text,
+      ),
+      color(
+        FontAwesomeIcons.highlighter,
+        l10n.mindMapHighlight,
+        DiaryColorTarget.background,
+      ),
+      slot(
+        InlineFormatButton(
+          icon: FontAwesomeIcons.textHeight,
+          label: l10n.mindMapFontSize,
+          selected: _sizeOpen,
+          onTap: text == null ? null : _toggleSize,
+        ),
+      ),
+    ];
+
+    if (insert == null) {
+      return SizedBox(
+        height: MindMapFormatBar.height,
+        child: Row(children: formatChildren),
+      );
+    }
+
     return SizedBox(
       height: MindMapFormatBar.height,
-      child: Row(
-        children: <Widget>[
-          toggle(FontAwesomeIcons.bold, l10n.mindMapBold, InlineMark.bold),
-          toggle(
-            FontAwesomeIcons.italic,
-            l10n.mindMapItalic,
-            InlineMark.italic,
-          ),
-          toggle(
-            FontAwesomeIcons.underline,
-            l10n.mindMapUnderline,
-            InlineMark.underline,
-          ),
-          toggle(
-            FontAwesomeIcons.strikethrough,
-            l10n.mindMapStrike,
-            InlineMark.strike,
-          ),
-          Container(
-            width: 1,
-            height: 20,
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
-          color(
-            FontAwesomeIcons.font,
-            l10n.mindMapTextColor,
-            DiaryColorTarget.text,
-          ),
-          color(
-            FontAwesomeIcons.highlighter,
-            l10n.mindMapHighlight,
-            DiaryColorTarget.background,
-          ),
-          Expanded(
-            child: InlineFormatButton(
-              icon: FontAwesomeIcons.textHeight,
-              label: l10n.mindMapFontSize,
-              selected: _sizeOpen,
-              onTap: text == null ? null : _toggleSize,
+      child: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (BuildContext context, Widget? _) {
+          final id = widget.controller.editingId;
+          final node = id == null ? null : widget.controller.document.index[id];
+          final hasLink =
+              (text?.linkRange != null) ||
+              (node?.href?.trim().isNotEmpty ?? false);
+          Widget insertButton(
+            FaIconData icon,
+            String label,
+            bool selected,
+            VoidCallback onTap,
+          ) => slot(
+            InlineFormatButton(
+              icon: icon,
+              label: label,
+              selected: selected,
+              onTap: node == null ? null : onTap,
             ),
-          ),
-        ],
+          );
+          return DesktopHorizontalScroll(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ...formatChildren,
+                  divider(),
+                  insertButton(
+                    FontAwesomeIcons.squareCheck,
+                    l10n.mindMapTask,
+                    node?.isTask ?? false,
+                    insert.onToggleTask,
+                  ),
+                  insertButton(
+                    FontAwesomeIcons.link,
+                    l10n.mindMapLink,
+                    hasLink,
+                    insert.onLink,
+                  ),
+                  if (insert.onImage case final onImage?)
+                    insertButton(
+                      FontAwesomeIcons.image,
+                      l10n.mindMapImage,
+                      node?.image != null,
+                      onImage,
+                    ),
+                  insertButton(
+                    FontAwesomeIcons.noteSticky,
+                    l10n.mindMapNote,
+                    (node?.note ?? '').trim().isNotEmpty,
+                    insert.onNote,
+                  ),
+                  insertButton(
+                    FontAwesomeIcons.faceSmile,
+                    l10n.mindMapMarkers,
+                    node?.icons.isNotEmpty ?? false,
+                    insert.onMarkers,
+                  ),
+                  insertButton(
+                    FontAwesomeIcons.tag,
+                    l10n.mindMapLabels,
+                    node?.labels.isNotEmpty ?? false,
+                    insert.onLabels,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -24576,6 +24576,38 @@
   "@mindMapDone": {
     "description": "思维导图：软键盘上方的按钮，结束编辑主题文字。"
   },
+  "mindMapFormat": "格式",
+  "@mindMapFormat": {
+    "description": "思维导图：编辑附件条上展开或收起文字格式条的按钮。"
+  },
+  "mindMapImage": "图片",
+  "@mindMapImage": {
+    "description": "思维导图：给主题添加或管理图片的按钮。"
+  },
+  "mindMapImageView": "查看大图",
+  "@mindMapImageView": {
+    "description": "思维导图：全屏查看主题附带图片的动作。"
+  },
+  "mindMapImageReplace": "替换图片",
+  "@mindMapImageReplace": {
+    "description": "思维导图：替换主题附带图片的动作。"
+  },
+  "mindMapImageRemove": "移除图片",
+  "@mindMapImageRemove": {
+    "description": "思维导图：移除主题附带图片的动作。"
+  },
+  "mindMapImageFromGallery": "从相册选择",
+  "@mindMapImageFromGallery": {
+    "description": "思维导图：从相册选择图片的来源项。"
+  },
+  "mindMapImageTakePhoto": "拍照",
+  "@mindMapImageTakePhoto": {
+    "description": "思维导图：使用相机拍照的来源项。"
+  },
+  "mindMapImageImportFailed": "添加图片失败。",
+  "@mindMapImageImportFailed": {
+    "description": "思维导图：导入主题图片失败时的提示。"
+  },
   "mindMapStyleSheetTitle": "导图样式",
   "@mindMapStyleSheetTitle": {
     "description": "思维导图结构与配色面板的标题。"

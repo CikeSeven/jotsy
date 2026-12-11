@@ -85,7 +85,7 @@
 - `utils/`：字数 `text_stats.dart`（`TextStats` / `DiaryWordCounts`）、UTF-16 / Emoji 安全截断 `text_truncate.dart`（`safeCodeUnitEnd` / `truncateCodeUnits` / `truncateCodeUnitsWithEllipsis`）、盘古之白 `pangu_spacing.dart`（`findPanguGapRanges`）、查询保活、日期与时间格式化、日期选择统一范围 `date_picker_range.dart`、三态选择、序列的最长公共子序列 `sequence_lcs.dart`；`pinyin/` 为拼音表与 A–Z 索引。
 
 ## 其他顶层目录
-- `assets/`：内置字体、天气图标、应用图标、示例与收款图片、AI 使用指南 `ai_guide/zh|en/`（`docs/releases/` 也作为资源打进应用）。
+- `assets/`：内置字体、天气图标、应用图标（`app_icon/mingcute_icon.png` 为启动器图标源图；`app_icon.svg` 是它的矢量稿，笔记本沿用 `LaunchBrandMark` 的设计网格，不打进应用）、示例与收款图片、AI 使用指南 `ai_guide/zh|en/`（`docs/releases/` 也作为资源打进应用）。
 - `test/`：按 `lib/` 镜像组织；源码约束 `ui/source_rules_test.dart` 与 `ui/widgets/*_source_test.dart`；`support/` 为假实现与夹具（如 `fake_ai.dart`、`lan_sync_two_devices.dart`）；`performance/` 为手动启用的微基准。
 - `integration_test/`：实机录音 / 播放集成测试。
 - `tool/`：`check_arb.dart`、`merge_lcov.dart`、`robolectric_cache_key.dart`、`write_update_manifest.dart`、`generate_pinyin_table.dart`、`write_cloud_backup_keys.dart`、`ai_mock_server.dart`（本地模拟 AI 流式接口）、`ai_memory_eval/`（AI 记忆系统离线评测工具）。

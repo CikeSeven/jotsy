@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -424,8 +423,6 @@ void main() {
   testWidgets('manageMindMapNodeImage skips camera source sheet on desktop', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final doc = MindMapDocument.blank(text: 'Desktop');
     final controller = MindMapEditingController(doc);
     addTearDown(controller.dispose);
@@ -478,7 +475,7 @@ void main() {
     await tester.tap(find.text('Replace image'));
     await tester.pumpAndSettle();
     await sheetFuture;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('insert sheet exposes Image alongside Checkbox, Link, Note, '
       'Stickers and Labels', (tester) async {

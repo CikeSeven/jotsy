@@ -22,6 +22,9 @@ import 'todo_tag_chips.dart';
 /// （`@名称` 微胶囊，至多两颗再加“+N”，见 [TodoTagChips]），以及只画图标的
 /// 提醒、重复、关联日记；[seriesDoneCount] 大于 0（已完成的各次收进了这一行）
 /// 时重复胶囊写出“已完成 N 次”。都没有时返回空列表，调用方不占行。
+///
+/// [dueHint] 只在“接下来”里给出：“7 天内”的截止胶囊改说“周一 · 还剩 3 天”
+/// （`tertiaryContainer`），“稍后出现”的行在截止后多一颗“周日起显示”。
 List<Widget> buildTodoMetaPills(
   BuildContext context, {
   required TodoRow row,
@@ -30,6 +33,7 @@ List<Widget> buildTodoMetaPills(
   bool stepsExpanded = false,
   VoidCallback? onStepsTap,
   int seriesDoneCount = 0,
+  TodoDueHint? dueHint,
 }) {
   final l10n = context.l10n;
   final scheme = Theme.of(context).colorScheme;
@@ -39,12 +43,17 @@ List<Widget> buildTodoMetaPills(
   final due = TodoLabels.dueOfRow(context, row, today);
   if (due != null && dueText != null) {
     final todayText = formatAnniversaryDate(today);
+    final daysLeft = !done && dueHint?.daysLeft == true
+        ? todoDaysBetween(today, parseAnniversaryDate(dueText))
+        : null;
     final (Color bg, Color fg) = done
         ? (scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
         : dueText.compareTo(todayText) < 0
         ? (scheme.errorContainer, scheme.onErrorContainer)
         : dueText == todayText
         ? (scheme.primaryContainer, scheme.onPrimaryContainer)
+        : daysLeft != null && daysLeft > 0
+        ? (scheme.tertiaryContainer, scheme.onTertiaryContainer)
         : (scheme.surfaceContainerHigh, scheme.onSurfaceVariant);
     final minute = row.dueMinute;
     pills.add(
@@ -60,11 +69,25 @@ List<Widget> buildTodoMetaPills(
               icon: minute == null
                   ? FontAwesomeIcons.calendar
                   : FontAwesomeIcons.clock,
-              text: due,
+              text: daysLeft != null && daysLeft > 0
+                  ? l10n.todoDueDaysLeft(due, daysLeft)
+                  : due,
               background: bg,
               foreground: fg,
             ),
     );
+    if (dueHint?.showsFrom case final from?) {
+      pills.add(
+        TodoMetaPill(
+          icon: FontAwesomeIcons.eye,
+          text: l10n.todoLeadShowsFrom(
+            TodoLabels.relativeDay(l10n, from, today),
+          ),
+          background: scheme.surfaceContainerHigh,
+          foreground: scheme.onSurfaceVariant,
+        ),
+      );
+    }
   }
   final neutralBg = scheme.surfaceContainerHigh;
   final neutralFg = scheme.onSurfaceVariant;
@@ -149,6 +172,30 @@ List<Widget> buildTodoMetaPills(
     );
   }
   return pills;
+}
+
+/// 截止胶囊在“接下来”里的附加说法（见 [buildTodoMetaPills]）。
+@immutable
+class TodoDueHint {
+  /// “7 天内”：截止胶囊写出还剩几天。
+  const TodoDueHint.daysLeft() : daysLeft = true, showsFrom = null;
+
+  /// “稍后出现”：多一颗从 [showsFrom] 起显示的胶囊。
+  const TodoDueHint.showsFrom(DateTime this.showsFrom) : daysLeft = false;
+
+  final bool daysLeft;
+  final DateTime? showsFrom;
+}
+
+/// 从 [from] 到 [to]（都取年月日）隔了几个日历日；[to] 为 null 时为 null。
+/// 按 UTC 日期相减，避开夏令时切换日的 23 / 25 小时。
+int? todoDaysBetween(DateTime from, DateTime? to) {
+  if (to == null) return null;
+  return DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 }
 
 /// 一个元信息胶囊：图标或圆点 + 可选文字。

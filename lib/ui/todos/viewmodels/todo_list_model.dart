@@ -42,6 +42,7 @@ class TodoListModelCache {
     List<TodoRow> Function(List<TodoRow> open)? applyLocalOrder,
     Map<String, String?> localSections = const <String, String?>{},
     Set<String> collapsed = const <String>{},
+    TodoLead repeatLead = TodoLead.dueDay,
   }) {
     final collapsedKey = (collapsed.toList()..sort()).join('\n');
     final inputs = (
@@ -56,6 +57,7 @@ class TodoListModelCache {
       localOrder,
       localSections,
       collapsedKey,
+      repeatLead,
     );
     final model = _model;
     if (model != null && inputs == _inputs) return model;
@@ -85,6 +87,7 @@ class TodoListModelCache {
                 ? localSections[row.todoId]
                 : TodoSections.idOfTodo(row.metadata),
       boundary: boundary,
+      repeatLead: repeatLead,
     );
     _inputs = inputs;
     return _model = TodoListModel(

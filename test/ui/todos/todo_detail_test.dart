@@ -213,7 +213,18 @@ void main() {
       await db.setTodoDue(id, date: todoToday);
     });
     final l10n = todoL10n(tester);
-    // 改到明天又改回今天（详情打开前写的），只算一次推迟。
+    // 改到明天又改回今天（详情打开前写的），只算一次推迟。详情的属性胶囊
+    // 多了“显示”一行，坚持卡往下挪，滚到它再看。
+    await tester.scrollUntilVisible(
+      find.text(l10n.todoPostponedCount(1)),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TodoDetailBody),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.byType(TodoStreakCard), findsOneWidget);
     expect(find.text(l10n.todoStreakSummary(0, 0)), findsOneWidget);
     expect(find.text(l10n.todoPostponedCount(1)), findsOneWidget);

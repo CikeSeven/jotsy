@@ -126,6 +126,13 @@ const _ruMonths = [
 const _cjkPeriods = '上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|午前|午後';
 final _periodPrefix = RegExp(_cjkPeriods);
 
+/// 紧跟在日期 / 时刻后面、表示“截止于”的中日文说法（“下周一前”“3点之前”
+/// “金曜日までに”）：截止日本来就是“在这之前做完”，这几个字一并从标题里
+/// 拿掉。单字“前”后面跟着这些字时是别的词（“前台”“前面”“前天”），不算。
+final todoQuickDeadlineSuffix = RegExp(
+  '之前|以前|前(?![台面往后後端辈輩夕景沿线線方排列天日])|までに|まで',
+);
+
 final List<_Rule<DateTime>> _dateRules = [
   // 中日文相对日期：后面紧跟汉字照样识别（“明天开会”“今天买菜”）。
   _Rule(
@@ -179,21 +186,23 @@ final List<_Rule<DateTime>> _dateRules = [
     r'(?<![\d/.\-])(\d{1,2})[-/](\d{1,2})(?!\d|[-/.]\d)',
     (m, text, today) => _monthDay(today, null, m[1]!, m[2]!),
   ),
-  // 英文相对日期：(the) day after tomorrow / today / tonight / tomorrow / tmr。
+  // 英文相对日期：[by/before] (the) day after tomorrow / today / tonight /
+  // tomorrow / tmr（“by”“before”是截止说法，一并吃掉）。
   _Rule(
     _words([
-      r'(?:the\s+)?(day\s+after\s+tomorrow)|today|tonight|tomorrow|tmrw?|tmw',
+      r'(?:(?:by|before)\s+)?(?:(?:the\s+)?(day\s+after\s+tomorrow)|'
+          r'(today|tonight|tomorrow|tmrw?|tmw))',
     ]),
-    (m, text, today) => _addDays(today, switch (m[0]!.toLowerCase()) {
+    (m, text, today) => _addDays(today, switch (m[2]?.toLowerCase()) {
       _ when m[1] != null => 2,
       'today' || 'tonight' => 0,
       _ => 1,
     }),
   ),
-  // 英文星期：[on] [next/this] mon / monday …（“on”一并吃掉）。
+  // 英文星期：[on/by/before] [next/this] mon / monday …（介词一并吃掉）。
   _Rule(
     _words([
-      r'(?:on\s+)?(?:(next|this)\s+)?(monday|tuesday|wednesday|thursday|'
+      r'(?:(?:on|by|before)\s+)?(?:(next|this)\s+)?(monday|tuesday|wednesday|thursday|'
           r'friday|saturday|sunday|tues|thurs|thur|mon|tue|wed|thu|fri|sat|sun)',
     ]),
     (m, text, today) =>
@@ -203,15 +212,19 @@ final List<_Rule<DateTime>> _dateRules = [
           _ => null,
         }),
   ),
-  // 英文月日：[on] Jan 5 / January 5th。
-  _Rule(
-    _words([r'(?:on\s+)?(', _enMonths, r')\.?\s+(\d{1,2})(?:st|nd|rd|th)?']),
-    (m, text, today) => _monthDay(today, null, _enMonth(m[1]!), m[2]!),
-  ),
-  // 英文日月：[on] 5 Jan / 5th of January。
+  // 英文月日：[on/by/before] Jan 5 / January 5th。
   _Rule(
     _words([
-      r'(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(',
+      r'(?:(?:on|by|before)\s+)?(',
+      _enMonths,
+      r')\.?\s+(\d{1,2})(?:st|nd|rd|th)?',
+    ]),
+    (m, text, today) => _monthDay(today, null, _enMonth(m[1]!), m[2]!),
+  ),
+  // 英文日月：[on/by/before] 5 Jan / 5th of January。
+  _Rule(
+    _words([
+      r'(?:(?:on|by|before)\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(',
       _enMonths,
       r')\.?',
     ]),
@@ -251,12 +264,14 @@ final List<_Rule<DateTime>> _dateRules = [
 ];
 
 /// 中日文“周X / X曜”后面紧跟汉字时多半是更长的词（“周一例会”“一周一次”），
-/// 不识别；紧跟时段词（“周五下午3点”）例外。相对日期词不走这条。
+/// 不识别；紧跟时段词（“周五下午3点”）或截止说法（“下周一前交报告”）例外。
+/// 相对日期词不走这条。
 bool _standaloneCjkWeekday(String text, int end) {
   if (end >= text.length || !todoQuickIsHan(text.codeUnitAt(end))) {
     return true;
   }
-  return _periodPrefix.matchAsPrefix(text, end) != null;
+  return _periodPrefix.matchAsPrefix(text, end) != null ||
+      todoQuickDeadlineSuffix.matchAsPrefix(text, end) != null;
 }
 
 int _enWeekday(String word) =>

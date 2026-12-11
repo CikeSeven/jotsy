@@ -236,6 +236,8 @@ TodoQuickParse parseTodoQuickInput(
     }
   }
 
+  _takeDeadlineSuffix(text, tokens, isFree);
+
   if (findTags) {
     for (final at in _tagMarks(text)) {
       if (!isFree(at, at + 1)) continue;
@@ -279,6 +281,29 @@ TodoQuickParse parseTodoQuickInput(
     ]),
     tokens: List.unmodifiable(tokens),
   );
+}
+
+/// 日期 / 时刻片段后面紧跟截止说法（[todoQuickDeadlineSuffix]：“下周一前”
+/// “3点之前”“金曜日までに”）时把它并进这个片段，不留在标题里。
+void _takeDeadlineSuffix(
+  String text,
+  List<TodoQuickToken> tokens,
+  bool Function(int start, int end) isFree,
+) {
+  for (var i = 0; i < tokens.length; i++) {
+    final token = tokens[i];
+    if (token.kind != TodoQuickTokenKind.date &&
+        token.kind != TodoQuickTokenKind.time) {
+      continue;
+    }
+    final end = token.range.end;
+    final suffix = todoQuickDeadlineSuffix.matchAsPrefix(text, end);
+    if (suffix == null || !isFree(end, suffix.end)) continue;
+    tokens[i] = TodoQuickToken(
+      kind: token.kind,
+      range: TextRange(start: token.range.start, end: suffix.end),
+    );
+  }
 }
 
 /// 独立的 `!` / `!!` / `!!!`（全角混用也算）：前后必须是空白或文本边界，

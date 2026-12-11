@@ -65,7 +65,13 @@ class _TodoViewSheet extends ConsumerWidget {
         const <String?, TodoListProgress>{};
     final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
     final counts = <TodoSmartView, int>{
-      ...todoSmartViewCounts(open, ref.watch(todoTodayProvider)),
+      ...todoSmartViewCounts(
+        open,
+        ref.watch(todoTodayProvider),
+        repeatLead: ref.watch(
+          todoSettingsProvider.select((settings) => settings.repeatLead),
+        ),
+      ),
       TodoSmartView.habits: ?habitsRemaining,
     };
     final tags = ref.watch(todoTagsProvider).value ?? const <TodoTagUsage>[];

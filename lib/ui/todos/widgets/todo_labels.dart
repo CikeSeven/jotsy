@@ -16,6 +16,7 @@ import '../viewmodels/todo_priority_colors.dart';
 abstract final class TodoLabels {
   static String smartView(AppLocalizations l10n, TodoSmartView view) =>
       switch (view) {
+        TodoSmartView.next => l10n.todoViewNext,
         TodoSmartView.today => l10n.todoViewToday,
         TodoSmartView.planned => l10n.todoViewPlanned,
         TodoSmartView.important => l10n.todoViewImportant,
@@ -43,6 +44,7 @@ abstract final class TodoLabels {
   }
 
   static FaIconData smartViewIcon(TodoSmartView view) => switch (view) {
+    TodoSmartView.next => FontAwesomeIcons.forward,
     TodoSmartView.today => FontAwesomeIcons.solidSun,
     TodoSmartView.planned => FontAwesomeIcons.solidCalendar,
     TodoSmartView.important => FontAwesomeIcons.solidStar,
@@ -52,13 +54,14 @@ abstract final class TodoLabels {
     TodoSmartView.habits => FontAwesomeIcons.solidCalendarCheck,
   };
 
-  /// 智能视图的图标底色与图标色（视图面板的方块、概览卡的图标块）：今天
-  /// primary、计划 tertiary、重要 error、全部 secondary 的容器色，收集箱与
-  /// 已完成为 `surfaceContainerHighest`，打卡为实心 primary。
+  /// 智能视图的图标底色与图标色（视图面板的方块、概览卡的图标块）：接下来
+  /// 为实心 tertiary，今天 primary、计划 tertiary、重要 error、全部 secondary
+  /// 的容器色，收集箱与已完成为 `surfaceContainerHighest`，打卡为实心 primary。
   static (Color, Color) smartViewColors(
     ColorScheme scheme,
     TodoSmartView view,
   ) => switch (view) {
+    TodoSmartView.next => (scheme.tertiary, scheme.onTertiary),
     TodoSmartView.today => (scheme.primaryContainer, scheme.onPrimaryContainer),
     TodoSmartView.planned => (
       scheme.tertiaryContainer,
@@ -82,6 +85,14 @@ abstract final class TodoLabels {
         TodoSortMode.due => l10n.todoSortDue,
         TodoSortMode.priority => l10n.todoSortPriority,
         TodoSortMode.created => l10n.todoSortCreated,
+      };
+
+  /// 显示时机的说法：“立即显示”“截止当天显示”“截止前 3 天显示”。
+  static String lead(AppLocalizations l10n, TodoLead lead) =>
+      switch (lead.daysBefore) {
+        null => l10n.todoLeadImmediate,
+        0 => l10n.todoLeadDueDay,
+        final days => l10n.todoLeadDaysBefore(days),
       };
 
   static String priority(AppLocalizations l10n, TodoPriority priority) =>

@@ -16,8 +16,9 @@ import '../viewmodels/todo_list_style.dart';
 import 'todo_field_pill.dart';
 import 'todo_labels.dart';
 
-/// 详情里的属性胶囊区：日期、提醒、重复、优先级、清单、关联日记，点按打开
-/// 对应的面板（[TodoFieldEditors]，选完即写库）。
+/// 详情里的属性胶囊区：日期、提醒、重复、显示时机（有截止日且未完成时）、
+/// 优先级、清单、关联日记，点按打开对应的面板（[TodoFieldEditors]，选完即
+/// 写库）。显示时机没自己设时写出按默认生效的那一种、按“没设值”画。
 ///
 /// 设了值的胶囊为 `secondaryContainer` 底（逾期的日期为 `errorContainer`、
 /// 优先级的旗子取强调色），没设的为 `outlineVariant` 描边、只写名称的占位；
@@ -66,6 +67,15 @@ class TodoDetailPills extends ConsumerWidget {
             today: today,
           );
     final priority = TodoPriority.of(row.priority);
+    final repeatLead = ref.watch(
+      todoSettingsProvider.select((settings) => settings.repeatLead),
+    );
+    final ownLead = TodoLead.ofMetadataText(row.metadata);
+    final lead = TodoLead.effective(
+      metadata: row.metadata,
+      repeating: decodeTodoRepeat(row.repeat) != null,
+      repeatDefault: repeatLead,
+    );
     final tags = TodoTags.ofMetadataText(row.metadata);
     TodoListRow? list;
     for (final item in lists) {
@@ -118,6 +128,13 @@ class TodoDetailPills extends ConsumerWidget {
           set: repeat != null,
           onTap: () => unawaited(repeatEditors.pickRepeat()),
         ),
+        if (due != null && row.completedAt == null)
+          TodoFieldPill(
+            icon: FontAwesomeIcons.eye,
+            label: TodoLabels.lead(l10n, lead),
+            set: ownLead != null,
+            onTap: () => unawaited(editors.pickLead(repeatLead)),
+          ),
         ExpressiveMenuAnchor(
           menuChildren: <Widget>[
             for (final value in TodoPriority.values.reversed)

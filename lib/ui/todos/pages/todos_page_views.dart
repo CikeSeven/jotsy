@@ -6,16 +6,36 @@ extension _TodosPageViews on _TodosPageState {
   List<TodoListRow> get _lists =>
       ref.read(todoListsProvider).value ?? const <TodoListRow>[];
 
-  /// 当前视图；清单被删掉（本机或同步）时回到“今天”。
+  /// 当前视图；清单被删掉（本机或同步）时回到“接下来”。
   TodoView _effectiveView(List<TodoListRow>? lists) {
     final view = _view ?? ref.read(todoSettingsProvider).defaultView;
     final listId = view.listId;
     if (listId != null &&
         lists != null &&
         !lists.any((list) => list.listId == listId)) {
-      return TodoView.today;
+      return TodoView.next;
     }
     return view;
+  }
+
+  /// 刚出现的行（[TodoAppearanceTracker.appearing]）落在折着的“没有日期” /
+  /// “稍后出现”里时，把那一组记为展开（页面临时状态，在构建中直接改、不另
+  /// 触发重建）；改了返回 true，由调用方重新取分组。
+  bool _unfoldForAppearing(List<TodoGroup> groups) {
+    final appearing = _appearance.appearing;
+    if (appearing.isEmpty) return false;
+    var changed = false;
+    for (final group in groups) {
+      if (!isFoldedByDefaultTodoGroup(group.kind) ||
+          !isTodoGroupCollapsed(group, _collapsed)) {
+        continue;
+      }
+      if (group.rows.any((TodoRow row) => appearing.contains(row.todoId))) {
+        _collapsed.add(group.key);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   TodoQuickAddPreset _presetFor(TodoView view) {

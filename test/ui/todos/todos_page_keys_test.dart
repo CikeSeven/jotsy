@@ -92,14 +92,21 @@ void main() {
 
   desktopTest('alt + digit switches smart views', (tester) async {
     await pump(tester);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-    await settle(tester);
-    final grid = tester.widget<TodoSmartViewGrid>(
-      find.byType(TodoSmartViewGrid),
-    );
-    expect(grid.view.key, 'planned');
+    Future<String> altDigit(LogicalKeyboardKey digit) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(digit);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await settle(tester);
+      return tester
+          .widget<TodoSmartViewGrid>(find.byType(TodoSmartViewGrid))
+          .view
+          .key;
+    }
+
+    // “接下来”排在最前，其余顺延一位。
+    expect(await altDigit(LogicalKeyboardKey.digit3), 'planned');
+    expect(await altDigit(LogicalKeyboardKey.digit1), 'next');
+    expect(await altDigit(LogicalKeyboardKey.digit8), 'habits');
     await unmountTodos(tester);
   });
 

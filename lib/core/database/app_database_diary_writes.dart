@@ -435,6 +435,32 @@ mixin _AppDatabaseDiaryWrites
     return DiaryWithTags(diary: diary, tags: relatedTags);
   }
 
+  /// 按业务 `diaryId` 批量读取日记行（不含标签，按 `diaryId` 索引）。
+  ///
+  /// 同 [getDiaryWithTagsByDiaryId]，刻意不排除私密日记：供直接编辑页在既有
+  /// 顺序快照中分批扫描可编辑的相邻篇，调用方已从授权范围拿到 id 列表。
+  Future<Map<String, Diary>> getDiariesByDiaryIds(
+    Iterable<String> diaryIds,
+  ) async {
+    final ids = diaryIds.toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return const <String, Diary>{};
+    }
+    final result = <String, Diary>{};
+    const chunkSize = 400;
+    for (var start = 0; start < ids.length; start += chunkSize) {
+      final end = min(start + chunkSize, ids.length);
+      final chunk = ids.sublist(start, end);
+      final rows = await (select(
+        diaries,
+      )..where((Diaries t) => t.diaryId.isIn(chunk))).get();
+      for (final row in rows) {
+        result[row.diaryId] = row;
+      }
+    }
+    return result;
+  }
+
   /// 覆盖写入某条日记的标签关系。
   Future<void> _replaceDiaryTags(int diaryId, List<int> tagIds) async {
     await (delete(

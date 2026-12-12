@@ -12,33 +12,73 @@ import '../../../widgets/snack_bar_clearance.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../diary_editor/diary_sliver_page.dart';
 
+/// 进度线与“回到顶部”读取的滚动来源：滚动时通知的 [listenable]，以及
+/// 由它算出的阅读进度（0..1）、离顶端几屏与回到顶端的动作。预览页用
+/// [DiaryReadingScrollSource.controller]（单个 [ScrollController]）；阅读式
+/// 编辑页的正文是虚拟列表，由编辑页按可见项估算后传入（#539）。
+@immutable
+class DiaryReadingScrollSource {
+  const DiaryReadingScrollSource({
+    required this.listenable,
+    required this.progress,
+    required this.scrolledScreens,
+    required this.scrollToTop,
+  });
+
+  /// 包一个预览页的 [ScrollController]（只读唯一的那个滚动位置；换页等
+  /// 过渡里短暂挂着两个时先不更新）。
+  factory DiaryReadingScrollSource.controller(ScrollController controller) {
+    return DiaryReadingScrollSource(
+      listenable: controller,
+      progress: () {
+        if (controller.positions.length != 1) return null;
+        final position = controller.position;
+        if (!position.hasContentDimensions) return null;
+        final min = position.minScrollExtent;
+        final span = position.maxScrollExtent - min;
+        if (span <= 0) return 1;
+        return ((position.pixels - min) / span).clamp(0.0, 1.0).toDouble();
+      },
+      scrolledScreens: () {
+        if (controller.positions.length != 1) return null;
+        final position = controller.position;
+        if (!position.hasContentDimensions || position.viewportDimension <= 0) {
+          return null;
+        }
+        return (position.pixels - position.minScrollExtent) /
+            position.viewportDimension;
+      },
+      scrollToTop: (BuildContext context) =>
+          scrollDiaryPreviewToTop(context, controller),
+    );
+  }
+
+  /// 滚动时通知（进度线与按钮只随它局部重绘，正文不重建）。
+  final Listenable listenable;
+
+  /// 阅读进度 0..1；暂时读不出时为 null（进度线按 0 画，不可滚动时为满）。
+  final double? Function() progress;
+
+  /// 离顶端约几屏；暂时读不出时为 null（按钮保持上一次的显隐）。
+  final double? Function() scrolledScreens;
+
+  /// 回到顶端（减少动画时直接跳回）。
+  final void Function(BuildContext context) scrollToTop;
+}
+
 /// 页面顶端的阅读进度细线：宽度 = 已滚动 / 可滚动总长（不可滚动时为满）。
 ///
-/// 只监听滚动控制器重绘这一条线，正文不随滚动重建。
+/// 只监听滚动来源重绘这一条线，正文不随滚动重建。
 class DiaryPreviewProgressLine extends StatelessWidget {
-  const DiaryPreviewProgressLine({super.key, required this.controller});
+  DiaryPreviewProgressLine({super.key, required ScrollController controller})
+    : source = DiaryReadingScrollSource.controller(controller);
+
+  /// 读任意滚动来源（阅读式编辑页的虚拟列表，见 [DiaryReadingScrollSource]）。
+  const DiaryPreviewProgressLine.source({super.key, required this.source});
 
   static const double thickness = 2.5;
 
-  final ScrollController controller;
-
-  double _progress() {
-    // 只读唯一的那个滚动位置；换页等过渡里短暂挂着两个时先不更新。
-    if (controller.positions.length != 1) {
-      return 0;
-    }
-    final position = controller.position;
-    if (!position.hasContentDimensions) {
-      return 0;
-    }
-    final min = position.minScrollExtent;
-    final max = position.maxScrollExtent;
-    final span = max - min;
-    if (span <= 0) {
-      return 1;
-    }
-    return ((position.pixels - min) / span).clamp(0.0, 1.0).toDouble();
-  }
+  final DiaryReadingScrollSource source;
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +87,11 @@ class DiaryPreviewProgressLine extends StatelessWidget {
       child: SizedBox(
         height: thickness,
         child: ListenableBuilder(
-          listenable: controller,
+          listenable: source.listenable,
           builder: (BuildContext context, Widget? child) =>
               FractionallySizedBox(
                 alignment: AlignmentDirectional.centerStart,
-                widthFactor: _progress(),
+                widthFactor: source.progress() ?? 0,
                 child: child,
               ),
           child: ColoredBox(color: color),
@@ -64,16 +104,23 @@ class DiaryPreviewProgressLine extends StatelessWidget {
 /// “回到顶部”按钮：滚过 1.5 屏后出现（`fast` 缩放 + 淡入），点按以
 /// `standard` + `spatial` 滚回顶部，减少动画时直接跳回。
 class DiaryPreviewBackToTop extends StatefulWidget {
-  const DiaryPreviewBackToTop({
+  DiaryPreviewBackToTop({
     super.key,
-    required this.controller,
+    required ScrollController controller,
+    this.suppressed,
+  }) : source = DiaryReadingScrollSource.controller(controller);
+
+  /// 读任意滚动来源（阅读式编辑页的虚拟列表，见 [DiaryReadingScrollSource]）。
+  const DiaryPreviewBackToTop.source({
+    super.key,
+    required this.source,
     this.suppressed,
   });
 
   /// 滚过几屏后出现。
   static const double revealScreens = 1.5;
 
-  final ScrollController controller;
+  final DiaryReadingScrollSource source;
 
   /// 为 true 时临时隐藏让位（例如标题目录浮动卡片打开期间，#406 §5）。
   final ValueListenable<bool>? suppressed;
@@ -88,30 +135,31 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_sync);
+    widget.source.listenable.addListener(_sync);
     widget.suppressed?.addListener(_sync);
   }
 
   @override
   void didUpdateWidget(DiaryPreviewBackToTop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_sync);
-      widget.controller.addListener(_sync);
+    final listenableChanged =
+        oldWidget.source.listenable != widget.source.listenable;
+    if (listenableChanged) {
+      oldWidget.source.listenable.removeListener(_sync);
+      widget.source.listenable.addListener(_sync);
     }
     if (oldWidget.suppressed != widget.suppressed) {
       oldWidget.suppressed?.removeListener(_sync);
       widget.suppressed?.addListener(_sync);
     }
-    if (oldWidget.controller != widget.controller ||
-        oldWidget.suppressed != widget.suppressed) {
+    if (listenableChanged || oldWidget.suppressed != widget.suppressed) {
       _sync();
     }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_sync);
+    widget.source.listenable.removeListener(_sync);
     widget.suppressed?.removeListener(_sync);
     _visible.dispose();
     super.dispose();
@@ -123,18 +171,14 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
       _visible.value = false;
       return;
     }
-    final controller = widget.controller;
-    if (controller.positions.length != 1) {
+    final screens = widget.source.scrolledScreens();
+    if (screens == null) {
       return;
     }
-    final position = controller.position;
-    final scrolledFromTop = position.pixels - position.minScrollExtent;
-    _visible.value =
-        scrolledFromTop >
-        position.viewportDimension * DiaryPreviewBackToTop.revealScreens;
+    _visible.value = screens > DiaryPreviewBackToTop.revealScreens;
   }
 
-  void _scrollToTop() => scrollDiaryPreviewToTop(context, widget.controller);
+  void _scrollToTop() => widget.source.scrollToTop(context);
 
   @override
   Widget build(BuildContext context) {

@@ -14,6 +14,8 @@ import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.
 import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
+import '../controllers/diary_editor_scroll_metrics.dart';
+import '../controllers/diary_mind_map_editing.dart';
 import '../controllers/diary_markdown_source.dart';
 import '../controllers/diary_scroll_position_capture.dart';
 import '../controllers/diary_source_scroll_sync.dart';
@@ -51,6 +53,7 @@ import 'package:node_diary/ui/diaries/models/edit_diary_create_seed.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
 import 'package:node_diary/ui/diaries/models/time_capsule.dart';
 import 'package:node_diary/ui/diaries/models/edit_diary_snapshot.dart';
+import 'package:node_diary/ui/diaries/models/diary_edit_neighbors.dart';
 import 'package:node_diary/ui/diaries/models/publish_metadata_composer.dart';
 import 'package:node_diary/ui/diaries/models/recording_insertion.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_location_preference.dart';
@@ -164,13 +167,18 @@ import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_quote_tap_layer
 import 'package:node_diary/ui/diaries/widgets/diary_link/diary_backlinks_section.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_trailing_region.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_more_menu.dart';
+import 'package:node_diary/ui/todos/viewmodels/diary_todo_items.dart';
+import 'package:node_diary/ui/todos/widgets/todo_convert_sheet.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_dialogs.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_neighbors.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_top_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_trailing.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_edit_active_scope.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_cover.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_editor_header.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_tag_search_flow.dart';
@@ -225,6 +233,7 @@ class EditDiaryPage extends ConsumerStatefulWidget {
     this.initialFind,
     this.initialDetail,
     this.coverHero,
+    this.neighbors,
   });
 
   final String? diaryId;
@@ -274,6 +283,11 @@ class EditDiaryPage extends ConsumerStatefulWidget {
 
   /// 入口抓取的封面画面：头图以它为共享元素落点与占位。本页销毁时释放。
   final ImageViewerHero? coverHero;
+
+  /// 直接编辑时按列表顺序的上一篇 / 下一篇（#539，由 `DiaryEditSequencePage`
+  /// 给出）：正文末尾按预览页样式的开关显示卡片，点按先收尾再换篇。从预览页
+  /// 进入、单篇入口与新建时为 null。
+  final DiaryEditNeighbors? neighbors;
 
   @override
   ConsumerState<EditDiaryPage> createState() => _EditDiaryPageState();
@@ -453,6 +467,18 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   final GlobalKey _readingTitleAnchor = GlobalKey();
   // 按列表下标滚动编辑器：点信息栏的“N 条留言”与标题目录共用。
   final DiaryEditorScrollHandle _readingScroll = DiaryEditorScrollHandle();
+
+  /// 阅读式版式顶端进度线与“回到顶部”读的滚动来源（#539）：正文是虚拟
+  /// 列表，进度与离顶端几屏按可见项估算（与标题目录同一口径，见
+  /// [readDiaryEditorScrollMetrics]），回到顶部不挂第二份列表。
+  late final DiaryReadingScrollSource _readingScrollSource =
+      DiaryReadingScrollSource(
+        listenable: _readingScroll.positionsListenable,
+        progress: () => readDiaryEditorScrollMetrics(_readingScroll)?.progress,
+        scrolledScreens: () =>
+            readDiaryEditorScrollMetrics(_readingScroll)?.scrolledScreens,
+        scrollToTop: (_) => unawaited(_readingScroll.revealTop()),
+      );
   late final DiaryTocController _readingToc;
   // 阅读式编辑页的滚动位置记忆（仅编辑已有日记时创建，新建模式为 null）。
   DiaryScrollMemoryStore? _readingScrollStore;
@@ -740,6 +766,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     if (state == AppLifecycleState.resumed) {
       _dayPhotos.refresh();
     }
+    if (!_isActivePage) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       // 切到后台可能就被系统回收进程：已有日记与新建草稿都不等防抖，立即补存。
@@ -795,6 +822,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       widget.diaryId == null && widget.entryMode == EditDiaryEntryMode.create;
   bool get _isEditEntry =>
       widget.diaryId != null && widget.entryMode == EditDiaryEntryMode.edit;
+
+  /// 在换篇宿主里是不是当前编辑页（滑出离场时为 false）；单独打开时恒为 true。
+  bool get _isActivePage =>
+      mounted && DiaryEditActiveScope.readIsActiveOf(context);
   bool get _isEditPanelExpanded =>
       _isEditEntry && _editPanelExpandProgress.value >= 0.56;
   bool get _isEditingNoteText =>
@@ -1654,6 +1685,20 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         !_metaPanelOpen &&
         _mindMapSession == null &&
         !_contentController.blockSelection.isActive;
+    // 阅读进度线与“回到顶部”（#539）只认富文本正文的虚拟列表：源码模式
+    // 与导图工作区另有滚动。回到顶部在编辑中（键盘升起）、查找、各面板与
+    // 段落选择时让位，同预览页查找栏打开时不显示。
+    final readingScrollChrome =
+        reading != null && !_sourceMode && _mindMapSession == null;
+    final readingBackToTop =
+        readingScrollChrome &&
+        !keyboardVisible &&
+        !_findOpen &&
+        !_metaPanelOpen &&
+        !_bottomPanelOpen &&
+        !_recordingPanelOpen &&
+        !_aiPanelOpen &&
+        !_contentController.blockSelection.isActive;
     return AppPageBackground(
       // 阅读式版式与预览页同一背景区域：页面与预览页看起来一样。
       area: _isEditEntry ? AppBackgroundArea.preview : AppBackgroundArea.editor,
@@ -1716,6 +1761,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                         aiSuggest: aiSuggest,
                         readingTocEnabled: readingTocEnabled,
                         findOverviewEnabled: findOverviewEnabled,
+                        readingScrollChrome: readingScrollChrome,
+                        readingBackToTop: readingBackToTop,
                         DiaryEditorDropTarget(
                           enabled:
                               !_saving &&
@@ -1887,19 +1934,24 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                       data: reading.resolved.theme,
                       child: Builder(builder: buildScaffold),
                     );
+              final isActive = DiaryEditActiveScope.isActiveOf(context);
               // 根节点必须恒为 PopScope：若按 `_recordingPanelOpen` 在 Scaffold 与
               // PopScope(Scaffold) 之间切换，根 widget 类型变化会销毁整棵子树，
               // 连带 原生块编辑器、播放器与输入法连接一起重建。只用 canPop 表达差异。
               return PopScope(
                 // 编辑模式返回时先补存最后一次输入，面板和录音仍优先收起；
                 // 新建模式设为“返回时直接发表”时同样先拦下（见上）。
+                // 换篇滑出中的离场页（!isActive）不再拦截也不处理系统返回，
+                // 保证只由当前编辑页决定是否弹确认框或出栈（#539）。
                 canPop:
-                    !_isEditEntry &&
-                    !_bottomPanelOpen &&
-                    !publishOnLeave &&
-                    !_contentController.blockSelection.isActive &&
-                    !_findOpen,
+                    !isActive ||
+                    (!_isEditEntry &&
+                        !_bottomPanelOpen &&
+                        !publishOnLeave &&
+                        !_contentController.blockSelection.isActive &&
+                        !_findOpen),
                 onPopInvokedWithResult: (didPop, result) {
+                  if (!isActive) return;
                   if (!didPop) {
                     unawaited(_controller.attemptExit());
                     return;
@@ -2179,6 +2231,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     required bool aiSuggest,
     required bool readingTocEnabled,
     required bool findOverviewEnabled,
+    required bool readingScrollChrome,
+    required bool readingBackToTop,
   }) {
     if (reading != null) {
       return _wrapReadingIslands(
@@ -2186,6 +2240,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         frame: reading,
         tocEnabled: readingTocEnabled,
         findOverviewEnabled: findOverviewEnabled,
+        scrollChrome: readingScrollChrome,
+        backToTopAllowed: readingBackToTop,
         child: editor,
       );
     }

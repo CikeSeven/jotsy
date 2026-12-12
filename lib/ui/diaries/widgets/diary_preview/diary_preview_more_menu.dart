@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/app_service.dart';
+import '../../../../core/services/settings_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../ai/models/ai_preference_parts.dart';
 import '../../../ai/providers/ai_providers.dart';
@@ -71,12 +72,10 @@ List<Widget> diaryPreviewMoreItems(
     // 待办功能开启时：添加一条关联这篇的待办（标题预填日记标题）；正文里有
     // 待办列表项时再给“转为独立待办”。
     onAddTodo: features.todos
-        ? () => showTodoQuickAddSheet(
+        ? () => showDiaryAddTodoSheet(
             context,
-            preset: TodoQuickAddPreset(
-              title: detail.diary.title.trim(),
-              linkedDiaryId: detail.diary.diaryId,
-            ),
+            diaryId: detail.diary.diaryId,
+            title: detail.diary.title,
           )
         : null,
     onConvertTodos: todoItems != null && todoItems.isNotEmpty
@@ -88,13 +87,10 @@ List<Widget> diaryPreviewMoreItems(
         : null,
     onOpenStyle: settings == null
         ? null
-        : () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (BuildContext context) => DiaryPreviewStylePage(
-                settingsService: settings,
-                previewDiary: detail,
-              ),
-            ),
+        : () => openDiaryPreviewStyleSettings(
+            context,
+            settings: settings,
+            detail: detail,
           ),
     tools: <Widget>[
       // 导图日记的正文是一张导图，没有可查找的文字。
@@ -135,13 +131,38 @@ List<Widget> diaryPreviewMoreItems(
   );
 }
 
+/// “更多 → 添加待办”（预览页，以及直接编辑时的阅读式编辑页）：添加一条
+/// 关联 [diaryId] 的待办，标题预填日记标题 [title]。
+Future<void> showDiaryAddTodoSheet(
+  BuildContext context, {
+  required String diaryId,
+  required String title,
+}) => showTodoQuickAddSheet(
+  context,
+  preset: TodoQuickAddPreset(title: title.trim(), linkedDiaryId: diaryId),
+);
+
+/// “更多 → 页面样式”（同上两处）：打开预览页样式设置，第一篇示例就是
+/// [detail]。
+Future<void> openDiaryPreviewStyleSettings(
+  BuildContext context, {
+  required SettingsService settings,
+  required DiaryWithTags detail,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (BuildContext context) =>
+        DiaryPreviewStylePage(settingsService: settings, previewDiary: detail),
+  ),
+);
+
 /// 预览页与阅读式编辑页“更多”弹出菜单（[ExpressiveMenuButton] 的条目）的
 /// 统一排法，按组排列、组间画分隔线：
 /// 1. 这篇日记的动作：[leading]（编辑页的“编辑信息”）、分享、导出、写留言、
 ///    收进日记本（[notebookSummary] 为一行说明）、设为纪念日、添加待办、
 ///    转为独立待办、另存为模板；
 /// 2. 写作辅助 [tools]（编辑页的这天的照片与 AI 二级菜单）；
-/// 3. 页面样式（预览页）与 [settings]（编辑页的编辑器设置）；
+/// 3. 页面样式（预览页；阅读式编辑页只在直接编辑时）与 [settings]（编辑页
+///    的编辑器设置）；
 /// 4. 删除（error 色）。
 ///
 /// 回调为 null 的项不出现（功能关闭、设置未就绪或这一页不提供），空组不画

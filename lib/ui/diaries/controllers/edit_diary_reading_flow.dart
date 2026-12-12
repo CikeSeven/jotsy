@@ -19,16 +19,22 @@ typedef _ReadingFrame = ({
   _ReadingMenuOptions menu,
 });
 
-/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板）、AI 模块（写作灵感、
-/// 生成标题与推荐信息），以及用户是否不经过预览页（[skipsPreview]：“打开
-/// 日记时直接编辑”开着），这时分享、导出、写留言与 AI 回应留在菜单里。
-/// 导图日记的“更多”另有一份（`_mindMapDiaryMoreItems`），不看这些开关。
+/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板、待办、思维导图）、AI
+/// 模块（写作灵感、生成标题与推荐信息、AI 写作），以及用户是否不经过预览页
+/// （[skipsPreview]：“打开日记时直接编辑”开着），这时分享、导出、写留言、
+/// 添加 / 转为待办、转为思维导图、页面样式（[settings] 就绪时）、AI 回应与
+/// AI 生成思维导图留在菜单里。导图日记的“更多”另有
+/// 一份（`_mindMapDiaryMoreItems`），不看这些开关。
 typedef _ReadingMenuOptions = ({
   bool skipsPreview,
   bool anniversaries,
   bool templates,
+  bool todos,
+  bool mindMaps,
   bool aiPrompts,
   bool aiSuggest,
+  bool aiWriting,
+  SettingsService? settings,
 });
 
 /// 编辑已有日记时的“阅读式”版式：页面长得和预览页一样（纸色与配色基调、
@@ -79,8 +85,12 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       ),
       anniversaries: features.anniversariesEnabled,
       templates: features.templates,
+      todos: features.todos,
+      mindMaps: features.mindMaps,
       aiPrompts: ref.watch(aiModuleAvailableProvider(AiModule.prompts)),
       aiSuggest: ref.watch(aiModuleAvailableProvider(AiModule.suggest)),
+      aiWriting: ref.watch(aiModuleAvailableProvider(AiModule.writing)),
+      settings: ref.watch(settingsServiceProvider).asData?.value,
     );
   }
 
@@ -405,6 +415,10 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
         aiRepliesFor: frame.aiRepliesFor,
         onAiContinueChat: frame.onAiContinueChat,
       ),
+      if (_readingNeighborCards(resolved) case final cards?) ...<Widget>[
+        const SizedBox(height: 24),
+        cards,
+      ],
     ];
     if (children.isEmpty) return null;
     return DiaryEditorTrailingRegion(
@@ -419,25 +433,61 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     );
   }
 
+  /// 正文末尾的“上一篇 / 下一篇”（#539）：只在直接编辑且按列表顺序打开
+  /// （[EditDiaryPage.neighbors]）、预览页样式开着“正文末尾显示上一篇 /
+  /// 下一篇”时出现，与预览页同一组卡片。点按先像返回一样收尾，能离开才换篇
+  /// （[EditDiaryPersistenceFlow.openNeighbor]）。
+  Widget? _readingNeighborCards(DiaryPreviewResolvedStyle resolved) {
+    final neighbors = widget.neighbors;
+    if (neighbors == null ||
+        neighbors.isEmpty ||
+        !resolved.style.navigation.neighborCards) {
+      return null;
+    }
+    DiaryPreviewNeighbor? card(DiaryEditNeighbor? neighbor) => neighbor == null
+        ? null
+        : DiaryPreviewNeighbor(
+            title: neighbor.title,
+            onOpen: () => unawaited(_controller.openNeighbor(neighbor.diaryId)),
+          );
+    return DiaryPreviewNeighborCards(
+      previous: card(neighbors.previous),
+      next: card(neighbors.next),
+      textColor: resolved.bodyColor,
+    );
+  }
+
   /// 浮岛顶栏：叠在正文之上（正文与头图从岛下面滚过），常驻不随滚动隐藏。
   /// 左侧返回岛，中间按预览页样式的“顶栏标题”浮出标题胶囊，右侧动作胶囊
   /// （见 [_buildReadingIsland]）。只包住正文：信息面板、悬浮工具栏与加载
   /// 遮罩仍叠在岛的上面。
+  ///
+  /// 预览页样式的阅读进度线与“回到顶部”（#539）同预览页：进度线画在状态栏
+  /// 下缘、岛的上面；“回到顶部”在右下角、目录浮层之上。[scrollChrome] 为
+  /// false（源码模式）时两者都不画；[backToTopAllowed] 为 false（键盘升起、
+  /// 查找、面板或段落选择）时按钮让位。
   Widget _wrapReadingIslands(
     BuildContext context, {
     required _ReadingFrame frame,
     required bool tocEnabled,
     required bool findOverviewEnabled,
+    required bool scrollChrome,
+    required bool backToTopAllowed,
     required Widget child,
   }) {
     final resolved = frame.resolved;
+    final page = resolved.style.page;
     final chip = diaryPreviewTitleChip(
       context.l10n,
       diary: frame.snapshot.detail.diary,
-      mode: resolved.style.page.topBarTitle,
+      mode: page.topBarTitle,
     );
+    final progressLine =
+        scrollChrome && page.progress == DiaryPreviewProgress.line;
+    final backToTop = backToTopAllowed && page.backToTop;
+    final backToTopBottom = _readingBackToTopBottom(context);
 
-    return FloatingTopBarHost(
+    final host = FloatingTopBarHost(
       contentMaxWidth: resolved.maxContentWidth,
       statusBarColor: diaryPreviewPageColors(context, resolved).bar,
       leading: FloatingBackIsland(
@@ -495,17 +545,57 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
                       contentMaxWidth: resolved.maxContentWidth,
                       contentHorizontalPadding: resolved.horizontalPadding,
                       editing: true,
-                      bottomAvoid: math.max(72.0, bottomCover + 24.0),
+                      // 目录细条同时让开“回到顶部”按钮（按钮 40 + 上方 16）。
+                      bottomAvoid: math.max(
+                        math.max(72.0, bottomCover + 24.0),
+                        backToTop ? backToTopBottom + 56.0 : 0.0,
+                      ),
                       bottomCardMargin: math.max(16.0, bottomCover + 12.0),
                     );
                   },
                 ),
               ),
+              if (backToTop)
+                PositionedDirectional(
+                  key: const ValueKey<String>('reading-back-to-top'),
+                  end: 16,
+                  bottom: backToTopBottom,
+                  child: DiaryPreviewBackToTop.source(
+                    source: _readingScrollSource,
+                    suppressed: _readingToc.cardOpen,
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
+    if (!progressLine) return host;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        host,
+        Positioned(
+          key: const ValueKey<String>('reading-progress'),
+          top: MediaQuery.paddingOf(context).top,
+          left: 0,
+          right: 0,
+          child: DiaryPreviewProgressLine.source(source: _readingScrollSource),
+        ),
+      ],
+    );
+  }
+
+  /// “回到顶部”按钮的底边：同预览页离底 16（再让开系统导航条）；悬浮工具栏
+  /// 不随键盘常驻时（“始终显示工具栏”、桌面）停在工具栏一排上方 12。用
+  /// viewPadding 不读键盘高度，键盘升降时不逐帧重建（键盘升起时按钮本就
+  /// 让位）。
+  double _readingBackToTopBottom(BuildContext context) {
+    final bottomPadding = MediaQuery.viewPaddingOf(context).bottom;
+    if (!_floatingToolbarShown) return bottomPadding + 16;
+    return math.max(bottomPadding, 8.0) +
+        diaryToolbarBarHeight(_toolbarSize.scale) +
+        12;
   }
 
   /// 右侧动作胶囊：常驻保留分享按钮，为 [分享 · 切换 · 更多]（“切换”在富文本与

@@ -43,6 +43,7 @@
 - 必须：导出面板只经 `showMindMapExportSheet`，分画布与大纲两类、默认当前视图；流程只经 `mind_map_io_flow.dart`；日记链接导出时不写；导入替换已有导图前先确认，写成一步撤销。
 - 必须：大纲的 PDF / Word / 网页只经日记导出的写出器生成（`mind_map_outline_export.dart`），中心主题为标题、不写日期；禁止为导图另写文档写出器。
 - 必须：由日记生成的导图（转为思维导图、AI 存为导图日记）只经 `saveMindMapAsDiary` 直接写库后进编辑页，原文不动，禁止经新建页与发布页。
+- 必须：入口在预览页“更多”；直接编辑开着时阅读式编辑页“更多”同样给出（AI 生成进 AI 二级菜单，#539），先补存再按库里的那一版生成（手动保存时用上次保存的版本）。
 - 必须：导图 AI 只经 `showMindMapAiSheet`，属 AI 写作模块；回复只按 Markdown 大纲解析，用户点“使用 / 添加”才写入，一步撤销。
 - 必须：导图 AI 的私密判断由宿主经 `MindMapAiScope` 提供，没有作用域时不出现 AI 入口。
 - 必须：功能开关 `AppFeatures.mindMaps`（默认开）只隐藏创建入口，已有导图照常显示与编辑；不进 `kSyncUiFeatures`。

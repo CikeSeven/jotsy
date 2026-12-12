@@ -189,11 +189,13 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
         child = Builder(
           builder: (imageContext) => GestureDetector(
             onTap: () {
+              // 编辑页的大图也能长按播放实况：点按看图或弹出图片菜单前都先
+              // 收掉还在淡出的那段视频。
+              unawaited(
+                LivePhotoPlaybackController.stopActive(releasePlayer: true),
+              );
               final open = widget.onImageOpen;
               if (open != null) {
-                unawaited(
-                  LivePhotoPlaybackController.stopActive(releasePlayer: true),
-                );
                 open(
                   source,
                   tag == null ? null : _captureImageHero(imageContext, tag),
@@ -220,8 +222,11 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
             child: ValueListenableBuilder<Set<String>>(
               valueListenable: widget.controller.describingImageNodeIds,
               builder: (BuildContext context, Set<String> describingIds, _) {
-                final allowInlineLivePlayback =
-                    widget.controller.readOnly && !thumbnail;
+                // 大图在只读正文与编辑页都能原位长按播放实况（#539：开着
+                // “打开日记时直接编辑”时没有预览页可去）；只有实况照片挂长按，
+                // 普通图片的长按照旧交给编辑器选区。小图的长按留给拖动排序
+                // （DiaryThumbnailReorderLayer），不抢。
+                final allowInlineLivePlayback = !thumbnail;
                 final bounds =
                     _imageBoundsPreview ?? diaryImageEmbedBounds(node);
                 final aiDescribing = describingIds.contains(node.id);

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
 import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -27,10 +28,12 @@ import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_sect
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_trailing_region.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_editor_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_share_widgets.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_panel.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_panel/publish_panel_summary_bar.dart';
+import 'package:node_diary/ui/settings/pages/diary_preview_style_page.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,6 +59,9 @@ void main() {
     bool inNotebook = false,
     bool openInEditor = false,
     bool edited = false,
+    bool todos = false,
+    bool todoItem = false,
+    bool mindMaps = true,
   }) async {
     final encoded = DiaryPreviewSettings(
       current: style,
@@ -63,9 +69,9 @@ void main() {
     ).encode();
     SharedPreferences.setMockInitialValues(<String, Object>{
       'app.settings.diary_preview_style': ?encoded,
-      if (comments)
+      if (comments || todos || !mindMaps)
         'app.settings.app_features': AppFeatures.defaults
-            .copyWith(comments: true)
+            .copyWith(comments: comments, todos: todos, mindMaps: mindMaps)
             .encode(),
     });
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -80,8 +86,12 @@ void main() {
     );
     diaryId = await database.createDiary(
       title: 'Seaside',
-      contentDocJson: '[{"insert":"${body.join('\\n')}\\n"}]',
-      contentText: body.join('\n'),
+      // [todoItem]：正文第二行是一条待办列表项（“转为独立待办”的候选）。
+      contentDocJson: todoItem
+          ? '[{"insert":"${body.join('\\n')}\\nBuy milk"},'
+                '{"insert":"\\n","attributes":{"list":"unchecked"}}]'
+          : '[{"insert":"${body.join('\\n')}\\n"}]',
+      contentText: todoItem ? '${body.join('\n')}\nBuy milk' : body.join('\n'),
       metadataJson: '{"context":{"moodEmoji":"😊","location":"West Lake"}}',
       tagIds: <int>[tagId],
       createdAtOverride: edited ? DateTime(2026, 1, 1, 9) : null,
@@ -124,6 +134,7 @@ void main() {
                 AiModule.prompts,
                 AiModule.suggest,
                 AiModule.reply,
+                AiModule.writing,
               }.contains(module),
             ),
             aiPrivateDiaryIdsProvider.overrideWith(
@@ -601,7 +612,7 @@ void main() {
 
   testWidgets('the top bar shares, and More leaves out what the preview page '
       'already offers', (tester) async {
-    await prepare(comments: true);
+    await prepare(comments: true, todos: true, todoItem: true);
     await openEditor(tester);
     final l10n = l10nOf(tester);
 
@@ -626,6 +637,10 @@ void main() {
     expect(menuItem(l10n.previewExport), findsNothing);
     expect(menuItem(l10n.diaryCommentSheetNew), findsNothing);
     expect(menuItem(l10n.aiReplyMoreItem), findsNothing);
+    // 添加 / 转为待办与转为思维导图同样留在预览页。
+    expect(menuItem(l10n.diaryPreviewAddTodo), findsNothing);
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsNothing);
+    expect(menuItem(l10n.mindMapConvertFromDiary), findsNothing);
     await unmount(tester);
   });
 
@@ -652,6 +667,219 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('with “open diaries in the editor” on, More also adds a todo, '
+      'converts body todos and opens the page style (#539)', (tester) async {
+    await prepare(openInEditor: true, todos: true, todoItem: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+
+    Future<void> openMore() async {
+      await tester.tap(find.byTooltip(l10n.autoT0125));
+      await tester.pumpAndSettle();
+    }
+
+    await openMore();
+    expect(menuItem(l10n.diaryPreviewAddTodo), findsOneWidget);
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsOneWidget);
+    expect(menuItem(l10n.diaryPreviewStyleMoreEntry), findsOneWidget);
+
+    // 转为独立待办：补存后按库里的正文列出待办项。
+    await tester.tap(menuItem(l10n.diaryPreviewConvertTodos));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.todoConvertTitle), findsOneWidget);
+    expect(find.text('Buy milk'), findsWidgets);
+    await tester.tapAt(const Offset(200, 40));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.todoConvertTitle), findsNothing);
+
+    // 页面样式：打开预览页样式设置，返回仍在编辑页。
+    await openMore();
+    await tester.tap(menuItem(l10n.diaryPreviewStyleMoreEntry));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryPreviewStylePage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DiaryPreviewStylePage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryPreviewStylePage), findsNothing);
+    expect(find.byType(EditDiaryPage), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on, More turns the saved '
+      'diary into a new mind-map diary and leaves it as it was (#539)', (
+    tester,
+  ) async {
+    await prepare(openInEditor: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+    await tester.enterText(find.byType(TextField).first, 'Seaside notes');
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    await tester.tap(menuItem(l10n.mindMapConvertFromDiary));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    // 新导图日记的编辑页是导图工作区，有持续的动画：固定出帧。
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final rows = (await tester.runAsync(
+      () => database.select(database.diaries).get(),
+    ))!;
+    expect(rows, hasLength(2));
+    final original = rows.singleWhere((row) => row.diaryId == diaryId);
+    final created = rows.singleWhere((row) => row.diaryId != diaryId);
+    // 先补存再转：导图的中心主题是刚改的标题；原文仍是文字日记。
+    expect(original.title, 'Seaside notes');
+    expect(storedDiaryMindMapPage(original.content), isNull);
+    expect(storedDiaryMindMapPage(created.content), isNotNull);
+    expect(created.title, 'Seaside notes');
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on but mind maps turned off, '
+      'More has no mind-map items', (tester) async {
+    await prepare(openInEditor: true, mindMaps: false);
+    await openEditor(tester, ai: true);
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.mindMapConvertFromDiary), findsNothing);
+    await tester.tap(menuItem(l10n.diaryReadingAiMenu));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.aiReplyMoreItem), findsOneWidget);
+    expect(menuItem(l10n.mindMapAiFromDiary), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on and no todos in the body, '
+      'More adds a todo but has nothing to convert', (tester) async {
+    await prepare(openInEditor: true, todos: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsNothing);
+    await tester.tap(menuItem(l10n.diaryPreviewAddTodo));
+    await tester.pumpAndSettle();
+    // 快速添加面板的标题框预填日记标题（编辑页标题框之外的第二个）。
+    expect(find.widgetWithText(TextField, 'Seaside'), findsNWidgets(2));
+    await unmount(tester);
+  });
+
+  group('reading aids from the preview page style (#539)', () {
+    const aids = DiaryPreviewStyle(
+      page: DiaryPreviewPageStyle(
+        progress: DiaryPreviewProgress.line,
+        backToTop: true,
+      ),
+    );
+
+    double lineWidthFactor(WidgetTester tester) => tester
+        .widget<FractionallySizedBox>(
+          find.descendant(
+            of: find.byType(DiaryPreviewProgressLine),
+            matching: find.byType(FractionallySizedBox),
+          ),
+        )
+        .widthFactor!;
+
+    bool backToTopShown(WidgetTester tester) => !tester
+        .widget<IgnorePointer>(
+          find
+              .descendant(
+                of: find.byType(DiaryPreviewBackToTop),
+                matching: find.byType(IgnorePointer),
+              )
+              .first,
+        )
+        .ignoring;
+
+    for (final brightness in Brightness.values) {
+      testWidgets('a long diary shows the progress line and, after 1.5 '
+          'screens, a back-to-top button that returns to the title '
+          '(${brightness.name})', (tester) async {
+        await prepare(style: aids, paragraphs: 120);
+        await openEditor(tester, brightness: brightness);
+
+        expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+        expect(find.byType(DiaryPreviewBackToTop), findsOneWidget);
+        expect(lineWidthFactor(tester), 0);
+        expect(backToTopShown(tester), isFalse);
+
+        // 往下翻好几屏：进度线变长，按钮出现；页头已滚出虚拟列表。
+        for (var i = 0; i < 4; i++) {
+          await tester.fling(
+            find.byType(DiaryEditor),
+            const Offset(0, -1200),
+            3000,
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(lineWidthFactor(tester), greaterThan(0));
+        expect(backToTopShown(tester), isTrue);
+        expect(find.byType(TextField), findsNothing);
+
+        // 回到顶部：远离顶端时先单列表瞬移再滚完，回到标题，不报错。
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DiaryPreviewBackToTop),
+            matching: find.byType(FloatingActionButton),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(titleField(tester).controller!.text, 'Seaside');
+        expect(lineWidthFactor(tester), 0);
+        expect(backToTopShown(tester), isFalse);
+        await unmount(tester);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('a short non-scrollable diary draws a full progress line '
+          'and hides back-to-top (${brightness.name})', (tester) async {
+        await prepare(style: aids, paragraphs: 1);
+        await openEditor(tester, brightness: brightness);
+
+        expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+        expect(find.byType(DiaryPreviewBackToTop), findsOneWidget);
+        expect(lineWidthFactor(tester), 1);
+        expect(backToTopShown(tester), isFalse);
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('Markdown source mode hides the progress line and the '
+        'back-to-top button', (tester) async {
+      await prepare(style: aids, paragraphs: 40);
+      await openEditor(tester);
+      final l10n = l10nOf(tester);
+      expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryPreviewProgressLine), findsNothing);
+      expect(find.byType(DiaryPreviewBackToTop), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('the default style draws neither', (tester) async {
+      await prepare(paragraphs: 40);
+      await openEditor(tester);
+      expect(find.byType(DiaryPreviewProgressLine), findsNothing);
+      expect(find.byType(DiaryPreviewBackToTop), findsNothing);
+      await unmount(tester);
+    });
+  });
+
   testWidgets('AI actions sit together in an AI submenu', (tester) async {
     await prepare(openInEditor: true);
     await openEditor(tester, ai: true);
@@ -664,15 +892,15 @@ void main() {
     expect(find.text(l10n.aiSlashPrompts), findsNothing);
     expect(find.text(l10n.aiSuggestTitle), findsNothing);
     expect(find.text(l10n.aiReplyMoreItem), findsNothing);
-    expect(menuItem(l10n.diaryPreviewStyleMoreEntry), findsNothing);
 
     await tester.tap(menuItem(l10n.diaryReadingAiMenu));
     await tester.pumpAndSettle();
     expect(menuItem(l10n.aiSlashPrompts), findsOneWidget);
     expect(menuItem(l10n.aiSuggestTitle), findsOneWidget);
     expect(menuItem(l10n.aiSuggestMeta), findsOneWidget);
-    // 打开日记时直接编辑：AI 回应也在二级菜单里。
+    // 打开日记时直接编辑：AI 回应与 AI 生成思维导图也在二级菜单里。
     expect(menuItem(l10n.aiReplyMoreItem), findsOneWidget);
+    expect(menuItem(l10n.mindMapAiFromDiary), findsOneWidget);
     await unmount(tester);
   });
 

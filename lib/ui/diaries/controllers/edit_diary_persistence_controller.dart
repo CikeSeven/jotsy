@@ -133,14 +133,20 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
   }
 
   /// 桌面关闭窗口时（手动保存且有未保存的修改，见
-  /// `DebouncedAutoSaveController.confirmManualExit`）：同返回一样询问。
+  /// `DebouncedAutoSaveController.confirmManualExit`）：同返回一样询问；
+  /// 换篇滑出中的离场页已经收尾离开，不再二次询问。
   Future<bool> _confirmDesktopExit() async {
-    if (!_state.mounted || _state._saving) return false;
+    if (!_state.mounted) return false;
+    if (!_state._isActivePage) return true;
+    if (_state._saving) return false;
     return _settleBeforeLeaving();
   }
 
   Future<void> attemptExit() async {
-    if (_state._saving) return;
+    // 直接编辑换篇的滑动途中按系统返回，滑走的旧页与新页共处同一路由：
+    // 必须在弹出任何未保存确认框之前排除离场页，保证只由当前页处理返回、
+    // 一次返回即回到列表（#539）。
+    if (!_state._isActivePage || _state._saving) return;
     // 返回键 / Esc 先关闭打开着的标题目录浮动卡片（#406 §5）。
     if (_state._readingToc.closeOverlayIfOpen()) {
       return;
@@ -180,13 +186,31 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
       return;
     }
     final leave = await _settleBeforeLeaving();
-    if (leave && _state.mounted) {
-      if (_state._sourceMode) {
-        _state._recordSourceScrollPositionForExit();
-      } else {
-        _state._readingScrollMemory?.onBeforeExit();
-      }
-      Navigator.of(_state.context).pop();
+    if (!leave || !_state.mounted || !_state._isActivePage) return;
+    if (!(ModalRoute.of(_state.context)?.isCurrent ?? true)) return;
+    _recordScrollBeforeLeaving();
+    Navigator.of(_state.context).pop();
+  }
+
+  /// 直接编辑时点正文末尾的“上一篇 / 下一篇”（#539）：同返回一样先收尾——
+  /// 手动保存且有未保存的修改时先问（取消就留在本页），其余补存；写库失败
+  /// 留在本页。能离开时记下滚动位置，交给宿主换成那一篇
+  /// （[DiaryEditNeighbors.onOpen]）。
+  Future<void> openNeighbor(String diaryId) async {
+    final open = _state.widget.neighbors?.onOpen;
+    if (open == null || _state._saving) return;
+    final leave = await _settleBeforeLeaving();
+    if (!leave || !_state.mounted) return;
+    _recordScrollBeforeLeaving();
+    open(diaryId);
+  }
+
+  /// 离开本页前记下这一篇的滚动位置（富文本与源码模式各有一份）。
+  void _recordScrollBeforeLeaving() {
+    if (_state._sourceMode) {
+      _state._recordSourceScrollPositionForExit();
+    } else {
+      _state._readingScrollMemory?.onBeforeExit();
     }
   }
 

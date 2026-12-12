@@ -31,6 +31,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading
 import 'package:node_diary/ui/diaries/widgets/diary_share_widgets.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_panel.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_panel/publish_panel_summary_bar.dart';
+import 'package:node_diary/ui/settings/pages/diary_preview_style_page.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,6 +57,8 @@ void main() {
     bool inNotebook = false,
     bool openInEditor = false,
     bool edited = false,
+    bool todos = false,
+    bool todoItem = false,
   }) async {
     final encoded = DiaryPreviewSettings(
       current: style,
@@ -63,9 +66,9 @@ void main() {
     ).encode();
     SharedPreferences.setMockInitialValues(<String, Object>{
       'app.settings.diary_preview_style': ?encoded,
-      if (comments)
+      if (comments || todos)
         'app.settings.app_features': AppFeatures.defaults
-            .copyWith(comments: true)
+            .copyWith(comments: comments, todos: todos)
             .encode(),
     });
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -80,8 +83,12 @@ void main() {
     );
     diaryId = await database.createDiary(
       title: 'Seaside',
-      contentDocJson: '[{"insert":"${body.join('\\n')}\\n"}]',
-      contentText: body.join('\n'),
+      // [todoItem]：正文第二行是一条待办列表项（“转为独立待办”的候选）。
+      contentDocJson: todoItem
+          ? '[{"insert":"${body.join('\\n')}\\nBuy milk"},'
+                '{"insert":"\\n","attributes":{"list":"unchecked"}}]'
+          : '[{"insert":"${body.join('\\n')}\\n"}]',
+      contentText: todoItem ? '${body.join('\n')}\nBuy milk' : body.join('\n'),
       metadataJson: '{"context":{"moodEmoji":"😊","location":"West Lake"}}',
       tagIds: <int>[tagId],
       createdAtOverride: edited ? DateTime(2026, 1, 1, 9) : null,
@@ -601,7 +608,7 @@ void main() {
 
   testWidgets('the top bar shares, and More leaves out what the preview page '
       'already offers', (tester) async {
-    await prepare(comments: true);
+    await prepare(comments: true, todos: true, todoItem: true);
     await openEditor(tester);
     final l10n = l10nOf(tester);
 
@@ -626,6 +633,9 @@ void main() {
     expect(menuItem(l10n.previewExport), findsNothing);
     expect(menuItem(l10n.diaryCommentSheetNew), findsNothing);
     expect(menuItem(l10n.aiReplyMoreItem), findsNothing);
+    // 添加 / 转为待办同样留在预览页。
+    expect(menuItem(l10n.diaryPreviewAddTodo), findsNothing);
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsNothing);
     await unmount(tester);
   });
 
@@ -652,6 +662,62 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('with “open diaries in the editor” on, More also adds a todo, '
+      'converts body todos and opens the page style (#539)', (tester) async {
+    await prepare(openInEditor: true, todos: true, todoItem: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+
+    Future<void> openMore() async {
+      await tester.tap(find.byTooltip(l10n.autoT0125));
+      await tester.pumpAndSettle();
+    }
+
+    await openMore();
+    expect(menuItem(l10n.diaryPreviewAddTodo), findsOneWidget);
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsOneWidget);
+    expect(menuItem(l10n.diaryPreviewStyleMoreEntry), findsOneWidget);
+
+    // 转为独立待办：补存后按库里的正文列出待办项。
+    await tester.tap(menuItem(l10n.diaryPreviewConvertTodos));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.todoConvertTitle), findsOneWidget);
+    expect(find.text('Buy milk'), findsWidgets);
+    await tester.tapAt(const Offset(200, 40));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.todoConvertTitle), findsNothing);
+
+    // 页面样式：打开预览页样式设置，返回仍在编辑页。
+    await openMore();
+    await tester.tap(menuItem(l10n.diaryPreviewStyleMoreEntry));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryPreviewStylePage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DiaryPreviewStylePage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryPreviewStylePage), findsNothing);
+    expect(find.byType(EditDiaryPage), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on and no todos in the body, '
+      'More adds a todo but has nothing to convert', (tester) async {
+    await prepare(openInEditor: true, todos: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.diaryPreviewConvertTodos), findsNothing);
+    await tester.tap(menuItem(l10n.diaryPreviewAddTodo));
+    await tester.pumpAndSettle();
+    // 快速添加面板的标题框预填日记标题（编辑页标题框之外的第二个）。
+    expect(find.widgetWithText(TextField, 'Seaside'), findsNWidgets(2));
+    await unmount(tester);
+  });
+
   testWidgets('AI actions sit together in an AI submenu', (tester) async {
     await prepare(openInEditor: true);
     await openEditor(tester, ai: true);
@@ -664,7 +730,6 @@ void main() {
     expect(find.text(l10n.aiSlashPrompts), findsNothing);
     expect(find.text(l10n.aiSuggestTitle), findsNothing);
     expect(find.text(l10n.aiReplyMoreItem), findsNothing);
-    expect(menuItem(l10n.diaryPreviewStyleMoreEntry), findsNothing);
 
     await tester.tap(menuItem(l10n.diaryReadingAiMenu));
     await tester.pumpAndSettle();

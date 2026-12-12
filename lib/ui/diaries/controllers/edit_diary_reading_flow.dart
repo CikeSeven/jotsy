@@ -19,16 +19,19 @@ typedef _ReadingFrame = ({
   _ReadingMenuOptions menu,
 });
 
-/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板）、AI 模块（写作灵感、
-/// 生成标题与推荐信息），以及用户是否不经过预览页（[skipsPreview]：“打开
-/// 日记时直接编辑”开着），这时分享、导出、写留言与 AI 回应留在菜单里。
-/// 导图日记的“更多”另有一份（`_mindMapDiaryMoreItems`），不看这些开关。
+/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板、待办）、AI 模块（写作
+/// 灵感、生成标题与推荐信息），以及用户是否不经过预览页（[skipsPreview]：
+/// “打开日记时直接编辑”开着），这时分享、导出、写留言、添加 / 转为待办、
+/// 页面样式（[settings] 就绪时）与 AI 回应留在菜单里。导图日记的“更多”另有
+/// 一份（`_mindMapDiaryMoreItems`），不看这些开关。
 typedef _ReadingMenuOptions = ({
   bool skipsPreview,
   bool anniversaries,
   bool templates,
+  bool todos,
   bool aiPrompts,
   bool aiSuggest,
+  SettingsService? settings,
 });
 
 /// 编辑已有日记时的“阅读式”版式：页面长得和预览页一样（纸色与配色基调、
@@ -79,8 +82,10 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       ),
       anniversaries: features.anniversariesEnabled,
       templates: features.templates,
+      todos: features.todos,
       aiPrompts: ref.watch(aiModuleAvailableProvider(AiModule.prompts)),
       aiSuggest: ref.watch(aiModuleAvailableProvider(AiModule.suggest)),
+      settings: ref.watch(settingsServiceProvider).asData?.value,
     );
   }
 

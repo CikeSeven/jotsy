@@ -39,11 +39,16 @@ const _periodWords = <String, _Period>{
 };
 
 /// 时刻前紧挨着“今晚 / tonight”时，没写时段的小时按晚上算（“今晚8点”是 20:00，
-/// “今晚12点”是当天 23:59）。
+/// “今晚12点”是当天 23:59）。中间可以隔一个 at / @：通用的 HH:MM 规则会单独
+/// 匹配“tonight at 12:30”里的“12:30”，也要看出这是晚上。
 final _eveningContext = RegExp(
-  r'(?:今晚|明晚|今夜|明夜|tonight)\s*$',
+  r'(?:今晚|明晚|今夜|明夜|tonight)(?:\s+at\s+|\s*@\s*|\s*)$',
   caseSensitive: false,
 );
+
+/// “晚上十二点三十分 / 12点一刻”：点后面紧跟汉字分钟或“刻”。这些分钟写法
+/// 中日文规则认不出，见 [_cjkClock]。
+final _cnMinuteAfter = RegExp('^[$_cnNumerals刻]');
 
 const _cnNumerals = '零〇一二两三四五六七八九十';
 const _cnDigits = <String, int>{
@@ -126,11 +131,16 @@ int? _cjkClock(Match m, String text) {
     return null;
   }
   final minute = m[3] != null ? 30 : int.parse(m[4] ?? m[5] ?? '0');
-  return _clock(
-    hour,
-    minute,
-    _periodWords[m[1]] ?? _impliedPeriod(text, m.start),
-  );
+  final period = _periodWords[m[1]] ?? _impliedPeriod(text, m.start);
+  // 晚上12点带汉字分钟时整段不识别：记成 23:59 会把“三十分”丢进标题，
+  // 原文留在标题里更好改。
+  if (period == _Period.evening &&
+      hour == 12 &&
+      !hasMinute &&
+      _cnMinuteAfter.hasMatch(text.substring(m.end))) {
+    return null;
+  }
+  return _clock(hour, minute, period);
 }
 
 /// 英文 am / pm 的取值：小时只能 1–12。组：1 小时、2 分钟、3 a / p。

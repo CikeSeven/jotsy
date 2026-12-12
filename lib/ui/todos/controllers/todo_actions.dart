@@ -28,7 +28,9 @@ const Duration _undoDuration = Duration(seconds: 5);
 /// 让详情面板原地切回原待办并给出可撤销提示；若为更早的历史记录恢复为单次
 /// 待办，明确提示不影响原重复计划。普通待办取消完成不提示（再点一下就回
 /// 去了）。[onWritten] 在写库之后、弹提示之前调用（待办页据此结束“收起中”，
-/// 详情头部据此释放勾选动画锁，不必等提示关闭）。
+/// 详情头部据此释放勾选动画锁，不必等提示关闭）。[now] 与 [boundary] 是
+/// 完成时刻与跨日分界，不给时取此刻与当前设置（列表先收起再写库时传勾选那
+/// 一刻取好的）。
 Future<void> toggleTodoDone(
   BuildContext context,
   AppDatabase database,
@@ -36,6 +38,8 @@ Future<void> toggleTodoDone(
   VoidCallback? onWritten,
   TodoCompletionUndo? undo,
   ValueChanged<String>? onSwitchedTodoId,
+  DateTime? now,
+  DayBoundary? boundary,
 }) async {
   if (row.habit != null) return;
   if (row.completedAt != null) {
@@ -62,7 +66,8 @@ Future<void> toggleTodoDone(
   final container = ProviderScope.containerOf(context, listen: false);
   final completion = await database.completeTodo(
     row.todoId,
-    boundary: container.read(todoDayBoundaryProvider),
+    now: now,
+    boundary: boundary ?? container.read(todoDayBoundaryProvider),
   );
   onWritten?.call();
   if (completion == null || !context.mounted) return;

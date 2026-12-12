@@ -484,14 +484,17 @@ void main() {
     const fourAm = DayBoundary(startHour: 4);
     final afterMidnight = DateTime(2026, 11, 3, 1);
 
-    Future<String> daily({TodoRepeatBasis basis = TodoRepeatBasis.due}) {
+    Future<String> daily({
+      TodoRepeatBasis basis = TodoRepeatBasis.due,
+      int dueDay = 2,
+    }) {
       return db.createTodo(
         TodoInput(
           title: '背单词',
-          dueDate: DateTime(2026, 11, 2),
+          dueDate: DateTime(2026, 11, dueDay),
           repeat: TodoRepeatRule(
             frequency: TodoRepeatFrequency.daily,
-            anchor: DateTime(2026, 11, 2),
+            anchor: DateTime(2026, 11, dueDay),
             basis: basis,
           ),
         ),
@@ -557,6 +560,39 @@ void main() {
       );
       expect(results.single.nextDue, DateTime(2026, 11, 3));
     });
+
+    test(
+      'two completions around the day start keep separate records',
+      () async {
+        // 11 月 3 日截止、按完成日每天重复：01:00 完成算 11 月 2 日，加一天
+        // 正好落回 11 月 3 日，要推到 11 月 4 日，两次完成的副本 id 才不同。
+        final id = await daily(basis: TodoRepeatBasis.completion, dueDay: 3);
+        final first = (await db.completeTodo(
+          id,
+          now: afterMidnight,
+          boundary: fourAm,
+        ))!;
+        expect(first.nextDue, DateTime(2026, 11, 4));
+        final second = (await db.completeTodo(
+          id,
+          now: DateTime(2026, 11, 3, 9),
+          boundary: fourAm,
+        ))!;
+        expect(second.copyId, isNot(first.copyId));
+
+        final reopened = (await db.uncompleteTodo(second.copyId!))!;
+        expect(reopened.rolledBack, isTrue);
+        final kept = (await db.getTodo(first.copyId!))!;
+        expect(kept.dueDate, '2026-11-03');
+        expect(kept.completedAt, afterMidnight);
+        final series = (await db.getTodo(id))!;
+        expect(series.dueDate, '2026-11-04');
+        expect(
+          decodeTodoMetadata(series.metadata)[TodoMetadataKeys.repeatDone],
+          1,
+        );
+      },
+    );
 
     test(
       'uncompleting an occurrence done before the day start rolls back',

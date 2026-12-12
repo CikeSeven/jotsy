@@ -9,7 +9,12 @@ import '../widgets/todo_complete_motion.dart';
 import 'todo_actions.dart';
 import 'todo_completion_undo.dart';
 
-typedef _Pending = ({Timer timer, AppDatabase database, DayBoundary boundary});
+typedef _Pending = ({
+  Timer timer,
+  AppDatabase database,
+  DateTime at,
+  DayBoundary boundary,
+});
 
 /// 列表里勾选完成的“先收起、再写库”队列（待办页持有）。
 ///
@@ -23,13 +28,20 @@ typedef _Pending = ({Timer timer, AppDatabase database, DayBoundary boundary});
 /// 页面卸载（切走 Tab 不会卸载，关掉功能或退出首页会）时 [dispose] 把还在
 /// 计时的直接写库（不再弹提示），勾掉的待办不会因为离开而没完成。
 class TodoCompletionQueue {
-  TodoCompletionQueue({required this.onChanged, required this.undo});
+  TodoCompletionQueue({
+    required this.onChanged,
+    required this.undo,
+    this.clock = DateTime.now,
+  });
 
   /// [leaving] 变化时通知页面重建。
   final VoidCallback onChanged;
 
   /// 接连完成的几条合并成一条撤销提示。
   final TodoCompletionUndo undo;
+
+  /// 取勾选时刻（测试可注入，模拟跨过跨日分界的勾选）。
+  final DateTime Function() clock;
 
   /// 收起中的行 → 开始时的快照（截止日、metadata 与 `updated_at`）。
   /// SQLite / Drift 时间精度为秒，同一秒内连续完成重复待办时 `updated_at`
@@ -62,6 +74,9 @@ class TodoCompletionQueue {
       updatedAt: row.updatedAt,
     );
     onChanged();
+    // 完成时刻与跨日分界都取勾选这一刻的：收起动画结束（或应用暂停后计时器
+    // 延后触发、页面卸载补写）时可能已经跨过分界，按那时算会跳过一天。
+    final at = clock();
     final boundary = todoDayBoundaryOf(context);
     _pending[id] = (
       timer: Timer(collapse, () async {
@@ -78,15 +93,18 @@ class TodoCompletionQueue {
               row,
               onWritten: written,
               undo: undo,
+              now: at,
+              boundary: boundary,
             );
           } else {
-            await database.completeTodo(id, boundary: boundary);
+            await database.completeTodo(id, now: at, boundary: boundary);
           }
         } finally {
           written();
         }
       }),
       database: database,
+      at: at,
       boundary: boundary,
     );
   }
@@ -113,7 +131,13 @@ class TodoCompletionQueue {
   void dispose() {
     for (final MapEntry(key: id, value: pending) in _pending.entries) {
       pending.timer.cancel();
-      unawaited(pending.database.completeTodo(id, boundary: pending.boundary));
+      unawaited(
+        pending.database.completeTodo(
+          id,
+          now: pending.at,
+          boundary: pending.boundary,
+        ),
+      );
     }
     _pending.clear();
     _leaving.clear();

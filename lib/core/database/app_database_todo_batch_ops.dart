@@ -46,7 +46,7 @@ mixin _AppDatabaseTodoBatchOps
         _AppDatabaseTodoCompleteOps {
   /// 批量完成，返回各条的完成结果（按给出的顺序，跳过不存在与已完成的）。
   /// 每条与 [completeTodo] 同一套规则：重复待办推到下一次并插入这一次的已
-  /// 完成副本。[now] 只供测试注入。
+  /// 完成副本。[now] 只供测试注入，[boundary] 同 [completeTodo]。
   ///
   /// 逐条在事务里现读现写，等同于依次调用 [completeTodo]：前一条插入的副本
   /// 恰好也在选中里时，读到的是插入后（已完成）的样子而被跳过。撤销时倒序
@@ -54,6 +54,7 @@ mixin _AppDatabaseTodoBatchOps
   Future<List<TodoCompletion>> completeTodos(
     Iterable<String> todoIds, {
     DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final ids = todoIds.toSet().toList(growable: false);
     if (ids.isEmpty) {
@@ -67,7 +68,7 @@ mixin _AppDatabaseTodoBatchOps
         if (row == null || row.completedAt != null || row.habit != null) {
           continue;
         }
-        results.add(await _completeTodoRow(row, at));
+        results.add(await _completeTodoRow(row, at, boundary));
       }
       return results;
     });

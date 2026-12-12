@@ -128,7 +128,12 @@ Future<bool> applyHomeWidgetAction(
       // 只完成小组件上显示的那一次：另一台设备或应用里已经完成、重复待办已经
       // 推到下一次时不再重复完成（与通知上的“完成”同一口径）。
       if (row.dueDate != occurrence) return false;
-      return await database.completeTodo(todoId) != null;
+      final done = await database.completeTodo(
+        todoId,
+        now: now,
+        boundary: todoBoundary,
+      );
+      return done != null;
     case HomeWidgetReopenTodoAction(:final todoId):
       final row = await database.getTodo(todoId);
       if (row == null || row.completedAt == null || row.habit != null) {

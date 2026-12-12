@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/app_modal/app_dialog.dart';
+import '../providers/todo_providers.dart';
 import '../viewmodels/todo_series_rows.dart';
 import '../widgets/todo_labels.dart';
 import 'todo_completion_undo.dart';
@@ -55,7 +59,11 @@ Future<void> toggleTodoDone(
     }
     return;
   }
-  final completion = await database.completeTodo(row.todoId);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final completion = await database.completeTodo(
+    row.todoId,
+    boundary: container.read(todoDayBoundaryProvider),
+  );
   onWritten?.call();
   if (completion == null || !context.mounted) return;
   if (undo != null) {
@@ -64,10 +72,12 @@ Future<void> toggleTodoDone(
   }
   final l10n = context.l10n;
   final next = completion.nextDue;
+  // “今天”按跨日分界算，与上面完成日的口径一致（凌晨完成时下一次是“明天”）。
+  final today = container.read(todoTodayProvider);
   final message = next == null
       ? l10n.todoCompletedNotice
       : l10n.todoCompletedNextNotice(
-          TodoLabels.relativeDay(l10n, next, _today()),
+          TodoLabels.relativeDay(l10n, next, today),
         );
   final undone = await showTodoUndoHint(context, message);
   if (undone) await database.undoTodoCompletion(completion);
@@ -161,7 +171,9 @@ Future<bool> showTodoUndoHint(BuildContext context, String message) async {
   return undo || reason == SnackBarClosedReason.action;
 }
 
-DateTime _today() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day);
+/// 待办范围的跨日分界（完成重复待办时按它算完成在哪一天），给拿不到 `ref`
+/// 的流程用。
+DayBoundary todoDayBoundaryOf(BuildContext context) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  return container.read(todoDayBoundaryProvider);
 }

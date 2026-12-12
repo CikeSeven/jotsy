@@ -10,6 +10,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_day_plan.dart';
 import 'todo_due_sheet.dart';
@@ -212,7 +213,12 @@ class _PlanRow extends ConsumerWidget {
             tooltip: l10n.todoMarkDone,
             onPressed: () {
               unawaited(HapticFeedback.lightImpact());
-              unawaited(database.completeTodo(row.todoId));
+              unawaited(
+                database.completeTodo(
+                  row.todoId,
+                  boundary: ref.read(todoDayBoundaryProvider),
+                ),
+              );
             },
             icon: const FaIcon(FontAwesomeIcons.check, size: 16),
           ),

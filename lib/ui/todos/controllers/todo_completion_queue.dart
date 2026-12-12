@@ -4,9 +4,12 @@ import 'package:flutter/widgets.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../widgets/todo_complete_motion.dart';
 import 'todo_actions.dart';
 import 'todo_completion_undo.dart';
+
+typedef _Pending = ({Timer timer, AppDatabase database, DayBoundary boundary});
 
 /// 列表里勾选完成的“先收起、再写库”队列（待办页持有）。
 ///
@@ -37,8 +40,8 @@ class TodoCompletionQueue {
 
   /// 已经写库、等新数据到达再去掉的行。
   final Set<String> _written = <String>{};
-  final Map<String, ({Timer timer, AppDatabase database})> _pending =
-      <String, ({Timer timer, AppDatabase database})>{};
+  /// 还在计时的行；跨日分界在勾选时取好，页面卸载后补写时不再读 provider。
+  final Map<String, _Pending> _pending = <String, _Pending>{};
 
   /// 正在收起（含已写库、新数据还没到）的行。
   Iterable<String> get leaving => _leaving.keys;
@@ -58,6 +61,7 @@ class TodoCompletionQueue {
       updatedAt: row.updatedAt,
     );
     onChanged();
+    final boundary = todoDayBoundaryOf(context);
     _pending[id] = (
       timer: Timer(collapse, () async {
         _pending.remove(id);
@@ -75,13 +79,14 @@ class TodoCompletionQueue {
               undo: undo,
             );
           } else {
-            await database.completeTodo(id);
+            await database.completeTodo(id, boundary: boundary);
           }
         } finally {
           written();
         }
       }),
       database: database,
+      boundary: boundary,
     );
   }
 
@@ -107,7 +112,12 @@ class TodoCompletionQueue {
   void dispose() {
     for (final entry in _pending.entries) {
       entry.value.timer.cancel();
-      unawaited(entry.value.database.completeTodo(entry.key));
+      unawaited(
+        entry.value.database.completeTodo(
+          entry.key,
+          boundary: entry.value.boundary,
+        ),
+      );
     }
     _pending.clear();
     _leaving.clear();

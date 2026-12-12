@@ -40,6 +40,7 @@ class TodoCompletionQueue {
 
   /// 已经写库、等新数据到达再去掉的行。
   final Set<String> _written = <String>{};
+
   /// 还在计时的行；跨日分界在勾选时取好，页面卸载后补写时不再读 provider。
   final Map<String, _Pending> _pending = <String, _Pending>{};
 

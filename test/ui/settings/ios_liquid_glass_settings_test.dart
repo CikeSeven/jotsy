@@ -119,6 +119,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(settings.iosLiquidGlassEnabledNotifier.value, isFalse);
         expect(find.byType(HomeFloatingBar), findsOneWidget);
+        expect(find.byType(UiKitView), findsNothing);
         expect(find.text(l10n.homeBarStyleTabPresets), findsOneWidget);
         await openHomeBarStyleTab(tester, l10n.homeBarStyleTabAppearance);
         await scrollToHomeBarOption(

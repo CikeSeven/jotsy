@@ -14,13 +14,13 @@ class IosNativeHomePlatformView extends StatefulWidget {
     super.key,
     required this.viewType,
     required this.state,
-    required this.onNativeCall,
-    required this.gestureRecognizers,
+    this.onNativeCall,
+    this.gestureRecognizers = const {},
   });
 
   final String viewType;
   final Map<String, Object?> state;
-  final ValueChanged<MethodCall> onNativeCall;
+  final ValueChanged<MethodCall>? onNativeCall;
   final Set<Factory<OneSequenceGestureRecognizer>> gestureRecognizers;
 
   @override
@@ -37,9 +37,11 @@ class _IosNativeHomePlatformViewState extends State<IosNativeHomePlatformView> {
   void _onPlatformViewCreated(int viewId) {
     final channel = MethodChannel('${widget.viewType}_$viewId');
     _channel = channel;
-    channel.setMethodCallHandler((call) async {
-      if (mounted) widget.onNativeCall(call);
-    });
+    if (widget.onNativeCall != null) {
+      channel.setMethodCallHandler((call) async {
+        if (mounted) widget.onNativeCall?.call(call);
+      });
+    }
     // 创建期间可能又有 Flutter 帧，补发到当前状态。
     _syncState();
   }
@@ -96,6 +98,9 @@ class _IosNativeHomePlatformViewState extends State<IosNativeHomePlatformView> {
     creationParams: _creationState,
     creationParamsCodec: const StandardMessageCodec(),
     onPlatformViewCreated: _onPlatformViewCreated,
+    hitTestBehavior: widget.onNativeCall == null
+        ? PlatformViewHitTestBehavior.transparent
+        : PlatformViewHitTestBehavior.opaque,
     gestureRecognizers: widget.gestureRecognizers,
   );
 }

@@ -22,14 +22,17 @@ import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_bottom_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_nav_rail.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/home_top_bar_surface.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_bottom_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
+import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 import 'package:node_diary/ui/widgets/snack_bar_clearance.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _viewType = 'com.jotsy.diary/ios_native_tab_bar';
 const _fabViewType = 'com.jotsy.diary/ios_native_create_fab';
+const _blurViewType = 'com.jotsy.diary/ios_top_bar_blur';
 const _height = 860.0;
 const _inset = 24.0;
 final _native = find.byWidgetPredicate(
@@ -37,6 +40,9 @@ final _native = find.byWidgetPredicate(
 );
 final _nativeFab = find.byWidgetPredicate(
   (widget) => widget is UiKitView && widget.viewType == _fabViewType,
+);
+final _topBlur = find.byWidgetPredicate(
+  (widget) => widget is UiKitView && widget.viewType == _blurViewType,
 );
 final _diaryList = find
     .descendant(of: find.byType(DiariesPage), matching: find.byType(Scrollable))
@@ -56,6 +62,10 @@ void main() {
       expect(find.byType(HomeFloatingBar), findsOneWidget);
       expect(_native, findsNothing);
       expect(bridge.creations, 0);
+      expect(
+        _topBlur,
+        platform == TargetPlatform.iOS ? findsOneWidget : findsNothing,
+      );
       expect(_nativeFab, findsNothing);
       expect(find.byType(FloatingActionButton), findsOneWidget);
     }, platform: platform);
@@ -63,7 +73,7 @@ void main() {
 
   for (final inline in [false, true]) {
     _testHome(
-      'opting out switches the bottom controls and preserves the selected tab (inline: $inline)',
+      'opting out switches the bottom controls but keeps native top blur (inline: $inline)',
       (tester) async {
         final bridge = _NativeBridge(tester);
         final settings = await _pumpHome(
@@ -72,6 +82,7 @@ void main() {
           optedOut: true,
         );
         final original = settings.homeBarStyleRaw;
+        final diaryBlur = tester.state(_topBlur);
         expect(bridge.creations, 0);
         expect(_nativeFab, findsNothing);
         final create = find.byType(
@@ -90,14 +101,17 @@ void main() {
 
         await settings.setIosLiquidGlassEnabled(true);
         await tester.pumpAndSettle();
+        expect(tester.state(_topBlur), same(diaryBlur));
         expect(bridge.creations, 1);
         expect(bar, findsNothing);
         expect(_nativeFab, inline ? findsNothing : findsOneWidget);
         expect(bridge.action?['visible'], inline ? isTrue : isNull);
         await bridge.tapTab(1, 'todos');
         await tester.pumpAndSettle();
+        final todoBlur = tester.state(_topBlur);
         await settings.setIosLiquidGlassEnabled(false);
         await tester.pumpAndSettle();
+        expect(tester.state(_topBlur), same(todoBlur));
         expect(_native, findsNothing);
         expect(_nativeFab, findsNothing);
         expect(tester.widget<HomeFloatingBar>(bar).selectedIndex, 1);
@@ -111,6 +125,89 @@ void main() {
     );
   }
 
+  _testHome(
+    'native blur follows the visible masthead and never captures taps',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      final settings = await _pumpHome(
+        tester,
+        available: false,
+        diaryCount: 16,
+      );
+      final top = find.ancestor(
+        of: _topBlur,
+        matching: find.byType(HomeTopBarSurface),
+      );
+      final surface = find.ancestor(
+        of: _topBlur,
+        matching: find.byType(GlassSurface),
+      );
+      final blur = bridge.blur;
+      expect(blur.initial, {
+        'brightness': 'light',
+        'fill': tester.widget<GlassSurface>(surface).fill.toARGB32(),
+        'fadeFraction': 0.5,
+      });
+      expect(
+        find.descendant(of: top, matching: find.byType(BackdropFilter)),
+        findsNothing,
+      );
+      expect(
+        tester
+            .hitTestOnBinding(tester.getCenter(_topBlur))
+            .path
+            .any((entry) => entry.target is RenderUiKitView),
+        isFalse,
+      );
+      final expanded = tester.getBottomLeft(_topBlur).dy;
+      expect(tester.getTopLeft(_topBlur).dy, closeTo(0, 0.01));
+      await tester.drag(_diaryList, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(_topBlur).dy, closeTo(0, 0.01));
+      expect(tester.getBottomLeft(_topBlur).dy, lessThan(expanded));
+      expect(
+        tester.getBottomLeft(_topBlur).dy,
+        closeTo(tester.getBottomLeft(top).dy, 0.01),
+      );
+      expect(bridge.blur, same(blur));
+      expect(blur.updates, isEmpty);
+
+      await settings.setThemeMode(ThemeMode.dark);
+      await tester.pumpAndSettle();
+      expect(bridge.blur, same(blur));
+      expect(blur.state['brightness'], 'dark');
+      expect(
+        blur.state['fill'],
+        tester.widget<GlassSurface>(surface).fill.toARGB32(),
+      );
+
+      await settings.setHomeBarStyleRaw(
+        const HomeBarSettings(
+          current: HomeBarStyle(topBarHairline: true),
+        ).encode(),
+      );
+      await tester.pumpAndSettle();
+      expect(_topBlur, findsNothing);
+      await settings.setHomeBarStyleRaw(null);
+      await tester.pumpAndSettle();
+      expect(_topBlur, findsOneWidget);
+      expect(bridge.blur, isNot(same(blur)));
+
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(highContrast: true);
+      await tester.pumpAndSettle();
+      expect(_topBlur, findsNothing);
+      final header = find.descendant(
+        of: find.byType(HomeTopBarSurface),
+        matching: find.byType(GlassSurface),
+      );
+      expect(tester.widget<GlassSurface>(header).blur, isFalse);
+    },
+  );
+
   _testHome('iOS switches to the rail at 600dp and retains the selected tab', (
     tester,
   ) async {
@@ -123,6 +220,7 @@ void main() {
     tester.view.physicalSize = const Size(600, _height);
     await tester.pumpAndSettle();
     expect(find.byType(HomeNavRail), findsOneWidget);
+    expect(_topBlur, findsOneWidget);
     expect(_native, findsNothing);
     expect(_nativeFab, findsNothing);
 
@@ -670,9 +768,11 @@ class _NativeBridge {
       if (call.method == 'create') {
         final arguments = call.arguments as Map;
         final type = arguments['viewType'];
-        expect(type, anyOf(_viewType, _fabViewType));
+        expect(type, anyOf(_viewType, _fabViewType, _blurViewType));
         final view = _NativeInstance(messenger, arguments);
-        if (type == _fabViewType) {
+        if (type == _blurViewType) {
+          blur = view;
+        } else if (type == _fabViewType) {
           fab = view;
         } else {
           creations++;
@@ -686,6 +786,7 @@ class _NativeBridge {
   final TestDefaultBinaryMessenger messenger;
   late _NativeInstance bar;
   late _NativeInstance fab;
+  late _NativeInstance blur;
   Map<String, Object?> get initial => bar.initial;
   Map<String, Object?> get state => bar.state;
   List<Map<String, Object?>> get updates => bar.updates;

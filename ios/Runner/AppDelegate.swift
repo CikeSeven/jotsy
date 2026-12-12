@@ -69,6 +69,12 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyMemory") {
       registerMemory(with: registrar)
     }
+    // 顶栏使用所有支持版本均有的 UIKit 模糊，独立于 iOS 26 液态玻璃探测。
+    if let registrar = registry.registrar(forPlugin: "JotsyTopBarBlur") {
+      registrar.register(
+        IosTopBarBlurFactory(messenger: registrar.messenger()), withId: IosTopBarBlurFactory.viewType
+      )
+    }
     if let registrar = registry.registrar(forPlugin: "JotsyIosLiquidGlass") {
       IosLiquidGlassChannel.register(with: registrar)
     }

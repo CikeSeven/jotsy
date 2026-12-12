@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../app_surface/widgets/app_page_backdrop.dart';
 import '../../../widgets/glass/glass_surface.dart';
 import 'home_chrome_scope.dart';
+import 'ios_home_top_bar_blur.dart';
 
 /// 首页各 Tab（日记 / 待办 / 日历 / 探索 / 设置）顶栏下缘到第一块内容的统一
 /// 距离。
@@ -26,7 +28,7 @@ class HomeTopBarStackLink extends ValueNotifier<double> {
 }
 
 /// 首页 Tab 顶栏的底：在首页之下（有 [HomeChromeScope]）恒为直角、贴边的
-/// [GlassSurface]，与悬浮底栏同一配方（底色、模糊、饱和度）。
+/// [GlassSurface]。iOS 的渐隐模糊由 UIKit 绘制，独立于底栏的液态玻璃偏好。
 ///
 /// 没有 [HomeChromeScope]（独立使用、单页测试）时只有一个 [ColoredBox]，
 /// 不多包任何会改变布局或绘制的节点，画的就是页面原来的那块颜色。高对比度
@@ -51,6 +53,7 @@ class HomeTopBarSurface extends StatelessWidget {
     required this.solidColor,
     this.glassAbove = 0,
     this.link,
+    this.preview = false,
     required this.child,
   }) : _upper = false;
 
@@ -63,6 +66,7 @@ class HomeTopBarSurface extends StatelessWidget {
     required HomeTopBarStackLink this.link,
     required this.child,
   }) : glassAbove = 0,
+       preview = false,
        _upper = true;
 
   /// 不在首页之下时的底色（页面原来画的颜色，如 surface 或日记页的页面
@@ -79,6 +83,8 @@ class HomeTopBarSurface extends StatelessWidget {
   /// 不用传。
   final HomeTopBarStackLink? link;
 
+  /// 样式编辑器里的缩略预览始终由 Flutter 绘制。
+  final bool preview;
   final bool _upper;
   final Widget child;
 
@@ -127,6 +133,14 @@ class HomeTopBarSurface extends StatelessWidget {
       // 不渐变时传 false 而不是 null：渐变用的节点一直在，打开分隔线或系统
       // 切换高对比度时栏里的内容不会被重新挂载。
       fadeToBottom: style.topBarFades,
+      fadingBackdropBuilder: AppPlatform.isIOS && !preview
+          ? (fill, fraction) => IosHomeTopBarBlur(
+              fill: fill,
+              fadeFraction: fraction,
+              overhang: glassAbove,
+              visibleOverhang: link,
+            )
+          : null,
       extendAbove: glassAbove,
       extendAboveVisible: glassAbove > 0 ? link : null,
       child: child,
@@ -166,8 +180,7 @@ class _RenderReportExtent extends RenderProxyBox {
   @override
   void performLayout() {
     super.performLayout();
-    // 监听者只有下面那片玻璃的画笔（markNeedsPaint），布局阶段通知是允许
-    // 的；高度没变时 ValueNotifier 不通知。
+    // 下方玻璃只标记重绘，布局阶段通知也不会触发重建或二次布局。
     _link.value = size.height;
   }
 }

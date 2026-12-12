@@ -40,6 +40,7 @@
 - 必须：内置预设保持偶数；改玻璃配方后截图核对每个预设明暗下都像玻璃，改形状后核对 360 宽放下五项不收窄（`home_bar_resolved_style_test.dart` 兜底）。
 - 必须：多片拼成的顶栏只用一块玻璃（最下面一片画并往上铺），禁止各片各画一块（接缝出线）。
 - 必须：顶栏下缘渐变 / 分隔线 / 实边只由 `topBarFades` 决定；渐变时栏内自带底色的控件改用 `topBarControlFill`。
+- 必须：iOS 15+ 首页各 Tab 的渐隐模糊始终使用单层 UIKit 原生材质，独立于液态玻璃的系统能力与用户开关。渐隐范围跟随顶栏可见高度，保留应用明暗和用户色调，禁止拦截手势或遮挡前景。导航栏样式预览仍由 Flutter 绘制。
 - 禁止：用 `ShaderMask` / `Opacity` 或叠多层模糊做顶栏渐变（只经 `GlassSurface.fadeToBottom`），或借它做颜色过渡。
 - 必须：新增首页 Tab 经 `HomeChromeScope` 取样式、`HomeTopBarSurface` 画顶栏，末尾补底部安全区。
 - 必须：设置入口的位置只存 `HomeBarBehavior.settingsPlacement`（默认导航栏）：在导航栏时日记页“更多”菜单不列设置，在菜单时导航栏没有设置 Tab，两处禁止同时出现；Tab 集合只经 `visibleHomeTabs` 推出。

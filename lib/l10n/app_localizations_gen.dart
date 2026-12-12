@@ -14064,6 +14064,36 @@ abstract class AppLocalizations {
   /// **'Save {color} to my colors'**
   String diaryColorPanelKeepColor(String color);
 
+  /// Device appearance switch for native iOS Liquid Glass components.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS Liquid Glass'**
+  String get settingsIosLiquidGlass;
+
+  /// Explains which home controls use the iOS system appearance and how to restore customization.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the iOS style for the tab bar and create button. Turn this off to customize the entire bar.'**
+  String get settingsIosLiquidGlassHint;
+
+  /// Shown if the device could not save the Liquid Glass preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the Liquid Glass setting. Try again.'**
+  String get settingsIosLiquidGlassSaveFailed;
+
+  /// Section heading for glass settings that apply only to the home top bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Top bar glass'**
+  String get homeBarStyleTopBarGlass;
+
+  /// Section heading for the native home tab bar options.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab bar'**
+  String get homeBarStyleBottomBar;
+
   /// Navigation bar style settings: page title and appearance entry title.
   ///
   /// In en, this message translates to:

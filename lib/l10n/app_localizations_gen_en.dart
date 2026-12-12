@@ -8710,6 +8710,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'iOS Liquid Glass';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      'Use the iOS style for the tab bar and create button. Turn this off to customize the entire bar.';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed =>
+      'Couldn’t save the Liquid Glass setting. Try again.';
+
+  @override
+  String get homeBarStyleTopBarGlass => 'Top bar glass';
+
+  @override
+  String get homeBarStyleBottomBar => 'Tab bar';
+
+  @override
   String get homeBarStyleTitle => 'Navigation bar style';
 
   @override

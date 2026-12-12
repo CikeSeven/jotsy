@@ -9002,6 +9002,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'Liquid Glass в iOS';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      'Панель вкладок и кнопка создания на главном экране используют стиль iOS. Отключите, чтобы вернуть все настройки панели.';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed =>
+      'Не удалось сохранить настройку Liquid Glass. Попробуйте ещё раз.';
+
+  @override
+  String get homeBarStyleTopBarGlass => 'Эффект стекла верхней панели';
+
+  @override
+  String get homeBarStyleBottomBar => 'Панель вкладок';
+
+  @override
   String get homeBarStyleTitle => 'Стиль панели навигации';
 
   @override

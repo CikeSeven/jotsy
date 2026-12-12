@@ -7747,6 +7747,22 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'iOS 原生液态玻璃';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      '首页底栏和新建按钮使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed => '液态玻璃设置保存失败，请重试。';
+
+  @override
+  String get homeBarStyleTopBarGlass => '顶栏玻璃';
+
+  @override
+  String get homeBarStyleBottomBar => '底栏';
+
+  @override
   String get homeBarStyleTitle => '导航栏样式';
 
   @override

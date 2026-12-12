@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "iOS 原生液态玻璃",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "首页底栏和新建按钮使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which home controls use the iOS system appearance and how to restore customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "液态玻璃设置保存失败，请重试。",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "顶栏玻璃",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "底栏",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "导航栏样式",
   "@homeBarStyleTitle": {
     "description": "导航栏样式设置页：页面标题与外观页入口标题。"

@@ -35,7 +35,7 @@ extension _HomePageChrome on _HomePageState {
       hidden: _barHiddenByScroll,
     );
 
-    if (!AppPlatform.supportsIosLiquidGlassTabBar) {
+    if (!barStyle.useNativeBottomBar) {
       return buildBar(
         inlineAction: inlineCreate ? _buildInlineCreateButton(barStyle) : null,
       );
@@ -232,7 +232,7 @@ extension _HomePageChrome on _HomePageState {
     // “控件”为玻璃时换成主色玻璃 FAB（见 [_buildGlassFabReveal]）。
     final glassFab = AppGlass.of(context).isGlass(AppGlassComponent.controls);
     final canOpenTodoViews = _effectiveTab == HomeTab.todos;
-    final useNativeFab = AppPlatform.supportsIosLiquidGlassTabBar;
+    final useNativeFab = barStyle.useNativeBottomBar;
     // 只有按钮文字随日记页的范围变化：在普通日记本里为“写进「旅行」”，
     // 新建的日记预先收进这本。在待办 Tab 上长按按钮弹出切换视图面板。
     final button = Consumer(

@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "Liquid Glass в iOS",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "Панель вкладок и кнопка создания на главном экране используют стиль iOS. Отключите, чтобы вернуть все настройки панели.",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which home controls use the iOS system appearance and how to restore customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "Не удалось сохранить настройку Liquid Glass. Попробуйте ещё раз.",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "Эффект стекла верхней панели",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "Панель вкладок",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "Стиль панели навигации",
   "@homeBarStyleTitle": {
     "description": "Navigation bar style settings: page title and appearance entry title."

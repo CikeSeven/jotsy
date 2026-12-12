@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
-import '../../../../core/services/app_platform.dart';
 import '../../../widgets/launch_reveal.dart';
 import '../../models/home_bar_style/home_bar_metrics.dart';
 import '../../models/home_bar_style/home_bar_resolved_style.dart';
@@ -59,7 +58,7 @@ class HomeBottomBar extends StatelessWidget {
     BuildContext context,
     HomeBarResolvedStyle style,
   ) =>
-      (AppPlatform.supportsIosLiquidGlassTabBar
+      (style.useNativeBottomBar
           ? IosNativeHomeBottomBar.viewHeight
           : style.barHeight) +
       style.bottomSpace(MediaQuery.viewPaddingOf(context).bottom);
@@ -68,7 +67,7 @@ class HomeBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final bottomSpace = style.bottomSpace(bottomInset);
-    if (AppPlatform.supportsIosLiquidGlassTabBar) {
+    if (style.useNativeBottomBar) {
       return Padding(
         padding: EdgeInsets.only(bottom: bottomSpace),
         child: _HomeBarSlide(

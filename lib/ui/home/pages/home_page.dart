@@ -56,6 +56,7 @@ import 'package:node_diary/ui/settings/controllers/local_backup_auto_scheduler.d
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
+import 'package:node_diary/ui/settings/providers/ios_liquid_glass_provider.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/core/services/app_platform.dart';
 
@@ -633,6 +634,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     final barStyle = HomeBarResolvedStyle.resolve(
       ref.watch(homeBarStyleProvider),
       baseTheme.colorScheme,
+      useNativeBottomBar:
+          !_wide &&
+          AppPlatform.supportsIosLiquidGlassTabBar &&
+          ref.watch(iosLiquidGlassEnabledProvider),
       highContrast: MediaQuery.highContrastOf(context),
     );
     // 关闭“滚动时隐藏”时直接复位隐藏态（正在 build，随后的组装读的就是

@@ -10,6 +10,7 @@ import '../../widgets/settings_option_tiles.dart';
 import '../../widgets/settings_reveal.dart';
 import '../../widgets/style_editor/style_editor_common.dart';
 import '../diary_card_style/diary_card_style_labels.dart';
+import '../settings_ios_liquid_glass_tile.dart';
 
 /// “外观”标签页：导航栏全部的外观选项，分四组：
 /// - 玻璃：色调、通透程度（模糊强度随它变化）、顶栏分隔线——顶栏恒为
@@ -23,9 +24,14 @@ import '../diary_card_style/diary_card_style_labels.dart';
 /// 即时重绘、不写盘），松手才写入；数值规整到滑块的步进，消除
 /// 0.65000001 这类浮点尾数，样式才能与预设按 `==` 相等。
 class HomeBarStyleAppearanceTab extends StatelessWidget {
-  const HomeBarStyleAppearanceTab({super.key, required this.controller});
+  const HomeBarStyleAppearanceTab({
+    super.key,
+    required this.controller,
+    required this.native,
+  });
 
   final HomeBarStyleEditorController controller;
+  final bool native;
 
   @override
   Widget build(BuildContext context) {
@@ -59,10 +65,34 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
       );
     }
 
+    final fabPlacement = SettingsChoiceTile(
+      title: l10n.homeBarStyleFabGroup,
+      child: ExpressiveButtonGroup<HomeBarFabPlacement>(
+        minSegmentWidth: 96,
+        segments: <ButtonSegment<HomeBarFabPlacement>>[
+          ButtonSegment<HomeBarFabPlacement>(
+            value: HomeBarFabPlacement.above,
+            label: Text(l10n.homeBarStyleFabAbove),
+          ),
+          ButtonSegment<HomeBarFabPlacement>(
+            value: HomeBarFabPlacement.inline,
+            label: Text(l10n.homeBarStyleFabInline),
+          ),
+        ],
+        selected: <HomeBarFabPlacement>{style.fabPlacement},
+        onSelectionChanged: (Set<HomeBarFabPlacement> v) =>
+            commit((s) => s.copyWith(fabPlacement: v.single)),
+      ),
+    );
+
     return StyleEditorTabList(
       children: <Widget>[
+        if (native)
+          SettingsIosLiquidGlassTile(settings: controller.settingsService),
         SettingsCardGroup(
-          title: l10n.homeBarStyleGlassGroup,
+          title: native
+              ? l10n.homeBarStyleTopBarGlass
+              : l10n.homeBarStyleGlassGroup,
           footer: highContrast ? l10n.homeBarStyleHighContrastNote : null,
           children: <Widget>[
             SettingsChoiceTile(
@@ -99,42 +129,46 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
             ),
           ],
         ),
+        if (!native)
+          SettingsCardGroup(
+            title: l10n.homeBarStyleShapeGroup,
+            children: <Widget>[
+              slider(
+                title: l10n.homeBarStyleRoundness,
+                value: style.roundness,
+                range: HomeBarStyleLimits.roundness,
+                label: percent,
+                apply: (s, v) => s.copyWith(roundness: v),
+              ),
+              slider(
+                title: l10n.homeBarStyleItemWidth,
+                value: style.itemWidth,
+                range: HomeBarStyleLimits.itemWidth,
+                label: dp,
+                apply: (s, v) => s.copyWith(itemWidth: v),
+              ),
+              slider(
+                title: l10n.homeBarStyleItemInset,
+                value: style.itemInset,
+                range: HomeBarStyleLimits.itemInset,
+                label: dp,
+                apply: (s, v) => s.copyWith(itemInset: v),
+              ),
+            ],
+          ),
         SettingsCardGroup(
-          title: l10n.homeBarStyleShapeGroup,
+          title: native
+              ? l10n.homeBarStyleBottomBar
+              : l10n.homeBarStyleItemsGroup,
           children: <Widget>[
-            slider(
-              title: l10n.homeBarStyleRoundness,
-              value: style.roundness,
-              range: HomeBarStyleLimits.roundness,
-              label: percent,
-              apply: (s, v) => s.copyWith(roundness: v),
-            ),
-            slider(
-              title: l10n.homeBarStyleItemWidth,
-              value: style.itemWidth,
-              range: HomeBarStyleLimits.itemWidth,
-              label: dp,
-              apply: (s, v) => s.copyWith(itemWidth: v),
-            ),
-            slider(
-              title: l10n.homeBarStyleItemInset,
-              value: style.itemInset,
-              range: HomeBarStyleLimits.itemInset,
-              label: dp,
-              apply: (s, v) => s.copyWith(itemInset: v),
-            ),
-          ],
-        ),
-        SettingsCardGroup(
-          title: l10n.homeBarStyleItemsGroup,
-          children: <Widget>[
-            slider(
-              title: l10n.homeBarStyleIconSize,
-              value: style.itemIconSize,
-              range: HomeBarStyleLimits.itemIconSize,
-              label: dp,
-              apply: (s, v) => s.copyWith(itemIconSize: v),
-            ),
+            if (!native)
+              slider(
+                title: l10n.homeBarStyleIconSize,
+                value: style.itemIconSize,
+                range: HomeBarStyleLimits.itemIconSize,
+                label: dp,
+                apply: (s, v) => s.copyWith(itemIconSize: v),
+              ),
             // 文字模式与只在显示文字时才有意义的字号、间距合成一个子项：
             // 收起 / 展开时兄弟行的 State 不错位，也不会让分割线落单。
             Column(
@@ -165,7 +199,7 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
                   ),
                 ),
                 SettingsReveal(
-                  visible: style.labelMode != HomeBarLabelMode.never,
+                  visible: !native && style.labelMode != HomeBarLabelMode.never,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,33 +227,15 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
                 ),
               ],
             ),
+            if (native) fabPlacement,
           ],
         ),
-        SettingsCardGroup(
-          title: l10n.homeBarStyleLayoutGroup,
-          footer: l10n.homeBarStyleFabFooter,
-          children: <Widget>[
-            SettingsChoiceTile(
-              title: l10n.homeBarStyleFabGroup,
-              child: ExpressiveButtonGroup<HomeBarFabPlacement>(
-                minSegmentWidth: 96,
-                segments: <ButtonSegment<HomeBarFabPlacement>>[
-                  ButtonSegment<HomeBarFabPlacement>(
-                    value: HomeBarFabPlacement.above,
-                    label: Text(l10n.homeBarStyleFabAbove),
-                  ),
-                  ButtonSegment<HomeBarFabPlacement>(
-                    value: HomeBarFabPlacement.inline,
-                    label: Text(l10n.homeBarStyleFabInline),
-                  ),
-                ],
-                selected: <HomeBarFabPlacement>{style.fabPlacement},
-                onSelectionChanged: (Set<HomeBarFabPlacement> v) =>
-                    commit((s) => s.copyWith(fabPlacement: v.single)),
-              ),
-            ),
-          ],
-        ),
+        if (!native)
+          SettingsCardGroup(
+            title: l10n.homeBarStyleLayoutGroup,
+            footer: l10n.homeBarStyleFabFooter,
+            children: <Widget>[fabPlacement],
+          ),
       ],
     );
   }

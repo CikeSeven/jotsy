@@ -7866,6 +7866,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'iOS の Liquid Glass';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      'ホームのタブバーと新規作成ボタンに iOS のスタイルを使います。オフにするとタブバーのすべての項目をカスタマイズできます。';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed =>
+      'Liquid Glass の設定を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get homeBarStyleTopBarGlass => '上部バーのガラス効果';
+
+  @override
+  String get homeBarStyleBottomBar => 'タブバー';
+
+  @override
   String get homeBarStyleTitle => 'ナビゲーションバーのスタイル';
 
   @override

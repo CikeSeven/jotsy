@@ -23,10 +23,15 @@
 - 必须：用户改的心情符号与颜色只存 `app.settings.mood_options` / `app.settings.mood_colors`，随备份、局域网同步时始终同步，只在心情符号页编辑。
 - 禁止：日历年视图与探索心情图表改用心情色板（只经 `MoodBandPalette`）。
 
+## iOS 原生液态玻璃
+- 必须：仅在 `AppPlatform.supportsIosLiquidGlass` 成立时，在「设置 → 外观」顶部提供默认开启的总开关。所有液态玻璃组件共用 `iosLiquidGlassEnabledProvider`，关闭后即时恢复相应的 Flutter 组件与自定义入口。
+- 必须：开关是本机外观偏好，单独存于 `app.settings.ios_liquid_glass`，禁止随备份、局域网同步、预设或样式码迁移。切换时须保留当前样式、行为和「我的样式」。
+- 必须：原生模式下，导航栏样式页可直接关闭总开关。仅展示顶栏色调、不透明度与分隔线、底栏文字模式与新建按钮位置、下滑收起与设置入口。隐藏 Flutter 底栏预览、整套预设与重置、由系统控制的尺寸和指示器选项。
+
 ## 导航栏
 - 禁止：再引入贴底实色底栏、材质开关、SDK `NavigationBar` 或实色顶栏选项。
 - 必须：颜色与几何只经 `HomeBarResolvedStyle` 解析，栏高、格高、指示器圆角只由形状参数推导。
-- 例外：iOS 26+ 且 SDK 支持时，窄窗口首页底栏经 `AppPlatform.supportsIosLiquidGlassTabBar` 在 `Scaffold.bottomNavigationBar` 内挂原生液态玻璃视图。材质、尺寸与选中透镜由 UIKit 决定，明暗、主色、文字模式、可见 Tab 与并排新建入口跟随应用。宽窗口仍用侧边栏，导航栏样式预览仍用 Flutter 底栏。
+- 例外：iOS 26+ 且 SDK 支持、原生液态玻璃开启时，窄窗口首页底栏经 `AppPlatform.supportsIosLiquidGlassTabBar` 在 `Scaffold.bottomNavigationBar` 内挂原生液态玻璃视图。材质、尺寸与选中透镜由 UIKit 决定，明暗、主色、文字模式、可见 Tab 与并排新建入口跟随应用。宽窗口仍用侧边栏。
 - 必须：同一 iOS 能力门控下，窄窗口首页的「底栏上方」新建按钮（含单 Tab 时的全局入口）也用原生液态玻璃。保留本地化文字、主色、待办长按和提示条避让；按钮须随首页图层进出、空白圆角穿透，启动和滚动显隐禁止套透明度层。
 - 必须：iOS 原生底栏采用并排新建时，按钮隐藏要释放横向空间，让底栏在选中透镜滑动的同时展宽并居中。按钮再次出现时同步收窄，两块玻璃在过渡中保持分离。连续切换从当前画面接续，禁止因状态回传重播过渡。系统开启减少动态效果时直接切换布局。
 - 必须：原生底栏空白区允许操作下方内容；启动和滚动显隐沿用位移，禁止把 `UiKitView` 放进透明度层。全局新建按钮与提示条按原生槽位占高避让。

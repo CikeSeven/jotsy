@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "iOS Liquid Glass",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "Use the iOS style for the tab bar and create button. Turn this off to customize the entire bar.",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which home controls use the iOS system appearance and how to restore customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "Couldn’t save the Liquid Glass setting. Try again.",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "Top bar glass",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "Tab bar",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "Navigation bar style",
   "@homeBarStyleTitle": {
     "description": "Navigation bar style settings: page title and appearance entry title."

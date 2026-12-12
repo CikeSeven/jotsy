@@ -11,9 +11,14 @@ import '../../widgets/style_editor/style_editor_common.dart';
 /// “行为”标签页：设置入口的位置、下滑收起底栏与指示器跟随滑动（栏的行为，
 /// 不随预设与样式码改变，经 `setBehavior` 写入）。
 class HomeBarStyleBehaviorTab extends StatelessWidget {
-  const HomeBarStyleBehaviorTab({super.key, required this.controller});
+  const HomeBarStyleBehaviorTab({
+    super.key,
+    required this.controller,
+    required this.native,
+  });
 
   final HomeBarStyleEditorController controller;
+  final bool native;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +56,7 @@ class HomeBarStyleBehaviorTab extends StatelessWidget {
           ],
         ),
         SettingsCardGroup(
-          footer: l10n.homeBarStyleBehaviorFooter,
+          footer: native ? null : l10n.homeBarStyleBehaviorFooter,
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.homeBarStyleHideOnScroll,
@@ -60,13 +65,14 @@ class HomeBarStyleBehaviorTab extends StatelessWidget {
                 controller.behavior.copyWith(hideOnScroll: v),
               ),
             ),
-            SettingsSwitchTile(
-              title: l10n.homeBarStyleIndicatorFollows,
-              value: behavior.indicatorFollowsSwipe,
-              onChanged: (bool v) => controller.setBehavior(
-                controller.behavior.copyWith(indicatorFollowsSwipe: v),
+            if (!native)
+              SettingsSwitchTile(
+                title: l10n.homeBarStyleIndicatorFollows,
+                value: behavior.indicatorFollowsSwipe,
+                onChanged: (bool v) => controller.setBehavior(
+                  controller.behavior.copyWith(indicatorFollowsSwipe: v),
+                ),
               ),
-            ),
           ],
         ),
       ],

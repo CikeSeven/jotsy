@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../core/services/settings_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/models/app_surface_settings.dart';
 import '../../../diaries/models/diary_card_style/diary_card_style_settings.dart';
-import '../../../home/models/home_bar_style/home_bar_settings.dart';
 import '../../../widgets/expressive_button_group.dart';
 import '../../controllers/app_surface_editor_controller.dart';
 import '../../pages/diary_card_style_page.dart';
-import '../../pages/home_bar_style_page.dart';
 import '../../widgets/settings_card_group.dart';
 import '../../widgets/settings_option_tiles.dart';
 import '../../widgets/settings_reveal.dart';
 import '../diary_card_style/diary_card_style_labels.dart';
-import '../home_bar_style/home_bar_style_labels.dart';
+import '../settings_home_bar_style_tile.dart';
 import 'app_surface_glass_texture_group.dart';
 import 'app_surface_labels.dart';
 
@@ -95,7 +94,10 @@ class AppSurfaceGlassTab extends StatelessWidget {
                       .commitGlass(glass.withOverride(component, v.single)),
                 ),
               ),
-            _HomeBarStyleLink(settings: controller.settingsService),
+            SettingsHomeBarStyleTile(
+              settingsAsync: AsyncData(controller.settingsService),
+              showCurrentLabel: false,
+            ),
             _DiaryCardStyleLink(settings: controller.settingsService),
           ],
         ),
@@ -108,35 +110,6 @@ const EdgeInsets _linkPadding = EdgeInsets.symmetric(
   horizontal: 16,
   vertical: 4,
 );
-
-/// 跳到导航栏样式页；副标题与外观页的入口同一写法（当前样式名）。
-class _HomeBarStyleLink extends StatelessWidget {
-  const _HomeBarStyleLink({required this.settings});
-
-  final SettingsService settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ValueListenableBuilder<String?>(
-      valueListenable: settings.homeBarStyleRawNotifier,
-      builder: (BuildContext context, String? raw, Widget? child) => ListTile(
-        contentPadding: _linkPadding,
-        title: Text(l10n.homeBarStyleTitle),
-        subtitle: Text(
-          homeBarStyleDisplayName(l10n, HomeBarSettings.decode(raw)),
-        ),
-        trailing: const FaIcon(FontAwesomeIcons.angleRight, size: 14),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (BuildContext context) =>
-                HomeBarStylePage(settingsService: settings),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// 跳到日记卡片样式页；副标题与外观页的入口同一写法（当前样式名）。
 class _DiaryCardStyleLink extends StatelessWidget {

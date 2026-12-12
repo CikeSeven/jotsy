@@ -7,6 +7,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../../app/theme/expressive_surfaces.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/app_top_bar.dart';
+import '../../../widgets/form_width.dart';
 import '../../../widgets/snap_panel.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
@@ -45,7 +46,7 @@ class StyleEditorScaffold extends StatefulWidget {
   /// 编辑控制器：变化时重建工具条、预览、选项与“重置”按钮。
   final Listenable listenable;
   final bool Function() isDefault;
-  final VoidCallback onReset;
+  final VoidCallback? onReset;
   final List<String> tabs;
 
   /// 可选自定义标签项（如为“插入”“交互”附带“行为”徽标）；省略时按 [tabs]
@@ -75,10 +76,11 @@ class StyleEditorScaffold extends StatefulWidget {
 
   /// 实时预览：[showToolbar] 为宽屏时自带工具条；[bottomPadding] 为窄屏时
   /// 被面板圆角压住的高度，预览末尾多留这段空白。
+  /// 系统接管样式时传 null 收起预览，让选项占满页面。
   final Widget Function({
     required bool showToolbar,
     required double bottomPadding,
-  })
+  })?
   previewBuilder;
 
   /// 打开时停在第几个标签页（如探索页长按“卡片设置”直接进“卡片”页）。
@@ -218,11 +220,26 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
       color: ExpressiveSurfaces.pageBackground(Theme.of(context).colorScheme),
       child: StylePreviewArea(
         area: widget.previewArea,
-        child: widget.previewBuilder(
+        child: widget.previewBuilder!(
           showToolbar: showToolbar,
           bottomPadding: bottomPadding,
         ),
       ),
+    );
+  }
+
+  Widget _controls(BuildContext context, TabController controller) {
+    return Column(
+      children: <Widget>[
+        _tabBar(controller, onBackgroundOf: context),
+        Expanded(
+          child: TabBarView(
+            controller: controller,
+            physics: const NeverScrollableScrollPhysics(),
+            children: widget.tabViews(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -236,6 +253,9 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
         builder: (BuildContext context) => Scaffold(
           backgroundColor: AppPageBackdrop.pageColorOf(context),
           appBar: AppTopBar(
+            contentMaxWidth: widget.previewBuilder == null
+                ? FormWidth.maxWidth
+                : null,
             title: Text(widget.title),
             leading: IconButton(
               tooltip: l10n.commonBack,
@@ -249,10 +269,11 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     ...?widget.actionsBuilder?.call(context),
-                    TextButton(
-                      onPressed: widget.isDefault() ? null : widget.onReset,
-                      child: Text(l10n.commonReset),
-                    ),
+                    if (widget.onReset != null)
+                      TextButton(
+                        onPressed: widget.isDefault() ? null : widget.onReset,
+                        child: Text(l10n.commonReset),
+                      ),
                   ],
                 ),
               ),
@@ -261,6 +282,9 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
           body: ListenableBuilder(
             listenable: widget.listenable,
             builder: (BuildContext context, Widget? child) {
+              if (widget.previewBuilder == null) {
+                return FormWidthBar(child: _controls(context, tabController));
+              }
               return LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
                   if (constraints.maxWidth >= 720) {
@@ -279,18 +303,7 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
                         const VerticalDivider(width: 1),
                         SizedBox(
                           width: controlsWidth,
-                          child: Column(
-                            children: <Widget>[
-                              _tabBar(tabController, onBackgroundOf: context),
-                              Expanded(
-                                child: TabBarView(
-                                  controller: tabController,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  children: widget.tabViews(),
-                                ),
-                              ),
-                            ],
-                          ),
+                          child: _controls(context, tabController),
                         ),
                       ],
                     );

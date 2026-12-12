@@ -61,6 +61,56 @@ void main() {
     }, platform: platform);
   }
 
+  for (final inline in [false, true]) {
+    _testHome(
+      'opting out switches the bottom controls and preserves the selected tab (inline: $inline)',
+      (tester) async {
+        final bridge = _NativeBridge(tester);
+        final settings = await _pumpHome(
+          tester,
+          inline: inline,
+          optedOut: true,
+        );
+        final original = settings.homeBarStyleRaw;
+        expect(bridge.creations, 0);
+        expect(_nativeFab, findsNothing);
+        final create = find.byType(
+          inline ? HomeInlineCreateButton : FloatingActionButton,
+        );
+        expect(create, findsOneWidget);
+        final bar = find.byType(HomeFloatingBar);
+        final height = tester.widget<HomeFloatingBar>(bar).style.barHeight;
+        final shell = find
+            .ancestor(of: bar, matching: find.byType(SnackBarClearanceHost))
+            .first;
+        expect(
+          tester.widget<SnackBarClearanceHost>(shell).bottomBarExtent,
+          height + _inset + 4,
+        );
+
+        await settings.setIosLiquidGlassEnabled(true);
+        await tester.pumpAndSettle();
+        expect(bridge.creations, 1);
+        expect(bar, findsNothing);
+        expect(_nativeFab, inline ? findsNothing : findsOneWidget);
+        expect(bridge.action?['visible'], inline ? isTrue : isNull);
+        await bridge.tapTab(1, 'todos');
+        await tester.pumpAndSettle();
+        await settings.setIosLiquidGlassEnabled(false);
+        await tester.pumpAndSettle();
+        expect(_native, findsNothing);
+        expect(_nativeFab, findsNothing);
+        expect(tester.widget<HomeFloatingBar>(bar).selectedIndex, 1);
+        expect(create, findsOneWidget);
+        expect(
+          tester.widget<SnackBarClearanceHost>(shell).bottomBarExtent,
+          height + _inset + 4,
+        );
+        expect(settings.homeBarStyleRaw, original);
+      },
+    );
+  }
+
   _testHome('iOS switches to the rail at 600dp and retains the selected tab', (
     tester,
   ) async {
@@ -355,6 +405,11 @@ void main() {
       expect(_nativeFab, findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(tester.getBottomRight(_nativeFab).dy, _height - _inset - 10);
+      await settings.setIosLiquidGlassEnabled(false);
+      await tester.pumpAndSettle();
+      expect(_nativeFab, findsNothing);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(HomeBottomBar), findsNothing);
     },
   );
 
@@ -543,6 +598,7 @@ void _testHome(
 Future<SettingsService> _pumpHome(
   WidgetTester tester, {
   bool available = true,
+  bool optedOut = false,
   bool inline = false,
   bool hideOnScroll = false,
   bool seedTodo = false,
@@ -558,6 +614,7 @@ Future<SettingsService> _pumpHome(
   tester.view.padding = const FakeViewPadding(bottom: _inset);
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({
+    if (optedOut) 'app.settings.ios_liquid_glass': '{"enabled":false}',
     SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
         .encode(),
     'app.settings.app_features': '{"todos":true}',

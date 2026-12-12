@@ -780,6 +780,44 @@ void main() {
     });
   });
 
+  group('device Liquid Glass preference', () {
+    test('defaults to on for missing or malformed settings', () async {
+      for (final raw in [null, 5, '{', '[]', '{}', '{"enabled":"false"}']) {
+        SharedPreferences.setMockInitialValues({
+          'app.settings.ios_liquid_glass': ?raw,
+        });
+        final service = await SettingsService.create();
+        expect(
+          service.iosLiquidGlassEnabledNotifier.value,
+          isTrue,
+          reason: '$raw',
+        );
+      }
+    });
+
+    test(
+      'survives restart, backup restore and rollback on this device only',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final service = await SettingsService.create();
+        final backup = BackupSettings.capture(service);
+        final snapshot = service.captureBackupSnapshot();
+        await service.setIosLiquidGlassEnabled(false);
+        expect(BackupSettings.capture(service), backup);
+        await BackupSettings.restore(service, backup);
+        await snapshot.restore();
+        expect(service.iosLiquidGlassEnabledNotifier.value, isFalse);
+        final reopened = await SettingsService.create();
+        expect(reopened.iosLiquidGlassEnabledNotifier.value, isFalse);
+        await reopened.setIosLiquidGlassEnabled(true);
+        expect(
+          (await SettingsService.create()).iosLiquidGlassEnabledNotifier.value,
+          isTrue,
+        );
+      },
+    );
+  });
+
   group('SettingsService home bar style', () {
     const key = 'app.settings.home_bar_style';
     const raw = '{"v":1,"current":{"material":"glass"}}';

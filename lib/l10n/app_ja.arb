@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "iOS の Liquid Glass",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "ホームのタブバーと新規作成ボタンに iOS のスタイルを使います。オフにするとタブバーのすべての項目をカスタマイズできます。",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which home controls use the iOS system appearance and how to restore customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "Liquid Glass の設定を保存できませんでした。もう一度お試しください。",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "上部バーのガラス効果",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "タブバー",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "ナビゲーションバーのスタイル",
   "@homeBarStyleTitle": {
     "description": "Navigation bar style settings: page title and appearance entry title."

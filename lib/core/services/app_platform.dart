@@ -26,9 +26,11 @@ abstract final class AppPlatform {
   /// 桌面（Linux / Windows / macOS）。
   static bool get isDesktop => isLinux || isWindows || isMacOS;
 
-  /// iOS 的系统版本和 Runner SDK 都支持首页原生液态玻璃控件。
-  static bool get supportsIosLiquidGlassTabBar =>
+  /// 系统和 Runner SDK 的能力。关闭本机偏好后仍需显示重新开启的入口。
+  static bool get supportsIosLiquidGlass =>
       isIOS && IosLiquidGlassPlatform.isAvailable;
+
+  static bool get supportsIosLiquidGlassTabBar => supportsIosLiquidGlass;
 
   /// 系统身份验证（应用锁、上锁日记本）：local_auth 没有 Linux 实现。
   static bool get supportsDeviceAuth =>

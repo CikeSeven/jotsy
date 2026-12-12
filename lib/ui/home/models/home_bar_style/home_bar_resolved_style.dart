@@ -24,6 +24,7 @@ import 'home_bar_style.dart';
 @immutable
 class HomeBarResolvedStyle {
   const HomeBarResolvedStyle._({
+    required this.useNativeBottomBar,
     required this.translucent,
     required this.blurSigma,
     required this.topBarHairline,
@@ -51,6 +52,7 @@ class HomeBarResolvedStyle {
     HomeBarStyle style,
     ColorScheme scheme, {
     bool highContrast = false,
+    bool useNativeBottomBar = false,
   }) {
     final dark = scheme.brightness == Brightness.dark;
     // 渲染层二次夹紧：直接构造（而非解码）的样式也可能越界。
@@ -69,6 +71,7 @@ class HomeBarResolvedStyle {
     final labelGap = HomeBarStyleLimits.itemLabelGap.clamp(style.itemLabelGap);
     final labeled = style.labelMode != HomeBarLabelMode.never;
     return HomeBarResolvedStyle._(
+      useNativeBottomBar: useNativeBottomBar,
       translucent: !highContrast,
       blurSigma:
           HomeBarMetrics.minBlurSigma +
@@ -108,6 +111,9 @@ class HomeBarResolvedStyle {
 
   /// 玻璃是否半透明并模糊背景；高对比度时为 false，底色改用 [solidFill]。
   final bool translucent;
+
+  /// 本次布局的底栏、两种新建入口及避让高度共用这一决策，不写入样式码。
+  final bool useNativeBottomBar;
 
   /// 玻璃表面实际的底色：半透明时为 [tint]，否则为 [solidFill]。
   Color get fill => translucent ? tint : solidFill;
@@ -227,6 +233,7 @@ class HomeBarResolvedStyle {
   @override
   bool operator ==(Object other) {
     return other is HomeBarResolvedStyle &&
+        other.useNativeBottomBar == useNativeBottomBar &&
         other.translucent == translucent &&
         other.blurSigma == blurSigma &&
         other.topBarHairline == topBarHairline &&
@@ -252,6 +259,7 @@ class HomeBarResolvedStyle {
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
+    useNativeBottomBar,
     translucent,
     blurSigma,
     topBarHairline,

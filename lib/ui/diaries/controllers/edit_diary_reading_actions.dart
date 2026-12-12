@@ -192,16 +192,18 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   /// 设为纪念日、另存为模板 | 这天的照片、AI › | 编辑器设置 | 删除。收进
   /// 日记本不单列（信息面板里就有）。
   ///
-  /// 导出、写留言、添加 / 转为待办、页面样式与 AI 回应平时在预览页（编辑页
-  /// 从预览页进入，返回即是），分享已常驻编辑页顶栏，因此“更多”菜单里默认
-  /// 不重复。只有用户不经过预览页时（“打开日记时直接编辑”开着，见
-  /// [_ReadingMenuOptions.skipsPreview]），分享、导出与写留言排在“编辑信息”
-  /// 之后，添加 / 转为待办排在“设为纪念日”之后，页面样式排在“编辑器设置”
-  /// 之前，AI 回应进 AI 二级菜单（#539）。导图日记不用这份菜单，见
+  /// 导出、写留言、添加 / 转为待办、转为思维导图、页面样式、AI 回应与 AI
+  /// 生成思维导图平时在预览页（编辑页从预览页进入，返回即是），分享已常驻
+  /// 编辑页顶栏，因此“更多”菜单里默认不重复。只有用户不经过预览页时（“打开
+  /// 日记时直接编辑”开着，见 [_ReadingMenuOptions.skipsPreview]），分享、
+  /// 导出与写留言排在“编辑信息”之后，添加 / 转为待办排在“设为纪念日”之后，
+  /// 转为思维导图排在“这天的照片”之后，页面样式排在“编辑器设置”之前，AI
+  /// 回应与 AI 生成思维导图进 AI 二级菜单（#539）。导图日记不用这份菜单，见
   /// [_mindMapDiaryMoreItems]。
   ///
   /// 在 build 里构建（开关来自这一帧的 [_ReadingFrame.menu]，不在这里订阅）。
-  /// 分享、导出、转为待办、AI 回应与删除先补存，手动保存时不写（见各动作）。
+  /// 分享、导出、转为待办、转为 / AI 生成思维导图、AI 回应与删除先补存，手动
+  /// 保存时不写（见各动作）。
   List<Widget> _readingMoreItems(_ReadingFrame frame) {
     final snapshot = frame.snapshot;
     final menu = frame.menu;
@@ -280,6 +282,12 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
             l10n.diaryDayPhotosMenu,
             busy ? null : _controller.openDayPhotos,
           ),
+        if (_readingOffersMindMap(frame))
+          diaryMoreMenuEntry(
+            FontAwesomeIcons.sitemap,
+            l10n.mindMapConvertFromDiary,
+            busy ? null : () => _mindMapFromReading(ai: false),
+          ),
         if (aiItems.isNotEmpty)
           ExpressiveSubmenuItem(
             leadingIcon: const FaIcon(FontAwesomeIcons.wandMagicSparkles),
@@ -305,6 +313,27 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
       diaryId: detail.diary.diaryId,
       items: items,
     );
+  }
+
+  /// 直接编辑时是否给“转为思维导图 / AI 生成思维导图”（#539，同预览页）：
+  /// 思维导图功能开着、库里保存下来的这一版有文字（按快照判断，点开时再
+  /// 补存重读，见 [_mindMapFromReading]）。导图日记不用这份菜单。
+  bool _readingOffersMindMap(_ReadingFrame frame) =>
+      frame.menu.skipsPreview &&
+      frame.menu.mindMaps &&
+      frame.snapshot.detail.diary.contentText.trim().isNotEmpty;
+
+  /// “更多 → 转为思维导图”与 AI 二级菜单的“AI 生成思维导图”（直接编辑时）：
+  /// 同转为待办，先补存，再按库里的这一版生成一篇新的导图日记并打开它
+  /// （[ai] 时先经 AI 整理；原文不动，见 `openMindMapFromDiary` /
+  /// `openMindMapAiFromDiary`）。手动保存时不写，用的是上次保存的版本；
+  /// 那一版没有文字时什么也不做。
+  Future<void> _mindMapFromReading({required bool ai}) async {
+    final detail = await _flushAndReload();
+    if (detail == null || !mounted) return;
+    if (detail.diary.contentText.trim().isEmpty) return;
+    final open = ai ? openMindMapAiFromDiary : openMindMapFromDiary;
+    await open(context, ref, detail.diary);
   }
 
   /// 导图日记“更多”里接在导图自己的样式、导出导图与导入之后的条目：分享 |
@@ -374,6 +403,12 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
             if (!saved || !mounted) return;
             await requestAiReply(context, ref, diaryId: diaryId);
           },
+        ),
+      if (menu.aiWriting && _readingOffersMindMap(frame))
+        diaryMoreMenuEntry(
+          FontAwesomeIcons.sitemap,
+          l10n.mindMapAiFromDiary,
+          busy ? null : () => _mindMapFromReading(ai: true),
         ),
     ];
   }

@@ -15,6 +15,7 @@ import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
 import '../controllers/diary_editor_scroll_metrics.dart';
+import '../controllers/diary_mind_map_editing.dart';
 import '../controllers/diary_markdown_source.dart';
 import '../controllers/diary_scroll_position_capture.dart';
 import '../controllers/diary_source_scroll_sync.dart';

@@ -19,18 +19,21 @@ typedef _ReadingFrame = ({
   _ReadingMenuOptions menu,
 });
 
-/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板、待办）、AI 模块（写作
-/// 灵感、生成标题与推荐信息），以及用户是否不经过预览页（[skipsPreview]：
-/// “打开日记时直接编辑”开着），这时分享、导出、写留言、添加 / 转为待办、
-/// 页面样式（[settings] 就绪时）与 AI 回应留在菜单里。导图日记的“更多”另有
+/// 顶栏“更多”菜单的开关：功能管理（纪念日、日记模板、待办、思维导图）、AI
+/// 模块（写作灵感、生成标题与推荐信息、AI 写作），以及用户是否不经过预览页
+/// （[skipsPreview]：“打开日记时直接编辑”开着），这时分享、导出、写留言、
+/// 添加 / 转为待办、转为思维导图、页面样式（[settings] 就绪时）、AI 回应与
+/// AI 生成思维导图留在菜单里。导图日记的“更多”另有
 /// 一份（`_mindMapDiaryMoreItems`），不看这些开关。
 typedef _ReadingMenuOptions = ({
   bool skipsPreview,
   bool anniversaries,
   bool templates,
   bool todos,
+  bool mindMaps,
   bool aiPrompts,
   bool aiSuggest,
+  bool aiWriting,
   SettingsService? settings,
 });
 
@@ -83,8 +86,10 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       anniversaries: features.anniversariesEnabled,
       templates: features.templates,
       todos: features.todos,
+      mindMaps: features.mindMaps,
       aiPrompts: ref.watch(aiModuleAvailableProvider(AiModule.prompts)),
       aiSuggest: ref.watch(aiModuleAvailableProvider(AiModule.suggest)),
+      aiWriting: ref.watch(aiModuleAvailableProvider(AiModule.writing)),
       settings: ref.watch(settingsServiceProvider).asData?.value,
     );
   }

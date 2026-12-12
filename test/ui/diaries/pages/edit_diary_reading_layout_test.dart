@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
 import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -60,6 +61,7 @@ void main() {
     bool edited = false,
     bool todos = false,
     bool todoItem = false,
+    bool mindMaps = true,
   }) async {
     final encoded = DiaryPreviewSettings(
       current: style,
@@ -67,9 +69,9 @@ void main() {
     ).encode();
     SharedPreferences.setMockInitialValues(<String, Object>{
       'app.settings.diary_preview_style': ?encoded,
-      if (comments || todos)
+      if (comments || todos || !mindMaps)
         'app.settings.app_features': AppFeatures.defaults
-            .copyWith(comments: comments, todos: todos)
+            .copyWith(comments: comments, todos: todos, mindMaps: mindMaps)
             .encode(),
     });
     database = AppDatabase.forTesting(NativeDatabase.memory());
@@ -132,6 +134,7 @@ void main() {
                 AiModule.prompts,
                 AiModule.suggest,
                 AiModule.reply,
+                AiModule.writing,
               }.contains(module),
             ),
             aiPrivateDiaryIdsProvider.overrideWith(
@@ -634,9 +637,10 @@ void main() {
     expect(menuItem(l10n.previewExport), findsNothing);
     expect(menuItem(l10n.diaryCommentSheetNew), findsNothing);
     expect(menuItem(l10n.aiReplyMoreItem), findsNothing);
-    // 添加 / 转为待办同样留在预览页。
+    // 添加 / 转为待办与转为思维导图同样留在预览页。
     expect(menuItem(l10n.diaryPreviewAddTodo), findsNothing);
     expect(menuItem(l10n.diaryPreviewConvertTodos), findsNothing);
+    expect(menuItem(l10n.mindMapConvertFromDiary), findsNothing);
     await unmount(tester);
   });
 
@@ -700,6 +704,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DiaryPreviewStylePage), findsNothing);
     expect(find.byType(EditDiaryPage), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on, More turns the saved '
+      'diary into a new mind-map diary and leaves it as it was (#539)', (
+    tester,
+  ) async {
+    await prepare(openInEditor: true);
+    await openEditor(tester);
+    final l10n = l10nOf(tester);
+    await tester.enterText(find.byType(TextField).first, 'Seaside notes');
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    await tester.tap(menuItem(l10n.mindMapConvertFromDiary));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    // 新导图日记的编辑页是导图工作区，有持续的动画：固定出帧。
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final rows = (await tester.runAsync(
+      () => database.select(database.diaries).get(),
+    ))!;
+    expect(rows, hasLength(2));
+    final original = rows.singleWhere((row) => row.diaryId == diaryId);
+    final created = rows.singleWhere((row) => row.diaryId != diaryId);
+    // 先补存再转：导图的中心主题是刚改的标题；原文仍是文字日记。
+    expect(original.title, 'Seaside notes');
+    expect(storedDiaryMindMapPage(original.content), isNull);
+    expect(storedDiaryMindMapPage(created.content), isNotNull);
+    expect(created.title, 'Seaside notes');
+    await unmount(tester);
+  });
+
+  testWidgets('with “open diaries in the editor” on but mind maps turned off, '
+      'More has no mind-map items', (tester) async {
+    await prepare(openInEditor: true, mindMaps: false);
+    await openEditor(tester, ai: true);
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.byTooltip(l10n.autoT0125));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.mindMapConvertFromDiary), findsNothing);
+    await tester.tap(menuItem(l10n.diaryReadingAiMenu));
+    await tester.pumpAndSettle();
+    expect(menuItem(l10n.aiReplyMoreItem), findsOneWidget);
+    expect(menuItem(l10n.mindMapAiFromDiary), findsNothing);
     await unmount(tester);
   });
 
@@ -829,8 +883,9 @@ void main() {
     expect(menuItem(l10n.aiSlashPrompts), findsOneWidget);
     expect(menuItem(l10n.aiSuggestTitle), findsOneWidget);
     expect(menuItem(l10n.aiSuggestMeta), findsOneWidget);
-    // 打开日记时直接编辑：AI 回应也在二级菜单里。
+    // 打开日记时直接编辑：AI 回应与 AI 生成思维导图也在二级菜单里。
     expect(menuItem(l10n.aiReplyMoreItem), findsOneWidget);
+    expect(menuItem(l10n.mindMapAiFromDiary), findsOneWidget);
     await unmount(tester);
   });
 

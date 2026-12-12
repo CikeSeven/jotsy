@@ -69,6 +69,9 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyMemory") {
       registerMemory(with: registrar)
     }
+    if let registrar = registry.registrar(forPlugin: "JotsyIosLiquidGlass") {
+      IosLiquidGlassChannel.register(with: registrar)
+    }
   }
 
   private func observeMemoryLifecycle() {

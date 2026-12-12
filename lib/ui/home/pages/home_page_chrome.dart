@@ -13,19 +13,52 @@ extension _HomePageChrome on _HomePageState {
     required HomeBarBehavior barBehavior,
     required bool inlineCreate,
   }) {
-    return HomeBottomBar(
+    // 并排按钮与 FAB 一样只属于日记页与待办页（按目标 Tab，点击即生效），
+    // 但不跟随日记列表的滚动显隐：它在底栏里，不会挡住列表末尾。
+    final isTodos = _effectiveTab == HomeTab.todos;
+    bool showsCreate(HomeTab tab) =>
+        tab.hasCreateFab && !(tab == HomeTab.todos && _todosSelecting);
+    final showInlineAction = showsCreate(_effectiveTab);
+
+    HomeBottomBar buildBar({
+      Widget? inlineAction,
+      IosNativeInlineActionSpec? nativeInlineAction,
+    }) => HomeBottomBar(
       items: navItems,
       selectedIndex: _effectiveIndex,
       onTap: _handleNavTap,
       style: barStyle,
       position: barBehavior.indicatorFollowsSwipe ? _pagePosition : null,
-      inlineAction: inlineCreate ? _buildInlineCreateButton(barStyle) : null,
-      // 并排按钮与 FAB 一样只属于日记页与待办页（按目标 Tab，点击即生效），
-      // 但不跟随日记列表的滚动显隐：它在底栏里，不会挡住列表末尾。
-      showInlineAction:
-          _effectiveTab.hasCreateFab &&
-          !(_effectiveTab == HomeTab.todos && _todosSelecting),
+      inlineAction: inlineAction,
+      nativeInlineAction: nativeInlineAction,
+      showInlineAction: showInlineAction,
       hidden: _barHiddenByScroll,
+    );
+
+    if (!AppPlatform.supportsIosLiquidGlassTabBar) {
+      return buildBar(
+        inlineAction: inlineCreate ? _buildInlineCreateButton(barStyle) : null,
+      );
+    }
+    return Consumer(
+      builder: (context, ref, _) => buildBar(
+        nativeInlineAction: inlineCreate
+            ? IosNativeInlineActionSpec(
+                visible: showInlineAction,
+                visibleTabIds: [
+                  for (final tab in _tabs)
+                    if (showsCreate(tab)) tab.name,
+                ],
+                interactive: _canUseGlobalCreateFab,
+                label: _createLabel(context, ref, fab: true),
+                onPressed: () => unawaited(_openCreateFromGlobalFab()),
+                onLongPress: isTodos
+                    ? () => unawaited(_openTodoViewsFromGlobalFab())
+                    : null,
+                longPressHint: isTodos ? context.l10n.todoViewSheetTitle : null,
+              )
+            : null,
+      ),
     );
   }
 
@@ -199,20 +232,31 @@ extension _HomePageChrome on _HomePageState {
     // “控件”为玻璃时换成主色玻璃 FAB（见 [_buildGlassFabReveal]）。
     final glassFab = AppGlass.of(context).isGlass(AppGlassComponent.controls);
     final canOpenTodoViews = _effectiveTab == HomeTab.todos;
+    final useNativeFab = AppPlatform.supportsIosLiquidGlassTabBar;
     // 只有按钮文字随日记页的范围变化：在普通日记本里为“写进「旅行」”，
     // 新建的日记预先收进这本。在待办 Tab 上长按按钮弹出切换视图面板。
     final button = Consumer(
       builder: (context, ref, _) {
+        final label = _createLabel(context, ref, fab: true);
+        if (useNativeFab) {
+          return IosNativeHomeCreateFab(
+            label: label,
+            interactive: shouldShow && _canUseGlobalCreateFab,
+            onPressed: () => unawaited(_openCreateFromGlobalFab()),
+            onLongPress: canOpenTodoViews
+                ? () => unawaited(_openTodoViewsFromGlobalFab())
+                : null,
+            longPressHint: canOpenTodoViews
+                ? context.l10n.todoViewSheetTitle
+                : null,
+          );
+        }
         final fab = FloatingActionButton.extended(
           onPressed: () {
             unawaited(_openCreateFromGlobalFab());
           },
           icon: const FaIcon(FontAwesomeIcons.plus, size: 20),
-          label: Text(
-            _createLabel(context, ref, fab: true),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         );
         if (!canOpenTodoViews) return fab;
         return MergeSemantics(
@@ -257,51 +301,70 @@ extension _HomePageChrome on _HomePageState {
         return AnimatedPositioned(
           duration: ExpressiveMotion.duration(
             context,
-            _HomePageState._fabLiftDuration,
+            useNativeFab
+                ? _HomePageState._fabVisibilityDuration
+                : _HomePageState._fabLiftDuration,
           ),
-          curve: _HomePageState._fabLiftCurve,
+          curve: useNativeFab
+              ? ExpressiveMotion.spatial
+              : _HomePageState._fabLiftCurve,
+          left: useNativeFab ? AppSpacing.xl : null,
           right: AppSpacing.xl,
-          bottom: fabBottomOffset,
-          child: IgnorePointer(
-            ignoring: !shouldShow || !_canUseGlobalCreateFab,
-            child: AnimatedSlide(
-              duration: ExpressiveMotion.duration(
-                context,
-                _HomePageState._fabVisibilityDuration,
-              ),
-              curve: ExpressiveMotion.spatial,
-              offset: shouldShow ? Offset.zero : const Offset(0, 1.6),
-              // 新建日记的编辑页从这里展开、没写东西时收回这里（只在日记
-              // Tab 且按钮露着时；待办 Tab 上它新建的是待办）。
-              child: Consumer(
-                builder: (context, ref, child) {
-                  final label = _createLabel(context, ref, fab: true);
-                  return HomeCreateMorphAnchor(
-                    enabled: shouldShow && _effectiveTab == HomeTab.diaries,
-                    borderRadius: HomeCreateMorphAnchor.fabRadius(context),
-                    face: (foreground) => _createFabFace(label, foreground),
-                    child: child!,
-                  );
-                },
-                child: glassFab
-                    ? _buildGlassFabReveal(context, shouldShow, button)
-                    : AnimatedOpacity(
-                        duration: ExpressiveMotion.duration(
-                          context,
-                          _HomePageState._fabVisibilityDuration,
-                        ),
-                        curve: _HomePageState._fabVisibilityCurve,
-                        opacity: shouldShow ? 1 : 0,
-                        child: LaunchReveal(
-                          slot: LaunchRevealSlot.action,
-                          child: button,
-                        ),
-                      ),
-              ),
-            ),
-          ),
+          // 原生玻璃随位移完全退出视口，保留少许余量给胶囊的外投影。
+          bottom: useNativeFab && !shouldShow
+              ? -IosNativeHomeCreateFab.heightOf(context) - AppSpacing.xl
+              : fabBottomOffset,
+          child: useNativeFab
+              ? Align(
+                  alignment: Alignment.centerRight,
+                  heightFactor: 1,
+                  child: child!,
+                )
+              : IgnorePointer(
+                  ignoring: !shouldShow || !_canUseGlobalCreateFab,
+                  child: AnimatedSlide(
+                    duration: ExpressiveMotion.duration(
+                      context,
+                      _HomePageState._fabVisibilityDuration,
+                    ),
+                    curve: ExpressiveMotion.spatial,
+                    offset: shouldShow ? Offset.zero : const Offset(0, 1.6),
+                    // 新建日记的编辑页从这里展开、没写东西时收回这里（只在日记
+                    // Tab 且按钮露着时；待办 Tab 上它新建的是待办）。
+                    child: Consumer(
+                      builder: (context, ref, child) {
+                        final label = _createLabel(context, ref, fab: true);
+                        return HomeCreateMorphAnchor(
+                          enabled:
+                              shouldShow && _effectiveTab == HomeTab.diaries,
+                          borderRadius: HomeCreateMorphAnchor.fabRadius(
+                            context,
+                          ),
+                          face: (foreground) =>
+                              _createFabFace(label, foreground),
+                          child: child!,
+                        );
+                      },
+                      child: glassFab
+                          ? _buildGlassFabReveal(context, shouldShow, button)
+                          : AnimatedOpacity(
+                              duration: ExpressiveMotion.duration(
+                                context,
+                                _HomePageState._fabVisibilityDuration,
+                              ),
+                              curve: _HomePageState._fabVisibilityCurve,
+                              opacity: shouldShow ? 1 : 0,
+                              child: LaunchReveal(
+                                slot: LaunchRevealSlot.action,
+                                child: button,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
         );
       },
+      child: button,
     );
   }
 

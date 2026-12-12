@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../widgets/launch_reveal.dart';
 import '../../models/home_bar_style/home_bar_metrics.dart';
 import '../../models/home_bar_style/home_bar_resolved_style.dart';
 import 'home_floating_bar.dart';
 import 'home_nav_bar.dart';
+import 'ios_native_home_bottom_bar.dart';
 
 /// 首页 `Scaffold.bottomNavigationBar` 槽位里的底栏：居中悬浮的玻璃胶囊，
 /// 并负责启动编排与“滚动时隐藏”的位移。
@@ -33,6 +35,7 @@ class HomeBottomBar extends StatelessWidget {
     required this.style,
     this.position,
     this.inlineAction,
+    this.nativeInlineAction,
     this.showInlineAction = false,
     this.hidden = false,
   });
@@ -46,6 +49,7 @@ class HomeBottomBar extends StatelessWidget {
   final HomeBarResolvedStyle style;
   final ValueListenable<double>? position;
   final Widget? inlineAction;
+  final IosNativeInlineActionSpec? nativeInlineAction;
   final bool showInlineAction;
   final bool hidden;
 
@@ -55,13 +59,39 @@ class HomeBottomBar extends StatelessWidget {
     BuildContext context,
     HomeBarResolvedStyle style,
   ) =>
-      style.barHeight +
+      (AppPlatform.supportsIosLiquidGlassTabBar
+          ? IosNativeHomeBottomBar.viewHeight
+          : style.barHeight) +
       style.bottomSpace(MediaQuery.viewPaddingOf(context).bottom);
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final bottomSpace = style.bottomSpace(bottomInset);
+    if (AppPlatform.supportsIosLiquidGlassTabBar) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: bottomSpace),
+        child: _HomeBarSlide(
+          offset: hidden
+              ? IosNativeHomeBottomBar.viewHeight +
+                    bottomSpace +
+                    hiddenShadowAllowance
+              : 0,
+          child: LaunchReveal.builder(
+            slot: LaunchRevealSlot.navigation,
+            builder: (context, _, child) => child!,
+            child: IosNativeHomeBottomBar(
+              items: items,
+              selectedIndex: selectedIndex,
+              onTap: onTap,
+              labelMode: style.labelMode,
+              inlineAction: nativeInlineAction,
+              hidden: hidden,
+            ),
+          ),
+        ),
+      );
+    }
     final hiddenOffset = style.barHeight + bottomSpace + hiddenShadowAllowance;
     return Padding(
       padding: EdgeInsets.only(

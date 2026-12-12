@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'ios_liquid_glass_platform.dart';
+
 /// 应用运行平台与按平台区分的能力开关。
 ///
 /// 一律由 [defaultTargetPlatform]（加 [kIsWeb]）推出，而不是 `dart:io` 的
@@ -23,6 +25,10 @@ abstract final class AppPlatform {
 
   /// 桌面（Linux / Windows / macOS）。
   static bool get isDesktop => isLinux || isWindows || isMacOS;
+
+  /// iOS 的系统版本和 Runner SDK 都支持首页原生液态玻璃控件。
+  static bool get supportsIosLiquidGlassTabBar =>
+      isIOS && IosLiquidGlassPlatform.isAvailable;
 
   /// 系统身份验证（应用锁、上锁日记本）：local_auth 没有 Linux 实现。
   static bool get supportsDeviceAuth =>

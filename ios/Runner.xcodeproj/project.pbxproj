@@ -16,6 +16,9 @@
 		7E5A7B122F11000100000001 /* BackupFileSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000100000002 /* BackupFileSaver.swift */; };
 		7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000200000002 /* LocalBackupFolder.swift */; };
 		7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */; };
+		7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */; };
+		7E5A7B122F11000500000001 /* IosNativeTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */; };
+		7E5A7B122F11000600000001 /* IosNativeCreateFabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -59,6 +62,9 @@
 		7E5A7B122F11000100000002 /* BackupFileSaver.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BackupFileSaver.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000200000002 /* LocalBackupFolder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocalBackupFolder.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SystemCalendarBridge.swift; sourceTree = "<group>"; };
+		7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassChannel.swift; sourceTree = "<group>"; };
+		7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosNativeTabBarView.swift; sourceTree = "<group>"; };
+		7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosNativeCreateFabView.swift; sourceTree = "<group>"; };
 		95D259B6AF7D10CCA859F8BD /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -162,6 +168,9 @@
 				7E5A7B122F11000100000002 /* BackupFileSaver.swift */,
 				7E5A7B122F11000200000002 /* LocalBackupFolder.swift */,
 				7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */,
+				7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */,
+				7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */,
+				7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -404,6 +413,9 @@
 				7E5A7B122F11000100000001 /* BackupFileSaver.swift in Sources */,
 				7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */,
 				7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */,
+				7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */,
+				7E5A7B122F11000500000001 /* IosNativeTabBarView.swift in Sources */,
+				7E5A7B122F11000600000001 /* IosNativeCreateFabView.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -38,6 +38,8 @@ import 'package:node_diary/ui/home/widgets/home_bar/home_create_morph_anchor.dar
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_nav_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_nav_rail.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_bottom_bar.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_create_fab.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_depth.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_entrance.dart';
 import 'package:node_diary/ui/widgets/primary_shortcut.dart';
@@ -618,7 +620,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     final l10n = context.l10n;
     final navItems = <BottomNavItem>[
       for (final tab in _tabs)
-        BottomNavItem(label: tab.label(l10n), icon: tab.icon),
+        BottomNavItem(
+          id: tab.name,
+          label: tab.label(l10n),
+          icon: tab.icon,
+          iosSymbolName: tab.iosSymbolName,
+        ),
     ];
 
     // 首页栏外观：主题、高对比度或用户样式变化时解析一次，经

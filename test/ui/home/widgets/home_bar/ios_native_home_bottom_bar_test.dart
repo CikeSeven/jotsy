@@ -1,0 +1,683 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderUiKitView;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/app/node_diary_app.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
+import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
+import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
+import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
+import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
+import 'package:node_diary/ui/home/pages/home_page.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/home_bottom_bar.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/home_nav_rail.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_bottom_bar.dart';
+import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
+import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
+import 'package:node_diary/ui/widgets/snack_bar_clearance.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _viewType = 'com.jotsy.diary/ios_native_tab_bar';
+const _fabViewType = 'com.jotsy.diary/ios_native_create_fab';
+const _height = 860.0;
+const _inset = 24.0;
+final _native = find.byWidgetPredicate(
+  (widget) => widget is UiKitView && widget.viewType == _viewType,
+);
+final _nativeFab = find.byWidgetPredicate(
+  (widget) => widget is UiKitView && widget.viewType == _fabViewType,
+);
+final _diaryList = find
+    .descendant(of: find.byType(DiariesPage), matching: find.byType(Scrollable))
+    .first;
+
+void main() {
+  for (final platform in [
+    TargetPlatform.android,
+    TargetPlatform.macOS,
+    TargetPlatform.linux,
+    TargetPlatform.windows,
+    TargetPlatform.iOS,
+  ]) {
+    _testHome('uses the Flutter bar without iOS 26 support', (tester) async {
+      final bridge = _NativeBridge(tester);
+      await _pumpHome(tester, available: platform != TargetPlatform.iOS);
+      expect(find.byType(HomeFloatingBar), findsOneWidget);
+      expect(_native, findsNothing);
+      expect(bridge.creations, 0);
+      expect(_nativeFab, findsNothing);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+    }, platform: platform);
+  }
+
+  _testHome('iOS switches to the rail at 600dp and retains the selected tab', (
+    tester,
+  ) async {
+    final bridge = _NativeBridge(tester);
+    await _pumpHome(tester);
+    await bridge.tapTab(1, 'todos');
+    await tester.pumpAndSettle();
+    expect(bridge.state['selectedIndex'], 1);
+
+    tester.view.physicalSize = const Size(600, _height);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeNavRail), findsOneWidget);
+    expect(_native, findsNothing);
+    expect(_nativeFab, findsNothing);
+
+    tester.view.physicalSize = const Size(599, _height);
+    await tester.pumpAndSettle();
+    expect(_native, findsOneWidget);
+    expect(bridge.initial['selectedIndex'], 1);
+    expect(bridge.creations, 2);
+  });
+
+  _testHome(
+    'native selection round trips and reselecting diaries scrolls to top',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      final settings = await _pumpHome(tester, diaryCount: 18);
+      final context = tester.element(_native);
+      final theme = Theme.of(context);
+      expect(bridge.ids, [
+        'diaries',
+        'todos',
+        'calendar',
+        'explore',
+        'settings',
+      ]);
+      expect(bridge.initial['selectedIndex'], 0);
+      expect(bridge.initial['brightness'], 'light');
+      expect(
+        bridge.initial['accentColor'],
+        theme.colorScheme.primary.toARGB32(),
+      );
+      expect((bridge.initial['items'] as List).first, {
+        'id': 'diaries',
+        'label': context.l10n.navDiaries,
+        'sfSymbol': 'list.bullet.rectangle.fill',
+      });
+      expect(bridge.initial['inlineAction'], isNull);
+      expect(bridge.initial['alternateLayout'], isNull);
+      expect(bridge.updates, isEmpty);
+      expect(
+        find.ancestor(of: _native, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: _native, matching: find.byType(FadeTransition)),
+        findsNothing,
+      );
+
+      await tester.drag(_diaryList, const Offset(0, -380));
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(_diaryList).position;
+      expect(position.pixels, greaterThan(0));
+      await bridge.tapTab(0, 'diaries');
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+      expect(bridge.updates, isEmpty);
+
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+      expect(bridge.updates.last, {'selectedIndex': 1});
+
+      await settings.setThemeMode(ThemeMode.dark);
+      await tester.pumpAndSettle();
+      expect(bridge.state['brightness'], 'dark');
+      expect(
+        bridge.state['accentColor'],
+        Theme.of(tester.element(_native)).colorScheme.primary.toARGB32(),
+      );
+      expect(bridge.creations, 1);
+    },
+  );
+
+  _testHome(
+    'native plus taps create and long presses open the todo view picker',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      await _pumpHome(tester, inline: true, seedTodo: true);
+      final l10n = tester.element(find.byType(HomePage)).l10n;
+      expect(_nativeFab, findsNothing);
+      expect(bridge.action, containsPair('label', l10n.commonNew));
+      expect(bridge.action, containsPair('hasLongPress', false));
+      expect(bridge.action!['visibleTabIds'], ['diaries', 'todos']);
+
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+      expect(bridge.action, containsPair('label', l10n.todoNew));
+      expect(
+        bridge.action,
+        containsPair('longPressHint', l10n.todoViewSheetTitle),
+      );
+      expect(bridge.action, containsPair('interactive', true));
+
+      await bridge.send('onInlineCreateTap');
+      await tester.pumpAndSettle();
+      final quickAdd = find.text(l10n.todoQuickAddHint);
+      expect(quickAdd, findsOneWidget);
+      Navigator.of(tester.element(quickAdd)).pop();
+      await tester.pumpAndSettle();
+
+      await bridge.send('onInlineCreateLongPress');
+      await tester.pumpAndSettle();
+      final viewSheet = find.text(l10n.todoViewSheetTitle);
+      expect(viewSheet, findsOneWidget);
+      Navigator.of(tester.element(viewSheet)).pop();
+      await tester.pumpAndSettle();
+
+      final geometry = (bridge.state['layout']! as List).cast<double>();
+      await tester.longPress(find.text('Pick me'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.todoSelectedCount(1)), findsOneWidget);
+      expect(bridge.action, containsPair('visible', false));
+      expect(bridge.action!['visibleTabIds'], ['diaries']);
+      final expanded = (bridge.state['layout']! as List).cast<double>();
+      expect(expanded[2], greaterThan(geometry[2]));
+      expect(expanded[4], geometry[4]);
+      await bridge.send('onInlineCreateTap');
+      await bridge.send('onInlineCreateLongPress');
+      await tester.pumpAndSettle();
+      expect(quickAdd, findsNothing);
+      expect(viewSheet, findsNothing);
+    },
+  );
+
+  _testHome(
+    'narrow inline layout expands and centers the tab as the action hides',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      await _pumpHome(tester, inline: true);
+      tester.view.physicalSize = const Size(320, _height);
+      await tester.pumpAndSettle();
+      expect(bridge.ids, hasLength(5));
+
+      final geometry = (bridge.state['layout']! as List).cast<double>();
+      final preloaded = bridge.state['alternateLayout'];
+      final (left, top, width, height, actionLeft) = (
+        geometry[0],
+        geometry[1],
+        geometry[2],
+        geometry[3],
+        geometry[4],
+      );
+      expect(width / 5, greaterThanOrEqualTo(40));
+      expect(actionLeft, greaterThan(left + width));
+      expect(actionLeft + height, lessThan(320));
+
+      bool hitsNative(double x) => tester
+          .hitTestOnBinding(
+            tester.getTopLeft(_native) + Offset(x, top + height / 2),
+          )
+          .path
+          .any((entry) => entry.target is RenderUiKitView);
+      final inlineGapCenter = (left + width + actionLeft) / 2;
+      expect(hitsNative(actionLeft + height / 2), isTrue);
+      expect(hitsNative(inlineGapCenter), isFalse);
+      bridge.updates.clear();
+
+      await bridge.tapTab(2, 'calendar');
+      await tester.pump();
+      expect(hitsNative(inlineGapCenter), isFalse);
+      await tester.pumpAndSettle();
+      expect(bridge.action, containsPair('visible', false));
+      final expanded = (bridge.state['layout']! as List).cast<double>();
+      expect(expanded, preloaded);
+      expect(bridge.state['alternateLayout'], geometry);
+      expect(expanded[2], greaterThan(width));
+      expect(expanded[0] + expanded[2] / 2, 160);
+      expect(expanded[4], actionLeft);
+      expect(hitsNative(inlineGapCenter), isTrue);
+      expect(
+        bridge.updates,
+        contains(
+          allOf(
+            containsPair('selectedIndex', 2),
+            containsPair('layout', expanded),
+          ),
+        ),
+      );
+
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+      expect(bridge.action, containsPair('visible', true));
+      expect(hitsNative(actionLeft + height / 2), isTrue);
+      expect(hitsNative(inlineGapCenter), isFalse);
+      expect(bridge.state['layout'], geometry);
+      expect(bridge.creations, 1);
+    },
+  );
+
+  _testHome(
+    'retargeting the native bar mid-transition restores the inline action once',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      await _pumpHome(tester, inline: true);
+      final inline = bridge.state['layout'];
+      final centered = bridge.state['alternateLayout'];
+      await bridge.tapTab(4, 'settings');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(bridge.state['layout'], centered);
+      await bridge.tapTab(1, 'todos');
+      await tester.pump();
+      expect(bridge.action!['interactive'], isFalse);
+      await tester.pumpAndSettle();
+      expect(bridge.state['selectedIndex'], 1);
+      expect(bridge.state['layout'], inline);
+      expect(bridge.action!['interactive'], isTrue);
+      expect(
+        bridge.updates.where((patch) => patch.containsKey('layout')),
+        hasLength(2),
+      );
+      expect(bridge.creations, 1);
+    },
+  );
+
+  _testHome('reduced motion applies the expanded hit area immediately', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final bridge = _NativeBridge(tester);
+    await _pumpHome(tester, inline: true);
+    expect(bridge.initial['reduceMotion'], isTrue);
+    final layout = (bridge.state['layout']! as List).cast<double>();
+    final gap =
+        tester.getTopLeft(_native) +
+        Offset(
+          (layout[0] + layout[2] + layout[4]) / 2,
+          layout[1] + layout[3] / 2,
+        );
+    bool hitsBar() => tester
+        .hitTestOnBinding(gap)
+        .path
+        .any((entry) => entry.target is RenderUiKitView);
+    expect(hitsBar(), isFalse);
+    await bridge.tapTab(2, 'calendar');
+    await tester.pump();
+    expect(hitsBar(), isTrue);
+    expect(bridge.state['layout'], bridge.initial['alternateLayout']);
+  });
+
+  _testHome(
+    'feature and settings changes update native items or remove the last tab bar',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      final settings = await _pumpHome(tester, inline: true);
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+
+      await settings.setAppFeaturesRaw(
+        '{"todos":false,"calendar":false,"explore":false}',
+      );
+      await tester.pumpAndSettle();
+      expect(bridge.ids, ['diaries', 'settings']);
+      expect(bridge.action!['visibleTabIds'], ['diaries']);
+      expect(bridge.state['selectedIndex'], 0);
+      await bridge.tapTab(1, 'todos'); // 来自被删除 Tab 的旧事件。
+      await tester.pumpAndSettle();
+      expect(bridge.state['selectedIndex'], 0);
+
+      await settings.setAppFeaturesRaw(
+        '{"todos":true,"calendar":false,"explore":false}',
+      );
+      await tester.pumpAndSettle();
+      expect(bridge.ids, ['diaries', 'todos', 'settings']);
+      expect(bridge.creations, 1);
+
+      await settings.setAppFeaturesRaw(
+        '{"todos":false,"calendar":false,"explore":false}',
+      );
+      await settings.setHomeBarStyleRaw(
+        const HomeBarSettings(
+          behavior: HomeBarBehavior(
+            settingsPlacement: HomeBarSettingsPlacement.moreMenu,
+          ),
+        ).encode(),
+      );
+      await tester.pumpAndSettle();
+      expect(_native, findsNothing);
+      expect(find.byType(HomeBottomBar), findsNothing);
+      expect(_nativeFab, findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(tester.getBottomRight(_nativeFab).dy, _height - _inset - 10);
+    },
+  );
+
+  _testHome(
+    'the default native FAB creates diaries and todos and opens todo views',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      final settings = await _pumpHome(tester, seedTodo: true);
+      final context = tester.element(_nativeFab);
+      final l10n = context.l10n;
+      final fab = bridge.fab;
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(fab.state['label'], l10n.commonNew);
+      expect(fab.state['interactive'], true);
+      expect(fab.state['longPressHint'], isNull);
+      expect(fab.state['brightness'], 'light');
+      expect(
+        fab.state['accentColor'],
+        Theme.of(context).colorScheme.primary.toARGB32(),
+      );
+
+      await fab.send('onCreateTap');
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        if (find.byType(EditDiaryPage).evaluate().isNotEmpty) break;
+      }
+      final editor = find.byType(EditDiaryPage);
+      expect(editor, findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(fab.state['interactive'], false);
+      Navigator.of(tester.element(editor)).pop();
+      await tester.pumpAndSettle();
+      expect(fab.state['interactive'], true);
+
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+      expect(fab.state['label'], l10n.todoNew);
+      expect(fab.state['longPressHint'], l10n.todoViewSheetTitle);
+
+      await settings.setThemeMode(ThemeMode.dark);
+      await tester.pumpAndSettle();
+      expect(fab.state['brightness'], 'dark');
+      expect(
+        fab.state['accentColor'],
+        Theme.of(tester.element(_nativeFab)).colorScheme.primary.toARGB32(),
+      );
+      expect(bridge.fab, same(fab));
+
+      await fab.send('onCreateTap');
+      await tester.pumpAndSettle();
+      final quickAdd = find.text(l10n.todoQuickAddHint);
+      expect(quickAdd, findsOneWidget);
+      Navigator.of(tester.element(quickAdd)).pop();
+      await tester.pumpAndSettle();
+
+      await fab.send('onCreateLongPress');
+      await tester.pumpAndSettle();
+      final viewSheet = find.text(l10n.todoViewSheetTitle);
+      expect(viewSheet, findsOneWidget);
+      Navigator.of(tester.element(viewSheet)).pop();
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('Pick me'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.todoSelectedCount(1)), findsOneWidget);
+      expect(fab.state['interactive'], false);
+      expect(tester.getTopLeft(_nativeFab).dy, greaterThanOrEqualTo(_height));
+      await fab.send('onCreateTap');
+      await fab.send('onCreateLongPress');
+      await tester.pumpAndSettle();
+      expect(quickAdd, findsNothing);
+      expect(viewSheet, findsNothing);
+    },
+  );
+
+  _testHome(
+    'the native slot aligns FAB and SnackBar and slides offscreen on scroll',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      await _pumpHome(tester, diaryCount: 18, hideOnScroll: true);
+      final bottomBar = tester.widget<HomeBottomBar>(
+        find.byType(HomeBottomBar),
+      );
+      final slot = HomeBottomBar.floatingSlotExtent(
+        tester.element(find.byType(HomeBottomBar)),
+        bottomBar.style,
+      );
+      final restingTop = tester.getTopLeft(_native).dy;
+      expect(slot, IosNativeHomeBottomBar.viewHeight + _inset + 4);
+      expect(restingTop, _height - slot);
+      expect(bridge.action, isNull);
+      bool hitsNative(Offset point) => tester
+          .hitTestOnBinding(point)
+          .path
+          .any((entry) => entry.target is RenderUiKitView);
+      expect(hitsNative(Offset(200, restingTop + 1)), isFalse);
+      expect(hitsNative(Offset(2, restingTop + slot / 2)), isFalse);
+      expect(hitsNative(Offset(200, restingTop + slot / 2)), isTrue);
+      expect(
+        tester
+            .widget<SnackBarClearanceHost>(
+              find
+                  .ancestor(
+                    of: _native,
+                    matching: find.byType(SnackBarClearanceHost),
+                  )
+                  .first,
+            )
+            .bottomBarExtent,
+        slot,
+      );
+
+      final restingFab = tester.getRect(_nativeFab);
+      expect(restingFab.bottom, restingTop - 10);
+      expect(hitsNative(restingFab.center), isTrue);
+      expect(hitsNative(restingFab.topLeft + const Offset(1, 1)), isFalse);
+      for (final type in [Opacity, AnimatedOpacity, FadeTransition]) {
+        expect(
+          find.ancestor(of: _nativeFab, matching: find.byType(type)),
+          findsNothing,
+        );
+      }
+
+      unawaited(
+        HomeHintVisibilityScope.showTrackedSnackBar(
+          context: tester.element(find.byType(DiariesPage)),
+          snackBar: const SnackBar(
+            content: Text('Clearance'),
+            duration: Duration(seconds: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.byType(SnackBar)).dy,
+        lessThanOrEqualTo(restingTop),
+      );
+      expect(
+        tester.getBottomRight(_nativeFab).dy,
+        lessThan(tester.getTopLeft(find.byType(SnackBar)).dy),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      // 提示条退场完成后，首页控制器再防抖一次才让 FAB 回落。
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_nativeFab), restingFab);
+
+      await tester.drag(_diaryList, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(_native).dy, greaterThanOrEqualTo(_height));
+      expect(tester.getTopLeft(_nativeFab).dy, greaterThanOrEqualTo(_height));
+      expect(bridge.fab.state['interactive'], false);
+      await bridge.tapTab(1, 'todos');
+      await tester.pumpAndSettle();
+      expect(bridge.state['selectedIndex'], 0);
+
+      await tester.drag(_diaryList, const Offset(0, 100));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(_native).dy, restingTop);
+      expect(tester.getRect(_nativeFab), restingFab);
+      expect(bridge.fab.state['interactive'], true);
+      expect(bridge.creations, 1);
+    },
+  );
+}
+
+void _testHome(
+  String name,
+  WidgetTesterCallback body, {
+  TargetPlatform platform = TargetPlatform.iOS,
+}) {
+  testWidgets(name, (tester) async {
+    try {
+      await body(tester);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+  }, variant: TargetPlatformVariant.only(platform));
+}
+
+Future<SettingsService> _pumpHome(
+  WidgetTester tester, {
+  bool available = true,
+  bool inline = false,
+  bool hideOnScroll = false,
+  bool seedTodo = false,
+  int diaryCount = 0,
+}) async {
+  IosLiquidGlassPlatform.debugAvailableOverride = available;
+  addTearDown(() {
+    IosLiquidGlassPlatform.debugAvailableOverride = null;
+  });
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(400, _height);
+  tester.view.viewPadding = const FakeViewPadding(bottom: _inset);
+  tester.view.padding = const FakeViewPadding(bottom: _inset);
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
+    'app.settings.app_features': '{"todos":true}',
+    'app.settings.theme_mode': 'light',
+    'app.settings.home_bar_style': ?HomeBarSettings(
+      current: HomeBarStyle(
+        fabPlacement: inline
+            ? HomeBarFabPlacement.inline
+            : HomeBarFabPlacement.above,
+      ),
+      behavior: HomeBarBehavior(hideOnScroll: hideOnScroll),
+    ).encode(),
+  });
+  final database = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(database.close);
+  final settings = await SettingsService.create();
+  await tester.runAsync(() async {
+    if (seedTodo) {
+      await database.createTodo(
+        TodoInput(title: 'Pick me', dueDate: DateTime.now()),
+      );
+    }
+    for (var i = 0; i < diaryCount; i++) {
+      await database.createDiary(
+        title: 'Diary $i',
+        contentDocJson: '[{"insert":"content $i\\n"}]',
+        contentText: 'content $i',
+        metadataJson: '{}',
+      );
+    }
+  });
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        settingsServiceProvider.overrideWith((ref) async => settings),
+        todoNotificationGatewayProvider.overrideWithValue(null),
+      ],
+      child: const NodeDiaryApp(),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 1500));
+  await tester.pumpAndSettle();
+  return settings;
+}
+
+class _NativeBridge {
+  _NativeBridge(WidgetTester tester)
+    : messenger = tester.binding.defaultBinaryMessenger {
+    messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+      call,
+    ) async {
+      if (call.method == 'create') {
+        final arguments = call.arguments as Map;
+        final type = arguments['viewType'];
+        expect(type, anyOf(_viewType, _fabViewType));
+        final view = _NativeInstance(messenger, arguments);
+        if (type == _fabViewType) {
+          fab = view;
+        } else {
+          creations++;
+          bar = view;
+        }
+      }
+      return null;
+    });
+  }
+
+  final TestDefaultBinaryMessenger messenger;
+  late _NativeInstance bar;
+  late _NativeInstance fab;
+  Map<String, Object?> get initial => bar.initial;
+  Map<String, Object?> get state => bar.state;
+  List<Map<String, Object?>> get updates => bar.updates;
+  int creations = 0;
+
+  List<Object?> get ids => [
+    for (final row in state['items'] as List) row['id'],
+  ];
+  Map? get action => state['inlineAction'] as Map?;
+
+  Future<void> tapTab(int index, String id) =>
+      send('onTabTapped', {'index': index, 'id': id});
+
+  Future<void> send(String method, [Object? arguments]) =>
+      bar.send(method, arguments);
+}
+
+class _NativeInstance {
+  _NativeInstance(this.messenger, Map arguments)
+    : channel = MethodChannel("${arguments['viewType']}_${arguments['id']}") {
+    initial =
+        (const StandardMessageCodec().decodeMessage(
+                  ByteData.sublistView(arguments['params'] as Uint8List),
+                )
+                as Map)
+            .cast<String, Object?>();
+    state = Map.of(initial);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'updateState');
+      final patch = (call.arguments as Map).cast<String, Object?>();
+      updates.add(patch);
+      state.addAll(patch);
+      return null;
+    });
+  }
+
+  final TestDefaultBinaryMessenger messenger;
+  final MethodChannel channel;
+  late final Map<String, Object?> initial;
+  late final Map<String, Object?> state;
+  final updates = <Map<String, Object?>>[];
+
+  Future<void> send(String method, [Object? arguments]) async {
+    await messenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall(method, arguments),
+      ),
+      null,
+    );
+  }
+}

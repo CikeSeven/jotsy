@@ -14,6 +14,7 @@ import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.
 import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
+import '../controllers/diary_editor_scroll_metrics.dart';
 import '../controllers/diary_markdown_source.dart';
 import '../controllers/diary_scroll_position_capture.dart';
 import '../controllers/diary_source_scroll_sync.dart';
@@ -170,6 +171,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.d
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_dialogs.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_top_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_trailing.dart';
@@ -455,6 +457,18 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   final GlobalKey _readingTitleAnchor = GlobalKey();
   // 按列表下标滚动编辑器：点信息栏的“N 条留言”与标题目录共用。
   final DiaryEditorScrollHandle _readingScroll = DiaryEditorScrollHandle();
+
+  /// 阅读式版式顶端进度线与“回到顶部”读的滚动来源（#539）：正文是虚拟
+  /// 列表，进度与离顶端几屏按可见项估算（与标题目录同一口径，见
+  /// [readDiaryEditorScrollMetrics]），回到顶部不挂第二份列表。
+  late final DiaryReadingScrollSource _readingScrollSource =
+      DiaryReadingScrollSource(
+        listenable: _readingScroll.positionsListenable,
+        progress: () => readDiaryEditorScrollMetrics(_readingScroll)?.progress,
+        scrolledScreens: () =>
+            readDiaryEditorScrollMetrics(_readingScroll)?.scrolledScreens,
+        scrollToTop: (_) => unawaited(_readingScroll.revealTop()),
+      );
   late final DiaryTocController _readingToc;
   // 阅读式编辑页的滚动位置记忆（仅编辑已有日记时创建，新建模式为 null）。
   DiaryScrollMemoryStore? _readingScrollStore;
@@ -1656,6 +1670,20 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         !_metaPanelOpen &&
         _mindMapSession == null &&
         !_contentController.blockSelection.isActive;
+    // 阅读进度线与“回到顶部”（#539）只认富文本正文的虚拟列表：源码模式
+    // 与导图工作区另有滚动。回到顶部在编辑中（键盘升起）、查找、各面板与
+    // 段落选择时让位，同预览页查找栏打开时不显示。
+    final readingScrollChrome =
+        reading != null && !_sourceMode && _mindMapSession == null;
+    final readingBackToTop =
+        readingScrollChrome &&
+        !keyboardVisible &&
+        !_findOpen &&
+        !_metaPanelOpen &&
+        !_bottomPanelOpen &&
+        !_recordingPanelOpen &&
+        !_aiPanelOpen &&
+        !_contentController.blockSelection.isActive;
     return AppPageBackground(
       // 阅读式版式与预览页同一背景区域：页面与预览页看起来一样。
       area: _isEditEntry ? AppBackgroundArea.preview : AppBackgroundArea.editor,
@@ -1718,6 +1746,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                         aiSuggest: aiSuggest,
                         readingTocEnabled: readingTocEnabled,
                         findOverviewEnabled: findOverviewEnabled,
+                        readingScrollChrome: readingScrollChrome,
+                        readingBackToTop: readingBackToTop,
                         DiaryEditorDropTarget(
                           enabled:
                               !_saving &&
@@ -2181,6 +2211,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     required bool aiSuggest,
     required bool readingTocEnabled,
     required bool findOverviewEnabled,
+    required bool readingScrollChrome,
+    required bool readingBackToTop,
   }) {
     if (reading != null) {
       return _wrapReadingIslands(
@@ -2188,6 +2220,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         frame: reading,
         tocEnabled: readingTocEnabled,
         findOverviewEnabled: findOverviewEnabled,
+        scrollChrome: readingScrollChrome,
+        backToTopAllowed: readingBackToTop,
         child: editor,
       );
     }

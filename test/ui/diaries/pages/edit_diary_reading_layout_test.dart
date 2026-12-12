@@ -27,6 +27,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_sect
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_trailing_region.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_editor_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_share_widgets.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_panel.dart';
@@ -716,6 +717,98 @@ void main() {
     // 快速添加面板的标题框预填日记标题（编辑页标题框之外的第二个）。
     expect(find.widgetWithText(TextField, 'Seaside'), findsNWidgets(2));
     await unmount(tester);
+  });
+
+  group('reading aids from the preview page style (#539)', () {
+    const aids = DiaryPreviewStyle(
+      page: DiaryPreviewPageStyle(
+        progress: DiaryPreviewProgress.line,
+        backToTop: true,
+      ),
+    );
+
+    double lineWidthFactor(WidgetTester tester) => tester
+        .widget<FractionallySizedBox>(
+          find.descendant(
+            of: find.byType(DiaryPreviewProgressLine),
+            matching: find.byType(FractionallySizedBox),
+          ),
+        )
+        .widthFactor!;
+
+    bool backToTopShown(WidgetTester tester) => !tester
+        .widget<IgnorePointer>(
+          find
+              .descendant(
+                of: find.byType(DiaryPreviewBackToTop),
+                matching: find.byType(IgnorePointer),
+              )
+              .first,
+        )
+        .ignoring;
+
+    for (final brightness in Brightness.values) {
+      testWidgets('a long diary shows the progress line and, after 1.5 '
+          'screens, a back-to-top button that returns to the title '
+          '(${brightness.name})', (tester) async {
+        await prepare(style: aids, paragraphs: 120);
+        await openEditor(tester, brightness: brightness);
+
+        expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+        expect(find.byType(DiaryPreviewBackToTop), findsOneWidget);
+        expect(lineWidthFactor(tester), 0);
+        expect(backToTopShown(tester), isFalse);
+
+        // 往下翻好几屏：进度线变长，按钮出现；页头已滚出虚拟列表。
+        for (var i = 0; i < 4; i++) {
+          await tester.fling(
+            find.byType(DiaryEditor),
+            const Offset(0, -1200),
+            3000,
+          );
+          await tester.pumpAndSettle();
+        }
+        expect(lineWidthFactor(tester), greaterThan(0));
+        expect(backToTopShown(tester), isTrue);
+        expect(find.byType(TextField), findsNothing);
+
+        // 回到顶部：远离顶端时先单列表瞬移再滚完，回到标题，不报错。
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DiaryPreviewBackToTop),
+            matching: find.byType(FloatingActionButton),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(titleField(tester).controller!.text, 'Seaside');
+        expect(lineWidthFactor(tester), 0);
+        expect(backToTopShown(tester), isFalse);
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('Markdown source mode hides the progress line and the '
+        'back-to-top button', (tester) async {
+      await prepare(style: aids, paragraphs: 40);
+      await openEditor(tester);
+      final l10n = l10nOf(tester);
+      expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryPreviewProgressLine), findsNothing);
+      expect(find.byType(DiaryPreviewBackToTop), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('the default style draws neither', (tester) async {
+      await prepare(paragraphs: 40);
+      await openEditor(tester);
+      expect(find.byType(DiaryPreviewProgressLine), findsNothing);
+      expect(find.byType(DiaryPreviewBackToTop), findsNothing);
+      await unmount(tester);
+    });
   });
 
   testWidgets('AI actions sit together in an AI submenu', (tester) async {

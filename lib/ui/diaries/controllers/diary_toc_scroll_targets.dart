@@ -10,6 +10,7 @@ import '../widgets/diary_editor/diary_editor.dart';
 import '../widgets/diary_editor/diary_node_path_cache.dart';
 import '../widgets/diary_editor/diary_sliver_page.dart';
 import 'diary_editor_controller.dart';
+import 'diary_editor_scroll_metrics.dart';
 import 'diary_toggle_state.dart';
 
 /// 目录滚动状态快照：当前段落下标、阅读进度百分比（0..100）、正文是否超过 1.5 屏。
@@ -530,96 +531,25 @@ class DiaryEditorTocScrollTarget extends DiaryTocScrollTarget {
 
   @override
   DiaryTocMetrics? computeMetrics({required double topCoverInViewport}) {
-    if (!scrollHandle.isAttached) {
+    final metrics = readDiaryEditorScrollMetrics(scrollHandle);
+    if (metrics == null) {
       return null;
     }
     final items = scrollHandle.visibleItems;
-    final totalItems = scrollHandle.itemCount;
-    if (items.isEmpty || totalItems <= 0) {
-      return null;
-    }
 
     if (_headingItemIndices.length != _headings.length ||
         (_headings.isNotEmpty && _headingItemIndices.first < 0)) {
       _rebuildItemIndices();
     }
 
-    DiaryEditorVisibleItem? firstVis;
-    DiaryEditorVisibleItem? lastVis;
-    for (final item in items) {
-      if (item.trailingEdge > 0 &&
-          (firstVis == null || item.index < firstVis.index)) {
-        firstVis = item;
-      }
-      if (item.leadingEdge < 1 &&
-          (lastVis == null || item.index > lastVis.index)) {
-        lastVis = item;
-      }
-    }
-    firstVis ??= items.first;
-    lastVis ??= items.last;
-
+    final firstVis = metrics.first;
+    final lastVis = metrics.last;
+    final atBottom = metrics.atBottom;
+    final longEnough = metrics.longerThanOneAndHalfScreens;
     final pos = scrollHandle.scrollPosition;
     final viewportHeight =
         pos?.viewportDimension ?? scrollHandle.viewportBox?.size.height ?? 0.0;
-
-    final atTop = firstVis.index == 0 && firstVis.leadingEdge >= -0.005;
-    final atBottom =
-        lastVis.index == totalItems - 1 &&
-        lastVis.trailingEdge <= 1.005 &&
-        !atTop;
-
-    // 判定正文是否超过 1.5 屏：若两端边界均已落定则按精确像素算；若任一端在
-    // 缓存区外（边界为无限）则必超 1.5 屏。
-    final bool longEnough;
-    if (pos != null &&
-        pos.hasContentDimensions &&
-        pos.viewportDimension > 0 &&
-        pos.minScrollExtent.isFinite &&
-        pos.maxScrollExtent.isFinite) {
-      longEnough =
-          (pos.maxScrollExtent - pos.minScrollExtent) >
-          pos.viewportDimension * 0.5;
-    } else if (firstVis.index == 0 && lastVis.index == totalItems - 1) {
-      longEnough = (lastVis.trailingEdge - firstVis.leadingEdge) > 1.5;
-    } else {
-      longEnough = true;
-    }
-
-    // 计算阅读进度（0..100）。
-    final double progress;
-    if (atTop) {
-      progress = 0.0;
-    } else if (atBottom) {
-      progress = 1.0;
-    } else if (pos != null &&
-        pos.hasPixels &&
-        pos.hasContentDimensions &&
-        pos.minScrollExtent.isFinite &&
-        pos.maxScrollExtent.isFinite) {
-      final span = pos.maxScrollExtent - pos.minScrollExtent;
-      progress = span <= 0
-          ? 0.0
-          : ((pos.pixels - pos.minScrollExtent) / span).clamp(0.0, 1.0);
-    } else {
-      final firstSpan = math.max(
-        0.001,
-        firstVis.trailingEdge - firstVis.leadingEdge,
-      );
-      final topFrac =
-          firstVis.index + (-firstVis.leadingEdge / firstSpan).clamp(0.0, 1.0);
-      final lastSpan = math.max(
-        0.001,
-        lastVis.trailingEdge - lastVis.leadingEdge,
-      );
-      final bottomFrac =
-          lastVis.index +
-          ((1.0 - lastVis.leadingEdge) / lastSpan).clamp(0.0, 1.0);
-      final visibleSpan = math.max(1.0, bottomFrac - topFrac);
-      final denom = math.max(1.0, totalItems - visibleSpan);
-      progress = (topFrac / denom).clamp(0.0, 1.0);
-    }
-    final percent = (progress * 100).round().clamp(0, 100);
+    final percent = (metrics.progress * 100).round().clamp(0, 100);
 
     // O(log H) 确定当前标题：先二分找到已完全滚出视口顶部的最后一个标题，
     // 再仅检查落在 [firstVis.index, lastVis.index] 区间内的极少数标题。

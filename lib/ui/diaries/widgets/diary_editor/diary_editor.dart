@@ -1,5 +1,6 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,8 +132,9 @@ class DiaryEditorScrollHandle {
       _editor?._revealFooter() ?? Future<void>.value();
 
   /// 回到最顶端（页头），动画同 [revealFooter]。阅读式编辑页点浮岛的标题
-  /// 胶囊时用。
-  Future<void> revealTop() => _editor?._scrollToItem(0) ?? Future<void>.value();
+  /// 胶囊与“回到顶部”按钮时用；远离顶端时不挂第二份列表（见
+  /// `_DiaryEditorState._revealTop`）。
+  Future<void> revealTop() => _editor?._revealTop() ?? Future<void>.value();
 
   /// 把指定节点滚进视口（如点击顶部 AI 活动胶囊跳回正在描述的图片）。
   Future<void> revealNode(af.Node node) {
@@ -1092,6 +1094,45 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     }
     await items.scrollTo(
       index: index,
+      duration: duration,
+      curve: ExpressiveMotion.effects,
+    );
+  }
+
+  /// 回到页头。页头已排布在主列表里时直接滚过去（[_scrollToItem] 走单列表
+  /// 动画）；否则先单列表瞬移到页头，再从离顶端约 0.7 屏处滚完最后一段。
+  ///
+  /// 为什么不直接 `scrollTo(index: 0)`：目标没排布时上游会挂第二份
+  /// `PositionedList` 做交叉淡化，两份列表用着同一批 AppFlowy `node.key`，
+  /// 长日记里会 `Duplicate GlobalKey`（与目录跳转同一约束）。
+  Future<void> _revealTop() async {
+    final items = _scroll.itemScrollController;
+    if (widget.shrinkWrap || !items.isAttached) return;
+    final duration = ExpressiveMotion.duration(context);
+    final headMounted = _scroll.itemPositionsListener.itemPositions.value.any(
+      (position) => position.index == 0,
+    );
+    if (duration == Duration.zero || headMounted) {
+      return _scrollToItem(0);
+    }
+    items.jumpTo(index: 0);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final position = _primaryScrollPosition;
+    if (position == null ||
+        !position.hasPixels ||
+        !position.hasContentDimensions) {
+      return;
+    }
+    final top = position.minScrollExtent;
+    final lead = math.min(
+      position.maxScrollExtent,
+      top + position.viewportDimension * 0.7,
+    );
+    if (lead <= top) return;
+    position.jumpTo(lead);
+    await position.animateTo(
+      top,
       duration: duration,
       curve: ExpressiveMotion.effects,
     );

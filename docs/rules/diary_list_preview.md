@@ -29,6 +29,7 @@
 - 禁止：回到前台时把内存副本直接写回；删除只经 `softDeleteDiary(touchUpdatedAt: false)`。
 - 必须：写库方式只看 `DiaryEditPrefs`（单个 JSON 键，随备份导出、失败回滚），默认自动保存。
 - 必须：手动保存只经“保存”、Ctrl / ⌘ + S 与 `showUnsavedChangesDialog` 的“保存并退出”写库，其余时机一律不写。
+- 必须：编辑页“回到顶部”只经 `DiaryEditorScrollHandle.revealTop`（先 `jumpTo` 再弹回），进度与已滚屏数只经 `readDiaryEditorScrollMetrics`，与标题目录共用。
 
 ## 搜索
 - 必须：搜索会话只在 `DiarySearchController`，页内条件不回写首页筛选。

@@ -68,8 +68,9 @@ class DiaryEmbeddedImage extends StatefulWidget {
   /// 折叠 / 完整显示，两者都不生效。
   final bool thumbnail;
 
-  /// 只读正文大图允许原位长按播放实况；编辑页与小图保持 false，避免与
-  /// 编辑菜单或小图拖动排序冲突。
+  /// 正文大图（只读正文与编辑页）允许原位长按播放实况；小图保持 false，
+  /// 长按留给小图拖动排序。只有读出是实况照片时才挂长按识别器，普通图片
+  /// 的长按不受影响。
   final bool allowInlineLivePlayback;
 
   /// 测试用实况视频播放器工厂。

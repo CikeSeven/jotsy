@@ -1,16 +1,27 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
 import 'package:node_diary/core/services/day_photo_library_photo_manager.dart';
+import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/live_photo_packer.dart';
 import 'package:node_diary/core/services/live_photo_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_day_photos_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
+import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/pages/diary_day_photo_preview_page.dart';
+import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
+import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_embedded_image.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
@@ -220,6 +231,11 @@ Future<void> _waitFor(
   }
 }
 
+class _CodeStyle extends DiaryCodeBlockStyleNotifier {
+  @override
+  DiaryCodeBlockStyle build() => DiaryCodeBlockStyle.defaults;
+}
+
 void main() {
   late Directory tempDir;
   late File liveFile;
@@ -303,7 +319,8 @@ void main() {
   );
 
   testWidgets(
-    'editable DiaryEmbeddedImage shows live badge without hijacking long press',
+    'DiaryEmbeddedImage without inline playback shows the live badge without '
+    'hijacking long press',
     (tester) async {
       final player = FakeVideoPlayer();
       await tester.runAsync(() async {
@@ -343,6 +360,128 @@ void main() {
       expect(player.playCount, 0);
     },
   );
+
+  group('editable DiaryEditor (#539)', () {
+    /// 编辑态正文里只有一张实况照片：[thumbnail] 时设为小图。
+    Future<DiaryEditorController> pumpEditor(
+      WidgetTester tester, {
+      required bool thumbnail,
+    }) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(() async {
+        await ImageDimensions.resolve(liveFile.path);
+        await LivePhotoService.resolve(liveFile.path);
+      });
+      final controller = DiaryEditorController.fromContent(
+        jsonEncode({
+          'document': {
+            'type': 'page',
+            'children': [
+              {
+                'type': 'image',
+                'data': {
+                  'url': liveFile.path,
+                  if (thumbnail) kDiaryImageThumbnailKey: true,
+                },
+              },
+              {
+                'type': 'paragraph',
+                'data': {
+                  'delta': [
+                    {'insert': 'after'},
+                  ],
+                },
+              },
+            ],
+          },
+        }),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            diaryCodeBlockStyleProvider.overrideWith(() => _CodeStyle()),
+          ],
+          child: MaterialApp(
+            theme: expressiveTestTheme(Brightness.light),
+            localizationsDelegates: const [
+              ...AppLocalizations.localizationsDelegates,
+              af.AppFlowyEditorLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: DiaryEditor(
+                controller: controller,
+                appearance: const DiaryTextAppearance(
+                  typography: DiaryTypography(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _waitFor(
+        tester,
+        () => find.byType(DiaryEmbeddedImage).evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      return controller;
+    }
+
+    // 光标闪烁让 pumpAndSettle 停不下来，卸载后再收尾。
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    }
+
+    testWidgets('a full-size live photo plays in place while held and the '
+        'document stays untouched', (tester) async {
+      final player = FakeVideoPlayer();
+      LivePhotoPlaybackController.debugPlayerFactory = (_) => player;
+      final controller = await pumpEditor(tester, thumbnail: false);
+      await _waitFor(
+        tester,
+        () => find.byType(LivePhotoBadge).evaluate().isNotEmpty,
+      );
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(DiaryEmbeddedImage)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      await _waitFor(tester, () => player.playCount == 1);
+      expect(player.playCount, 1);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(player.pauseCount, 1);
+      // 长按播放不改正文。
+      expect(controller.hasUndo, isFalse);
+      expect(controller.document.root.children, hasLength(2));
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('a live photo shown as a thumbnail keeps long press for '
+        'reordering and does not play', (tester) async {
+      final player = FakeVideoPlayer();
+      LivePhotoPlaybackController.debugPlayerFactory = (_) => player;
+      await pumpEditor(tester, thumbnail: true);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(DiaryEmbeddedImage)),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      await _waitFor(tester, () => player.playCount > 0, maxAttempts: 8);
+      expect(player.playCount, 0);
+      await gesture.up();
+      await unmount(tester);
+    });
+  });
 
   testWidgets(
     'DiaryDayPhotoPreviewPage supports long pressing a live photo to play',

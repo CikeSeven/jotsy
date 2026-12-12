@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_text.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
@@ -15,6 +19,7 @@ import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_s
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
 import 'package:node_diary/ui/diaries/pages/diary_edit_sequence_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_neighbors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,10 +33,13 @@ void main() {
   late List<String> ids;
 
   /// 依次建 [titles] 这几篇（顺序即列表顺序）。[sealed] 中的下标建成未解封
-  /// 的时间胶囊；[neighborCards] 为预览页样式的“正文末尾显示上一篇 / 下一篇”。
+  /// 的时间胶囊，[mindMaps] 中的下标建成导图日记，[deleted] 中的下标移入回收站；
+  /// [neighborCards] 为预览页样式的“正文末尾显示上一篇 / 下一篇”。
   Future<void> prepare({
     List<String> titles = const <String>['Alpha', 'Beta', 'Gamma'],
     Set<int> sealed = const <int>{},
+    Set<int> mindMaps = const <int>{},
+    Set<int> deleted = const <int>{},
     bool neighborCards = true,
     bool manualSave = false,
   }) async {
@@ -46,18 +54,28 @@ void main() {
     database = AppDatabase.forTesting(NativeDatabase.memory());
     settings = await SettingsService.create();
     if (manualSave) await settings.setDiaryEditPrefsRaw('{"save":"manual"}');
+    final sampleMap = MindMapDocument.blank().copyWith(
+      root: mindMapNodeFromOutline('Map\n  Branch')!,
+    );
+    final mindMapJson = encodeDiaryBlocks(mindMapDiaryDocument(sampleMap));
+    final mindMapText = mindMapPlainText(sampleMap);
     ids = <String>[];
     for (var i = 0; i < titles.length; i++) {
-      ids.add(
-        await database.createDiary(
-          title: titles[i],
-          contentDocJson: '[{"insert":"Body of ${titles[i]}\\n"}]',
-          contentText: 'Body of ${titles[i]}',
-          metadataJson: '{}',
-          capsuleLockedAt: sealed.contains(i) ? DateTime(2026, 1, 1) : null,
-          capsuleUnlockAt: sealed.contains(i) ? DateTime(2099, 1, 1) : null,
-        ),
+      final isMap = mindMaps.contains(i);
+      final id = await database.createDiary(
+        title: titles[i],
+        contentDocJson: isMap
+            ? mindMapJson
+            : '[{"insert":"Body of ${titles[i]}\\n"}]',
+        contentText: isMap ? mindMapText : 'Body of ${titles[i]}',
+        metadataJson: '{}',
+        capsuleLockedAt: sealed.contains(i) ? DateTime(2026, 1, 1) : null,
+        capsuleUnlockAt: sealed.contains(i) ? DateTime(2099, 1, 1) : null,
       );
+      if (deleted.contains(i)) {
+        await database.softDeleteDiary(id, touchUpdatedAt: false);
+      }
+      ids.add(id);
     }
   }
 
@@ -150,6 +168,21 @@ void main() {
       (await tester.runAsync(
         () => database.getDiaryWithTagsByDiaryId(id),
       ))!.diary.title;
+
+  Future<DiaryWithTags> storedDiary(WidgetTester tester, String id) async =>
+      (await tester.runAsync(() => database.getDiaryWithTagsByDiaryId(id)))!;
+
+  DiaryEditor currentEditor(WidgetTester tester) =>
+      tester.widget<DiaryEditor>(find.byType(DiaryEditor).last);
+
+  /// 往当前日记正文首段末尾追加 [text]（走编辑器事务，模拟用户真实改正文）。
+  void appendBodyText(WidgetTester tester, String text) {
+    final controller = currentEditor(tester).controller;
+    final first = controller.document.root.children.first;
+    final length = first.delta?.length ?? 0;
+    final tx = controller.state.transaction..insertText(first, length, text);
+    controller.state.apply(tx);
+  }
 
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -304,6 +337,203 @@ void main() {
     expect(find.byType(EditDiaryPage), findsOneWidget);
     expect(find.byType(DiaryEditSequencePage), findsNothing);
     expect(cards(), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('switching back loads the saved body and title from the '
+      'database instead of stale neighbor cache', (tester) async {
+    await prepare();
+    await open(tester, 0);
+    final l10n = l10nOf(tester);
+
+    // 修改 A 的标题与正文，然后切到 B。
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(EditDiaryPage),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Alpha v2',
+    );
+    appendBodyText(tester, ' — freshly saved');
+    await tester.pump();
+    await tapCard(tester, l10n.diaryPreviewNext);
+
+    expect(currentTitle(tester), 'Beta');
+    // B 页上的“上一篇”卡片也应反映 A 刚保存的新标题。
+    expect(cardText('Alpha v2'), findsOneWidget);
+
+    // 从 B 换回 A：A 必须用库里的最新版初始化，而非保存前的旧缓存。
+    await tapCard(tester, l10n.diaryPreviewPrevious);
+    expect(currentTitle(tester), 'Alpha v2');
+    expect(
+      currentEditor(tester).controller.plainText,
+      contains('freshly saved'),
+    );
+
+    // 接着只修改标题：updateDiary 写回时不得把旧正文覆盖掉刚保存的正文。
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(EditDiaryPage),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Alpha v3',
+    );
+    await tester.tap(find.byTooltip(l10n.commonBack));
+    await tester.pumpAndSettle();
+
+    final saved = await storedDiary(tester, ids[0]);
+    expect(saved.diary.title, 'Alpha v3');
+    expect(saved.diary.contentText, contains('freshly saved'));
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('switching skips diaries already in the recycle bin and '
+      'refuses entering one soft-deleted afterwards', (tester) async {
+    // 1) 打开前就已在回收站中的相邻篇，直接跳过。
+    await prepare(
+      titles: const <String>['Alpha', 'Deleted', 'Gamma'],
+      deleted: const <int>{1},
+    );
+    await open(tester, 0);
+    final l10n = l10nOf(tester);
+    expect(cardText('Deleted'), findsNothing);
+    expect(cardText('Gamma'), findsOneWidget);
+    await tapCard(tester, l10n.diaryPreviewNext);
+    expect(currentTitle(tester), 'Gamma');
+    expect((await storedDiary(tester, ids[1])).diary.isDeleted, isTrue);
+    await unmount(tester);
+    await database.close();
+
+    // 2) 相邻篇在进入编辑页之后才被软删除：点卡片不能换入（也不能在保存时
+    // 把它移出回收站），并自动重扫改指向后续可编辑日记。
+    await prepare(titles: const <String>['Alpha', 'Beta', 'Gamma']);
+    await open(tester, 0);
+    final l10n2 = l10nOf(tester);
+    expect(cardText('Beta'), findsOneWidget);
+
+    await tester.runAsync(
+      () => database.softDeleteDiary(ids[1], touchUpdatedAt: false),
+    );
+
+    await tapCard(tester, l10n2.diaryPreviewNext);
+    // 留在 Alpha，未误入已删除的 Beta，Beta 仍留在回收站；卡片自动改指向 Gamma。
+    expect(currentTitle(tester), 'Alpha');
+    expect((await storedDiary(tester, ids[1])).diary.isDeleted, isTrue);
+    expect(cardText('Beta'), findsNothing);
+    expect(cardText('Gamma'), findsOneWidget);
+
+    await tapCard(tester, l10n2.diaryPreviewNext);
+    expect(currentTitle(tester), 'Gamma');
+    expect((await storedDiary(tester, ids[1])).diary.isDeleted, isTrue);
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('with manual save, system back mid-transition only triggers on '
+      'the incoming page and exits to the list in one press', (tester) async {
+    await prepare(manualSave: true);
+    final result = await open(tester, 0);
+    final l10n = l10nOf(tester);
+
+    // 在 A 上产生未保存修改，点“下一篇”并在确认框里放弃修改。
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(EditDiaryPage),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Alpha unsaved',
+    );
+    await tester.pump();
+
+    await tapCard(tester, l10n.diaryPreviewNext);
+    expect(find.text(l10n.autoT0131), findsOneWidget);
+    await tester.tap(find.text(l10n.autoT0132));
+    // 让数据库读取完成并启动滑出/滑入动画，但停在动画中途（两页同时挂载）。
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.byType(EditDiaryPage), findsNWidgets(2));
+
+    // 在 A 滑出动画结束前按系统返回：不能再次弹出 A 的未保存确认框，
+    // 一次返回即直接回到列表。
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.autoT0131), findsNothing);
+    expect(find.byType(EditDiaryPage), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+    expect(await result, isNull);
+    expect(await storedTitle(tester, ids[0]), 'Alpha');
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('scans past more than 20 consecutive uneditable diaries to find '
+      'the next and previous editable neighbors', (tester) async {
+    const skippedCount = 25;
+    final titles = <String>[
+      'Alpha',
+      for (var i = 0; i < skippedCount; i++) 'Skipped $i',
+      'Omega',
+    ];
+    final mindMaps = <int>{
+      for (var i = 1; i <= skippedCount; i++)
+        if (i % 3 == 1) i,
+    };
+    final sealed = <int>{
+      for (var i = 1; i <= skippedCount; i++)
+        if (i % 3 == 2) i,
+    };
+    final deleted = <int>{
+      for (var i = 1; i <= skippedCount; i++)
+        if (i % 3 == 0) i,
+    };
+    await prepare(
+      titles: titles,
+      mindMaps: mindMaps,
+      sealed: sealed,
+      deleted: deleted,
+    );
+    await open(tester, 0);
+    final l10n = l10nOf(tester);
+
+    expect(currentTitle(tester), 'Alpha');
+    expect(cardText('Omega'), findsOneWidget);
+
+    await tapCard(tester, l10n.diaryPreviewNext);
+    expect(currentTitle(tester), 'Omega');
+    expect(cardText('Alpha'), findsOneWidget);
+    expect(cardText(l10n.diaryPreviewNext), findsNothing);
+
+    await tapCard(tester, l10n.diaryPreviewPrevious);
+    expect(currentTitle(tester), 'Alpha');
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
+
+  testWidgets('shows no neighbor card when all 25 trailing diaries are '
+      'uneditable', (tester) async {
+    const skippedCount = 25;
+    final titles = <String>[
+      'Alpha',
+      for (var i = 0; i < skippedCount; i++) 'Map $i',
+    ];
+    final mindMaps = <int>{for (var i = 1; i <= skippedCount; i++) i};
+    await prepare(titles: titles, mindMaps: mindMaps);
+    await open(tester, 0);
+
+    expect(currentTitle(tester), 'Alpha');
+    expect(cards(), findsNothing);
+    expect(tester.takeException(), isNull);
     await unmount(tester);
   });
 }

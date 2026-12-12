@@ -133,14 +133,20 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
   }
 
   /// 桌面关闭窗口时（手动保存且有未保存的修改，见
-  /// `DebouncedAutoSaveController.confirmManualExit`）：同返回一样询问。
+  /// `DebouncedAutoSaveController.confirmManualExit`）：同返回一样询问；
+  /// 换篇滑出中的离场页已经收尾离开，不再二次询问。
   Future<bool> _confirmDesktopExit() async {
-    if (!_state.mounted || _state._saving) return false;
+    if (!_state.mounted) return false;
+    if (!_state._isActivePage) return true;
+    if (_state._saving) return false;
     return _settleBeforeLeaving();
   }
 
   Future<void> attemptExit() async {
-    if (_state._saving) return;
+    // 直接编辑换篇的滑动途中按系统返回，滑走的旧页与新页共处同一路由：
+    // 必须在弹出任何未保存确认框之前排除离场页，保证只由当前页处理返回、
+    // 一次返回即回到列表（#539）。
+    if (!_state._isActivePage || _state._saving) return;
     // 返回键 / Esc 先关闭打开着的标题目录浮动卡片（#406 §5）。
     if (_state._readingToc.closeOverlayIfOpen()) {
       return;
@@ -180,10 +186,7 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
       return;
     }
     final leave = await _settleBeforeLeaving();
-    if (!leave || !_state.mounted) return;
-    // 直接编辑换篇的滑动途中按返回，滑走的旧页与新页都会收到这次返回
-    // （#539，见 DiaryEditSequencePage）：先退出的那一页已让路由出栈，另一页
-    // 不能再 pop 一次，否则连下面的列表一起退掉。
+    if (!leave || !_state.mounted || !_state._isActivePage) return;
     if (!(ModalRoute.of(_state.context)?.isCurrent ?? true)) return;
     _recordScrollBeforeLeaving();
     Navigator.of(_state.context).pop();

@@ -842,6 +842,21 @@ void main() {
       });
     }
 
+    for (final brightness in Brightness.values) {
+      testWidgets('a short non-scrollable diary draws a full progress line '
+          'and hides back-to-top (${brightness.name})', (tester) async {
+        await prepare(style: aids, paragraphs: 1);
+        await openEditor(tester, brightness: brightness);
+
+        expect(find.byType(DiaryPreviewProgressLine), findsOneWidget);
+        expect(find.byType(DiaryPreviewBackToTop), findsOneWidget);
+        expect(lineWidthFactor(tester), 1);
+        expect(backToTopShown(tester), isFalse);
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      });
+    }
+
     testWidgets('Markdown source mode hides the progress line and the '
         'back-to-top button', (tester) async {
       await prepare(style: aids, paragraphs: 40);

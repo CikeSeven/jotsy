@@ -19,6 +19,7 @@ import '../models/diary_find_query.dart';
 import '../models/diary_preview_sequence.dart';
 import '../providers/diary_detail_provider.dart';
 import '../widgets/diary_card/diary_card.dart' show diaryCardTransitionTag;
+import '../widgets/diary_reading_editor/diary_edit_active_scope.dart';
 import 'edit_diary_page.dart';
 
 /// 直接编辑且从列表按顺序打开时的编辑页宿主（#539）：同一个路由里按进入时
@@ -34,11 +35,12 @@ import 'edit_diary_page.dart';
 /// 结束时入口经 [tracker] 知道此刻是哪一篇（删除的就是它）。副作用：换篇后
 /// 把卡片转场的返回目标换成当前这篇（同预览翻页），暂停正在播放的媒体。
 ///
-/// 相邻篇：沿顺序找最近一篇能直接编辑的——跳过未解封的时间胶囊、查不到的
-/// 日记（两者只能在预览页看）与导图日记（整页是导图工作区，到那里就没有
-/// 下一篇可点）。只订阅两侧这两篇的详情（取标题、预热数据），点按时再按
-/// 最新数据核对一次。列表还有没加载的部分时，路由入场结束后（以及换到离
-/// 末尾 3 篇以内时）一次取出全部 id 接在后面。
+/// 相邻篇：沿顺序分批扫描最近一篇能直接编辑的——跳过已移入回收站、未解封的
+/// 时间胶囊、查不到的日记与导图日记（整页是导图工作区，到那里就没有下一篇
+/// 可点），不设总扫描上限，直到找到或到达列表末尾。只订阅已解析出的两侧
+/// 邻篇详情（更新标题与响应外部删除），点按换篇时始终从数据库刷新目标篇的
+/// 最新版本再初始化编辑器。列表还有没加载的部分时，路由入场结束后（以及换到
+/// 离末尾 3 篇以内或向后扫到当前片段末尾仍未找到时）一次取出全部 id 接在后面。
 class DiaryEditSequencePage extends ConsumerStatefulWidget {
   const DiaryEditSequencePage({
     super.key,
@@ -70,23 +72,26 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
   /// 换到离末尾这么近时，若还没接上列表剩下的部分就立即去取。
   static const int _loadAheadPages = 3;
 
-  /// 找相邻篇时最多往一侧看这么多篇（连续的胶囊 / 导图很少见）。
-  static const int _maxNeighborScan = 20;
-
   late List<String> _ids;
   late int _index;
   late bool _complete;
   bool _loadingRest = false;
+  bool _switching = false;
   bool _forward = true;
+  int _visit = 0;
+  int _prevScanGen = 0;
+  int _nextScanGen = 0;
+  DiaryEditNeighbor? _previous;
+  DiaryEditNeighbor? _next;
   ImageViewerHero? _coverHero;
   final RouteEntranceWaiter _entrance = RouteEntranceWaiter();
 
-  /// 换篇时手里已有的这一篇（相邻篇订阅所得），作新编辑页的首帧数据。
+  /// 当前编辑页的首帧数据：最初取入口传入，换篇时取刚从数据库读出的最新版。
   DiaryWithTags? _currentSeed;
 
   /// 上次交出的编辑页与它的输入：宿主因相邻篇详情变化而重建时，输入没变
   /// 就原样交回，编辑页不跟着重建。
-  ({String id, DiaryEditNeighbors neighbors})? _pageInputs;
+  ({String id, int visit, DiaryEditNeighbors neighbors})? _pageInputs;
   Widget? _page;
 
   String get _currentId => _ids[_index];
@@ -108,6 +113,8 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
     }
     _coverHero = widget.coverHero;
     _currentSeed = widget.initialDetail;
+    _scanNeighbor(-1);
+    _scanNeighbor(1);
     _entrance.schedule(this, () => unawaited(_loadRest()));
   }
 
@@ -134,6 +141,8 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
         if (at >= 0) _index = at;
         _complete = true;
       });
+      // 若向后扫描此前已扫完未加载完的片段仍未找到邻篇，补全列表后继续扫。
+      if (_next == null) _scanNeighbor(1);
     } catch (_) {
       // 取不到就只在已加载的部分里换篇，不打断编辑。
     } finally {
@@ -141,89 +150,148 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
     }
   }
 
-  /// 能不能在编辑页里打开 [detail]：查得到、不是未解封的胶囊、不是导图。
+  /// 详情 [detail] 能否在编辑页里打开：查得到、未移入回收站、不是未解封的
+  /// 胶囊、不是导图。
   static bool _editable(DiaryWithTags? detail) =>
       canOpenDiaryInEditor(detail, now: DateTime.now()) &&
       !isMindMapDiary(detail);
 
-  /// 这一篇此刻知道多少：已订阅到结果（可能是查不到的 null）、或列表快照里
-  /// 有；都没有时 known 为 false（还在读）。[watch] 时订阅详情。
-  ({bool known, DiaryWithTags? detail}) _detailState(
-    String id, {
-    required bool watch,
-  }) {
-    final provider = diaryDetailProvider(id);
-    final value = watch ? ref.watch(provider) : ref.read(provider);
-    if (value.hasValue) return (known: true, detail: value.value);
-    final seed = widget.sequence.seeds[id];
-    if (seed != null) return (known: true, detail: seed);
-    return (known: false, detail: null);
+  bool _isScanCurrent(int direction, int generation) =>
+      mounted && generation == (direction > 0 ? _nextScanGen : _prevScanGen);
+
+  /// 发起 [direction]（-1 上一篇 / +1 下一篇）的分批扫描，旧扫描自动失效。
+  void _scanNeighbor(int direction) {
+    final generation = direction > 0 ? ++_nextScanGen : ++_prevScanGen;
+    unawaited(_findNeighbor(direction: direction, generation: generation));
   }
 
-  /// [direction] 一侧最近一篇可直接编辑的（还不知道详情的先当作可以，点按时
-  /// 再核对）。
-  DiaryEditNeighbor? _neighbor(int direction) {
-    var steps = 0;
-    for (
-      var i = _index + direction;
-      i >= 0 && i < _ids.length && steps < _maxNeighborScan;
-      i += direction, steps++
-    ) {
-      final id = _ids[i];
-      final state = _detailState(id, watch: true);
-      if (state.known && !_editable(state.detail)) continue;
-      return DiaryEditNeighbor(diaryId: id, title: state.detail?.diary.title);
+  Future<void> _findNeighbor({
+    required int direction,
+    required int generation,
+  }) async {
+    final DiaryEditNeighbor? found;
+    try {
+      found = await findEditableDiaryNeighbor(
+        database: ref.read(appDatabaseProvider),
+        ids: _ids,
+        startIndex: _index,
+        direction: direction,
+        isCancelled: () => !_isScanCurrent(direction, generation),
+      );
+    } catch (error) {
+      if (mounted) {
+        debugPrint('Scanning neighboring diaries failed: $error');
+      }
+      return;
     }
-    return null;
+    if (!_isScanCurrent(direction, generation)) return;
+    // 向后扫到当前片段末尾仍无结果且还有未拉取的列表尾部时，立即补全列表。
+    if (found == null && direction > 0 && !_complete) {
+      unawaited(_loadRest());
+    }
+    final current = direction > 0 ? _next : _previous;
+    if (current == found) return;
+    setState(() {
+      if (direction > 0) {
+        _next = found;
+      } else {
+        _previous = found;
+      }
+    });
+  }
+
+  /// 仅订阅已定位到的单侧邻篇详情：外部编辑或同步后同步最新标题，若变为
+  /// 不可编辑（如被移入回收站或封存）则立即重扫该方向以跳过它。
+  DiaryEditNeighbor? _watchNeighbor(int direction, DiaryEditNeighbor? scanned) {
+    if (scanned == null) return null;
+    final provider = diaryDetailProvider(scanned.diaryId);
+    ref.listen<AsyncValue<DiaryWithTags?>>(provider, (_, next) {
+      if (next.hasValue && !next.isRefreshing && !_editable(next.value)) {
+        _scanNeighbor(direction);
+      }
+    });
+    final async = ref.watch(provider);
+    if (async.hasValue && !async.isRefreshing) {
+      final detail = async.value;
+      if (!_editable(detail)) return null;
+      return DiaryEditNeighbor(
+        diaryId: scanned.diaryId,
+        title: detail?.diary.title,
+      );
+    }
+    return scanned;
   }
 
   void _openNeighbor(String diaryId) => unawaited(_open(diaryId));
 
-  /// 编辑页收尾后换成 [diaryId]：按最新数据再核对一次能否直接编辑（刚被
-  /// 封存、删除或还没读到时去库里读），不能就留在原地（极少见）。
+  /// 编辑页收尾后换成 [diaryId]：每次换篇都先从数据库刷新目标篇的最新版本
+  /// （同时刷新 `diaryDetailProvider`，避免目标编辑器误用相邻卡片的旧缓存），
+  /// 再核对能否直接编辑；若已被删除或封存则留在原地并重扫该方向邻篇。
   Future<void> _open(String diaryId) async {
-    var state = _detailState(diaryId, watch: false);
-    if (!state.known) {
+    if (_switching) return;
+    _switching = true;
+    // 临时保活，确保 `ref.refresh(...future)` 期间不会被 autoDispose 中途回收。
+    final sub = ref.listenManual(diaryDetailProvider(diaryId), (_, _) {});
+    try {
+      final DiaryWithTags? loaded;
       try {
-        final loaded = await ref
-            .read(appDatabaseProvider)
-            .getDiaryWithTagsByDiaryId(diaryId);
-        state = (known: true, detail: loaded);
+        loaded = await ref.refresh(diaryDetailProvider(diaryId).future);
       } catch (error) {
-        debugPrint('Loading the next diary to edit failed: $error');
+        if (mounted) {
+          debugPrint('Loading the next diary to edit failed: $error');
+        }
         return;
       }
+      if (!mounted) return;
+      final target = _ids.indexOf(diaryId);
+      if (target < 0) return;
+      if (!_editable(loaded)) {
+        if (target != _index) {
+          _scanNeighbor(target > _index ? 1 : -1);
+        }
+        return;
+      }
+      final previousId = _currentId;
+      // 收起旧一篇的键盘与选区：它还要滑出一小段才销毁。
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        _forward = target > _index;
+        _index = target;
+        _visit += 1;
+        _currentSeed = loaded;
+        // 封面画面只属于最初那一个编辑页（它销毁时释放），换回来也不再用。
+        _coverHero = null;
+        _previous = null;
+        _next = null;
+      });
+      if (previousId != diaryId) {
+        // 离开前那一篇可能刚保存过：使旧缓存失效，相邻卡片能及时反映新标题。
+        ref.invalidate(diaryDetailProvider(previousId));
+      }
+      _scanNeighbor(-1);
+      _scanNeighbor(1);
+      widget.tracker.moveTo(diaryId);
+      ContainerTransformPageRoute.setReturnTag(
+        context,
+        diaryCardTransitionTag(diaryId),
+      );
+      unawaited(DiaryAudioPlayerController.pauseActive());
+      unawaited(DiaryVideoPlayerController.pauseActive());
+      unawaited(LivePhotoPlaybackController.stopActive(releasePlayer: true));
+      if (target >= _ids.length - _loadAheadPages) unawaited(_loadRest());
+    } finally {
+      sub.close();
+      _switching = false;
     }
-    if (!mounted || !_editable(state.detail)) return;
-    final target = _ids.indexOf(diaryId);
-    if (target < 0) return;
-    // 收起旧一篇的键盘与选区：它还要滑出一小段才销毁。
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _forward = target > _index;
-      _index = target;
-      _currentSeed = state.detail;
-      // 封面画面只属于最初那一个编辑页（它销毁时释放），换回来也不再用。
-      _coverHero = null;
-    });
-    widget.tracker.moveTo(diaryId);
-    ContainerTransformPageRoute.setReturnTag(
-      context,
-      diaryCardTransitionTag(diaryId),
-    );
-    unawaited(DiaryAudioPlayerController.pauseActive());
-    unawaited(DiaryVideoPlayerController.pauseActive());
-    unawaited(LivePhotoPlaybackController.stopActive(releasePlayer: true));
-    if (target >= _ids.length - _loadAheadPages) unawaited(_loadRest());
   }
 
   Widget _pageFor(String id, DiaryEditNeighbors neighbors) {
-    final inputs = (id: id, neighbors: neighbors);
+    final inputs = (id: id, visit: _visit, neighbors: neighbors);
     final cached = _page;
     if (cached != null && _pageInputs == inputs) return cached;
     _pageInputs = inputs;
     return _page = EditDiaryPage(
-      key: ValueKey<String>('diary-edit-sequence-$id'),
+      key: ValueKey<String>('diary-edit-sequence-$id-$_visit'),
       diaryId: id,
       initialDetail: _currentSeed,
       coverHero: _coverHero,
@@ -238,8 +306,8 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
     final page = _pageFor(
       id,
       DiaryEditNeighbors(
-        previous: _neighbor(-1),
-        next: _neighbor(1),
+        previous: _watchNeighbor(-1, _previous),
+        next: _watchNeighbor(1, _next),
         // 方法引用：每次构建都相等，相邻篇不变时编辑页不跟着重建。
         onOpen: _openNeighbor,
       ),
@@ -258,19 +326,26 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
         children: <Widget>[...previous, ?current],
       ),
       // 每次构建都给新的闭包：换篇那一刻滑走的旧页按新的方向更新转场。
-      // 结构恒为 IgnorePointer(SlideTransition)：旧页变成“滑走”时只改
-      // 参数，不换掉它的元素（否则旧页的状态会被重建）。
+      // 结构恒为 DiaryEditActiveScope(IgnorePointer(ExcludeFocus(SlideTransition)))：
+      // 旧页变成“滑走”时只改参数，不换掉它的元素（否则旧页的状态会被重建），
+      // 同时立即通知旧页停用 PopScope、快捷键与焦点，只由当前页处理返回。
       transitionBuilder: (Widget child, Animation<double> animation) {
         final incoming = child.key == currentKey;
         final from = incoming == forward ? 1.0 : -1.0;
-        return IgnorePointer(
-          ignoring: !incoming,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(from, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+        return DiaryEditActiveScope(
+          active: incoming,
+          child: IgnorePointer(
+            ignoring: !incoming,
+            child: ExcludeFocus(
+              excluding: !incoming,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: Offset(from, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
           ),
         );
       },

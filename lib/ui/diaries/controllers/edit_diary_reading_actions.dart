@@ -98,7 +98,11 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   void _onRouteCurrentChanged(bool current) {
     final was = _routeIsCurrent;
     _routeIsCurrent = current;
-    if (was == null || was == current || !_isEditEntry || !_initialized) {
+    if (was == null ||
+        was == current ||
+        !_isEditEntry ||
+        !_initialized ||
+        !_isActivePage) {
       return;
     }
     _readingScrollMemory?.onRouteCurrentChanged(current);

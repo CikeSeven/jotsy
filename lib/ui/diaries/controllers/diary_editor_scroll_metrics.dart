@@ -8,7 +8,7 @@ import '../widgets/diary_editor/diary_editor.dart';
 ///
 /// - [first] / [last]：与视口相交的第一项与最后一项；
 /// - [atTop] / [atBottom]：已贴着页头顶端 / 页尾底端；
-/// - [progress]：阅读进度 0..1；
+/// - [progress]：阅读进度 0..1（不可滚动时为 1，与预览页进度线口径一致）；
 /// - [scrolledScreens]：离顶端约几屏，读不出时（列表在远处重新锚定、上方
 ///   还没排布）为 [double.infinity]——那时一定已离开顶端很远；
 /// - [longerThanOneAndHalfScreens]：整页超过 1.5 屏（目录细条的门槛）。
@@ -79,15 +79,21 @@ DiaryEditorScrollMetrics? readDiaryEditorScrollMetrics(
   }
 
   final double progress;
-  if (atTop) {
+  // 整篇日记一屏就能放下（滚动范围为零）时进度应为满格 1.0，与预览页
+  // DiaryReadingScrollSource.controller 保持一致；须在 atTop 之前判断，
+  // 否则不可滚动日记会因位于顶端而始终返回 0。
+  final nonScrollable = exact
+      ? (pos.maxScrollExtent - pos.minScrollExtent) <= 0
+      : atTop && lastVis.index == totalItems - 1 && lastVis.trailingEdge <= 1.0;
+  if (nonScrollable) {
+    progress = 1.0;
+  } else if (atTop) {
     progress = 0.0;
   } else if (atBottom) {
     progress = 1.0;
   } else if (exact) {
     final span = pos.maxScrollExtent - pos.minScrollExtent;
-    progress = span <= 0
-        ? 0.0
-        : ((pos.pixels - pos.minScrollExtent) / span).clamp(0.0, 1.0);
+    progress = ((pos.pixels - pos.minScrollExtent) / span).clamp(0.0, 1.0);
   } else {
     final firstSpan = math.max(
       0.001,

@@ -178,6 +178,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_neighb
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_top_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_trailing.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_edit_active_scope.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_cover.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_editor_header.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_tag_search_flow.dart';
@@ -765,6 +766,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     if (state == AppLifecycleState.resumed) {
       _dayPhotos.refresh();
     }
+    if (!_isActivePage) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       // 切到后台可能就被系统回收进程：已有日记与新建草稿都不等防抖，立即补存。
@@ -820,6 +822,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       widget.diaryId == null && widget.entryMode == EditDiaryEntryMode.create;
   bool get _isEditEntry =>
       widget.diaryId != null && widget.entryMode == EditDiaryEntryMode.edit;
+
+  /// 在换篇宿主里是不是当前编辑页（滑出离场时为 false）；单独打开时恒为 true。
+  bool get _isActivePage =>
+      mounted && DiaryEditActiveScope.readIsActiveOf(context);
   bool get _isEditPanelExpanded =>
       _isEditEntry && _editPanelExpandProgress.value >= 0.56;
   bool get _isEditingNoteText =>
@@ -1928,19 +1934,24 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                       data: reading.resolved.theme,
                       child: Builder(builder: buildScaffold),
                     );
+              final isActive = DiaryEditActiveScope.isActiveOf(context);
               // 根节点必须恒为 PopScope：若按 `_recordingPanelOpen` 在 Scaffold 与
               // PopScope(Scaffold) 之间切换，根 widget 类型变化会销毁整棵子树，
               // 连带 原生块编辑器、播放器与输入法连接一起重建。只用 canPop 表达差异。
               return PopScope(
                 // 编辑模式返回时先补存最后一次输入，面板和录音仍优先收起；
                 // 新建模式设为“返回时直接发表”时同样先拦下（见上）。
+                // 换篇滑出中的离场页（!isActive）不再拦截也不处理系统返回，
+                // 保证只由当前编辑页决定是否弹确认框或出栈（#539）。
                 canPop:
-                    !_isEditEntry &&
-                    !_bottomPanelOpen &&
-                    !publishOnLeave &&
-                    !_contentController.blockSelection.isActive &&
-                    !_findOpen,
+                    !isActive ||
+                    (!_isEditEntry &&
+                        !_bottomPanelOpen &&
+                        !publishOnLeave &&
+                        !_contentController.blockSelection.isActive &&
+                        !_findOpen),
                 onPopInvokedWithResult: (didPop, result) {
+                  if (!isActive) return;
                   if (!didPop) {
                     unawaited(_controller.attemptExit());
                     return;

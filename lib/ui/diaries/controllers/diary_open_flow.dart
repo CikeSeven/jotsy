@@ -32,7 +32,9 @@ import 'diary_preview_edit_flow.dart';
 /// 入口给出 [initialDetail] 时直接用它判断（同步推入，不多等一帧）；否则先按
 /// id 查一次本地库（要看是不是导图日记），查询期间入口页面被卸载则什么都
 /// 不打开。查到的数据交给编辑页或预览页首帧渲染，入口抓取的 [coverHero]
-/// 交给编辑页头图作共享元素落点；编辑页不左右翻页，[sequence] 只交给预览页。
+/// 交给编辑页头图作共享元素落点。[sequence] 交给预览页左右翻页；直接编辑时
+/// 交给编辑页（[openDiaryEditorInSequence]），正文末尾可点“上一篇 / 下一篇”
+/// 换篇（#539，编辑页不左右滑动）。导图日记没有正文末尾，单独打开。
 /// 宽窗口日记页的右栏是页面内的阅读区，选中一篇不算“打开”，不经过这里
 /// （Enter 与右栏的“编辑”照常进入编辑页）；导图日记不在右栏阅读，点按卡片
 /// 照样经过这里进编辑页。
@@ -64,6 +66,19 @@ Future<DiaryPreviewResult?> openDiaryPage(
       ref.read(diaryPreviewBehaviorProvider).openInEditor ||
       isMindMapDiary(detail);
   if (skipPreview && canOpenDiaryInEditor(detail, now: DateTime.now())) {
+    if (sequence != null && sequence.canPage && !isMindMapDiary(detail)) {
+      final deletedId = await openDiaryEditorInSequence(
+        context,
+        ref,
+        diaryId,
+        sequence: sequence,
+        initialDetail: detail,
+        coverHero: coverHero,
+        origin: origin,
+        find: findQuery,
+      );
+      return deletedId == null ? null : DiaryPreviewResult.deleted(deletedId);
+    }
     final deleted = await openDiaryEditorFromPreview(
       context,
       ref,

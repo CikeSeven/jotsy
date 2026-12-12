@@ -11,6 +11,7 @@ import '../../../widgets/image_viewer_hero.dart';
 import '../../../widgets/live_photo/live_photo_playback_controller.dart';
 import '../../../widgets/route_entrance_waiter.dart';
 import '../../controllers/diary_audio_player_controller.dart';
+import '../../controllers/diary_preview_sequence_loader.dart';
 import '../../controllers/diary_video_player_controller.dart';
 import '../../models/diary_find_query.dart';
 import '../../models/diary_preview_sequence.dart';
@@ -129,29 +130,20 @@ class _DiaryPreviewPagerState extends ConsumerState<DiaryPreviewPager> {
   /// 按列表的同一条件一次取出全部 id，只追加快照之后的部分，已有页的序号
   /// 不变。失败时停在已加载的部分。
   Future<void> _loadRest() async {
-    final query = widget.sequence.query;
-    if (_complete || _loadingRest || query == null) {
+    if (_complete || _loadingRest || widget.sequence.query == null) {
       return;
     }
     _loadingRest = true;
     try {
-      final all = await ref
-          .read(appDatabaseProvider)
-          .getActiveDiaryIds(
-            keyword: query.keyword,
-            requiredTagIds: query.requiredTagIds,
-            sortMode: query.sortMode,
-            scope: query.scope,
-            matchComments: query.matchComments,
-            includeArchived: query.includeArchived,
-            ignorePinned: query.ignorePinned,
-            filter: query.filter,
-          );
+      final ids = await loadFullDiaryPreviewSequence(
+        ref.read(appDatabaseProvider),
+        widget.sequence,
+      );
       if (!mounted) {
         return;
       }
       setState(() {
-        _ids = widget.sequence.extendedWith(all);
+        _ids = ids;
         _complete = true;
       });
     } catch (_) {

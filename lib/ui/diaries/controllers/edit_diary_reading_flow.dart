@@ -410,6 +410,10 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
         aiRepliesFor: frame.aiRepliesFor,
         onAiContinueChat: frame.onAiContinueChat,
       ),
+      if (_readingNeighborCards(resolved) case final cards?) ...<Widget>[
+        const SizedBox(height: 24),
+        cards,
+      ],
     ];
     if (children.isEmpty) return null;
     return DiaryEditorTrailingRegion(
@@ -421,6 +425,30 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
           children: children,
         ),
       ),
+    );
+  }
+
+  /// 正文末尾的“上一篇 / 下一篇”（#539）：只在直接编辑且按列表顺序打开
+  /// （[EditDiaryPage.neighbors]）、预览页样式开着“正文末尾显示上一篇 /
+  /// 下一篇”时出现，与预览页同一组卡片。点按先像返回一样收尾，能离开才换篇
+  /// （[EditDiaryPersistenceFlow.openNeighbor]）。
+  Widget? _readingNeighborCards(DiaryPreviewResolvedStyle resolved) {
+    final neighbors = widget.neighbors;
+    if (neighbors == null ||
+        neighbors.isEmpty ||
+        !resolved.style.navigation.neighborCards) {
+      return null;
+    }
+    DiaryPreviewNeighbor? card(DiaryEditNeighbor? neighbor) => neighbor == null
+        ? null
+        : DiaryPreviewNeighbor(
+            title: neighbor.title,
+            onOpen: () => unawaited(_controller.openNeighbor(neighbor.diaryId)),
+          );
+    return DiaryPreviewNeighborCards(
+      previous: card(neighbors.previous),
+      next: card(neighbors.next),
+      textColor: resolved.bodyColor,
     );
   }
 

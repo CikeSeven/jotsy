@@ -180,13 +180,34 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
       return;
     }
     final leave = await _settleBeforeLeaving();
-    if (leave && _state.mounted) {
-      if (_state._sourceMode) {
-        _state._recordSourceScrollPositionForExit();
-      } else {
-        _state._readingScrollMemory?.onBeforeExit();
-      }
-      Navigator.of(_state.context).pop();
+    if (!leave || !_state.mounted) return;
+    // 直接编辑换篇的滑动途中按返回，滑走的旧页与新页都会收到这次返回
+    // （#539，见 DiaryEditSequencePage）：先退出的那一页已让路由出栈，另一页
+    // 不能再 pop 一次，否则连下面的列表一起退掉。
+    if (!(ModalRoute.of(_state.context)?.isCurrent ?? true)) return;
+    _recordScrollBeforeLeaving();
+    Navigator.of(_state.context).pop();
+  }
+
+  /// 直接编辑时点正文末尾的“上一篇 / 下一篇”（#539）：同返回一样先收尾——
+  /// 手动保存且有未保存的修改时先问（取消就留在本页），其余补存；写库失败
+  /// 留在本页。能离开时记下滚动位置，交给宿主换成那一篇
+  /// （[DiaryEditNeighbors.onOpen]）。
+  Future<void> openNeighbor(String diaryId) async {
+    final open = _state.widget.neighbors?.onOpen;
+    if (open == null || _state._saving) return;
+    final leave = await _settleBeforeLeaving();
+    if (!leave || !_state.mounted) return;
+    _recordScrollBeforeLeaving();
+    open(diaryId);
+  }
+
+  /// 离开本页前记下这一篇的滚动位置（富文本与源码模式各有一份）。
+  void _recordScrollBeforeLeaving() {
+    if (_state._sourceMode) {
+      _state._recordSourceScrollPositionForExit();
+    } else {
+      _state._readingScrollMemory?.onBeforeExit();
     }
   }
 

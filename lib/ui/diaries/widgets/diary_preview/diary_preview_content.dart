@@ -287,7 +287,8 @@ class DiaryPreviewContent extends ConsumerWidget {
       if (neighbors != null) ...<Widget>[
         const SizedBox(height: 24),
         DiaryPreviewNeighborCards(
-          paging: neighbors,
+          previous: neighbors.previous,
+          next: neighbors.next,
           textColor: resolved.bodyColor,
         ),
       ],

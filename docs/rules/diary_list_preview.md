@@ -12,6 +12,7 @@
 
 ## 预览页
 - 必须：左右翻页只经 `DiaryPreviewPage(sequence:)`，顺序取进入时的列表并冻结，单篇入口不传。
+- 例外：直接编辑时 `openDiaryPage` 把同一份顺序交给 `DiaryEditSequencePage`，编辑页只在正文末尾经“上一篇 / 下一篇”卡片换篇（#539）；续接列表只经 `loadFullDiaryPreviewSequence`。
 - 禁止：另写翻页手势识别器，或在预览页内放横向滚动容器（会抢走翻页）。
 - 必须：删除结果带被删日记 id，入口按它撤销；勾选待办只经 `updateDiaryContent`（`updateDiary` 会移出归档）。
 - 必须：双击正文进编辑只在手机上、阅读行为开启（默认开）时生效，禁止改成双击识别器（单击会等超时）。
@@ -29,6 +30,8 @@
 - 禁止：回到前台时把内存副本直接写回；删除只经 `softDeleteDiary(touchUpdatedAt: false)`。
 - 必须：写库方式只看 `DiaryEditPrefs`（单个 JSON 键，随备份导出、失败回滚），默认自动保存。
 - 必须：手动保存只经“保存”、Ctrl / ⌘ + S 与 `showUnsavedChangesDialog` 的“保存并退出”写库，其余时机一律不写。
+- 必须：编辑页换篇（#539）同返回一样经 `openNeighbor` 先收尾，能离开才换；换篇在同一个路由里换掉 `EditDiaryPage`，返回只退一次、删除结果交回换到的那一篇 id。
+- 禁止：编辑页加左右滑动翻页、换篇另推路由或 `pushReplacement`（丢失删除撤销）；相邻篇跳过未解封胶囊与导图日记。
 - 必须：编辑页“回到顶部”只经 `DiaryEditorScrollHandle.revealTop`（先 `jumpTo` 再弹回），进度与已滚屏数只经 `readDiaryEditorScrollMetrics`，与标题目录共用。
 
 ## 搜索

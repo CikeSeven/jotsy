@@ -52,6 +52,7 @@ import 'package:node_diary/ui/diaries/models/edit_diary_create_seed.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
 import 'package:node_diary/ui/diaries/models/time_capsule.dart';
 import 'package:node_diary/ui/diaries/models/edit_diary_snapshot.dart';
+import 'package:node_diary/ui/diaries/models/diary_edit_neighbors.dart';
 import 'package:node_diary/ui/diaries/models/publish_metadata_composer.dart';
 import 'package:node_diary/ui/diaries/models/recording_insertion.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_location_preference.dart';
@@ -172,6 +173,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_dialog
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_neighbors.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_top_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_trailing.dart';
@@ -229,6 +231,7 @@ class EditDiaryPage extends ConsumerStatefulWidget {
     this.initialFind,
     this.initialDetail,
     this.coverHero,
+    this.neighbors,
   });
 
   final String? diaryId;
@@ -278,6 +281,11 @@ class EditDiaryPage extends ConsumerStatefulWidget {
 
   /// 入口抓取的封面画面：头图以它为共享元素落点与占位。本页销毁时释放。
   final ImageViewerHero? coverHero;
+
+  /// 直接编辑时按列表顺序的上一篇 / 下一篇（#539，由 `DiaryEditSequencePage`
+  /// 给出）：正文末尾按预览页样式的开关显示卡片，点按先收尾再换篇。从预览页
+  /// 进入、单篇入口与新建时为 null。
+  final DiaryEditNeighbors? neighbors;
 
   @override
   ConsumerState<EditDiaryPage> createState() => _EditDiaryPageState();

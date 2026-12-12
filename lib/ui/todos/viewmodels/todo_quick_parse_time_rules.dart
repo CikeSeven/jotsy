@@ -3,7 +3,8 @@
 // 输入：原文；输出：时刻候选（一天中的分钟数）；无副作用。
 // 中日文按“时段 + 字面小时”换算（下午 / 晚上 1–11 点加 12，中午 1 点为 13:00），
 // 英文 am / pm、俄文 утра / дня / вечера / ночи 同理；没写时段按字面，只有紧跟
-// “今晚 / tonight”时按晚上算。
+// “今晚 / tonight”时按晚上算。“晚上 / 今晚12点”是这天结束时的午夜，记为当天
+// 23:59，见 [_Period.evening]。
 part of 'todo_quick_parse_rules.dart';
 
 /// 时段决定字面小时怎么换算成 24 小时制，见 [_clock]。
@@ -17,20 +18,28 @@ enum _Period {
   /// 中午 / дня：1–5 点加 12，11–15 点按字面。
   noon,
 
-  /// 下午 / 晚上：1–11 点加 12，12–23 点按字面。
+  /// 下午 / 午後 / вечера：1–11 点加 12，12–23 点按字面（下午12点是正午）。
   pm,
+
+  /// 晚上，以及紧跟“今晚 / tonight”没写时段的小时：同 [pm]，但 12 点是这天
+  /// 结束时的午夜而不是正午。截止日存的是日子加一天中的分钟数，零点只能算
+  /// 到第二天，所以记为当天 23:59：日期仍是用户写的那天（“明天晚上12点”是
+  /// 明天截止），提醒落在那一天的最后一分钟。12 点带分钟（12点半）已经过了
+  /// 这一天，不识别，原文留在标题里。
+  evening,
 }
 
 const _periodWords = <String, _Period>{
   '上午': _Period.am, '早上': _Period.am, '早晨': _Period.am, //
   '凌晨': _Period.amMidnight, '午前': _Period.amMidnight,
   '中午': _Period.noon, '下午': _Period.pm, '傍晚': _Period.pm, //
-  '晚上': _Period.pm, '午後': _Period.pm,
+  '晚上': _Period.evening, '午後': _Period.pm,
   'утра': _Period.am, 'ночи': _Period.amMidnight, //
   'дня': _Period.noon, 'вечера': _Period.pm,
 };
 
-/// 时刻前紧挨着“今晚 / tonight”时，没写时段的小时按晚上算（“今晚8点”是 20:00）。
+/// 时刻前紧挨着“今晚 / tonight”时，没写时段的小时按晚上算（“今晚8点”是 20:00，
+/// “今晚12点”是当天 23:59）。
 final _eveningContext = RegExp(
   r'(?:今晚|明晚|今夜|明夜|tonight)\s*$',
   caseSensitive: false,
@@ -132,12 +141,20 @@ int? _englishClock(Match m) {
   return _clock(hour, int.parse(m[2] ?? '0'), period);
 }
 
-_Period? _impliedPeriod(String text, int start) =>
-    _eveningContext.hasMatch(text.substring(0, start)) ? _Period.pm : null;
+_Period? _impliedPeriod(String text, int start) {
+  final evening = _eveningContext.hasMatch(text.substring(0, start));
+  return evening ? _Period.evening : null;
+}
+
+/// “晚上12点”落在当天的最后一分钟（23:59），见 [_Period.evening]。
+const _endOfDayMinute = 23 * 60 + 59;
 
 /// 字面小时 + 时段 → 一天中的分钟数；不合法（上午15点、25点、61分）为 null。
 int? _clock(int hour, int minute, _Period? period) {
   if (minute < 0 || minute > 59) return null;
+  if (period == _Period.evening && hour == 12) {
+    return minute == 0 ? _endOfDayMinute : null;
+  }
   final int? h = switch (period) {
     null => hour <= 23 ? hour : null,
     _Period.am => hour <= 12 ? hour : null,
@@ -146,7 +163,7 @@ int? _clock(int hour, int minute, _Period? period) {
       hour >= 1 && hour <= 5
           ? hour + 12
           : (hour >= 11 && hour <= 15 ? hour : null),
-    _Period.pm =>
+    _Period.pm || _Period.evening =>
       hour >= 1 && hour <= 11
           ? hour + 12
           : (hour >= 12 && hour <= 23 ? hour : null),

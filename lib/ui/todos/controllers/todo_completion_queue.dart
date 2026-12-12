@@ -110,14 +110,9 @@ class TodoCompletionQueue {
   }
 
   void dispose() {
-    for (final entry in _pending.entries) {
-      entry.value.timer.cancel();
-      unawaited(
-        entry.value.database.completeTodo(
-          entry.key,
-          boundary: entry.value.boundary,
-        ),
-      );
+    for (final MapEntry(key: id, value: pending) in _pending.entries) {
+      pending.timer.cancel();
+      unawaited(pending.database.completeTodo(id, boundary: pending.boundary));
     }
     _pending.clear();
     _leaving.clear();

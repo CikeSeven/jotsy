@@ -76,9 +76,7 @@ Future<void> toggleTodoDone(
   final today = container.read(todoTodayProvider);
   final message = next == null
       ? l10n.todoCompletedNotice
-      : l10n.todoCompletedNextNotice(
-          TodoLabels.relativeDay(l10n, next, today),
-        );
+      : l10n.todoCompletedNextNotice(TodoLabels.relativeDay(l10n, next, today));
   final undone = await showTodoUndoHint(context, message);
   if (undone) await database.undoTodoCompletion(completion);
 }

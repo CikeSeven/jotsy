@@ -139,6 +139,35 @@ void main() {
       expect(parse.title, '吃饭');
     });
 
+    test('晚上 / 今晚12点是这天夜里的午夜，记为当天 23:59', () {
+      final tonight = _parse('今晚12点 交作业');
+      expect(tonight.date, _today);
+      expect(tonight.minute, _hm(23, 59));
+      expect(tonight.title, '交作业');
+
+      final tomorrow = _parse('明天晚上12点 交报告');
+      expect(tomorrow.date, DateTime(2026, 11, 9));
+      expect(tomorrow.minute, _hm(23, 59));
+      expect(tomorrow.title, '交报告');
+
+      expect(_parse('晚上十二点 关机').minute, _hm(23, 59));
+      expect(_parse('明晚12点前 提交').minute, _hm(23, 59));
+      // 下午 / 中午12点仍是正午，晚上11点照旧。
+      expect(_parse('下午12点 开会').minute, _hm(12, 0));
+      expect(_parse('晚上11点 睡觉').minute, _hm(23, 0));
+      // 12 点带分钟已经过了这一天，不识别，原文留在标题里。
+      final late = _parse('晚上12点半 看球');
+      expect(late.minute, isNull);
+      expect(late.title, contains('12点半'));
+      // 汉字分钟同样不识别，不能截成 23:59 把“三十分”留在标题里。
+      final cnMinutes = _parse('晚上十二点三十分 看球');
+      expect(cnMinutes.minute, isNull);
+      expect(cnMinutes.title, contains('十二点三十分'));
+      final quarter = _parse('晚上12点一刻 看球');
+      expect(quarter.minute, isNull);
+      expect(quarter.title, contains('12点一刻'));
+    });
+
     test('“快一点”“第三点”不是时刻', () {
       expect(_parse('快一点 写完').isEmpty, isTrue);
       expect(_parse('第三点 补充').isEmpty, isTrue);
@@ -190,6 +219,14 @@ void main() {
       expect(_parse('lunch 12pm').minute, _hm(12, 0));
       expect(_parse('meet at 3').minute, _hm(3, 0));
       expect(_parse('dinner tonight at 8').minute, _hm(20, 0));
+      expect(_parse('submit tonight at 12').minute, _hm(23, 59));
+      expect(_parse('submit tonight at 12:00').minute, _hm(23, 59));
+      // 12 点带分钟已经过了这一天：不识别，原时刻留在标题里。
+      for (final text in const ['tonight at 12:30 go', 'tonight @ 12:30 go']) {
+        final parse = _parse(text);
+        expect(parse.minute, isNull, reason: text);
+        expect(parse.title, contains('12:30'), reason: text);
+      }
     });
 
     test('按单词边界：单词里的星期缩写不算', () {

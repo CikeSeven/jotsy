@@ -58,13 +58,19 @@ class TodoUncompletion {
 ///    成时间并把已完成次数减一。
 mixin _AppDatabaseTodoCompleteOps on _$AppDatabase, _AppDatabaseTodoQueries {
   /// 完成一条待办；不存在、已完成或是打卡行时为 null。[now] 只供测试注入。
-  Future<TodoCompletion?> completeTodo(String todoId, {DateTime? now}) {
+  /// [boundary] 为待办范围的跨日分界（`todoDayBoundaryProvider`），重复待办
+  /// 按它把完成时刻换算成“完成在哪一天”。
+  Future<TodoCompletion?> completeTodo(
+    String todoId, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     return transaction(() async {
       final row = await getTodo(todoId);
       if (row == null || row.completedAt != null || row.habit != null) {
         return null;
       }
-      return _completeTodoRow(row, now ?? DateTime.now());
+      return _completeTodoRow(row, now ?? DateTime.now(), boundary);
     });
   }
 
@@ -297,7 +303,15 @@ mixin _AppDatabaseTodoCompleteOps on _$AppDatabase, _AppDatabaseTodoQueries {
   /// mixin 的说明。调用方负责开事务并先排除不存在与已完成的：单条的
   /// [completeTodo] 与批量的 `completeTodos` 共用这一份，两条路径的结果逐字
   /// 段一致。
-  Future<TodoCompletion> _completeTodoRow(TodoRow row, DateTime at) async {
+  ///
+  /// 完成日按 [boundary] 取逻辑日：开了“新的一天开始时间”（如 04:00）后，凌
+  /// 晨 1 点完成仍算前一天完成；按真实日期算会把今天当成“已经过去”，每天重
+  /// 复的下一次被推到后天、中间跳过一天。`completed_at` 照旧存真实时刻。
+  Future<TodoCompletion> _completeTodoRow(
+    TodoRow row,
+    DateTime at,
+    DayBoundary boundary,
+  ) async {
     final rule = decodeTodoRepeat(row.repeat);
     final dueText = row.dueDate;
     final due = dueText == null ? null : parseAnniversaryDate(dueText);
@@ -312,7 +326,7 @@ mixin _AppDatabaseTodoCompleteOps on _$AppDatabase, _AppDatabaseTodoQueries {
     final next = TodoRecurrence.nextDueAfterCompletion(
       rule,
       currentDue: due,
-      completedOn: DateTime(at.year, at.month, at.day),
+      completedOn: boundary.dayOf(at),
       doneCount: done,
     );
     if (next == null) {

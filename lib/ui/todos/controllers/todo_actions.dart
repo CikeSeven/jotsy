@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/app_modal/app_dialog.dart';
+import '../providers/todo_providers.dart';
 import '../viewmodels/todo_series_rows.dart';
 import '../widgets/todo_labels.dart';
 import 'todo_completion_undo.dart';
@@ -24,7 +28,9 @@ const Duration _undoDuration = Duration(seconds: 5);
 /// 让详情面板原地切回原待办并给出可撤销提示；若为更早的历史记录恢复为单次
 /// 待办，明确提示不影响原重复计划。普通待办取消完成不提示（再点一下就回
 /// 去了）。[onWritten] 在写库之后、弹提示之前调用（待办页据此结束“收起中”，
-/// 详情头部据此释放勾选动画锁，不必等提示关闭）。
+/// 详情头部据此释放勾选动画锁，不必等提示关闭）。[now] 与 [boundary] 是
+/// 完成时刻与跨日分界，不给时取此刻与当前设置（列表先收起再写库时传勾选那
+/// 一刻取好的）。
 Future<void> toggleTodoDone(
   BuildContext context,
   AppDatabase database,
@@ -32,6 +38,8 @@ Future<void> toggleTodoDone(
   VoidCallback? onWritten,
   TodoCompletionUndo? undo,
   ValueChanged<String>? onSwitchedTodoId,
+  DateTime? now,
+  DayBoundary? boundary,
 }) async {
   if (row.habit != null) return;
   if (row.completedAt != null) {
@@ -55,7 +63,12 @@ Future<void> toggleTodoDone(
     }
     return;
   }
-  final completion = await database.completeTodo(row.todoId);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final completion = await database.completeTodo(
+    row.todoId,
+    now: now,
+    boundary: boundary ?? container.read(todoDayBoundaryProvider),
+  );
   onWritten?.call();
   if (completion == null || !context.mounted) return;
   if (undo != null) {
@@ -64,11 +77,11 @@ Future<void> toggleTodoDone(
   }
   final l10n = context.l10n;
   final next = completion.nextDue;
+  // “今天”按跨日分界算，与上面完成日的口径一致（凌晨完成时下一次是“明天”）。
+  final today = container.read(todoTodayProvider);
   final message = next == null
       ? l10n.todoCompletedNotice
-      : l10n.todoCompletedNextNotice(
-          TodoLabels.relativeDay(l10n, next, _today()),
-        );
+      : l10n.todoCompletedNextNotice(TodoLabels.relativeDay(l10n, next, today));
   final undone = await showTodoUndoHint(context, message);
   if (undone) await database.undoTodoCompletion(completion);
 }
@@ -161,7 +174,9 @@ Future<bool> showTodoUndoHint(BuildContext context, String message) async {
   return undo || reason == SnackBarClosedReason.action;
 }
 
-DateTime _today() {
-  final now = DateTime.now();
-  return DateTime(now.year, now.month, now.day);
+/// 待办范围的跨日分界（完成重复待办时按它算完成在哪一天），给拿不到 `ref`
+/// 的流程用。
+DayBoundary todoDayBoundaryOf(BuildContext context) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  return container.read(todoDayBoundaryProvider);
 }

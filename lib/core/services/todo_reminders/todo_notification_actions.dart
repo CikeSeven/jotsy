@@ -70,7 +70,12 @@ Future<bool> applyTodoNotificationAction(
     case TodoNotificationAction.complete:
       final due = row.dueDate;
       if (due != null && due != event.occurrence) return false;
-      return await database.completeTodo(event.todoId) != null;
+      final done = await database.completeTodo(
+        event.todoId,
+        now: now,
+        boundary: boundary,
+      );
+      return done != null;
     case TodoNotificationAction.snooze:
       final at = (now ?? DateTime.now()).add(
         Duration(minutes: event.snoozeMinutes),
@@ -218,9 +223,11 @@ Future<void> _handleBackgroundAction({
   final database = AppDatabase();
   try {
     DayBoundary todoBoundary = DayBoundary.midnight;
-    if (event.habit) {
+    // 打卡按逻辑日记一笔，完成重复待办按逻辑日算下一次：两者都要跨日分界。
+    if (event.habit || event.action == TodoNotificationAction.complete) {
       final settings = await SettingsService.create();
-      if (!AppFeatures.decode(settings.appFeaturesRawNotifier.value).todos) {
+      if (event.habit &&
+          !AppFeatures.decode(settings.appFeaturesRawNotifier.value).todos) {
         return;
       }
       todoBoundary = DayStartSettings.decode(

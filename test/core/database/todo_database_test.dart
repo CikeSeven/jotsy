@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
@@ -470,6 +471,141 @@ void main() {
           decodeTodoMetadata(after.metadata)[TodoMetadataKeys.repeatDone],
           1,
         );
+      },
+    );
+  });
+
+  group('completing a repeating todo with a day start', () {
+    late AppDatabase db;
+    setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    /// 新的一天从凌晨 4 点开始：11 月 3 日 01:00 仍算 11 月 2 日。
+    const fourAm = DayBoundary(startHour: 4);
+    final afterMidnight = DateTime(2026, 11, 3, 1);
+
+    Future<String> daily({
+      TodoRepeatBasis basis = TodoRepeatBasis.due,
+      int dueDay = 2,
+    }) {
+      return db.createTodo(
+        TodoInput(
+          title: '背单词',
+          dueDate: DateTime(2026, 11, dueDay),
+          repeat: TodoRepeatRule(
+            frequency: TodoRepeatFrequency.daily,
+            anchor: DateTime(2026, 11, dueDay),
+            basis: basis,
+          ),
+        ),
+      );
+    }
+
+    test(
+      'completing before the day start counts for the previous day',
+      () async {
+        final id = await daily();
+        final result = (await db.completeTodo(
+          id,
+          now: afterMidnight,
+          boundary: fourAm,
+        ))!;
+        // 逻辑上还是 11 月 2 日：下一次是 11 月 3 日，不跳过一天。
+        expect(result.nextDue, DateTime(2026, 11, 3));
+        expect((await db.getTodo(id))!.dueDate, '2026-11-03');
+        final copy = (await db.getTodo(result.copyId!))!;
+        expect(copy.dueDate, '2026-11-02');
+        // 完成时间照旧存真实时刻。
+        expect(copy.completedAt, afterMidnight);
+      },
+    );
+
+    test(
+      'a series repeating from completion steps from the logical day',
+      () async {
+        final id = await daily(basis: TodoRepeatBasis.completion);
+        final result = (await db.completeTodo(
+          id,
+          now: afterMidnight,
+          boundary: fourAm,
+        ))!;
+        expect(result.nextDue, DateTime(2026, 11, 3));
+        final rule = decodeTodoRepeat((await db.getTodo(id))!.repeat)!;
+        expect(rule.anchor, DateTime(2026, 11, 3));
+      },
+    );
+
+    test('after the day start the next one is the day after', () async {
+      final id = await daily();
+      final result = (await db.completeTodo(
+        id,
+        now: DateTime(2026, 11, 3, 4),
+        boundary: fourAm,
+      ))!;
+      expect(result.nextDue, DateTime(2026, 11, 4));
+    });
+
+    test('without a day start the real date still decides', () async {
+      final id = await daily();
+      final result = (await db.completeTodo(id, now: afterMidnight))!;
+      expect(result.nextDue, DateTime(2026, 11, 4));
+    });
+
+    test('batch completion uses the same day start', () async {
+      final id = await daily();
+      final results = await db.completeTodos(
+        <String>[id],
+        now: afterMidnight,
+        boundary: fourAm,
+      );
+      expect(results.single.nextDue, DateTime(2026, 11, 3));
+    });
+
+    test(
+      'two completions around the day start keep separate records',
+      () async {
+        // 11 月 3 日截止、按完成日每天重复：01:00 完成算 11 月 2 日，加一天
+        // 正好落回 11 月 3 日，要推到 11 月 4 日，两次完成的副本 id 才不同。
+        final id = await daily(basis: TodoRepeatBasis.completion, dueDay: 3);
+        final first = (await db.completeTodo(
+          id,
+          now: afterMidnight,
+          boundary: fourAm,
+        ))!;
+        expect(first.nextDue, DateTime(2026, 11, 4));
+        final second = (await db.completeTodo(
+          id,
+          now: DateTime(2026, 11, 3, 9),
+          boundary: fourAm,
+        ))!;
+        expect(second.copyId, isNot(first.copyId));
+
+        final reopened = (await db.uncompleteTodo(second.copyId!))!;
+        expect(reopened.rolledBack, isTrue);
+        final kept = (await db.getTodo(first.copyId!))!;
+        expect(kept.dueDate, '2026-11-03');
+        expect(kept.completedAt, afterMidnight);
+        final series = (await db.getTodo(id))!;
+        expect(series.dueDate, '2026-11-04');
+        expect(
+          decodeTodoMetadata(series.metadata)[TodoMetadataKeys.repeatDone],
+          1,
+        );
+      },
+    );
+
+    test(
+      'uncompleting an occurrence done before the day start rolls back',
+      () async {
+        final id = await daily();
+        final result = (await db.completeTodo(
+          id,
+          now: afterMidnight,
+          boundary: fourAm,
+        ))!;
+        final reopened = (await db.uncompleteTodo(result.copyId!))!;
+        expect(reopened.rolledBack, isTrue);
+        expect((await db.getTodo(id))!.dueDate, '2026-11-02');
       },
     );
   });

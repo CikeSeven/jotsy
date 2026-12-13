@@ -81,15 +81,21 @@ class _AppUpdatePageState extends ConsumerState<AppUpdatePage>
             state.failure?.stage == AppUpdateStage.check);
     if (stale) {
       await _controller.check(languageCode: languageCode);
-    } else if (widget.startDownload) {
-      switch (state.phase) {
-        case AppUpdatePhase.available:
-          await _controller.download();
-        case AppUpdatePhase.readyToInstall:
-          // 之前已下载并校验过：直接打开安装器，不再多点一次。
-          await _controller.install();
-        default:
-          break;
+    } else {
+      if (state.hasUpdate && state.release != null) {
+        // 用户已主动进入更新页查看该版本，退回首页不再补弹自动提示面板。
+        _controller.markPrompted(state.release!);
+      }
+      if (widget.startDownload) {
+        switch (state.phase) {
+          case AppUpdatePhase.available:
+            await _controller.download();
+          case AppUpdatePhase.readyToInstall:
+            // 之前已下载并校验过：直接打开安装器，不再多点一次。
+            await _controller.install();
+          default:
+            break;
+        }
       }
     }
   }

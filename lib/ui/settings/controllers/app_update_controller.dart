@@ -41,19 +41,47 @@ final appUpdateControllerProvider =
 ///   不安装；界面经 [desktopDownloadUri] 在浏览器里打开它的下载地址。
 /// 所有异步回调写状态前检查 `ref.mounted`。同一时间只允许一个检查或下载，
 /// 忙碌时的重复调用直接忽略。
+/// 自动检查一次执行的网络结果，供调度器决定是否安排退避重试或保留冷启动补查。
+enum AppUpdateAutoCheckOutcome {
+  /// 已成功完成检查，或无需检查（开关关闭、平台不支持、未到间隔、正在下载等）。
+  settled,
+
+  /// 静默网络检查失败（超时 / 断网 / 镜像异常），应安排有限次退避重试。
+  failed,
+
+  /// 静默检查被取消（例如应用切到后台），不安排当前重试，下次回到前台可再查。
+  cancelled,
+}
+
 class AppUpdateController extends Notifier<AppUpdateState> {
+  /// 检测到新版本已发布但安装包仍在 CI 上传中时，允许更快再次自动检查的间隔。
+  static const Duration uploadingRecheckInterval = Duration(minutes: 10);
+
   AppUpdateCancelToken? _checkToken;
   AppUpdateCancelToken? _downloadToken;
+  bool _checkIsSilent = false;
   bool _preferencesLoaded = false;
+  bool _checkedInSession = false;
+  DateTime? _uploadingDetectedAt;
+  AppUpdateAutoCheckOutcome _lastAutoCheckOutcome =
+      AppUpdateAutoCheckOutcome.settled;
 
-  /// 本次进程内已弹过提示的版本：自动检查每 2 小时可能跑一次，“以后再说”
-  /// 之后不再反复弹出，下次冷启动再提示。
+  /// 本次进程内已弹过提示或在更新页查看过的版本：“以后再说”之后不再反复
+  /// 弹出，下次冷启动再提示。
   final Set<String> _promptedVersions = <String>{};
+
+  /// 最近一次 [autoCheck] 的网络执行结果。
+  AppUpdateAutoCheckOutcome get lastAutoCheckOutcome => _lastAutoCheckOutcome;
 
   @override
   AppUpdateState build() {
-    // 重建时状态回到默认偏好，须重新从设置读取。
+    // 重建时状态回到默认偏好，须重新从设置读取并清空会话内临时标记。
     _preferencesLoaded = false;
+    _checkIsSilent = false;
+    _checkedInSession = false;
+    _uploadingDetectedAt = null;
+    _lastAutoCheckOutcome = AppUpdateAutoCheckOutcome.settled;
+    _promptedVersions.clear();
     ref.onDispose(() {
       _checkToken?.cancel();
       _downloadToken?.cancel();
@@ -125,16 +153,41 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
   /// 检查更新。[silent] 用于自动检查：过程不切到“检查中”（更新页开着时
   /// 不闪烁、操作按钮不消失），失败时保持原状态，不在入口上显示“检查失败”
-  /// 打扰用户；只有拿到结果才更新状态。同一时间只跑一个检查。
+  /// 打扰用户；只有拿到结果才更新状态。
+  ///
+  /// 手动检查（`silent: false`）到来时若正有静默检查卡在半路，立即取消
+  /// 静默检查并由手动检查接管，避免设置页无响应。
   Future<void> check({
     required String languageCode,
     bool silent = false,
   }) async {
+    await _runCheck(languageCode: languageCode, silent: silent);
+  }
+
+  /// 取消进行中的静默自动检查（例如应用切到后台时断开可能挂起的连接，避免
+  /// 回到前台后阻挡新一轮检查）。绝不影响用户手动检查或下载。
+  void cancelSilentCheck() {
+    if (_checkToken != null && _checkIsSilent) {
+      _checkToken!.cancel();
+    }
+  }
+
+  Future<AppUpdateAutoCheckOutcome> _runCheck({
+    required String languageCode,
+    required bool silent,
+  }) async {
+    if (!silent && _checkToken != null && _checkIsSilent) {
+      // 用户主动发起检查：直接接管挂起中的静默检查。
+      _checkToken!.cancel();
+      _checkToken = null;
+      _checkIsSilent = false;
+    }
     if (state.busy || _checkToken != null) {
-      return;
+      return AppUpdateAutoCheckOutcome.settled;
     }
     final previous = state;
     final token = _checkToken = AppUpdateCancelToken();
+    _checkIsSilent = silent;
     if (!silent) {
       state = state.copyWith(
         phase: AppUpdatePhase.checking,
@@ -158,12 +211,20 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         ),
       );
       final release = outcome.release;
+      if (release == null) {
+        _uploadingDetectedAt = checkedAt;
+      } else {
+        _checkedInSession = true;
+        _uploadingDetectedAt = null;
+      }
       // 静默检查期间用户已经开始了别的操作（如点了下载）：不覆盖其状态。
       bool superseded() => silent && state.phase != previous.phase;
       // release 为 null：最新的 Release 刚发布、安装包还没传完，等到能下载
       // 才算新版本，此前与已是最新相同。
       if (release == null || !release.version.isNewerThan(installed.version)) {
-        if (!ref.mounted || superseded()) return;
+        if (!ref.mounted || superseded()) {
+          return AppUpdateAutoCheckOutcome.settled;
+        }
         state = state.copyWith(
           phase: AppUpdatePhase.upToDate,
           installed: installed,
@@ -173,15 +234,22 @@ class AppUpdateController extends Notifier<AppUpdateState> {
           progress: () => null,
           apkPath: () => null,
           checkedAt: checkedAt,
+          pendingAutoPrompt: false,
         );
         unawaited(service.cleanUp(installed: installed.version));
-        return;
+        return AppUpdateAutoCheckOutcome.settled;
       }
       final asset = release.assetFor(await service.supportedAbis());
       final downloaded = asset == null
           ? null
           : await service.findDownloaded(release, asset);
-      if (!ref.mounted || superseded()) return;
+      if (!ref.mounted || superseded()) {
+        return AppUpdateAutoCheckOutcome.settled;
+      }
+      if (!silent) {
+        // 手动检查已在更新页直接呈现新版本，返回首页后不再重复弹自动提示。
+        _promptedVersions.add(release.version.toString());
+      }
       final sameDownload =
           previous.release?.version == release.version &&
           previous.asset?.name == asset?.name;
@@ -199,70 +267,133 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         progress: () => sameDownload ? previous.progress : null,
         apkPath: () => downloaded?.path,
         checkedAt: checkedAt,
+        pendingAutoPrompt: silent ? state.pendingAutoPrompt : false,
       );
       unawaited(service.cleanUp(installed: installed.version, keep: release));
+      return AppUpdateAutoCheckOutcome.settled;
     } catch (error) {
-      // 静默检查没有改动过状态，失败时保持原样。
-      if (!ref.mounted || silent) return;
       final kind = error is AppUpdateException
           ? error.kind
           : AppUpdateFailureKind.network;
-      if (kind == AppUpdateFailureKind.cancelled) {
+      final cancelled =
+          kind == AppUpdateFailureKind.cancelled || token.isCancelled;
+      // 静默检查没有改动过状态，失败或取消时保持原样。
+      if (!ref.mounted || silent) {
+        return cancelled
+            ? AppUpdateAutoCheckOutcome.cancelled
+            : AppUpdateAutoCheckOutcome.failed;
+      }
+      if (cancelled) {
         state = previous.copyWith(preferences: state.preferences);
-        return;
+        return AppUpdateAutoCheckOutcome.cancelled;
       }
       state = state.copyWith(
         phase: AppUpdatePhase.failed,
         failure: () => AppUpdateFailure(kind, AppUpdateStage.check),
       );
+      return AppUpdateAutoCheckOutcome.failed;
     } finally {
       if (identical(_checkToken, token)) {
         _checkToken = null;
+        _checkIsSilent = false;
       }
     }
   }
 
-  /// 自动检查（冷启动与回到前台时）：未开启或距上次检查不足
-  /// [AppUpdatePreferences.autoCheckInterval] 时不请求（只清理已安装版本的
-  /// 安装包）；正在下载、校验或已有待安装的安装包时也不打扰。有未被跳过、
-  /// 本次进程内还没提示过的新版本时返回它，由首页决定是否提示。
+  /// 当前状态是否包含一个可自动提示的新版本（未被跳过且本进程尚未提示）。
+  bool _canAutoPrompt(AppUpdateState current) =>
+      current.hasUpdate &&
+      !current.isSkipped &&
+      !_promptedVersions.contains(current.release!.version.toString()) &&
+      (current.phase == AppUpdatePhase.available ||
+          current.phase == AppUpdatePhase.readyToInstall);
+
+  Future<void> _cleanUpQuietly() async {
+    try {
+      final service = _service;
+      final installed = await service.installedApp();
+      await service.cleanUp(installed: installed.version);
+    } catch (_) {
+      // 清理只是回收缓存，读不到本机版本时下次再清。
+    }
+  }
+
+  /// 自动检查（冷启动、回到前台与前台定时）：
+  /// - [coldStart] 为 true 且本进程尚未成功完成检查时，只要用户开启了自动
+  ///   检查即发起请求，不被上次进程的检查间隔挡住；
+  /// - 非冷启动（或本进程已检查过）时，距上次成功检查不足
+  ///   [AppUpdatePreferences.autoCheckInterval] 不重复请求（若上次发现新版本
+  ///   安装包仍在上传中，则按 [uploadingRecheckInterval] 更快重试）；
+  /// - 正在下载、校验或已有待安装安装包时不打扰；
+  /// - 发现（或内存里已有）未被跳过且本次进程尚未提示的新版本时，置
+  ///   [AppUpdateState.pendingAutoPrompt] 为 true 并返回该版本，由首页宿主
+  ///   在首页位于栈顶且未上锁时弹出提示面板。
   ///
   /// 只在 Android 与桌面（Windows / Linux）进行：Release 发布这几个平台的
   /// 安装包，其他平台提示了也无从更新。桌面的提示改为“前往下载”。
-  Future<AppUpdateRelease?> autoCheck({required String languageCode}) async {
+  Future<AppUpdateRelease?> autoCheck({
+    required String languageCode,
+    bool coldStart = false,
+  }) async {
+    _lastAutoCheckOutcome = AppUpdateAutoCheckOutcome.settled;
     if (!_service.supportsInAppInstall && state.desktopTarget == null) {
       return null;
     }
     final preferences = await _ensurePreferences();
+    if (!preferences.autoCheck) {
+      if (ref.mounted && state.pendingAutoPrompt) {
+        state = state.copyWith(pendingAutoPrompt: false);
+      }
+      await _cleanUpQuietly();
+      return null;
+    }
     if (state.busy ||
         _checkToken != null ||
-        state.phase == AppUpdatePhase.readyToInstall ||
-        !preferences.shouldAutoCheck(_now())) {
-      try {
-        final service = _service;
-        final installed = await service.installedApp();
-        await service.cleanUp(installed: installed.version);
-      } catch (_) {
-        // 清理只是回收缓存，读不到本机版本时下次再清。
+        state.phase == AppUpdatePhase.readyToInstall) {
+      await _cleanUpQuietly();
+      return null;
+    }
+    final now = _now();
+    final uploadingAt = _uploadingDetectedAt;
+    final uploadingDue =
+        uploadingAt != null &&
+        (now.difference(uploadingAt) >= uploadingRecheckInterval ||
+            uploadingAt.isAfter(now));
+    final shouldFetch =
+        (coldStart && !_checkedInSession) ||
+        uploadingDue ||
+        preferences.shouldAutoCheck(now);
+    if (!shouldFetch) {
+      await _cleanUpQuietly();
+      if (ref.mounted && _canAutoPrompt(state)) {
+        if (!state.pendingAutoPrompt) {
+          state = state.copyWith(pendingAutoPrompt: true);
+        }
+        return state.release;
       }
       return null;
     }
-    await check(languageCode: languageCode, silent: true);
+    _lastAutoCheckOutcome = await _runCheck(
+      languageCode: languageCode,
+      silent: true,
+    );
     final current = state;
-    if (!ref.mounted ||
-        !current.hasUpdate ||
-        current.isSkipped ||
-        _promptedVersions.contains(current.release!.version.toString()) ||
-        (current.phase != AppUpdatePhase.available &&
-            current.phase != AppUpdatePhase.readyToInstall)) {
+    if (!ref.mounted || !_canAutoPrompt(current)) {
       return null;
+    }
+    if (!current.pendingAutoPrompt) {
+      state = current.copyWith(pendingAutoPrompt: true);
     }
     return current.release;
   }
 
-  /// 记下已为 [release] 弹出过提示（本次进程内不再自动提示）。
-  void markPrompted(AppUpdateRelease release) =>
-      _promptedVersions.add(release.version.toString());
+  /// 记下已为 [release] 弹出过提示或在更新页查看过（本次进程内不再自动提示）。
+  void markPrompted(AppUpdateRelease release) {
+    _promptedVersions.add(release.version.toString());
+    if (ref.mounted && state.pendingAutoPrompt) {
+      state = state.copyWith(pendingAutoPrompt: false);
+    }
+  }
 
   Future<void> download() async {
     final release = state.release;
@@ -273,10 +404,12 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
     final preferences = await _ensurePreferences();
     final token = _downloadToken = AppUpdateCancelToken();
+    _promptedVersions.add(release.version.toString());
     state = state.copyWith(
       phase: AppUpdatePhase.downloading,
       failure: () => null,
       awaitingInstallPermission: false,
+      pendingAutoPrompt: false,
     );
     try {
       final service = _service;
@@ -407,14 +540,24 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (release == null) {
       return;
     }
+    if (ref.mounted && state.pendingAutoPrompt) {
+      state = state.copyWith(pendingAutoPrompt: false);
+    }
     await _updatePreferences(
       (current) =>
           current.copyWith(skippedVersion: () => release.version.toString()),
     );
   }
 
-  Future<void> setAutoCheck(bool enabled) =>
-      _updatePreferences((current) => current.copyWith(autoCheck: enabled));
+  Future<void> setAutoCheck(bool enabled) async {
+    if (!enabled) {
+      cancelSilentCheck();
+      if (ref.mounted && state.pendingAutoPrompt) {
+        state = state.copyWith(pendingAutoPrompt: false);
+      }
+    }
+    await _updatePreferences((current) => current.copyWith(autoCheck: enabled));
+  }
 
   /// 设置下载线路；[customMirror] 为新填写的自定义镜像前缀（已校验），为
   /// null 时保留原值，切到其他线路后还能切回来。

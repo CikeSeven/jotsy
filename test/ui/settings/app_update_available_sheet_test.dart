@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/app_update_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
 import 'package:node_diary/ui/settings/widgets/app_update_available_sheet.dart';
+import 'package:node_diary/ui/widgets/app_modal/app_modal_bottom_sheet.dart';
 
 import '../../support/expressive_test_theme.dart';
 import '../../support/fake_app_update_service.dart';
@@ -13,6 +17,7 @@ void main() {
     WidgetTester tester, {
     required ValueChanged<AppUpdatePromptAction> onResult,
     Brightness brightness = Brightness.light,
+    AppGlassStyle glass = AppGlassStyle.defaults,
   }) async {
     final release = fakeRelease();
     tester.view.physicalSize = const Size(320, 640);
@@ -28,7 +33,7 @@ void main() {
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: const TextScaler.linear(1.3)),
-          child: child!,
+          child: AppGlassScope(style: glass, child: child!),
         ),
         home: Builder(
           builder: (context) => Scaffold(
@@ -68,17 +73,59 @@ void main() {
         expect(find.text('立即更新'), findsOneWidget);
         expect(find.text('跳过此版本'), findsOneWidget);
         expect(find.text('以后再说'), findsOneWidget);
+        expect(find.byType(AppGlassSheetDragHandle), findsNothing);
       },
     );
   }
 
-  testWidgets('returns the chosen action and treats dismissal as later', (
+  testWidgets('cannot be dismissed by scrim tap, drag or back gesture', (
     tester,
   ) async {
     AppUpdatePromptAction? chosen;
     await pumpLauncher(tester, onResult: (action) => chosen = action);
+    await open(tester);
+
+    // 点遮罩不关闭。
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+    expect(chosen, isNull);
+
+    // 向下拖动 / 快速下滑面板不关闭。
+    await tester.fling(find.text('发现新版本 v0.6.1'), const Offset(0, 400), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+    expect(chosen, isNull);
+
+    // 系统返回手势 / 返回键不关闭。
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+    expect(chosen, isNull);
+
+    // 只能通过按钮关闭。
+    await tester.tap(find.text('以后再说'));
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 v0.6.1'), findsNothing);
+    expect(chosen, AppUpdatePromptAction.later);
+  });
+
+  testWidgets('returns the chosen button action and hides glass drag handle', (
+    tester,
+  ) async {
+    AppUpdatePromptAction? chosen;
+    await pumpLauncher(
+      tester,
+      glass: const AppGlassStyle(mode: AppGlassMode.glass),
+      onResult: (action) => chosen = action,
+    );
 
     await open(tester);
+    expect(find.byType(AppGlassSheetDragHandle), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+
     await tester.tap(find.text('跳过此版本'));
     await tester.pumpAndSettle();
     expect(chosen, AppUpdatePromptAction.skip);
@@ -87,10 +134,5 @@ void main() {
     await tester.tap(find.text('立即更新'));
     await tester.pumpAndSettle();
     expect(chosen, AppUpdatePromptAction.update);
-
-    await open(tester);
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-    expect(chosen, AppUpdatePromptAction.later);
   });
 }

@@ -49,9 +49,9 @@ import 'package:node_diary/ui/lan_sync/controllers/lan_sync_auto_sync_notices.da
 import 'package:node_diary/ui/lan_sync/pages/lan_sync_page.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
 import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
-import 'package:node_diary/ui/settings/controllers/app_update_auto_check.dart';
 import 'package:node_diary/ui/settings/controllers/cloud_backup_auto_scheduler.dart';
 import 'package:node_diary/ui/settings/controllers/local_backup_auto_scheduler.dart';
+import 'package:node_diary/ui/settings/widgets/app_update_auto_check_host.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
@@ -137,9 +137,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   static const double _fabLiftOffsetWhenHintVisible = 60;
   // FAB 与提示上沿之间保留的间隙。
   static const double _fabGapAboveHint = 6;
-
-  /// 冷启动与回到前台时自动检查更新（时机与间隔见 [AppUpdateAutoChecker]）。
-  late final AppUpdateAutoChecker _updateAutoChecker;
 
   /// 网盘自动备份：冷启动、切到后台与前台定时检查（见
   /// [CloudBackupAutoScheduler]），全程静默。
@@ -337,11 +334,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       map: (double page) => _pageOrder.barPosition(page),
     );
     widget.homeHintVisibleListenable.addListener(_handleHomeHintVisibility);
-    _updateAutoChecker = AppUpdateAutoChecker(() async {
-      if (mounted) {
-        await runAutoUpdateCheck(context, ref);
-      }
-    })..start();
     _cloudAutoBackup = CloudBackupAutoScheduler(
       () => runCloudAutoBackups(
         ref,
@@ -477,7 +469,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void dispose() {
     _aiReturnHint.cancel();
-    _updateAutoChecker.dispose();
     _cloudAutoBackup.dispose();
     _localAutoBackup.dispose();
     _lanSyncNotices?.dispose();
@@ -707,6 +698,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           // 里程碑庆祝：不占位置，首页是当前页时弹窗（待办关着时不订阅）。
           const TodoMilestoneCelebrationHost(),
+          // 自动检查更新：不占位置，负责定时/切回检查与首页栈顶且解锁时补弹提示。
+          const AppUpdateAutoCheckHost(),
           if (!wide && !inlineCreate) _buildGlobalCreateFab(barStyle),
         ],
       ),

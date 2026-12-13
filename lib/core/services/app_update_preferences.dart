@@ -21,9 +21,10 @@ class AppUpdatePreferences {
   /// [sourceId] 取此值时自动选择线路（测速择优）。
   static const String autoSource = 'auto';
 
-  /// 自动检查的最短间隔：冷启动或回到前台时，距上次检查不足这么久就不请求。
-  /// 清单走 Release 附件下载（不占 GitHub 接口配额），一次只有几 KB。
-  static const Duration autoCheckInterval = Duration(hours: 2);
+  /// 同一进程内回到前台 / 前台定时自动检查的最短间隔：距上次成功检查不足
+  /// 这么久就不重复请求；冷启动首次进入应用直接检查（不受此间隔阻挡）。
+  /// 清单走 Release 附件下载（不占 GitHub 接口配额），一次只有约 10 KB。
+  static const Duration autoCheckInterval = Duration(minutes: 30);
 
   /// 冷启动与回到前台时自动检查（间隔见 [autoCheckInterval]）。默认开启：应用不经应用商店分发，
   /// 不自动检查的话多数人永远不知道有新版本；请求只读取公开的版本信息。

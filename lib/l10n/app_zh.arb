@@ -33587,5 +33587,318 @@
   "homeWidgetsBadgeNew": "新",
   "@homeWidgetsBadgeNew": {
     "description": "Small badge next to newly added widget kinds in the widget library."
+  },
+  "settingsFeaturesMcp": "MCP 服务",
+  "@settingsFeaturesMcp": {
+    "description": "Feature toggle title for the local MCP server in Settings -> Features."
+  },
+  "settingsFeaturesMcpSubtitle": "将内置 AI 工具经本地接口开放给外部 AI 客户端",
+  "@settingsFeaturesMcpSubtitle": {
+    "description": "Feature toggle subtitle for the local MCP server in Settings -> Features."
+  },
+  "mcpSettingsTitle": "MCP 服务",
+  "@mcpSettingsTitle": {
+    "description": "Title of the MCP server settings page and settings home row."
+  },
+  "mcpEntrySubtitleStopped": "未启动",
+  "@mcpEntrySubtitleStopped": {
+    "description": "Settings home subtitle for MCP server when the server is stopped."
+  },
+  "mcpEntrySubtitleRunning": "运行中 · 端口 {port}",
+  "@mcpEntrySubtitleRunning": {
+    "description": "Settings home subtitle for MCP server when running on a port.",
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEntrySubtitleError": "启动失败",
+  "@mcpEntrySubtitleError": {
+    "description": "Settings home subtitle for MCP server when startup failed."
+  },
+  "mcpStatusRunning": "运行中",
+  "@mcpStatusRunning": {
+    "description": "Status badge label when the MCP server is running."
+  },
+  "mcpStatusStarting": "正在启动…",
+  "@mcpStatusStarting": {
+    "description": "Status badge label while the MCP server is starting."
+  },
+  "mcpStatusStopped": "未启动",
+  "@mcpStatusStopped": {
+    "description": "Status badge label when the MCP server is stopped."
+  },
+  "mcpStatusError": "启动失败",
+  "@mcpStatusError": {
+    "description": "Status badge label when the MCP server failed to bind."
+  },
+  "mcpStatusToolsCount": "{count} 个工具",
+  "@mcpStatusToolsCount": {
+    "description": "Number of tools exposed by the MCP server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpStatusSessionsCount": "{count} 个活跃会话",
+  "@mcpStatusSessionsCount": {
+    "description": "Number of active MCP client sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEnableSwitch": "启用 MCP 服务",
+  "@mcpEnableSwitch": {
+    "description": "Master switch to start or stop the local MCP HTTP server."
+  },
+  "mcpEnableSwitchSubtitle": "在 Jotsy 运行期间监听本地连接",
+  "@mcpEnableSwitchSubtitle": {
+    "description": "Subtitle explaining that the MCP server runs while the app is open."
+  },
+  "mcpEndpointLabel": "服务地址",
+  "@mcpEndpointLabel": {
+    "description": "Label for the local MCP Streamable HTTP URL."
+  },
+  "mcpLanEndpointsLabel": "局域网地址",
+  "@mcpLanEndpointsLabel": {
+    "description": "Label for LAN URLs shown when LAN access is enabled."
+  },
+  "mcpCopyEndpoint": "复制地址",
+  "@mcpCopyEndpoint": {
+    "description": "Action tooltip to copy the MCP endpoint URL."
+  },
+  "mcpEndpointCopied": "已复制服务地址",
+  "@mcpEndpointCopied": {
+    "description": "SnackBar confirmation after copying the MCP endpoint URL."
+  },
+  "mcpCopyClientConfig": "客户端配置",
+  "@mcpCopyClientConfig": {
+    "description": "Button to open the MCP client configuration sheet."
+  },
+  "mcpViewTools": "可用工具（{count}）",
+  "@mcpViewTools": {
+    "description": "Button to view the list of available MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRetryStart": "重试",
+  "@mcpRetryStart": {
+    "description": "Button to retry starting the MCP server after an error."
+  },
+  "mcpGroupAccess": "访问与网络",
+  "@mcpGroupAccess": {
+    "description": "Settings section title for MCP token, port, and LAN binding."
+  },
+  "mcpTokenTitle": "访问令牌",
+  "@mcpTokenTitle": {
+    "description": "Row title for the local MCP bearer token."
+  },
+  "mcpTokenShow": "显示令牌",
+  "@mcpTokenShow": {
+    "description": "Tooltip for revealing the full MCP access token."
+  },
+  "mcpTokenHide": "隐藏令牌",
+  "@mcpTokenHide": {
+    "description": "Tooltip for masking the MCP access token."
+  },
+  "mcpTokenCopy": "复制令牌",
+  "@mcpTokenCopy": {
+    "description": "Tooltip for copying the MCP access token."
+  },
+  "mcpTokenCopied": "已复制访问令牌",
+  "@mcpTokenCopied": {
+    "description": "SnackBar confirmation after copying the MCP access token."
+  },
+  "mcpTokenRegenerate": "重新生成令牌",
+  "@mcpTokenRegenerate": {
+    "description": "Tooltip and button label to rotate the MCP access token."
+  },
+  "mcpTokenRegenerateConfirmTitle": "重新生成访问令牌？",
+  "@mcpTokenRegenerateConfirmTitle": {
+    "description": "Confirmation dialog title before regenerating the MCP token."
+  },
+  "mcpTokenRegenerateConfirmBody": "使用旧令牌的外部 MCP 客户端将立即断开，需要更新客户端配置后才能重新连接。",
+  "@mcpTokenRegenerateConfirmBody": {
+    "description": "Confirmation dialog body explaining the impact of regenerating the MCP token."
+  },
+  "mcpTokenRegenerated": "已重新生成访问令牌",
+  "@mcpTokenRegenerated": {
+    "description": "SnackBar confirmation after regenerating the MCP token."
+  },
+  "mcpPortTitle": "监听端口",
+  "@mcpPortTitle": {
+    "description": "Row title for the MCP HTTP listening port."
+  },
+  "mcpPortDialogTitle": "修改监听端口",
+  "@mcpPortDialogTitle": {
+    "description": "Dialog title for editing the MCP server port."
+  },
+  "mcpPortDialogHint": "请输入 1024–65535 之间的端口号",
+  "@mcpPortDialogHint": {
+    "description": "Helper text inside the MCP port editing dialog."
+  },
+  "mcpPortInvalid": "端口须为 1024 到 65535 之间的整数",
+  "@mcpPortInvalid": {
+    "description": "Validation error when the entered MCP port is out of range."
+  },
+  "mcpAllowLanTitle": "允许局域网访问",
+  "@mcpAllowLanTitle": {
+    "description": "Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1."
+  },
+  "mcpAllowLanSubtitle": "监听 0.0.0.0，允许同一局域网设备凭令牌连接（默认仅本机）",
+  "@mcpAllowLanSubtitle": {
+    "description": "Switch subtitle explaining LAN access for the MCP server."
+  },
+  "mcpGroupPermissions": "工具权限与隐私",
+  "@mcpGroupPermissions": {
+    "description": "Settings section title for MCP write/delete/image permissions and privacy."
+  },
+  "mcpAllowWritesTitle": "允许修改数据",
+  "@mcpAllowWritesTitle": {
+    "description": "Switch title enabling write tools over MCP."
+  },
+  "mcpAllowWritesSubtitle": "允许新建与编辑日记、待办、打卡、标签、日记本、模板及常用设置",
+  "@mcpAllowWritesSubtitle": {
+    "description": "Switch subtitle describing write tools exposed over MCP."
+  },
+  "mcpAllowDeletesTitle": "允许删除数据",
+  "@mcpAllowDeletesTitle": {
+    "description": "Switch title enabling destructive/delete tools over MCP."
+  },
+  "mcpAllowDeletesSubtitle": "允许将日记移入回收站，或删除待办、打卡、留言、标签、模板等",
+  "@mcpAllowDeletesSubtitle": {
+    "description": "Switch subtitle describing destructive tools exposed over MCP."
+  },
+  "mcpAllowImagesTitle": "允许查看图片",
+  "@mcpAllowImagesTitle": {
+    "description": "Switch title enabling view_images over MCP."
+  },
+  "mcpAllowImagesSubtitle": "开放 view_images 工具，让外部客户端查看可见日记中的图片",
+  "@mcpAllowImagesSubtitle": {
+    "description": "Switch subtitle describing photo viewing over MCP."
+  },
+  "mcpDataScopeTitle": "数据范围与排除项",
+  "@mcpDataScopeTitle": {
+    "description": "Navigation row title to open shared AI/MCP data privacy scope settings."
+  },
+  "mcpDataScopeSubtitle": "选择允许发送的日记字段、排除的日记本与标签以及单次字数上限",
+  "@mcpDataScopeSubtitle": {
+    "description": "Navigation row subtitle for shared data scope settings."
+  },
+  "mcpPermissionsFooter": "私密日记本、回收站与未解封的时间胶囊永远不会通过 MCP 暴露。访问令牌仅存在本机，不随备份导出，也不参与局域网同步。",
+  "@mcpPermissionsFooter": {
+    "description": "Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage."
+  },
+  "mcpGroupActivity": "最近调用记录",
+  "@mcpGroupActivity": {
+    "description": "Settings section title for the recent MCP tool call history."
+  },
+  "mcpActivityClear": "清空",
+  "@mcpActivityClear": {
+    "description": "Action button to clear the in-memory MCP call history."
+  },
+  "mcpActivityEmpty": "还没有外部 MCP 调用记录。外部客户端连接后，每次工具调用都会显示在这里，写入或删除操作可直接撤销。",
+  "@mcpActivityEmpty": {
+    "description": "Empty state copy in the MCP recent calls card."
+  },
+  "mcpActivityUndone": "已撤销",
+  "@mcpActivityUndone": {
+    "description": "Badge shown on an MCP call record after the user undoes it."
+  },
+  "mcpActivityOpenPage": "前往",
+  "@mcpActivityOpenPage": {
+    "description": "Action button on an MCP open_page record to open the destination page."
+  },
+  "mcpActivityUndo": "撤销",
+  "@mcpActivityUndo": {
+    "description": "Action button on an MCP write/delete record to undo the change."
+  },
+  "mcpClientConfigTitle": "连接外部 MCP 客户端",
+  "@mcpClientConfigTitle": {
+    "description": "Bottom sheet title for viewing and copying MCP client configuration."
+  },
+  "mcpClientConfigHint": "将以下配置粘贴到 Cursor、Claude Desktop、Windsurf、Cherry Studio 等支持 Streamable HTTP 的客户端即可使用。",
+  "@mcpClientConfigHint": {
+    "description": "Short guidance inside the MCP client configuration sheet."
+  },
+  "mcpClientConfigJsonTab": "标准 JSON",
+  "@mcpClientConfigJsonTab": {
+    "description": "Segment label for standard mcpServers JSON configuration."
+  },
+  "mcpClientConfigCliTab": "Claude Code 命令",
+  "@mcpClientConfigCliTab": {
+    "description": "Segment label for the Claude Code CLI command."
+  },
+  "mcpClientConfigCopied": "已复制客户端配置",
+  "@mcpClientConfigCopied": {
+    "description": "SnackBar confirmation after copying MCP client configuration."
+  },
+  "mcpToolsSheetTitle": "当前可用工具（{count}）",
+  "@mcpToolsSheetTitle": {
+    "description": "Bottom sheet title listing currently exposed MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSheetSubtitle": "与 Jotsy 内置 AI 工具完全同源，按当前开启的功能开关与 MCP 权限动态开放。",
+  "@mcpToolsSheetSubtitle": {
+    "description": "Subtitle inside the available MCP tools sheet."
+  },
+  "mcpToolBadgeRead": "只读",
+  "@mcpToolBadgeRead": {
+    "description": "Effect badge for read-only MCP tools."
+  },
+  "mcpToolBadgeWrite": "修改",
+  "@mcpToolBadgeWrite": {
+    "description": "Effect badge for write MCP tools."
+  },
+  "mcpToolBadgeDelete": "删除",
+  "@mcpToolBadgeDelete": {
+    "description": "Effect badge for destructive/delete MCP tools."
+  },
+  "mcpToolBadgeNavigate": "前往",
+  "@mcpToolBadgeNavigate": {
+    "description": "Effect badge for navigation MCP tools."
+  },
+  "mcpToolGroupApp": "应用与指南",
+  "@mcpToolGroupApp": {
+    "description": "Group heading for app context and guide tools in the MCP tools list."
+  },
+  "mcpToolGroupDiaries": "日记与留言",
+  "@mcpToolGroupDiaries": {
+    "description": "Group heading for diary, link, image, and comment tools in the MCP tools list."
+  },
+  "mcpToolGroupOrganize": "日记本与标签",
+  "@mcpToolGroupOrganize": {
+    "description": "Group heading for notebook and tag tools in the MCP tools list."
+  },
+  "mcpToolGroupTemplates": "日记模板",
+  "@mcpToolGroupTemplates": {
+    "description": "Group heading for diary template tools in the MCP tools list."
+  },
+  "mcpToolGroupCalendar": "待办、打卡与日历",
+  "@mcpToolGroupCalendar": {
+    "description": "Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list."
+  },
+  "mcpToolGroupMemory": "AI 记忆",
+  "@mcpToolGroupMemory": {
+    "description": "Group heading for AI memory tools in the MCP tools list."
+  },
+  "mcpToolGroupSettings": "应用设置",
+  "@mcpToolGroupSettings": {
+    "description": "Group heading for app setting tools in the MCP tools list."
+  },
+  "mcpToolGroupNavigation": "打开页面",
+  "@mcpToolGroupNavigation": {
+    "description": "Group heading for page navigation tools in the MCP tools list."
   }
 }

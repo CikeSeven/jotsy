@@ -39,6 +39,7 @@ import '../../home/providers/home_tab_request_provider.dart';
 import '../../home/providers/home_bar_settings_provider.dart';
 import '../../home_widgets/pages/home_widgets_page.dart';
 import '../../lan_sync/pages/lan_sync_page.dart';
+import '../../mcp/pages/mcp_settings_page.dart';
 import '../../notebooks/controllers/notebook_navigation.dart';
 import '../../notebooks/pages/notebooks_page.dart';
 import '../../notebooks/providers/notebook_providers.dart';
@@ -803,6 +804,16 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     title: (l10n) => l10n.aiMemoryTitle,
     available: (env) => env.features.ai,
     open: _page(() => const AiMemoryPage()),
+  ),
+  AiDestination(
+    'mcp_settings',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.plug,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.mcpSettingsTitle,
+    available: (env) => env.features.mcp && AppPlatform.supportsMcp,
+    open: _page(() => const McpSettingsPage()),
   ),
   AiDestination(
     'about',

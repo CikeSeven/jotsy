@@ -21,6 +21,7 @@ import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../ai/pages/settings/ai_settings_page.dart';
 import '../../ai/providers/ai_providers.dart';
+import '../../mcp/providers/mcp_providers.dart';
 import '../../diaries/pages/diary_drafts_page.dart';
 import '../../diary_templates/models/built_in/diary_template_built_ins.dart';
 import '../../diary_templates/pages/diary_templates_page.dart';
@@ -45,6 +46,7 @@ import 'settings_day_start_tile.dart';
 import 'settings_home_widgets_tile.dart';
 import 'settings_language_tile.dart';
 import 'settings_lan_sync_tile.dart';
+import 'settings_mcp_tile.dart';
 import 'settings_storage_tile.dart';
 
 void _push(BuildContext context, Widget page) {
@@ -181,7 +183,7 @@ class SettingsDataSecurityGroup extends StatelessWidget {
   }
 }
 
-/// 末尾不带标题的一组：AI 助手（功能管理里开启后才出现）与关于。
+/// 末尾不带标题的一组：AI 助手、MCP 服务（功能管理里开启后才出现）与关于。
 class SettingsMoreGroup extends ConsumerWidget {
   const SettingsMoreGroup({super.key});
 
@@ -189,6 +191,7 @@ class SettingsMoreGroup extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final aiEnabled = ref.watch(aiFeatureEnabledProvider);
+    final mcpEnabled = ref.watch(mcpFeatureEnabledProvider);
     // 有新版本时在“关于”行尾提示（自动检查或手动检查发现的）。
     final hasUpdate = ref.watch(
       appUpdateControllerProvider.select((state) => state.hasUpdate),
@@ -201,6 +204,7 @@ class SettingsMoreGroup extends ConsumerWidget {
             title: l10n.aiSettingsTitle,
             onTap: () => _push(context, const AiSettingsPage()),
           ),
+        if (mcpEnabled) const SettingsMcpTile(),
         SettingsNavTile(
           icon: FontAwesomeIcons.circleInfo,
           title: l10n.settingsAbout,

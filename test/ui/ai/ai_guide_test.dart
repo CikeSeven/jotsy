@@ -39,6 +39,7 @@ void main() {
     'swipeArchive',
     'comments',
     'ai',
+    'mcp',
     'mindMaps',
   };
   const platformNames = <String>{'android', 'ios', 'windows', 'linux', 'macos'};
@@ -85,6 +86,7 @@ void main() {
     'app_lock',
     'ai_settings',
     'ai_memory',
+    'mcp_settings',
     'about',
     'changelog',
     'app_update',

@@ -23099,4 +23099,235 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetsBadgeNew => '新';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP 服务';
+
+  @override
+  String get settingsFeaturesMcpSubtitle => '将内置 AI 工具经本地接口开放给外部 AI 客户端';
+
+  @override
+  String get mcpSettingsTitle => 'MCP 服务';
+
+  @override
+  String get mcpEntrySubtitleStopped => '未启动';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return '运行中 · 端口 $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => '启动失败';
+
+  @override
+  String get mcpStatusRunning => '运行中';
+
+  @override
+  String get mcpStatusStarting => '正在启动…';
+
+  @override
+  String get mcpStatusStopped => '未启动';
+
+  @override
+  String get mcpStatusError => '启动失败';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    return '$count 个工具';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    return '$count 个活跃会话';
+  }
+
+  @override
+  String get mcpEnableSwitch => '启用 MCP 服务';
+
+  @override
+  String get mcpEnableSwitchSubtitle => '在 Jotsy 运行期间监听本地连接';
+
+  @override
+  String get mcpEndpointLabel => '服务地址';
+
+  @override
+  String get mcpLanEndpointsLabel => '局域网地址';
+
+  @override
+  String get mcpCopyEndpoint => '复制地址';
+
+  @override
+  String get mcpEndpointCopied => '已复制服务地址';
+
+  @override
+  String get mcpCopyClientConfig => '客户端配置';
+
+  @override
+  String mcpViewTools(int count) {
+    return '可用工具（$count）';
+  }
+
+  @override
+  String get mcpRetryStart => '重试';
+
+  @override
+  String get mcpGroupAccess => '访问与网络';
+
+  @override
+  String get mcpTokenTitle => '访问令牌';
+
+  @override
+  String get mcpTokenShow => '显示令牌';
+
+  @override
+  String get mcpTokenHide => '隐藏令牌';
+
+  @override
+  String get mcpTokenCopy => '复制令牌';
+
+  @override
+  String get mcpTokenCopied => '已复制访问令牌';
+
+  @override
+  String get mcpTokenRegenerate => '重新生成令牌';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => '重新生成访问令牌？';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      '使用旧令牌的外部 MCP 客户端将立即断开，需要更新客户端配置后才能重新连接。';
+
+  @override
+  String get mcpTokenRegenerated => '已重新生成访问令牌';
+
+  @override
+  String get mcpPortTitle => '监听端口';
+
+  @override
+  String get mcpPortDialogTitle => '修改监听端口';
+
+  @override
+  String get mcpPortDialogHint => '请输入 1024–65535 之间的端口号';
+
+  @override
+  String get mcpPortInvalid => '端口须为 1024 到 65535 之间的整数';
+
+  @override
+  String get mcpAllowLanTitle => '允许局域网访问';
+
+  @override
+  String get mcpAllowLanSubtitle => '监听 0.0.0.0，允许同一局域网设备凭令牌连接（默认仅本机）';
+
+  @override
+  String get mcpGroupPermissions => '工具权限与隐私';
+
+  @override
+  String get mcpAllowWritesTitle => '允许修改数据';
+
+  @override
+  String get mcpAllowWritesSubtitle => '允许新建与编辑日记、待办、打卡、标签、日记本、模板及常用设置';
+
+  @override
+  String get mcpAllowDeletesTitle => '允许删除数据';
+
+  @override
+  String get mcpAllowDeletesSubtitle => '允许将日记移入回收站，或删除待办、打卡、留言、标签、模板等';
+
+  @override
+  String get mcpAllowImagesTitle => '允许查看图片';
+
+  @override
+  String get mcpAllowImagesSubtitle => '开放 view_images 工具，让外部客户端查看可见日记中的图片';
+
+  @override
+  String get mcpDataScopeTitle => '数据范围与排除项';
+
+  @override
+  String get mcpDataScopeSubtitle => '选择允许发送的日记字段、排除的日记本与标签以及单次字数上限';
+
+  @override
+  String get mcpPermissionsFooter =>
+      '私密日记本、回收站与未解封的时间胶囊永远不会通过 MCP 暴露。访问令牌仅存在本机，不随备份导出，也不参与局域网同步。';
+
+  @override
+  String get mcpGroupActivity => '最近调用记录';
+
+  @override
+  String get mcpActivityClear => '清空';
+
+  @override
+  String get mcpActivityEmpty =>
+      '还没有外部 MCP 调用记录。外部客户端连接后，每次工具调用都会显示在这里，写入或删除操作可直接撤销。';
+
+  @override
+  String get mcpActivityUndone => '已撤销';
+
+  @override
+  String get mcpActivityOpenPage => '前往';
+
+  @override
+  String get mcpActivityUndo => '撤销';
+
+  @override
+  String get mcpClientConfigTitle => '连接外部 MCP 客户端';
+
+  @override
+  String get mcpClientConfigHint =>
+      '将以下配置粘贴到 Cursor、Claude Desktop、Windsurf、Cherry Studio 等支持 Streamable HTTP 的客户端即可使用。';
+
+  @override
+  String get mcpClientConfigJsonTab => '标准 JSON';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code 命令';
+
+  @override
+  String get mcpClientConfigCopied => '已复制客户端配置';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return '当前可用工具（$count）';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      '与 Jotsy 内置 AI 工具完全同源，按当前开启的功能开关与 MCP 权限动态开放。';
+
+  @override
+  String get mcpToolBadgeRead => '只读';
+
+  @override
+  String get mcpToolBadgeWrite => '修改';
+
+  @override
+  String get mcpToolBadgeDelete => '删除';
+
+  @override
+  String get mcpToolBadgeNavigate => '前往';
+
+  @override
+  String get mcpToolGroupApp => '应用与指南';
+
+  @override
+  String get mcpToolGroupDiaries => '日记与留言';
+
+  @override
+  String get mcpToolGroupOrganize => '日记本与标签';
+
+  @override
+  String get mcpToolGroupTemplates => '日记模板';
+
+  @override
+  String get mcpToolGroupCalendar => '待办、打卡与日历';
+
+  @override
+  String get mcpToolGroupMemory => 'AI 记忆';
+
+  @override
+  String get mcpToolGroupSettings => '应用设置';
+
+  @override
+  String get mcpToolGroupNavigation => '打开页面';
 }

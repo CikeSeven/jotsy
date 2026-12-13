@@ -31,7 +31,11 @@ import '../../widgets/ai_dialogs.dart';
 import '../../widgets/ai_page_scaffold.dart';
 
 class AiPrivacyPage extends ConsumerWidget {
-  const AiPrivacyPage({super.key});
+  const AiPrivacyPage({super.key, this.scopeOnly = false});
+
+  /// 为 true 时只显示 AI 与 MCP 共用的数据字段、排除项与字数上限分组，
+  /// 隐藏内置 AI 专属的发送前确认、单篇私密开关与清除 AI 记录分组。
+  final bool scopeOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -150,92 +154,97 @@ class AiPrivacyPage extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        SettingsCardGroup(
-          title: l10n.aiPrivacyConfirmGroup,
-          children: <Widget>[
-            SettingsChoiceTile(
-              title: l10n.aiPrivacyConfirmGroup,
-              child: ExpressiveButtonGroup<AiConfirmMode>(
-                minSegmentWidth: 88,
-                segments: <ButtonSegment<AiConfirmMode>>[
-                  ButtonSegment(
-                    value: AiConfirmMode.firstTime,
-                    label: Text(l10n.aiConfirmFirstTime),
-                  ),
-                  ButtonSegment(
-                    value: AiConfirmMode.multiDiary,
-                    label: Text(l10n.aiConfirmMultiDiary),
-                  ),
-                  ButtonSegment(
-                    value: AiConfirmMode.always,
-                    label: Text(l10n.aiConfirmAlways),
-                  ),
-                ],
-                selected: {privacy.confirm},
-                onSelectionChanged: (Set<AiConfirmMode> value) =>
-                    update((p) => p.copyWith(confirm: value.single)),
+        if (!scopeOnly) ...<Widget>[
+          const SizedBox(height: 16),
+          SettingsCardGroup(
+            title: l10n.aiPrivacyConfirmGroup,
+            children: <Widget>[
+              SettingsChoiceTile(
+                title: l10n.aiPrivacyConfirmGroup,
+                child: ExpressiveButtonGroup<AiConfirmMode>(
+                  minSegmentWidth: 88,
+                  segments: <ButtonSegment<AiConfirmMode>>[
+                    ButtonSegment(
+                      value: AiConfirmMode.firstTime,
+                      label: Text(l10n.aiConfirmFirstTime),
+                    ),
+                    ButtonSegment(
+                      value: AiConfirmMode.multiDiary,
+                      label: Text(l10n.aiConfirmMultiDiary),
+                    ),
+                    ButtonSegment(
+                      value: AiConfirmMode.always,
+                      label: Text(l10n.aiConfirmAlways),
+                    ),
+                  ],
+                  selected: {privacy.confirm},
+                  onSelectionChanged: (Set<AiConfirmMode> value) =>
+                      update((p) => p.copyWith(confirm: value.single)),
+                ),
               ),
-            ),
-            SettingsSwitchTile(
-              title: l10n.aiPrivacyAllowPrivate,
-              subtitle: l10n.aiPrivacyAllowPrivateSubtitle,
-              value: privacy.allowPrivate,
-              onChanged: (bool v) => update((p) => p.copyWith(allowPrivate: v)),
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
+              SettingsSwitchTile(
+                title: l10n.aiPrivacyAllowPrivate,
+                subtitle: l10n.aiPrivacyAllowPrivateSubtitle,
+                value: privacy.allowPrivate,
+                onChanged: (bool v) =>
+                    update((p) => p.copyWith(allowPrivate: v)),
               ),
-              title: Text(l10n.aiPrivacyResetHosts),
-              subtitle: Text(l10n.aiPrivacyResetHostsSubtitle),
-              onTap: () async {
-                await updateAiLocalConfig(
-                  ref,
-                  (c) => c.copyWith(acknowledgedHosts: const <String>{}),
-                );
-                if (!context.mounted) return;
-                await HomeHintVisibilityScope.showTrackedSnackBar(
-                  context: context,
-                  snackBar: SnackBar(
-                    content: Text(l10n.aiPrivacyResetHostsDone),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SettingsCardGroup(
-          title: l10n.aiPrivacyRecordsGroup,
-          footer: l10n.aiPrivacyRecordsFooter,
-          children: <Widget>[
-            Consumer(
-              builder: (BuildContext context, WidgetRef ref, Widget? child) {
-                final count = ref.watch(aiRecordCountProvider).value ?? 0;
-                final colors = Theme.of(context).colorScheme;
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  leading: FaIcon(
-                    FontAwesomeIcons.trashCan,
-                    size: 16,
-                    color: colors.error,
-                  ),
-                  title: Text(
-                    l10n.aiPrivacyClearRecords,
-                    style: TextStyle(color: colors.error),
-                  ),
-                  subtitle: Text(l10n.aiPrivacyClearRecordsSubtitle(count)),
-                  onTap: count == 0 ? null : () => _clearRecords(context, ref),
-                );
-              },
-            ),
-          ],
-        ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                title: Text(l10n.aiPrivacyResetHosts),
+                subtitle: Text(l10n.aiPrivacyResetHostsSubtitle),
+                onTap: () async {
+                  await updateAiLocalConfig(
+                    ref,
+                    (c) => c.copyWith(acknowledgedHosts: const <String>{}),
+                  );
+                  if (!context.mounted) return;
+                  await HomeHintVisibilityScope.showTrackedSnackBar(
+                    context: context,
+                    snackBar: SnackBar(
+                      content: Text(l10n.aiPrivacyResetHostsDone),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SettingsCardGroup(
+            title: l10n.aiPrivacyRecordsGroup,
+            footer: l10n.aiPrivacyRecordsFooter,
+            children: <Widget>[
+              Consumer(
+                builder: (BuildContext context, WidgetRef ref, Widget? child) {
+                  final count = ref.watch(aiRecordCountProvider).value ?? 0;
+                  final colors = Theme.of(context).colorScheme;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    leading: FaIcon(
+                      FontAwesomeIcons.trashCan,
+                      size: 16,
+                      color: colors.error,
+                    ),
+                    title: Text(
+                      l10n.aiPrivacyClearRecords,
+                      style: TextStyle(color: colors.error),
+                    ),
+                    subtitle: Text(l10n.aiPrivacyClearRecordsSubtitle(count)),
+                    onTap: count == 0
+                        ? null
+                        : () => _clearRecords(context, ref),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

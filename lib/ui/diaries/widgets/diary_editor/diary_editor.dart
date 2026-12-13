@@ -37,6 +37,7 @@ import 'diary_editor_blocks.dart';
 import 'diary_editor_globals.dart';
 import 'diary_embed_keys.dart';
 import 'diary_find_highlight.dart';
+import 'diary_ime_bridge.dart';
 import 'diary_mention_menu.dart';
 import 'diary_multiline_input_interceptor.dart';
 import 'diary_slash_commands.dart';
@@ -292,6 +293,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   /// 多行 / Markdown 粘贴先走 [DiaryEditorClipboard.pasteInputText]）；随控制
   /// 器在 [_bind] 里重建。
   late DiaryMultilineInputInterceptor _multilineInterceptor;
+  VoidCallback? _unbindIme;
+
   @override
   void initState() {
     super.initState();
@@ -342,11 +345,14 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
           ?..registerInterceptor(_tableInterceptor)
           ..registerInterceptor(_multilineInterceptor)
           ..registerInterceptor(_embedInterceptor);
+        _unbindIme = bindDiaryIme(state);
       }
     });
   }
 
   void _unregisterInterceptor(DiaryEditorController controller) {
+    _unbindIme?.call();
+    _unbindIme = null;
     _embedInterceptor.resetFloatingCursor();
     if (!controller.state.isDisposed) {
       controller.state.service.keyboardService

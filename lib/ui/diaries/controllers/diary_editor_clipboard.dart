@@ -251,23 +251,28 @@ abstract final class DiaryEditorClipboard {
   ///   空段，所以照旧交给上游。
   static Future<bool> pasteInputText(
     DiaryEditorController controller,
-    String text,
-  ) async {
+    String text, {
+    af.Selection? target,
+  }) async {
     if (controller.readOnly) return false;
     final nodes = _markdownNodes(controller, text);
-    if (nodes != null) {
-      await _pasteNodes(controller, nodes);
-      return true;
-    }
     final normalized = _normalizedLineBreaks(text);
-    // 第一个换行就在末尾 = 没有换行或只有末尾一个换行。
     final firstBreak = normalized.indexOf('\n');
-    if (firstBreak < 0 ||
-        firstBreak == normalized.length - 1 ||
-        _caretInside(controller, const {kDiaryBlockCode})) {
+    if (nodes == null &&
+        (firstBreak < 0 ||
+            firstBreak == normalized.length - 1 ||
+            _caretInside(controller, const {kDiaryBlockCode}))) {
       return false;
     }
-    await _pastePlain(controller, normalized);
+    // 仅在确定接管时调整选区；交回上游的输入必须保留原光标。
+    if (target != null && target != controller.selection) {
+      controller.select(target);
+    }
+    if (nodes != null) {
+      await _pasteNodes(controller, nodes);
+    } else {
+      await _pastePlain(controller, normalized);
+    }
     return true;
   }
 

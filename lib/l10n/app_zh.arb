@@ -12685,6 +12685,42 @@
   "@explorePeriodAll": {
     "description": "探索页统计范围：全部日记。"
   },
+  "explorePeriodCustom": "自定义",
+  "@explorePeriodCustom": {
+    "description": "探索页统计范围：用户手动选择的日期范围。"
+  },
+  "explorePeriodCustomPick": "选择时间范围",
+  "@explorePeriodCustomPick": {
+    "description": "探索页统计范围条：手动选择时间范围按钮提示与选择器标题。"
+  },
+  "explorePeriodCustomClear": "清除自定义范围",
+  "@explorePeriodCustomClear": {
+    "description": "探索页统计范围条：清除自定义日期范围并回到“全部”的按钮提示。"
+  },
+  "explorePeriodCustomRange": "{start} – {end}",
+  "@explorePeriodCustomRange": {
+    "description": "探索页自定义统计范围的起止日期写法。",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "explorePeriodCustomSummary": "{range} · {days} 天",
+  "@explorePeriodCustomSummary": {
+    "description": "探索页统计范围条下方显示的自定义日期范围摘要（含天数）。",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "explorePeriodEmpty": "这段时间还没有日记",
   "@explorePeriodEmpty": {
     "description": "探索页卡片：所选统计范围里没有日记时的说明。"

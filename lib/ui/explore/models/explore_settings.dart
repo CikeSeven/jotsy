@@ -11,44 +11,101 @@ import 'explore_period.dart';
 typedef ExploreSavedLayout = SavedStyle<ExploreLayout>;
 
 /// 探索页的行为：不随预设、我的布局与布局码改变。
+///
+/// 不变量：仅当 [period] 为 [ExplorePeriod.custom] 时 [customRange] 非空；
+/// 切到固定预设时清空 [customRange]，回到默认的“全部”后可完整删除设置键。
 @immutable
 class ExploreBehavior {
-  const ExploreBehavior({this.period = ExplorePeriod.all});
+  const ExploreBehavior({this.period = ExplorePeriod.all, this.customRange})
+    : assert(
+        period != ExplorePeriod.custom || customRange != null,
+        'ExplorePeriod.custom requires a non-null customRange',
+      );
 
   static const ExploreBehavior defaults = ExploreBehavior();
 
   factory ExploreBehavior.fromJson(Object? raw) {
     final json = StyleJson.map(raw);
     if (json == null) return defaults;
-    return ExploreBehavior(
-      period: StyleJson.enumByName(
-        ExplorePeriod.values,
-        json['period'],
-        defaults.period,
-      ),
+    final period = StyleJson.enumByName(
+      ExplorePeriod.values,
+      json['period'],
+      defaults.period,
     );
+    if (period == ExplorePeriod.custom) {
+      final range = ExploreDateRange.tryParseInclusive(
+        json['customStart'],
+        json['customEnd'],
+      );
+      // 自定义范围缺失或损坏时回退到默认“全部”，避免进入空的自定义态。
+      if (range == null) return defaults;
+      return ExploreBehavior(period: ExplorePeriod.custom, customRange: range);
+    }
+    return ExploreBehavior(period: period);
   }
 
   /// 统计范围：范围条上次选的（范围条关闭时在编辑页里设）。
   final ExplorePeriod period;
 
+  /// [period] 为 [ExplorePeriod.custom] 时生效的手动日期区间。
+  final ExploreDateRange? customRange;
+
   bool get isDefault => this == defaults;
+
+  /// 解析当前行为对应的日期区间；[ExplorePeriod.all] 时为 null。
+  ExploreDateRange? resolveRange(DateTime now, {required int firstWeekday}) =>
+      explorePeriodRange(
+        period,
+        now,
+        firstWeekday: firstWeekday,
+        customRange: customRange,
+      );
 
   Map<String, Object> toJson() {
     final json = <String, Object>{};
     StyleJson.putEnum(json, 'period', period, defaults.period);
+    final range = period == ExplorePeriod.custom ? customRange : null;
+    if (range != null) {
+      json['customStart'] = ExploreDateRange.formatIsoDate(range.start);
+      json['customEnd'] = ExploreDateRange.formatIsoDate(range.lastDay);
+    }
     return json;
   }
 
-  ExploreBehavior copyWith({ExplorePeriod? period}) =>
-      ExploreBehavior(period: period ?? this.period);
+  /// 切换到固定预设（非 [ExplorePeriod.custom] 时清空自定义区间）。
+  ExploreBehavior withPeriod(ExplorePeriod value) {
+    if (value == ExplorePeriod.custom) return this;
+    return ExploreBehavior(period: value);
+  }
+
+  /// 切换到手动选择的日期范围。
+  ExploreBehavior withCustomRange(ExploreDateRange range) =>
+      ExploreBehavior(period: ExplorePeriod.custom, customRange: range);
+
+  ExploreBehavior copyWith({
+    ExplorePeriod? period,
+    ExploreDateRange? customRange,
+  }) {
+    final nextPeriod = period ?? this.period;
+    if (nextPeriod != ExplorePeriod.custom) {
+      return ExploreBehavior(period: nextPeriod);
+    }
+    final nextRange = customRange ?? this.customRange;
+    if (nextRange == null) return defaults;
+    return ExploreBehavior(
+      period: ExplorePeriod.custom,
+      customRange: nextRange,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
-      other is ExploreBehavior && other.period == period;
+      other is ExploreBehavior &&
+      other.period == period &&
+      other.customRange == customRange;
 
   @override
-  int get hashCode => period.hashCode;
+  int get hashCode => Object.hash(period, customRange);
 }
 
 /// 探索页设置的整体：当前布局、我的布局与行为。

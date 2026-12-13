@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations_gen_en.dart';
@@ -422,4 +423,73 @@ void main() {
     expect(data.greeting, isNull);
     expect(data.tags, isNull);
   });
+
+  test(
+    'data builder filters periodAware modules by customRange and respects day boundary',
+    () {
+      const boundary = DayBoundary(startHour: 4);
+      final diaries = <ExploreDiaryOverview>[
+        overview(DateTime(2026, 9, 30, 10), text: 'before', location: 'Old'),
+        // 10-01 02:00 在 04:00 分界下属于 09-30，不在 [10-01, 10-05] 内。
+        overview(
+          DateTime(2026, 10, 1, 2),
+          text: 'late night before',
+          location: 'LateBefore',
+        ),
+        overview(
+          DateTime(2026, 10, 1, 9),
+          text: 'in start',
+          mood: '😊',
+          location: 'Start',
+          weather: '晴',
+        ),
+        // 10-06 02:30 在 04:00 分界下属于 10-05，命中自定义区间末尾。
+        overview(
+          DateTime(2026, 10, 6, 2, 30),
+          text: 'in end',
+          mood: '😊',
+          location: 'End',
+          weather: '晴',
+        ),
+        overview(DateTime(2026, 10, 6, 10), text: 'after', location: 'After'),
+      ];
+      final index = ExploreEntryCache().index(diaries, boundary: boundary);
+      final data = ExploreDataBuilder.build(
+        ExploreDataRequest(
+          index: index,
+          layout: ExploreLayout.defaults,
+          modules: <ExploreModuleId>{
+            ExploreModuleId.overview,
+            ExploreModuleId.places,
+            ExploreModuleId.weather,
+            ExploreModuleId.moodShare,
+            ExploreModuleId.habits,
+            ExploreModuleId.greeting,
+          },
+          period: ExplorePeriod.custom,
+          customRange: ExploreDateRange.inclusive(
+            DateTime(2026, 10, 1),
+            DateTime(2026, 10, 5),
+          ),
+          now: DateTime(2026, 10, 28, 12),
+          firstWeekday: DateTime.monday,
+          moodOptions: moods,
+          l10n: l10n,
+          boundary: boundary,
+        ),
+      );
+      // 全部日记数为 5（greeting 不跟随统计范围）。
+      expect(data.totalEntries, 5);
+      expect(data.greeting?.totalEntries, 5);
+      // 跟随统计范围的卡片仅包含逻辑日落在 [10-01, 10-05] 的 2 篇。
+      expect(data.overview?[ExploreMetric.entries], 2);
+      expect(data.places?.map((p) => p.label).toSet(), <String>{
+        'Start',
+        'End',
+      });
+      expect(data.weather?.single.count, 2);
+      expect(data.moodShare?.single.count, 2);
+      expect(data.habits?.slots.fold<int>(0, (a, b) => a + b), 2);
+    },
+  );
 }

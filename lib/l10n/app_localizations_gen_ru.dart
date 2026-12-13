@@ -10187,6 +10187,33 @@ class AppLocalizationsRu extends AppLocalizations {
   String get explorePeriodAll => 'За всё время';
 
   @override
+  String get explorePeriodCustom => 'Свой период';
+
+  @override
+  String get explorePeriodCustomPick => 'Выбрать период';
+
+  @override
+  String get explorePeriodCustomClear => 'Сбросить период';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$range · $_temp0';
+  }
+
+  @override
   String get explorePeriodEmpty => 'За этот период записей пока нет';
 
   @override

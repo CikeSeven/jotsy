@@ -26,6 +26,7 @@ import '../../widgets/expressive_entrance.dart';
 import '../../widgets/page_header.dart';
 import '../../widgets/width_layout_builder.dart';
 import '../controllers/explore_module_actions.dart';
+import '../controllers/explore_period_picker.dart';
 import '../models/explore_module_id.dart';
 import '../models/explore_module_options.dart';
 import '../models/explore_period.dart';
@@ -82,8 +83,30 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     unawaited(
       saveExploreSettings(
         service,
-        settings.withBehavior(settings.behavior.copyWith(period: period)),
+        settings.withBehavior(settings.behavior.withPeriod(period)),
       ),
+    );
+  }
+
+  /// 手动选择统计日期范围：取消时保持原范围不变；确认后读取最新设置再写入，
+  /// 避免弹窗期间的其他布局改动被旧快照覆盖。
+  Future<void> _pickCustomRange(int firstWeekday) async {
+    final service = ref.read(settingsServiceProvider).asData?.value;
+    if (service == null) return;
+    final behavior = ref.read(exploreBehaviorProvider);
+    final picked = await pickExploreDateRange(
+      context,
+      period: behavior.period,
+      customRange: behavior.customRange,
+      firstWeekday: firstWeekday,
+      now: widget.now,
+      boundary: ref.read(diaryDayBoundaryProvider),
+    );
+    if (!mounted || picked == null) return;
+    final latest = ref.read(exploreSettingsProvider);
+    await saveExploreSettings(
+      service,
+      latest.withBehavior(latest.behavior.withCustomRange(picked)),
     );
   }
 
@@ -96,7 +119,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         ref.watch(moodOptionsProvider).value ??
         SettingsService.defaultMoodOptions;
     final layout = ref.watch(exploreLayoutProvider);
-    final period = ref.watch(explorePeriodProvider);
+    final behavior = ref.watch(exploreBehaviorProvider);
     final features = ref.watch(appFeaturesProvider);
     // 跨过日记分界点时触发重建，确保探索页的“今日 / 本周 / 那年今日”实时切换。
     ref.watch(diaryTodayProvider);
@@ -192,7 +215,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                             sliver: true,
                             diaries: diaries,
                             layout: layout,
-                            period: period,
+                            period: behavior.period,
+                            customRange: behavior.customRange,
                             features: features,
                             moodOptions: moodOptions,
                             firstWeekday: firstWeekday,
@@ -204,6 +228,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                             draftCount: draftCount,
                             now: widget.now,
                             onPeriodChanged: _setPeriod,
+                            onPickCustomRange: () =>
+                                unawaited(_pickCustomRange(firstWeekday)),
                           ),
                         ),
                       ),

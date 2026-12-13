@@ -7,11 +7,14 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/l10n/app_localizations_gen_en.dart';
 import 'package:node_diary/ui/app_surface/services/app_background_image_cache.dart';
 import 'package:node_diary/ui/explore/models/explore_module_id.dart';
+import 'package:node_diary/ui/explore/models/explore_period.dart';
 import 'package:node_diary/ui/explore/models/explore_settings.dart';
 import 'package:node_diary/ui/explore/sections/explore_content_view.dart';
+import 'package:node_diary/ui/explore/widgets/explore_date_range_dialog.dart';
 import 'package:node_diary/ui/settings/pages/appearance_page.dart';
 import 'package:node_diary/ui/settings/pages/explore_layout_page.dart';
 import 'package:node_diary/ui/settings/sections/explore_layout/explore_layout_cards_tab.dart';
+import 'package:node_diary/ui/settings/sections/explore_layout/explore_layout_range_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/explore_page_harness.dart';
@@ -85,4 +88,61 @@ void main() {
       );
     });
   }
+
+  testWidgets('range tab lets users pick and clear a custom date range', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final service = await SettingsService.create();
+    await pumpExploreHarness(
+      tester,
+      ExploreLayoutPage(settingsService: service),
+      size: const Size(1200, 1200),
+    );
+    await tester.tap(find.text(l10n.exploreLayoutTabRange));
+    await tester.pumpAndSettle();
+    final rangeTab = find.byType(ExploreLayoutRangeTab);
+    expect(rangeTab, findsOneWidget);
+
+    // 点按“范围”标签页里的自定义日期按钮并直接保存默认预选区间。
+    await tester.tap(
+      find.descendant(
+        of: rangeTab,
+        matching: find.byKey(
+          const ValueKey<String>('explore_period_custom_button'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreDateRangeDialog), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('explore_date_range_confirm')),
+    );
+    await tester.pumpAndSettle();
+
+    final decoded = ExploreSettings.decode(service.exploreLayoutRaw);
+    expect(decoded.behavior.period, ExplorePeriod.custom);
+    expect(decoded.behavior.customRange, isNotNull);
+    expect(
+      find.descendant(
+        of: rangeTab,
+        matching: find.byKey(
+          const ValueKey<String>('explore_period_custom_banner'),
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // 清除后恢复默认“全部”。
+    await tester.tap(
+      find.descendant(
+        of: rangeTab,
+        matching: find.byKey(
+          const ValueKey<String>('explore_period_custom_clear'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(service.exploreLayoutRaw, isNull);
+  });
 }

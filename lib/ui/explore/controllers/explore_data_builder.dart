@@ -28,6 +28,7 @@ class ExploreDataRequest {
     required this.firstWeekday,
     required this.moodOptions,
     required this.l10n,
+    this.customRange,
     this.orderedTagIds = const <int>[],
     this.dayMoods,
     this.photoCounts,
@@ -40,6 +41,7 @@ class ExploreDataRequest {
   /// 要计算的卡片（可见且功能开启）。
   final Set<ExploreModuleId> modules;
   final ExplorePeriod period;
+  final ExploreDateRange? customRange;
   final DateTime now;
   final int firstWeekday;
   final List<String> moodOptions;
@@ -60,9 +62,10 @@ class ExploreDataRequest {
 
 /// 探索页整页聚合：按可见的卡片调用各聚合器，未显示的卡片不计算。
 ///
-/// 统计范围（[ExploreDataRequest.period]）只作用于登记了 `periodAware` 的
-/// 卡片（数据看板、标签、写作习惯、心情分布、足迹、天气）；其余卡片有自己的
-/// 时间窗口（热力图跨度、趋势天数等）。纯计算，无副作用。
+/// 统计范围（[ExploreDataRequest.period] 与 [ExploreDataRequest.customRange]）
+/// 只作用于登记了 `periodAware` 的卡片（数据看板、标签、写作习惯、心情分布、
+/// 足迹、天气）；其余卡片有自己的时间窗口（热力图跨度、趋势天数等）。纯计算，
+/// 无副作用。
 abstract final class ExploreDataBuilder {
   static ExploreData build(ExploreDataRequest request) {
     final all = request.index.entries;
@@ -74,6 +77,7 @@ abstract final class ExploreDataBuilder {
       request.period,
       now,
       firstWeekday: request.firstWeekday,
+      customRange: request.customRange,
     );
     final scoped = ExploreStatsBuilder.inRange(all, range);
     final moodWeights = SettingsService.buildMoodWeightMap(request.moodOptions);

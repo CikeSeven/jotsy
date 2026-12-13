@@ -8805,6 +8805,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get explorePeriodAll => '全部';
 
   @override
+  String get explorePeriodCustom => '自定义';
+
+  @override
+  String get explorePeriodCustomPick => '选择时间范围';
+
+  @override
+  String get explorePeriodCustomClear => '清除自定义范围';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    return '$range · $days 天';
+  }
+
+  @override
   String get explorePeriodEmpty => '这段时间还没有日记';
 
   @override

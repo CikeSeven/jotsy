@@ -22,6 +22,7 @@ class ExploreComputationInput {
     required this.firstWeekday,
     required this.moodOptions,
     required this.l10n,
+    this.customRange,
     this.orderedTagIds = const [],
     this.dayMoods,
     this.photoCounts,
@@ -32,6 +33,7 @@ class ExploreComputationInput {
   final ExploreLayout layout;
   final Set<ExploreModuleId> modules;
   final ExplorePeriod period;
+  final ExploreDateRange? customRange;
   final DateTime now;
   final int firstWeekday;
   final List<String> moodOptions;
@@ -41,8 +43,11 @@ class ExploreComputationInput {
   final Map<String, int>? photoCounts;
   final DayBoundary boundary;
 
+  ExploreDateRange? get _effectiveCustomRange =>
+      period == ExplorePeriod.custom ? customRange : null;
+
   /// 外观、卡片顺序与宽度不改变统计值，调整它们时沿用已算好的结果。
-  /// 可见模块集合或统计选项变化仍重算，不能把隐藏前/新范围的值误用回来。
+  /// 可见模块集合、统计选项或自定义日期范围变化仍重算，不能把隐藏前/旧范围的值误用回来。
   bool sameAs(ExploreComputationInput other) =>
       identical(diaries, other.diaries) &&
       setEquals(modules, other.modules) &&
@@ -50,6 +55,7 @@ class ExploreComputationInput {
         (id) => layout.module(id).hasSameOptionsAs(other.layout.module(id)),
       ) &&
       period == other.period &&
+      _effectiveCustomRange == other._effectiveCustomRange &&
       boundary == other.boundary &&
       boundary.dayKeyOf(now) == other.boundary.dayKeyOf(other.now) &&
       firstWeekday == other.firstWeekday &&
@@ -77,6 +83,7 @@ class ExploreComputationInput {
       layout: layout,
       modules: modules,
       period: period,
+      customRange: _effectiveCustomRange,
       now: now,
       firstWeekday: firstWeekday,
       moodOptions: moodOptions,

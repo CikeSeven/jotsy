@@ -8929,6 +8929,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explorePeriodAll => '全期間';
 
   @override
+  String get explorePeriodCustom => 'カスタム';
+
+  @override
+  String get explorePeriodCustomPick => '期間を選択';
+
+  @override
+  String get explorePeriodCustomClear => 'カスタム期間をクリア';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    return '$range · $days日間';
+  }
+
+  @override
   String get explorePeriodEmpty => 'この期間の日記はまだありません';
 
   @override

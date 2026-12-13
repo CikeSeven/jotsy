@@ -505,6 +505,7 @@ void main() {
           'diary_layout_mode': 'timeline',
           'diary_sort_mode': 'titleAsc',
           'tag_filter_memory': false,
+          'home_bar_initial_tab': 'calendar',
           'home_bar_settings_placement': 'moreMenu',
           'home_bar_hide_on_scroll': true,
           'home_bar_indicator_follows_swipe': false,

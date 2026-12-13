@@ -144,6 +144,7 @@ class DiariesPage extends ConsumerStatefulWidget {
     this.onCreateActionChanged,
     this.onSearchActionChanged,
     this.onFabVisibilityChanged,
+    this.onHandlesBackChanged,
     this.onOpenSettings,
   });
 
@@ -155,7 +156,12 @@ class DiariesPage extends ConsumerStatefulWidget {
   final ValueChanged<VoidCallback?>? onSearchActionChanged;
   final ValueChanged<bool>? onFabVisibilityChanged;
 
-  /// 顶栏“更多 → 设置”：切到首页的设置 Tab；null 时菜单里没有这一项。
+  /// 向首页注册“当前返回键是否由日记页内部处理”的同步判定（卡组、多选、
+  /// 展开的标签栏、子日记本）：当应用首页不是日记页时，首页的 PopScope 靠
+  /// 它让位给日记页内部状态，避免一次返回同时收起内部状态又跳回应用首页。
+  final ValueChanged<bool Function()?>? onHandlesBackChanged;
+
+  /// 顶栏“更多 → 设置”：推入设置页；null 时菜单里没有这一项。
   final VoidCallback? onOpenSettings;
 
   @override
@@ -388,6 +394,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     widget.onCreateActionChanged?.call(_openCreateFromHomeFab);
     widget.onSearchActionChanged?.call(_controller.openSearchPage);
     widget.onFabVisibilityChanged?.call(_fabVisibleByScroll);
+    widget.onHandlesBackChanged?.call(_handlesBackInternally);
     unawaited(_controller.restoreRememberedTagFiltersOnStartup());
     _listSwitchMotion = DiaryListSwitchMotion(vsync: this);
   }
@@ -405,6 +412,10 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     }
     if (oldWidget.onFabVisibilityChanged != widget.onFabVisibilityChanged) {
       widget.onFabVisibilityChanged?.call(_fabVisibleByScroll);
+    }
+    if (oldWidget.onHandlesBackChanged != widget.onHandlesBackChanged) {
+      oldWidget.onHandlesBackChanged?.call(null);
+      widget.onHandlesBackChanged?.call(_handlesBackInternally);
     }
   }
 
@@ -441,6 +452,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     _switcher.dispose();
     widget.onCreateActionChanged?.call(null);
     widget.onSearchActionChanged?.call(null);
+    widget.onHandlesBackChanged?.call(null);
     _transitionCoordinator.dispose();
     _keyboardFocusNode.dispose();
     _pagingCooldownTimer?.cancel();
@@ -1668,6 +1680,14 @@ class _DiariesPage extends ConsumerState<DiariesPage>
       hasMore: hasMore,
     );
   }
+
+  /// 日记页当前是否有内部状态需要拦截返回键（供外层 [HomePage] 的 PopScope
+  /// 判断是否让位）。
+  bool _handlesBackInternally() =>
+      _switcher.isVisible ||
+      _isSelectionMode ||
+      _tagFiltersExpanded ||
+      _scopeController.resolution.notebook?.parentId != null;
 
   /// 返回被拦下时的顺序：收起日记本卡组（里面开着长按菜单时先收菜单）→
   /// 退出多选 → 收起展开的标签栏 →

@@ -9171,6 +9171,39 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'Индикатор следует за свайпом';
 
   @override
+  String get homeBarStyleInitialTab => 'Стартовая вкладка';
+
+  @override
+  String get homeBarStyleInitialTabFooter =>
+      'Открывается при запуске приложения, сюда же ведёт кнопка «Назад» с других вкладок.';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries =>
+      'Включите другие вкладки в разделе «Функции», чтобы сменить стартовую.';
+
+  @override
+  String get homeBarStyleInitialTabBadge => 'Стартовая';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'Порядок вкладок';
+
+  @override
+  String get homeBarStyleTabOrderReset => 'По умолчанию';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      'Перетаскивайте за ручки справа, чтобы изменить порядок. Отключённые в «Функциях» вкладки скрыты.';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter =>
+      'Сейчас на панели отображается только одна вкладка.';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'Перетащите, чтобы переместить «$name»';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'Блок кода';
 
   @override

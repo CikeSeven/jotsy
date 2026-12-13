@@ -11423,6 +11423,47 @@
   "@homeBarStyleIndicatorFollows": {
     "description": "Navigation bar style settings: switch for the indicator following swipes."
   },
+  "homeBarStyleInitialTab": "Стартовая вкладка",
+  "@homeBarStyleInitialTab": {
+    "description": "Navigation bar style settings: title of the choice for the app's startup home tab."
+  },
+  "homeBarStyleInitialTabFooter": "Открывается при запуске приложения, сюда же ведёт кнопка «Назад» с других вкладок.",
+  "@homeBarStyleInitialTabFooter": {
+    "description": "Navigation bar style settings: footer explaining the home page option."
+  },
+  "homeBarStyleInitialTabOnlyDiaries": "Включите другие вкладки в разделе «Функции», чтобы сменить стартовую.",
+  "@homeBarStyleInitialTabOnlyDiaries": {
+    "description": "Navigation bar style settings: hint shown when only Diaries is enabled as a selectable home tab."
+  },
+  "homeBarStyleInitialTabBadge": "Стартовая",
+  "@homeBarStyleInitialTabBadge": {
+    "description": "Navigation bar style settings: subtitle marking the current home page in the reorderable tab list."
+  },
+  "homeBarStyleTabOrderGroup": "Порядок вкладок",
+  "@homeBarStyleTabOrderGroup": {
+    "description": "Navigation bar style settings: header for the reorderable navigation tabs section."
+  },
+  "homeBarStyleTabOrderReset": "По умолчанию",
+  "@homeBarStyleTabOrderReset": {
+    "description": "Navigation bar style settings: button that restores the default navigation bar tab order."
+  },
+  "homeBarStyleTabOrderFooter": "Перетаскивайте за ручки справа, чтобы изменить порядок. Отключённые в «Функциях» вкладки скрыты.",
+  "@homeBarStyleTabOrderFooter": {
+    "description": "Navigation bar style settings: footer explaining how to reorder navigation bar tabs."
+  },
+  "homeBarStyleTabOrderSingleFooter": "Сейчас на панели отображается только одна вкладка.",
+  "@homeBarStyleTabOrderSingleFooter": {
+    "description": "Navigation bar style settings: footer shown when only a single tab is visible on the navigation bar."
+  },
+  "homeBarStyleDragHandle": "Перетащите, чтобы переместить «{name}»",
+  "@homeBarStyleDragHandle": {
+    "description": "Navigation bar style settings: screen-reader label of a navigation tab drag handle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "codeBlockPanelTitle": "Блок кода",
   "@codeBlockPanelTitle": {
     "description": "Title of the code block language panel."

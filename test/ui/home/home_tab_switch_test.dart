@@ -12,11 +12,13 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/calendar/pages/calendar_page.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_card/diary_card.dart';
 import 'package:node_diary/ui/explore/pages/explore_page.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style_enums.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_depth.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
@@ -31,15 +33,20 @@ Future<SettingsService> _pumpHome(
   int diaryCount = 0,
   String? appFeaturesRaw,
   HomeBarSettingsPlacement settingsPlacement = HomeBarSettingsPlacement.bar,
+  HomeBarBehavior? behavior,
 }) async {
   tester.view.physicalSize = const Size(400, 860);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final resolvedBehavior =
+      behavior ?? HomeBarBehavior(settingsPlacement: settingsPlacement);
   SharedPreferences.setMockInitialValues(<String, Object>{
     SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
         .encode(),
     'app.settings.app_features': ?appFeaturesRaw,
-    'app.settings.home_bar_style': ?_placementRaw(settingsPlacement),
+    'app.settings.home_bar_style': ?(resolvedBehavior.isDefault
+        ? null
+        : HomeBarSettings(behavior: resolvedBehavior).encode()),
   });
   final database = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(database.close);
@@ -923,5 +930,150 @@ void main() {
         await _unmount(tester);
       },
     );
+  });
+
+  group('custom tab order and initial home tab', () {
+    testWidgets('custom order arranges the bar and keeps tab state on runtime '
+        'reorder', (tester) async {
+      final settings = await _pumpHome(
+        tester,
+        diaryCount: 18,
+        behavior: const HomeBarBehavior(
+          tabOrder: <HomeTab>[
+            HomeTab.calendar,
+            HomeTab.diaries,
+            HomeTab.todos,
+            HomeTab.explore,
+            HomeTab.settings,
+          ],
+        ),
+      );
+      final l10n = tester.element(find.byType(HomePage)).l10n;
+      expect(_navLabels(tester), <String>[
+        l10n.navCalendar,
+        l10n.navDiaries,
+        l10n.navExplore,
+        l10n.navSettings,
+      ]);
+      // 默认应用首页仍是日记（现在位于下标 1）。
+      expect(_selectedNavLabel(tester), l10n.navDiaries);
+      expect(_homePage(tester), 1);
+
+      await tester.drag(_diariesList(), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      final offset = _diariesListPosition(tester).pixels;
+      expect(offset, greaterThan(0));
+      final diariesState = tester.state(find.byType(DiariesPage));
+
+      // 运行时把日记挪到下标 2：日记页保持选中、不重建、滚动位置不丢。
+      unawaited(
+        settings.setHomeBarStyleRaw(
+          const HomeBarSettings(
+            behavior: HomeBarBehavior(
+              tabOrder: <HomeTab>[
+                HomeTab.calendar,
+                HomeTab.explore,
+                HomeTab.diaries,
+                HomeTab.todos,
+                HomeTab.settings,
+              ],
+            ),
+          ).encode(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_navLabels(tester), <String>[
+        l10n.navCalendar,
+        l10n.navExplore,
+        l10n.navDiaries,
+        l10n.navSettings,
+      ]);
+      expect(_selectedNavLabel(tester), l10n.navDiaries);
+      expect(_homePage(tester), 2);
+      expect(tester.state(find.byType(DiariesPage)), same(diariesState));
+      expect(_diariesListPosition(tester).pixels, offset);
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    });
+
+    testWidgets('cold start opens the configured initial tab and falls back '
+        'to diaries if disabled', (tester) async {
+      await _pumpHome(
+        tester,
+        appFeaturesRaw: '{"todos":true}',
+        behavior: const HomeBarBehavior(initialTab: HomeTab.todos),
+      );
+      final l10n = tester.element(find.byType(HomePage)).l10n;
+      expect(_selectedNavLabel(tester), l10n.navTodos);
+      expect(find.byType(TodosPage), findsOneWidget);
+      expect(find.byType(DiariesPage, skipOffstage: false), findsNothing);
+      await _unmount(tester);
+
+      // 待办关闭时回退到日记页。
+      await _pumpHome(
+        tester,
+        behavior: const HomeBarBehavior(initialTab: HomeTab.todos),
+      );
+      final l10nFallback = tester.element(find.byType(HomePage)).l10n;
+      expect(_selectedNavLabel(tester), l10nFallback.navDiaries);
+      expect(find.byType(DiariesPage), findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('back returns to configured initial tab and respects diaries '
+        'internal state first', (tester) async {
+      final settings = await _pumpHome(
+        tester,
+        diaryCount: 2,
+        behavior: const HomeBarBehavior(initialTab: HomeTab.calendar),
+      );
+      final l10n = tester.element(find.byType(HomePage)).l10n;
+      expect(_selectedNavLabel(tester), l10n.navCalendar);
+      expect(find.byType(CalendarPage), findsOneWidget);
+
+      // 切到探索页再按返回：回到配置的应用首页（日历）。
+      await tester.tap(_navItem(l10n.navExplore));
+      await tester.pumpAndSettle();
+      expect(_selectedNavLabel(tester), l10n.navExplore);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_selectedNavLabel(tester), l10n.navCalendar);
+
+      // 切到日记页并长按进入多选：第一次返回先退出多选、停在日记页；
+      // 第二次返回才切回日历页。
+      await tester.tap(_navItem(l10n.navDiaries));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiariesPage), findsOneWidget);
+
+      await tester.longPress(find.byType(DiaryCard).first);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('head_selection')),
+        findsOneWidget,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_selectedNavLabel(tester), l10n.navDiaries);
+      expect(
+        find.byKey(const ValueKey<String>('head_selection')),
+        findsNothing,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_selectedNavLabel(tester), l10n.navCalendar);
+
+      // 停在探索页时关闭探索：回退到配置的应用首页（日历），而不是日记。
+      await tester.tap(_navItem(l10n.navExplore));
+      await tester.pumpAndSettle();
+      unawaited(settings.setAppFeaturesRaw('{"explore":false}'));
+      await tester.pumpAndSettle();
+      expect(_selectedNavLabel(tester), l10n.navCalendar);
+      expect(find.byType(CalendarPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    });
   });
 }

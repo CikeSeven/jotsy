@@ -4,6 +4,7 @@ import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart'
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_presets.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/settings/controllers/home_bar_style_editor_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,4 +64,26 @@ void main() {
     expect(controller.style.isDefault, isTrue);
     expect(stored().behavior.hideOnScroll, isTrue);
   });
+
+  test(
+    'applyPreset and reset preserve custom tab order and initial tab',
+    () async {
+      const customBehavior = HomeBarBehavior(
+        tabOrder: <HomeTab>[
+          HomeTab.explore,
+          HomeTab.diaries,
+          HomeTab.todos,
+          HomeTab.calendar,
+          HomeTab.settings,
+        ],
+        initialTab: HomeTab.explore,
+      );
+      await controller.setBehavior(customBehavior);
+      await controller.applyPreset(HomeBarPreset.tinted);
+      expect(stored().behavior, customBehavior);
+      await controller.reset();
+      expect(stored().current, HomeBarStyle.defaults);
+      expect(stored().behavior, customBehavior);
+    },
+  );
 }

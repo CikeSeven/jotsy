@@ -49,8 +49,8 @@ extension _HomePageChrome on _HomePageState {
           selectedIndex: _effectiveIndex,
           onTap: _handleNavTap,
           style: barStyle,
-          // 设置在导航栏时排在最后、固定在栏底；放到“更多”菜单时没有它，
-          // 各项都从上往下排。
+          // 设置排在导航栏末尾时固定在栏底；移到其他位置或放到“更多”菜单
+          // 时按自定义顺序从上往下排。
           pinLastItem: _tabs.last == HomeTab.settings,
           leading: _buildRailCreateButton(),
         ),

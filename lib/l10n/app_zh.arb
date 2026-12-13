@@ -11423,6 +11423,47 @@
   "@homeBarStyleIndicatorFollows": {
     "description": "导航栏样式设置：指示器跟随滑动的开关。"
   },
+  "homeBarStyleInitialTab": "应用首页",
+  "@homeBarStyleInitialTab": {
+    "description": "导航栏样式设置：选择应用启动首页的标题。"
+  },
+  "homeBarStyleInitialTabFooter": "打开应用时默认进入此页面，在其他页面按返回键也会先回到这里。",
+  "@homeBarStyleInitialTabFooter": {
+    "description": "导航栏样式设置：应用首页分组的附注说明。"
+  },
+  "homeBarStyleInitialTabOnlyDiaries": "在功能管理中开启更多页面后可切换。",
+  "@homeBarStyleInitialTabOnlyDiaries": {
+    "description": "导航栏样式设置：仅开启日记页时显示的提示。"
+  },
+  "homeBarStyleInitialTabBadge": "当前首页",
+  "@homeBarStyleInitialTabBadge": {
+    "description": "导航栏样式设置：排序列表中标记当前应用首页的副标题。"
+  },
+  "homeBarStyleTabOrderGroup": "导航栏顺序",
+  "@homeBarStyleTabOrderGroup": {
+    "description": "导航栏样式设置：自定义导航栏顺序区块的标题。"
+  },
+  "homeBarStyleTabOrderReset": "恢复默认",
+  "@homeBarStyleTabOrderReset": {
+    "description": "导航栏样式设置：恢复导航栏默认顺序的按钮。"
+  },
+  "homeBarStyleTabOrderFooter": "拖动右侧手柄调整导航栏显示顺序，功能管理中关闭的页面不显示。",
+  "@homeBarStyleTabOrderFooter": {
+    "description": "导航栏样式设置：导航栏顺序区块的附注说明。"
+  },
+  "homeBarStyleTabOrderSingleFooter": "当前导航栏仅有一个页面，无需调整顺序。",
+  "@homeBarStyleTabOrderSingleFooter": {
+    "description": "导航栏样式设置：导航栏仅剩一个页面时的附注说明。"
+  },
+  "homeBarStyleDragHandle": "拖动调整「{name}」的位置",
+  "@homeBarStyleDragHandle": {
+    "description": "导航栏样式设置：导航项拖动手柄的读屏文字。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "codeBlockPanelTitle": "代码块",
   "@codeBlockPanelTitle": {
     "description": "代码块语言面板的标题。"

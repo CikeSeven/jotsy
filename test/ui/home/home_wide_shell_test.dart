@@ -19,6 +19,7 @@ import 'package:node_diary/ui/todos/pages/todo_search_page.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style_enums.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_bottom_bar.dart';
@@ -459,6 +460,56 @@ void main() {
     expect(rect.bottom, closeTo(800 - 24, 0.01));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    await _unmount(tester);
+  });
+
+  testWidgets('custom order applies to the rail, unpins non-last settings, '
+      'and shortcuts still work from a non-diaries initial tab', (
+    tester,
+  ) async {
+    await _pumpHome(
+      tester,
+      homeBarRaw: const HomeBarSettings(
+        behavior: HomeBarBehavior(
+          tabOrder: <HomeTab>[
+            HomeTab.calendar,
+            HomeTab.settings,
+            HomeTab.explore,
+            HomeTab.diaries,
+            HomeTab.todos,
+          ],
+          initialTab: HomeTab.calendar,
+        ),
+      ).encode(),
+    );
+    final l10n = _l10n(tester);
+    // 冷启动落在日历（下标 0），日记页尚未构建。
+    expect(_homePage(tester), 0);
+    expect(find.byType(CalendarPage), findsOneWidget);
+    expect(find.byType(DiariesPage, skipOffstage: false), findsNothing);
+
+    // 侧边栏按自定义顺序自上而下排布，设置不在末尾时不再钉到栏底。
+    final calendarRect = tester.getRect(_railItem(l10n.navCalendar));
+    final settingsRect = tester.getRect(_railItem(l10n.navSettings));
+    final exploreRect = tester.getRect(_railItem(l10n.navExplore));
+    final diariesRect = tester.getRect(_railItem(l10n.navDiaries));
+    expect(calendarRect.top, lessThan(settingsRect.top));
+    expect(settingsRect.top, lessThan(exploreRect.top));
+    expect(exploreRect.top, lessThan(diariesRect.top));
+    expect(diariesRect.top - exploreRect.bottom, lessThan(100));
+
+    // 日记页尚未挂载时 Ctrl+F 仍能直接打开日记搜索页。
+    await _pressShortcut(tester, LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.byType(DiarySearchPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DiarySearchPage))).pop();
+    await tester.pumpAndSettle();
+
+    // Ctrl+2 切到自定义顺序的第 2 项（设置）。
+    await _pressShortcut(tester, LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(_homePage(tester), 1);
+    expect(find.byType(SettingsPage), findsOneWidget);
     await _unmount(tester);
   });
 }

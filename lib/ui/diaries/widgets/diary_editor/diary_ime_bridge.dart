@@ -21,28 +21,68 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   final delete = input.onDelete;
   final update = input.onNonTextUpdate;
 
+  af.Node? singleNode(af.Selection? selection) {
+    if (selection == null || !selection.isSingle) return null;
+    return state.getNodeAtPath(selection.start.path);
+  }
+
+  // 键盘收着时选区仍能换段，上游会跳过这次同步。保留输入法对应的节点，
+  // 即使两段正文和光标完全相同，也能认出上一段的编辑。
+  String? syncedNodeId;
+  TextEditingValue? syncedValue;
+
+  void resync(af.Selection selection, String id) {
+    input.clearComposingTextRange();
+    if (!input.attached) return;
+    // 同文同位置时上游会跳过 attach。清掉缓存，让它在原连接上重发编辑值，
+    // 同时取消上一段仍在防抖窗口里的输入。
+    input.currentTextEditingValue = null;
+    keyboard.enableKeyBoard(selection);
+    syncedNodeId = id;
+    syncedValue = input.currentTextEditingValue;
+  }
+
+  void onSelectionChanged() {
+    final extra = state.selectionExtraInfo;
+    if (extra?[af.selectionExtraInfoDoNotAttachTextService] == true) return;
+    final selection = state.selection;
+    final node = singleNode(selection);
+    final id = node != null && node.delta != null ? node.id : null;
+    if (selection != null &&
+        id != null &&
+        syncedNodeId != null &&
+        id != syncedNodeId &&
+        identical(syncedValue, input.currentTextEditingValue)) {
+      resync(selection, id);
+      return;
+    }
+    syncedNodeId = id;
+    syncedValue = input.currentTextEditingValue;
+  }
+
+  if (AppPlatform.isMobile) {
+    onSelectionChanged();
+    state.selectionNotifier.addListener(onSelectionChanged);
+  }
+
   Future<bool> dispatch<T extends TextEditingDelta>(
     T delta,
     Future<bool> Function(T) next,
   ) async {
     if (AppPlatform.isMobile) {
-      // 删除和替换依赖旧文字的偏移。输入法可能仍在编辑上一段，甚至
-      // 两段等长也会删错字。丢弃失效的差异，按当前段落重新同步连接。
+      // 插入也可能按当前光标直接写入，必须在所有写入分支前校验段落和旧文。
       final selection = state.selection;
+      final node = singleNode(selection);
+      final text = node?.delta?.toPlainText();
       if (selection != null &&
-          selection.isSingle &&
-          (delta is TextEditingDeltaDeletion ||
-              delta is TextEditingDeltaReplacement)) {
-        final text = state
-            .getNodeAtPath(selection.start.path)
-            ?.delta
-            ?.toPlainText();
-        if (text != null && text != delta.oldText) {
-          input.clearComposingTextRange();
-          if (input.attached) keyboard.enableKeyBoard(selection);
-          return true;
-        }
+          node != null &&
+          text != null &&
+          ((syncedNodeId != null && syncedNodeId != node.id) ||
+              text != delta.oldText)) {
+        resync(selection, node.id);
+        return true;
       }
+      syncedValue = input.currentTextEditingValue;
 
       // 上游会拼接前一次的起点和本次的终点。移动端组字起点也会变，
       // 回写旧起点会令 Android 重启输入法。只结束组字时光标可能没动，
@@ -73,6 +113,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   input.onDelete = (delta) => dispatch(delta, delete);
   input.onNonTextUpdate = (delta) => dispatch(delta, update);
   return () {
+    state.selectionNotifier.removeListener(onSelectionChanged);
     input
       ..onInsert = insert
       ..onReplace = replace

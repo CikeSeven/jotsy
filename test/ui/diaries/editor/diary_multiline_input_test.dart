@@ -189,24 +189,85 @@ void main() {
       });
     }
 
+    Future<DiaryEditorController> twoParagraphs(
+      WidgetTester tester,
+      String second,
+    ) async {
+      final controller = _document([
+        _block('paragraph', '日记'),
+        _block('paragraph', second),
+      ]);
+      await _focus(
+        tester,
+        controller,
+        af.Selection.single(path: [0], startOffset: 2),
+      );
+      return controller;
+    }
+
+    for (final (operation, second, stale, fresh) in [
+      ('deletion', '晴天', '日', '晴'),
+      ('deletion', '日记', '日', '日'),
+      ('insertion', '晴天', '日记，', '晴天，'),
+      ('insertion', '日记', '日记，', '日记，'),
+      ('replacement', '日记', '日常', '日常'),
+    ]) {
+      testWidgets(
+        'a stale $operation cannot edit another paragraph "$second"',
+        (tester) async {
+          final controller = await twoParagraphs(tester, second);
+          // 光标已移到下一段，输入法还连着上一段。两段文字和光标可能完全相同。
+          final caret = af.Selection.single(path: [1], startOffset: 2);
+          controller.holdingKeyboard(() => controller.select(caret));
+          expect(tester.testTextInput.editingState!['text'], ' 日记');
+          tester.testTextInput.log.clear();
+          await update(tester, stale);
+          expect(_texts(controller), ['日记', second]);
+          expect(controller.selection, caret);
+          expect(
+            tester.testTextInput.log.map((e) => e.method),
+            contains('TextInput.setEditingState'),
+          );
+          expect(tester.testTextInput.editingState!['text'], ' $second');
+          // 输入法重新同步后，即使按同一个键也应立即生效。
+          await update(tester, fresh);
+          expect(_texts(controller), ['日记', fresh]);
+        },
+      );
+    }
+
     testWidgets(
-      'a stale deletion cannot edit another paragraph of the same length',
+      'a stale insertion cannot edit a paragraph changed without moving the caret',
       (tester) async {
         final controller = await start(tester);
-        // 模拟键盘收着时移到另一段，输入法仍持有“日记”的编辑值。
         final state = controller.state;
-        final transaction = state.transaction
-          ..insertNode([1], af.paragraphNode(text: '晴天'));
-        await state.apply(transaction, withUpdateSelection: false);
-        controller.holdingKeyboard(
-          () =>
-              controller.select(af.Selection.single(path: [1], startOffset: 2)),
+        final node = state.getNodeAtPath([0])!;
+        await state.apply(
+          state.transaction..replaceText(node, 0, 2, '晴天'),
+          withUpdateSelection: false,
         );
-        await update(tester, '日');
-        expect(_texts(controller), ['日记', '晴天']);
+        await update(tester, '日记，');
+        expect(_texts(controller), ['晴天']);
         expect(tester.testTextInput.editingState!['text'], ' 晴天');
-        await update(tester, '晴');
-        expect(_texts(controller), ['日记', '晴']);
+        await update(tester, '晴天，');
+        expect(_texts(controller), ['晴天，']);
+      },
+    );
+
+    testWidgets(
+      'normal caret movement between identical paragraphs keeps the first input',
+      (tester) async {
+        final controller = await twoParagraphs(tester, '日记');
+        tester.testTextInput.log.clear();
+        controller.select(af.Selection.single(path: [1], startOffset: 2));
+        await tester.pump();
+        // 即使文字和偏移都没变，也要让输入法丢掉上段尚在排队的编辑。
+        expect(
+          tester.testTextInput.log.map((e) => e.method),
+          contains('TextInput.setEditingState'),
+        );
+        await update(tester, '日记，');
+        expect(_texts(controller), ['日记', '日记，']);
       },
     );
 

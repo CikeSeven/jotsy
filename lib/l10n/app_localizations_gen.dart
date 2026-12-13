@@ -16026,6 +16026,36 @@ abstract class AppLocalizations {
   /// **'All time'**
   String get explorePeriodAll;
 
+  /// Explore statistics range: user-selected custom date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get explorePeriodCustom;
+
+  /// Explore statistics range bar: button tooltip and date range picker title.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date range'**
+  String get explorePeriodCustomPick;
+
+  /// Explore statistics range bar: button tooltip to clear the custom date range and return to all time.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear custom range'**
+  String get explorePeriodCustomClear;
+
+  /// Explore statistics custom date range label; start and end are formatted dates.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String explorePeriodCustomRange(String start, String end);
+
+  /// Explore statistics custom date range summary shown under the range bar with day count.
+  ///
+  /// In en, this message translates to:
+  /// **'{range} · {days, plural, =1{1 day} other{{days} days}}'**
+  String explorePeriodCustomSummary(String range, int days);
+
   /// Explore card: shown when the selected range has no entries.
   ///
   /// In en, this message translates to:

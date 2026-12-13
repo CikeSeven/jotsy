@@ -9832,6 +9832,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explorePeriodAll => 'All time';
 
   @override
+  String get explorePeriodCustom => 'Custom';
+
+  @override
+  String get explorePeriodCustomPick => 'Choose date range';
+
+  @override
+  String get explorePeriodCustomClear => 'Clear custom range';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$range · $_temp0';
+  }
+
+  @override
   String get explorePeriodEmpty => 'No entries in this period yet';
 
   @override

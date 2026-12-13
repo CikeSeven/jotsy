@@ -1,5 +1,6 @@
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../utils/date_range_format.dart';
 import '../models/explore_module_data.dart';
 import '../models/explore_module_id.dart';
 import '../models/explore_module_options.dart';
@@ -69,7 +70,53 @@ abstract final class ExploreLabels {
         ExplorePeriod.month => l10n.explorePeriodMonth,
         ExplorePeriod.year => l10n.explorePeriodYear,
         ExplorePeriod.all => l10n.explorePeriodAll,
+        ExplorePeriod.custom => l10n.explorePeriodCustom,
       };
+
+  /// 手动选择的时间范围文字：单天只写一天，多天写“起 – 止”；
+  /// 首尾跨年或不在今年（[now] 所在年）时带上年份，否则只写月日。
+  static String customRange(
+    AppLocalizations l10n,
+    ExploreDateRange range, {
+    required DateTime now,
+  }) {
+    final first = range.start;
+    final last = range.lastDay;
+    final format = dateRangeEndpointFormat(
+      l10n.localeName,
+      first: first,
+      last: last,
+      now: now,
+    );
+    if (first == last) return format.format(first);
+    return l10n.explorePeriodCustomRange(
+      format.format(first),
+      format.format(last),
+    );
+  }
+
+  /// 统计范围条下方展开的自定义范围摘要（日期区间 + 包含天数）。
+  static String customRangeSummary(
+    AppLocalizations l10n,
+    ExploreDateRange range, {
+    required DateTime now,
+  }) => l10n.explorePeriodCustomSummary(
+    customRange(l10n, range, now: now),
+    range.dayCount,
+  );
+
+  /// 当前统计范围的展示文案：固定预设写周期名，自定义范围写具体日期区间。
+  static String periodOrRange(
+    AppLocalizations l10n,
+    ExplorePeriod period, {
+    ExploreDateRange? customRange,
+    required DateTime now,
+  }) {
+    if (period == ExplorePeriod.custom && customRange != null) {
+      return ExploreLabels.customRange(l10n, customRange, now: now);
+    }
+    return ExploreLabels.period(l10n, period);
+  }
 
   static String metric(AppLocalizations l10n, ExploreMetric metric) =>
       switch (metric) {

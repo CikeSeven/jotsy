@@ -12644,6 +12644,42 @@
   "@explorePeriodAll": {
     "description": "Explore statistics range: all entries."
   },
+  "explorePeriodCustom": "Custom",
+  "@explorePeriodCustom": {
+    "description": "Explore statistics range: user-selected custom date range."
+  },
+  "explorePeriodCustomPick": "Choose date range",
+  "@explorePeriodCustomPick": {
+    "description": "Explore statistics range bar: button tooltip and date range picker title."
+  },
+  "explorePeriodCustomClear": "Clear custom range",
+  "@explorePeriodCustomClear": {
+    "description": "Explore statistics range bar: button tooltip to clear the custom date range and return to all time."
+  },
+  "explorePeriodCustomRange": "{start} – {end}",
+  "@explorePeriodCustomRange": {
+    "description": "Explore statistics custom date range label; start and end are formatted dates.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "explorePeriodCustomSummary": "{range} · {days, plural, =1{1 day} other{{days} days}}",
+  "@explorePeriodCustomSummary": {
+    "description": "Explore statistics custom date range summary shown under the range bar with day count.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "explorePeriodEmpty": "No entries in this period yet",
   "@explorePeriodEmpty": {
     "description": "Explore card: shown when the selected range has no entries."

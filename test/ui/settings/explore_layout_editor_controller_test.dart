@@ -73,6 +73,32 @@ void main() {
     expect(controller.style.isDefault, isTrue);
   });
 
+  test(
+    'custom range persists across reset and clears when switching back',
+    () async {
+      final range = ExploreDateRange.inclusive(
+        DateTime(2026, 4, 1),
+        DateTime(2026, 4, 15),
+      );
+      await controller.setCustomRange(range);
+      expect(controller.period, ExplorePeriod.custom);
+      expect(controller.customRange, range);
+      expect(stored().behavior.period, ExplorePeriod.custom);
+      expect(stored().behavior.customRange, range);
+
+      await controller.setVisible(ExploreModuleId.greeting, false);
+      await controller.reset();
+      expect(controller.style.isDefault, isTrue);
+      expect(stored().behavior.period, ExplorePeriod.custom);
+      expect(stored().behavior.customRange, range);
+
+      await controller.setPeriod(ExplorePeriod.all);
+      expect(controller.period, ExplorePeriod.all);
+      expect(controller.customRange, isNull);
+      expect(settings.exploreLayoutRaw, isNull);
+    },
+  );
+
   test('saved layouts and layout codes round trip', () async {
     await controller.applyPreset(ExplorePreset.memories);
     expect(await controller.saveCurrentAs('Mine'), isTrue);

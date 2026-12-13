@@ -38,6 +38,11 @@ final exploreLayoutProvider = Provider<ExploreLayout>(
   (Ref ref) => ref.watch(exploreSettingsProvider.select((s) => s.current)),
 );
 
+/// 当前统计范围与自定义日期区间。
+final exploreBehaviorProvider = Provider<ExploreBehavior>(
+  (Ref ref) => ref.watch(exploreSettingsProvider.select((s) => s.behavior)),
+);
+
 /// 当前统计范围。
 final explorePeriodProvider = Provider<ExplorePeriod>(
   (Ref ref) =>

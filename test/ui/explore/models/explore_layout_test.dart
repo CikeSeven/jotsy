@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/app_features.dart';
+import 'package:node_diary/ui/explore/controllers/explore_period_picker.dart';
 import 'package:node_diary/ui/explore/models/explore_appearance.dart';
 import 'package:node_diary/ui/explore/models/explore_layout.dart';
 import 'package:node_diary/ui/explore/models/explore_layout_code.dart';
@@ -316,6 +318,168 @@ void main() {
       );
       expect(month.contains(DateTime(2026, 10, 31, 23, 59)), isTrue);
       expect(month.contains(DateTime(2026, 11)), isFalse);
+    });
+
+    test(
+      'custom date ranges normalize endpoints, count days and parse safely',
+      () {
+        final single = ExploreDateRange.inclusive(
+          DateTime(2026, 10, 15, 22, 30),
+          DateTime(2026, 10, 15, 8, 0),
+        );
+        expect(
+          single,
+          ExploreDateRange(DateTime(2026, 10, 15), DateTime(2026, 10, 16)),
+        );
+        expect(single.lastDay, DateTime(2026, 10, 15));
+        expect(single.dayCount, 1);
+
+        // 起止倒置时自动交换。
+        final swapped = ExploreDateRange.inclusive(
+          DateTime(2026, 10, 20),
+          DateTime(2026, 10, 10),
+        );
+        expect(swapped.start, DateTime(2026, 10, 10));
+        expect(swapped.lastDay, DateTime(2026, 10, 20));
+        expect(swapped.dayCount, 11);
+
+        expect(
+          explorePeriodRange(
+            ExplorePeriod.custom,
+            now,
+            firstWeekday: DateTime.monday,
+            customRange: swapped,
+          ),
+          swapped,
+        );
+        expect(
+          explorePeriodRange(
+            ExplorePeriod.custom,
+            now,
+            firstWeekday: DateTime.monday,
+          ),
+          isNull,
+        );
+        expect(
+          explorePreviousRange(ExplorePeriod.custom, swapped),
+          ExploreDateRange(DateTime(2026, 9, 29), DateTime(2026, 10, 10)),
+        );
+
+        // 合法与非法 ISO 日期解析。
+        expect(
+          ExploreDateRange.tryParseInclusive('2026-03-15', '2026-03-01'),
+          ExploreDateRange.inclusive(
+            DateTime(2026, 3, 1),
+            DateTime(2026, 3, 15),
+          ),
+        );
+        expect(
+          ExploreDateRange.tryParseInclusive('2026-02-30', '2026-03-01'),
+          isNull,
+        );
+        expect(
+          ExploreDateRange.tryParseInclusive('2026-3-1', '2026-03-15'),
+          isNull,
+        );
+        expect(
+          ExploreDateRange.tryParseInclusive('1899-12-31', '2026-03-01'),
+          isNull,
+        );
+        expect(
+          ExploreDateRange.tryParseInclusive('2026-03-01', '2101-01-01'),
+          isNull,
+        );
+        expect(ExploreDateRange.tryParseInclusive(123, '2026-03-01'), isNull);
+      },
+    );
+
+    test(
+      'ExploreBehavior persists custom range and recovers from malformed JSON',
+      () {
+        final range = ExploreDateRange.inclusive(
+          DateTime(2026, 1, 5),
+          DateTime(2026, 2, 10),
+        );
+        final settings = ExploreSettings.defaults.withBehavior(
+          ExploreBehavior.defaults.withCustomRange(range),
+        );
+        final raw = settings.encode();
+        expect(raw, isNotNull);
+        expect(raw, contains('"period":"custom"'));
+        expect(raw, contains('"customStart":"2026-01-05"'));
+        expect(raw, contains('"customEnd":"2026-02-10"'));
+        expect(ExploreSettings.decode(raw), settings);
+
+        // 切回默认“全部”时清空自定义范围，整个设置回到默认并删键（编码为 null）。
+        final backToAll = settings.withBehavior(
+          settings.behavior.withPeriod(ExplorePeriod.all),
+        );
+        expect(backToAll.behavior.customRange, isNull);
+        expect(backToAll.encode(), isNull);
+
+        // 缺失或非法自定义日期时退回默认“全部”。
+        expect(
+          ExploreBehavior.fromJson(<String, Object>{'period': 'custom'}),
+          ExploreBehavior.defaults,
+        );
+        expect(
+          ExploreBehavior.fromJson(<String, Object>{
+            'period': 'custom',
+            'customStart': '2026-02-30',
+            'customEnd': '2026-03-01',
+          }),
+          ExploreBehavior.defaults,
+        );
+        // 非 custom 忽略残留的自定义字段。
+        expect(
+          ExploreBehavior.fromJson(<String, Object>{
+            'period': 'month',
+            'customStart': '2026-01-01',
+            'customEnd': '2026-01-31',
+          }),
+          const ExploreBehavior(period: ExplorePeriod.month),
+        );
+      },
+    );
+
+    test('exploreInitialDateRange picks sensible defaults for each period', () {
+      final existing = ExploreDateRange.inclusive(
+        DateTime(2025, 5, 1),
+        DateTime(2025, 5, 10),
+      );
+      expect(
+        exploreInitialDateRange(
+          period: ExplorePeriod.custom,
+          customRange: existing,
+          today: now,
+          firstWeekday: DateTime.monday,
+        ),
+        DateTimeRange(start: DateTime(2025, 5, 1), end: DateTime(2025, 5, 10)),
+      );
+      expect(
+        exploreInitialDateRange(
+          period: ExplorePeriod.week,
+          customRange: null,
+          today: now,
+          firstWeekday: DateTime.monday,
+        ),
+        DateTimeRange(
+          start: DateTime(2026, 10, 26),
+          end: DateTime(2026, 10, 28),
+        ),
+      );
+      expect(
+        exploreInitialDateRange(
+          period: ExplorePeriod.all,
+          customRange: null,
+          today: now,
+          firstWeekday: DateTime.monday,
+        ),
+        DateTimeRange(
+          start: DateTime(2026, 10, 1),
+          end: DateTime(2026, 10, 28),
+        ),
+      );
     });
   });
 }

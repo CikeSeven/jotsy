@@ -12644,6 +12644,42 @@
   "@explorePeriodAll": {
     "description": "Explore statistics range: all entries."
   },
+  "explorePeriodCustom": "カスタム",
+  "@explorePeriodCustom": {
+    "description": "Explore statistics range: user-selected custom date range."
+  },
+  "explorePeriodCustomPick": "期間を選択",
+  "@explorePeriodCustomPick": {
+    "description": "Explore statistics range bar: button tooltip and date range picker title."
+  },
+  "explorePeriodCustomClear": "カスタム期間をクリア",
+  "@explorePeriodCustomClear": {
+    "description": "Explore statistics range bar: button tooltip to clear the custom date range and return to all time."
+  },
+  "explorePeriodCustomRange": "{start} – {end}",
+  "@explorePeriodCustomRange": {
+    "description": "Explore statistics custom date range label; start and end are formatted dates.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "explorePeriodCustomSummary": "{range} · {days}日間",
+  "@explorePeriodCustomSummary": {
+    "description": "Explore statistics custom date range summary shown under the range bar with day count.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "explorePeriodEmpty": "この期間の日記はまだありません",
   "@explorePeriodEmpty": {
     "description": "Explore card: shown when the selected range has no entries."

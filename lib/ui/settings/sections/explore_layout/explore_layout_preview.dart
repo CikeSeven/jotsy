@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -14,12 +16,14 @@ import '../../../app_surface/widgets/app_page_backdrop.dart';
 import '../../../diaries/providers/diary_draft_providers.dart';
 import '../../../explore/controllers/explore_comment_stats.dart';
 import '../../../explore/controllers/explore_module_actions.dart';
+import '../../../explore/controllers/explore_period_picker.dart';
 import '../../../explore/providers/explore_providers.dart';
 import '../../../explore/sections/explore_content_view.dart';
 import '../../../notebooks/providers/notebook_insights_providers.dart';
 import '../../../widgets/expressive_button_group.dart';
 import '../../controllers/explore_layout_editor_controller.dart';
 import '../../providers/app_features_provider.dart';
+import '../../providers/day_start_settings_provider.dart';
 import '../../widgets/style_editor/style_preview_background.dart';
 import 'explore_layout_samples.dart';
 
@@ -90,10 +94,25 @@ class _ExploreLayoutPreviewState extends ConsumerState<ExploreLayoutPreview> {
     );
   }
 
+  Future<void> _pickCustomRange(int firstWeekday) async {
+    final controller = widget.controller;
+    // 用外层页面 context 打开选择器，沿用应用当前真实主题而非预览模拟明暗。
+    final picked = await pickExploreDateRange(
+      context,
+      period: controller.period,
+      customRange: controller.customRange,
+      firstWeekday: firstWeekday,
+      boundary: ref.read(diaryDayBoundaryProvider),
+    );
+    if (!mounted || picked == null) return;
+    await controller.setCustomRange(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final controller = widget.controller;
+    final firstWeekday = watchGoalFirstWeekday(context, ref);
     final moodOptions =
         ref.watch(moodOptionsProvider).value ??
         SettingsService.defaultMoodOptions;
@@ -146,12 +165,10 @@ class _ExploreLayoutPreviewState extends ConsumerState<ExploreLayoutPreview> {
                                     diaries: diaries,
                                     layout: controller.style,
                                     period: controller.period,
+                                    customRange: controller.customRange,
                                     features: ref.watch(appFeaturesProvider),
                                     moodOptions: moodOptions,
-                                    firstWeekday: watchGoalFirstWeekday(
-                                      context,
-                                      ref,
-                                    ),
+                                    firstWeekday: firstWeekday,
                                     orderedTagIds: <int>[
                                       for (final tag in orderedTags) tag.id,
                                     ],
@@ -161,6 +178,9 @@ class _ExploreLayoutPreviewState extends ConsumerState<ExploreLayoutPreview> {
                                             .value ??
                                         0,
                                     onPeriodChanged: controller.setPeriod,
+                                    onPickCustomRange: () => unawaited(
+                                      _pickCustomRange(firstWeekday),
+                                    ),
                                   ),
                                 ),
                               ),

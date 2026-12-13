@@ -19,12 +19,13 @@
 │  │     ├─ app_passcode/  # 应用密码
 │  │     ├─ home_widgets/  # 桌面小组件
 │  │     ├─ lan_sync/  # 局域网同步（协议见 docs/lan_sync.md）
+│  │     ├─ mcp/  # 本地 MCP Streamable HTTP 服务（见 docs/rules/mcp.md）
 │  │     └─ storage/  # 存储管理
 │  ├─ ui/
 │  │  ├─ diaries/  # 日记主模块（widgets/diary_editor/ 为共用编辑器）
 │  │  ├─ app_surface/  # 背景与玻璃材质
 │  │  ├─ anniversaries|todos|diary_templates|notebooks|mind_maps|ai|app_lock/
-│  │  ├─ lan_sync|storage|home_widgets|onboarding/
+│  │  ├─ lan_sync|mcp|storage|home_widgets|onboarding/
 │  │  ├─ home|calendar|explore|settings/
 │  │  └─ widgets/  # 跨 feature 公共 UI（app_modal、expressive_menu、glass、text_selection_menu 等）
 │  ├─ l10n/  # 国际化
@@ -95,6 +96,7 @@
 | 留言 | `comments.md` |
 | 日记链接与反向链接 | `diary_links.md` |
 | AI 助手 | `ai_assistant.md` |
+| MCP 服务（本地 Streamable HTTP 与内置 AI 工具复用） | `mcp.md` |
 | 局域网同步，以及会被同步的数据 | `lan_sync.md` |
 | 导入 / 恢复、云端笔记导入、网盘备份 | `backup_import.md` |
 | 分享与导出 | `export_share.md` |

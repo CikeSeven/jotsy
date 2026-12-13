@@ -36,6 +36,7 @@ import 'package:node_diary/ui/diaries/providers/diary_typography_provider.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
+import 'package:node_diary/ui/mcp/providers/mcp_providers.dart';
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/notebooks/widgets/notebook_lock_layer.dart';
 import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
@@ -176,6 +177,9 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     // 已配对设备时只在同步页打开期间，docs/lan_sync.md §9），不支持的平台
     // 是不联网的空实现。
     ref.listenManual(lanSyncControllerProvider, (_, _) {});
+    // 本地 MCP 服务控制器常驻：只在功能管理开启且用户启用服务时绑定监听端口，
+    // 默认关闭时不碰网络、零开销。
+    ref.listenManual(mcpServerControllerProvider, (_, _) {});
     // 待办提醒的调度器同样常驻：按库里的待办排系统通知，接住通知上的
     // 点开与按钮（待办功能关闭时只取消已排的通知）。
     ref.listenManual(todoReminderSchedulerProvider, (_, _) {});

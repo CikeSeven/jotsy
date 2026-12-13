@@ -33587,5 +33587,318 @@
   "homeWidgetsBadgeNew": "New",
   "@homeWidgetsBadgeNew": {
     "description": "Small badge next to newly added widget kinds in the widget library."
+  },
+  "settingsFeaturesMcp": "MCP server",
+  "@settingsFeaturesMcp": {
+    "description": "Feature toggle title for the local MCP server in Settings -> Features."
+  },
+  "settingsFeaturesMcpSubtitle": "Expose built-in AI tools locally to external AI clients",
+  "@settingsFeaturesMcpSubtitle": {
+    "description": "Feature toggle subtitle for the local MCP server in Settings -> Features."
+  },
+  "mcpSettingsTitle": "MCP server",
+  "@mcpSettingsTitle": {
+    "description": "Title of the MCP server settings page and settings home row."
+  },
+  "mcpEntrySubtitleStopped": "Stopped",
+  "@mcpEntrySubtitleStopped": {
+    "description": "Settings home subtitle for MCP server when the server is stopped."
+  },
+  "mcpEntrySubtitleRunning": "Running · Port {port}",
+  "@mcpEntrySubtitleRunning": {
+    "description": "Settings home subtitle for MCP server when running on a port.",
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEntrySubtitleError": "Failed to start",
+  "@mcpEntrySubtitleError": {
+    "description": "Settings home subtitle for MCP server when startup failed."
+  },
+  "mcpStatusRunning": "Running",
+  "@mcpStatusRunning": {
+    "description": "Status badge label when the MCP server is running."
+  },
+  "mcpStatusStarting": "Starting…",
+  "@mcpStatusStarting": {
+    "description": "Status badge label while the MCP server is starting."
+  },
+  "mcpStatusStopped": "Stopped",
+  "@mcpStatusStopped": {
+    "description": "Status badge label when the MCP server is stopped."
+  },
+  "mcpStatusError": "Start failed",
+  "@mcpStatusError": {
+    "description": "Status badge label when the MCP server failed to bind."
+  },
+  "mcpStatusToolsCount": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@mcpStatusToolsCount": {
+    "description": "Number of tools exposed by the MCP server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpStatusSessionsCount": "{count, plural, =1{1 active session} other{{count} active sessions}}",
+  "@mcpStatusSessionsCount": {
+    "description": "Number of active MCP client sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEnableSwitch": "Run MCP server",
+  "@mcpEnableSwitch": {
+    "description": "Master switch to start or stop the local MCP HTTP server."
+  },
+  "mcpEnableSwitchSubtitle": "Listen locally while Jotsy is running",
+  "@mcpEnableSwitchSubtitle": {
+    "description": "Subtitle explaining that the MCP server runs while the app is open."
+  },
+  "mcpEndpointLabel": "Endpoint",
+  "@mcpEndpointLabel": {
+    "description": "Label for the local MCP Streamable HTTP URL."
+  },
+  "mcpLanEndpointsLabel": "LAN addresses",
+  "@mcpLanEndpointsLabel": {
+    "description": "Label for LAN URLs shown when LAN access is enabled."
+  },
+  "mcpCopyEndpoint": "Copy URL",
+  "@mcpCopyEndpoint": {
+    "description": "Action tooltip to copy the MCP endpoint URL."
+  },
+  "mcpEndpointCopied": "Endpoint URL copied",
+  "@mcpEndpointCopied": {
+    "description": "SnackBar confirmation after copying the MCP endpoint URL."
+  },
+  "mcpCopyClientConfig": "Client config",
+  "@mcpCopyClientConfig": {
+    "description": "Button to open the MCP client configuration sheet."
+  },
+  "mcpViewTools": "Tools ({count})",
+  "@mcpViewTools": {
+    "description": "Button to view the list of available MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRetryStart": "Retry",
+  "@mcpRetryStart": {
+    "description": "Button to retry starting the MCP server after an error."
+  },
+  "mcpGroupAccess": "Access & network",
+  "@mcpGroupAccess": {
+    "description": "Settings section title for MCP token, port, and LAN binding."
+  },
+  "mcpTokenTitle": "Access token",
+  "@mcpTokenTitle": {
+    "description": "Row title for the local MCP bearer token."
+  },
+  "mcpTokenShow": "Show token",
+  "@mcpTokenShow": {
+    "description": "Tooltip for revealing the full MCP access token."
+  },
+  "mcpTokenHide": "Hide token",
+  "@mcpTokenHide": {
+    "description": "Tooltip for masking the MCP access token."
+  },
+  "mcpTokenCopy": "Copy token",
+  "@mcpTokenCopy": {
+    "description": "Tooltip for copying the MCP access token."
+  },
+  "mcpTokenCopied": "Access token copied",
+  "@mcpTokenCopied": {
+    "description": "SnackBar confirmation after copying the MCP access token."
+  },
+  "mcpTokenRegenerate": "Regenerate token",
+  "@mcpTokenRegenerate": {
+    "description": "Tooltip and button label to rotate the MCP access token."
+  },
+  "mcpTokenRegenerateConfirmTitle": "Regenerate access token?",
+  "@mcpTokenRegenerateConfirmTitle": {
+    "description": "Confirmation dialog title before regenerating the MCP token."
+  },
+  "mcpTokenRegenerateConfirmBody": "Existing MCP clients using the old token will be disconnected until you update their configuration.",
+  "@mcpTokenRegenerateConfirmBody": {
+    "description": "Confirmation dialog body explaining the impact of regenerating the MCP token."
+  },
+  "mcpTokenRegenerated": "New access token generated",
+  "@mcpTokenRegenerated": {
+    "description": "SnackBar confirmation after regenerating the MCP token."
+  },
+  "mcpPortTitle": "Port",
+  "@mcpPortTitle": {
+    "description": "Row title for the MCP HTTP listening port."
+  },
+  "mcpPortDialogTitle": "MCP server port",
+  "@mcpPortDialogTitle": {
+    "description": "Dialog title for editing the MCP server port."
+  },
+  "mcpPortDialogHint": "Choose a port between 1024 and 65535",
+  "@mcpPortDialogHint": {
+    "description": "Helper text inside the MCP port editing dialog."
+  },
+  "mcpPortInvalid": "Port must be an integer from 1024 to 65535",
+  "@mcpPortInvalid": {
+    "description": "Validation error when the entered MCP port is out of range."
+  },
+  "mcpAllowLanTitle": "Allow LAN access",
+  "@mcpAllowLanTitle": {
+    "description": "Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1."
+  },
+  "mcpAllowLanSubtitle": "Listen on 0.0.0.0 so devices on the same Wi-Fi can connect with your token",
+  "@mcpAllowLanSubtitle": {
+    "description": "Switch subtitle explaining LAN access for the MCP server."
+  },
+  "mcpGroupPermissions": "Tool permissions & privacy",
+  "@mcpGroupPermissions": {
+    "description": "Settings section title for MCP write/delete/image permissions and privacy."
+  },
+  "mcpAllowWritesTitle": "Allow modifying data",
+  "@mcpAllowWritesTitle": {
+    "description": "Switch title enabling write tools over MCP."
+  },
+  "mcpAllowWritesSubtitle": "Create or edit diaries, to-dos, habits, tags, notebooks, templates, and safe settings",
+  "@mcpAllowWritesSubtitle": {
+    "description": "Switch subtitle describing write tools exposed over MCP."
+  },
+  "mcpAllowDeletesTitle": "Allow deleting data",
+  "@mcpAllowDeletesTitle": {
+    "description": "Switch title enabling destructive/delete tools over MCP."
+  },
+  "mcpAllowDeletesSubtitle": "Move entries to the recycle bin, or delete to-dos, habits, comments, tags, and templates",
+  "@mcpAllowDeletesSubtitle": {
+    "description": "Switch subtitle describing destructive tools exposed over MCP."
+  },
+  "mcpAllowImagesTitle": "Allow viewing photos",
+  "@mcpAllowImagesTitle": {
+    "description": "Switch title enabling view_images over MCP."
+  },
+  "mcpAllowImagesSubtitle": "Expose view_images so MCP clients can inspect photos inside accessible diaries",
+  "@mcpAllowImagesSubtitle": {
+    "description": "Switch subtitle describing photo viewing over MCP."
+  },
+  "mcpDataScopeTitle": "Data scope & exclusions",
+  "@mcpDataScopeTitle": {
+    "description": "Navigation row title to open shared AI/MCP data privacy scope settings."
+  },
+  "mcpDataScopeSubtitle": "Choose which diary fields, notebooks, tags, and word limits apply to MCP and AI",
+  "@mcpDataScopeSubtitle": {
+    "description": "Navigation row subtitle for shared data scope settings."
+  },
+  "mcpPermissionsFooter": "Private notebooks, the recycle bin, and sealed time capsules are never accessible over MCP. Your access token stays on this device only and is excluded from backups and sync.",
+  "@mcpPermissionsFooter": {
+    "description": "Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage."
+  },
+  "mcpGroupActivity": "Recent calls",
+  "@mcpGroupActivity": {
+    "description": "Settings section title for the recent MCP tool call history."
+  },
+  "mcpActivityClear": "Clear",
+  "@mcpActivityClear": {
+    "description": "Action button to clear the in-memory MCP call history."
+  },
+  "mcpActivityEmpty": "No MCP tool calls yet. Once an external client connects, each call appears here and data changes can be undone.",
+  "@mcpActivityEmpty": {
+    "description": "Empty state copy in the MCP recent calls card."
+  },
+  "mcpActivityUndone": "Undone",
+  "@mcpActivityUndone": {
+    "description": "Badge shown on an MCP call record after the user undoes it."
+  },
+  "mcpActivityOpenPage": "Open",
+  "@mcpActivityOpenPage": {
+    "description": "Action button on an MCP open_page record to open the destination page."
+  },
+  "mcpActivityUndo": "Undo",
+  "@mcpActivityUndo": {
+    "description": "Action button on an MCP write/delete record to undo the change."
+  },
+  "mcpClientConfigTitle": "Connect an MCP client",
+  "@mcpClientConfigTitle": {
+    "description": "Bottom sheet title for viewing and copying MCP client configuration."
+  },
+  "mcpClientConfigHint": "Paste this into Cursor, Claude Desktop, Windsurf, Cherry Studio, or any client supporting Streamable HTTP MCP.",
+  "@mcpClientConfigHint": {
+    "description": "Short guidance inside the MCP client configuration sheet."
+  },
+  "mcpClientConfigJsonTab": "JSON config",
+  "@mcpClientConfigJsonTab": {
+    "description": "Segment label for standard mcpServers JSON configuration."
+  },
+  "mcpClientConfigCliTab": "Claude Code CLI",
+  "@mcpClientConfigCliTab": {
+    "description": "Segment label for the Claude Code CLI command."
+  },
+  "mcpClientConfigCopied": "Configuration copied",
+  "@mcpClientConfigCopied": {
+    "description": "SnackBar confirmation after copying MCP client configuration."
+  },
+  "mcpToolsSheetTitle": "Available MCP tools ({count})",
+  "@mcpToolsSheetTitle": {
+    "description": "Bottom sheet title listing currently exposed MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSheetSubtitle": "Same built-in tool set as Jotsy AI, filtered by your enabled features and MCP permissions.",
+  "@mcpToolsSheetSubtitle": {
+    "description": "Subtitle inside the available MCP tools sheet."
+  },
+  "mcpToolBadgeRead": "Read",
+  "@mcpToolBadgeRead": {
+    "description": "Effect badge for read-only MCP tools."
+  },
+  "mcpToolBadgeWrite": "Write",
+  "@mcpToolBadgeWrite": {
+    "description": "Effect badge for write MCP tools."
+  },
+  "mcpToolBadgeDelete": "Delete",
+  "@mcpToolBadgeDelete": {
+    "description": "Effect badge for destructive/delete MCP tools."
+  },
+  "mcpToolBadgeNavigate": "Open",
+  "@mcpToolBadgeNavigate": {
+    "description": "Effect badge for navigation MCP tools."
+  },
+  "mcpToolGroupApp": "App & guide",
+  "@mcpToolGroupApp": {
+    "description": "Group heading for app context and guide tools in the MCP tools list."
+  },
+  "mcpToolGroupDiaries": "Diaries & comments",
+  "@mcpToolGroupDiaries": {
+    "description": "Group heading for diary, link, image, and comment tools in the MCP tools list."
+  },
+  "mcpToolGroupOrganize": "Notebooks & tags",
+  "@mcpToolGroupOrganize": {
+    "description": "Group heading for notebook and tag tools in the MCP tools list."
+  },
+  "mcpToolGroupTemplates": "Templates",
+  "@mcpToolGroupTemplates": {
+    "description": "Group heading for diary template tools in the MCP tools list."
+  },
+  "mcpToolGroupCalendar": "To-dos, habits & calendar",
+  "@mcpToolGroupCalendar": {
+    "description": "Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list."
+  },
+  "mcpToolGroupMemory": "Memory",
+  "@mcpToolGroupMemory": {
+    "description": "Group heading for AI memory tools in the MCP tools list."
+  },
+  "mcpToolGroupSettings": "Settings",
+  "@mcpToolGroupSettings": {
+    "description": "Group heading for app setting tools in the MCP tools list."
+  },
+  "mcpToolGroupNavigation": "Navigation",
+  "@mcpToolGroupNavigation": {
+    "description": "Group heading for page navigation tools in the MCP tools list."
   }
 }

@@ -33,6 +33,7 @@
 - `app_passcode/`：应用密码的本机配置、摘要、限流与存储。
 - `home_widgets/`：桌面小组件的种类、外观、设置、插件网关与点按链接。
 - `lan_sync/`：局域网同步引擎，编排 `lan_sync_service.dart`（`LanSyncService`），说明见 `docs/lan_sync.md`；`sync/` 为同步数据层与纯函数规划器。
+- `mcp/`：本地 MCP 服务端纯 Dart 引擎：本机配置与客户端配置生成 `mcp_config.dart`、不进备份的本机存储 `mcp_config_store.dart`、JSON-RPC 2.0 与会话管理 `mcp_protocol.dart` / `mcp_protocol_types.dart`、Streamable HTTP 监听与鉴权 `mcp_http_server.dart`。
 - `mind_map_io/`：导图文件导入导出（Markdown、XMind、OPML、FreeMind）。
 - `storage/`：存储管理：占用扫描、引用索引、压缩、重复文件（规则 `storage_duplicates.dart`，合并编排 `storage_media_service_duplicates.dart`），编排 `storage_media_service.dart`；导入时复用同内容文件 `managed_media_dedup.dart`，内容哈希缓存 `managed_media_content_index.dart`。
 - `todo_reminders/`：待办提醒的纯函数规划器与系统通知网关。打卡排程 `todo_habit_reminder_planner.dart`、普通提醒 / 摘要 / 打卡名额分配 `todo_reminder_requests.dart`、打卡通知文案 `todo_habit_reminder_format.dart`、打卡和专注共用量值格式 `todo_habit_format.dart` / `todo_focus_format.dart`、通知记一笔的写入与后台对账 `todo_habit_notification_actions.dart`。
@@ -59,6 +60,7 @@
 - `ai/`：AI 助手界面（`docs/ai_assistant.md`）：入口 `controllers/ai_assistant_entry.dart`（`openAiAssistant`）、对话 / 写作 / 回顾 / 回应 / 记忆整理与管理流程、设置页 `pages/settings/`（含记忆、待确认、实体详情、整理报告、选项页）、对话页分区 `sections/chat/`；`tools/` 为智能体工具（含记忆读写与跨对话检索），清单只在 `ai_tool_registry.dart`，撤销在 `controllers/ai_agent_undo_flow.dart`；日记正文的读写写法在 `ai_diary_markdown.dart`（写出）与 `ai_diary_markdown_edit.dart`（按替换改写），复用模板 Markdown 的 `ai_template_markdown*.dart`。
 - `app_lock/`：应用锁与应用密码界面：统一验证 `controllers/identity_verifier.dart`（`IdentityVerifier`）、运行时上锁 `app_lock_controller.dart`、密码设置 / 验证页与锁屏遮罩。
 - `lan_sync/`：局域网同步界面（同步页、设备详情页、扫码页）；界面控制器包着 `LanSyncService`，生产装配 `providers/lan_sync_engine_assembly.dart`。
+- `mcp/`：MCP 服务编排与设置界面：复用内置 AI 工具注册表的执行器 `controllers/mcp_tool_executor.dart`、启停与历史控制器 `controllers/mcp_server_controller.dart`、撤销流程 `controllers/mcp_undo_flow.dart`、设置页 `pages/mcp_settings_page.dart`、状态卡 / 调用记录区块与配置 / 工具清单面板。
 - `storage/`：存储管理界面（总览、媒体页、重复文件页、`sections/storage_location_card.dart` 桌面数据位置卡），操作流程 `controllers/storage_flows.dart`、`controllers/storage_location_flow.dart`。
 - `home_widgets/`：桌面小组件界面：小组件页与工作室、快照构建 `viewmodels/`、常驻同步与点按路由 `controllers/home_widget_launch_router.dart`。
 - `onboarding/`：启动欢迎页与首次引导流程：页面壳 `pages/onboarding_page.dart`、业务流程控制器 `controllers/onboarding_controller.dart`、状态模型 `models/onboarding_state.dart`、开场共享品牌舞台与有机图形 `widgets/`、欢迎 / 协议与隐私 / 外观 / 首页 / 功能 / AI / 安全与联网 / 完成各步骤区块 `sections/`。

@@ -188,4 +188,7 @@ abstract final class AppPlatform {
 
   /// 本地备份是否支持“在文件管理器中打开”目录。
   static bool get supportsLocalBackupFolderOpen => isDesktop || isAndroid;
+
+  /// 本地 MCP Streamable HTTP 服务：依赖 `dart:io` `HttpServer`，除 Web 外全平台可用。
+  static bool get supportsMcp => !kIsWeb;
 }

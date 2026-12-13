@@ -69,6 +69,9 @@ void main() {
     // 留言默认关闭，拨一下是打开。
     await toggle(tester, l10n.settingsFeaturesComments);
     expect(stored(h).comments, isTrue);
+    // MCP 服务默认关闭，拨一下是打开。
+    await toggle(tester, l10n.settingsFeaturesMcp);
+    expect(stored(h).mcp, isTrue);
     await toggle(tester, l10n.settingsFeaturesSwipeArchive);
     expect(stored(h).swipeArchive, isFalse);
     await toggle(tester, l10n.notebookTitle);
@@ -306,7 +309,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(SwitchListTile), findsNWidgets(11));
+      expect(find.byType(SwitchListTile), findsNWidgets(12));
     });
   }
 

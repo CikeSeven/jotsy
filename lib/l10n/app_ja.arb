@@ -33623,5 +33623,318 @@
   "homeWidgetsBadgeNew": "新着",
   "@homeWidgetsBadgeNew": {
     "description": "Small badge next to newly added widget kinds in the widget library."
+  },
+  "settingsFeaturesMcp": "MCP サーバー",
+  "@settingsFeaturesMcp": {
+    "description": "Feature toggle title for the local MCP server in Settings -> Features."
+  },
+  "settingsFeaturesMcpSubtitle": "内蔵 AI ツールを外部 AI クライアントにローカル公開",
+  "@settingsFeaturesMcpSubtitle": {
+    "description": "Feature toggle subtitle for the local MCP server in Settings -> Features."
+  },
+  "mcpSettingsTitle": "MCP サーバー",
+  "@mcpSettingsTitle": {
+    "description": "Title of the MCP server settings page and settings home row."
+  },
+  "mcpEntrySubtitleStopped": "停止中",
+  "@mcpEntrySubtitleStopped": {
+    "description": "Settings home subtitle for MCP server when the server is stopped."
+  },
+  "mcpEntrySubtitleRunning": "稼働中・ポート {port}",
+  "@mcpEntrySubtitleRunning": {
+    "description": "Settings home subtitle for MCP server when running on a port.",
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEntrySubtitleError": "起動に失敗しました",
+  "@mcpEntrySubtitleError": {
+    "description": "Settings home subtitle for MCP server when startup failed."
+  },
+  "mcpStatusRunning": "稼働中",
+  "@mcpStatusRunning": {
+    "description": "Status badge label when the MCP server is running."
+  },
+  "mcpStatusStarting": "起動中…",
+  "@mcpStatusStarting": {
+    "description": "Status badge label while the MCP server is starting."
+  },
+  "mcpStatusStopped": "停止中",
+  "@mcpStatusStopped": {
+    "description": "Status badge label when the MCP server is stopped."
+  },
+  "mcpStatusError": "起動失敗",
+  "@mcpStatusError": {
+    "description": "Status badge label when the MCP server failed to bind."
+  },
+  "mcpStatusToolsCount": "{count} 個のツール",
+  "@mcpStatusToolsCount": {
+    "description": "Number of tools exposed by the MCP server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpStatusSessionsCount": "{count} 件のアクティブセッション",
+  "@mcpStatusSessionsCount": {
+    "description": "Number of active MCP client sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEnableSwitch": "MCP サーバーを有効にする",
+  "@mcpEnableSwitch": {
+    "description": "Master switch to start or stop the local MCP HTTP server."
+  },
+  "mcpEnableSwitchSubtitle": "Jotsy の実行中にローカル接続を待機します",
+  "@mcpEnableSwitchSubtitle": {
+    "description": "Subtitle explaining that the MCP server runs while the app is open."
+  },
+  "mcpEndpointLabel": "エンドポイント",
+  "@mcpEndpointLabel": {
+    "description": "Label for the local MCP Streamable HTTP URL."
+  },
+  "mcpLanEndpointsLabel": "LAN アドレス",
+  "@mcpLanEndpointsLabel": {
+    "description": "Label for LAN URLs shown when LAN access is enabled."
+  },
+  "mcpCopyEndpoint": "URL をコピー",
+  "@mcpCopyEndpoint": {
+    "description": "Action tooltip to copy the MCP endpoint URL."
+  },
+  "mcpEndpointCopied": "エンドポイント URL をコピーしました",
+  "@mcpEndpointCopied": {
+    "description": "SnackBar confirmation after copying the MCP endpoint URL."
+  },
+  "mcpCopyClientConfig": "クライアント設定",
+  "@mcpCopyClientConfig": {
+    "description": "Button to open the MCP client configuration sheet."
+  },
+  "mcpViewTools": "ツール ({count})",
+  "@mcpViewTools": {
+    "description": "Button to view the list of available MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRetryStart": "再試行",
+  "@mcpRetryStart": {
+    "description": "Button to retry starting the MCP server after an error."
+  },
+  "mcpGroupAccess": "アクセスとネットワーク",
+  "@mcpGroupAccess": {
+    "description": "Settings section title for MCP token, port, and LAN binding."
+  },
+  "mcpTokenTitle": "アクセストークン",
+  "@mcpTokenTitle": {
+    "description": "Row title for the local MCP bearer token."
+  },
+  "mcpTokenShow": "トークンを表示",
+  "@mcpTokenShow": {
+    "description": "Tooltip for revealing the full MCP access token."
+  },
+  "mcpTokenHide": "トークンを隠す",
+  "@mcpTokenHide": {
+    "description": "Tooltip for masking the MCP access token."
+  },
+  "mcpTokenCopy": "トークンをコピー",
+  "@mcpTokenCopy": {
+    "description": "Tooltip for copying the MCP access token."
+  },
+  "mcpTokenCopied": "アクセストークンをコピーしました",
+  "@mcpTokenCopied": {
+    "description": "SnackBar confirmation after copying the MCP access token."
+  },
+  "mcpTokenRegenerate": "トークンを再生成",
+  "@mcpTokenRegenerate": {
+    "description": "Tooltip and button label to rotate the MCP access token."
+  },
+  "mcpTokenRegenerateConfirmTitle": "アクセストークンを再生成しますか？",
+  "@mcpTokenRegenerateConfirmTitle": {
+    "description": "Confirmation dialog title before regenerating the MCP token."
+  },
+  "mcpTokenRegenerateConfirmBody": "古いトークンを使用している MCP クライアントは切断され、設定の更新が必要になります。",
+  "@mcpTokenRegenerateConfirmBody": {
+    "description": "Confirmation dialog body explaining the impact of regenerating the MCP token."
+  },
+  "mcpTokenRegenerated": "新しいアクセストークンを生成しました",
+  "@mcpTokenRegenerated": {
+    "description": "SnackBar confirmation after regenerating the MCP token."
+  },
+  "mcpPortTitle": "ポート",
+  "@mcpPortTitle": {
+    "description": "Row title for the MCP HTTP listening port."
+  },
+  "mcpPortDialogTitle": "MCP サーバーポート",
+  "@mcpPortDialogTitle": {
+    "description": "Dialog title for editing the MCP server port."
+  },
+  "mcpPortDialogHint": "1024〜65535 のポート番号を入力してください",
+  "@mcpPortDialogHint": {
+    "description": "Helper text inside the MCP port editing dialog."
+  },
+  "mcpPortInvalid": "ポートは 1024 から 65535 の整数で指定してください",
+  "@mcpPortInvalid": {
+    "description": "Validation error when the entered MCP port is out of range."
+  },
+  "mcpAllowLanTitle": "LAN からのアクセスを許可",
+  "@mcpAllowLanTitle": {
+    "description": "Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1."
+  },
+  "mcpAllowLanSubtitle": "0.0.0.0 で待ち受け、同じ LAN 上の端末からトークン付きで接続できます",
+  "@mcpAllowLanSubtitle": {
+    "description": "Switch subtitle explaining LAN access for the MCP server."
+  },
+  "mcpGroupPermissions": "ツール権限とプライバシー",
+  "@mcpGroupPermissions": {
+    "description": "Settings section title for MCP write/delete/image permissions and privacy."
+  },
+  "mcpAllowWritesTitle": "データの変更を許可",
+  "@mcpAllowWritesTitle": {
+    "description": "Switch title enabling write tools over MCP."
+  },
+  "mcpAllowWritesSubtitle": "日記・タスク・習慣・タグ・ノート・テンプレート・安全な設定の作成や編集を許可します",
+  "@mcpAllowWritesSubtitle": {
+    "description": "Switch subtitle describing write tools exposed over MCP."
+  },
+  "mcpAllowDeletesTitle": "データの削除を許可",
+  "@mcpAllowDeletesTitle": {
+    "description": "Switch title enabling destructive/delete tools over MCP."
+  },
+  "mcpAllowDeletesSubtitle": "日記のゴミ箱移動やタスク・習慣・コメント・タグ・テンプレートの削除を許可します",
+  "@mcpAllowDeletesSubtitle": {
+    "description": "Switch subtitle describing destructive tools exposed over MCP."
+  },
+  "mcpAllowImagesTitle": "写真の閲覧を許可",
+  "@mcpAllowImagesTitle": {
+    "description": "Switch title enabling view_images over MCP."
+  },
+  "mcpAllowImagesSubtitle": "view_images ツールを公開し、閲覧可能な日記内の写真をクライアントから確認できるようにします",
+  "@mcpAllowImagesSubtitle": {
+    "description": "Switch subtitle describing photo viewing over MCP."
+  },
+  "mcpDataScopeTitle": "データ範囲と除外設定",
+  "@mcpDataScopeTitle": {
+    "description": "Navigation row title to open shared AI/MCP data privacy scope settings."
+  },
+  "mcpDataScopeSubtitle": "送信するフィールド、除外するノートやタグ、1 回あたりの文字数上限を設定します",
+  "@mcpDataScopeSubtitle": {
+    "description": "Navigation row subtitle for shared data scope settings."
+  },
+  "mcpPermissionsFooter": "プライベートノート、ゴミ箱、未開封のタイムカプセルは MCP 経由では一切アクセスできません。アクセストークンはこの端末のみに保存され、バックアップや同期には含まれません。",
+  "@mcpPermissionsFooter": {
+    "description": "Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage."
+  },
+  "mcpGroupActivity": "最近の呼び出し",
+  "@mcpGroupActivity": {
+    "description": "Settings section title for the recent MCP tool call history."
+  },
+  "mcpActivityClear": "クリア",
+  "@mcpActivityClear": {
+    "description": "Action button to clear the in-memory MCP call history."
+  },
+  "mcpActivityEmpty": "MCP ツールの呼び出し履歴はまだありません。外部クライアントから呼び出されるとここに表示され、変更操作は元に戻せます。",
+  "@mcpActivityEmpty": {
+    "description": "Empty state copy in the MCP recent calls card."
+  },
+  "mcpActivityUndone": "取り消し済み",
+  "@mcpActivityUndone": {
+    "description": "Badge shown on an MCP call record after the user undoes it."
+  },
+  "mcpActivityOpenPage": "開く",
+  "@mcpActivityOpenPage": {
+    "description": "Action button on an MCP open_page record to open the destination page."
+  },
+  "mcpActivityUndo": "元に戻す",
+  "@mcpActivityUndo": {
+    "description": "Action button on an MCP write/delete record to undo the change."
+  },
+  "mcpClientConfigTitle": "MCP クライアントを接続",
+  "@mcpClientConfigTitle": {
+    "description": "Bottom sheet title for viewing and copying MCP client configuration."
+  },
+  "mcpClientConfigHint": "Cursor、Claude Desktop、Windsurf、Cherry Studio など Streamable HTTP 対応クライアントに貼り付けて利用できます。",
+  "@mcpClientConfigHint": {
+    "description": "Short guidance inside the MCP client configuration sheet."
+  },
+  "mcpClientConfigJsonTab": "JSON 設定",
+  "@mcpClientConfigJsonTab": {
+    "description": "Segment label for standard mcpServers JSON configuration."
+  },
+  "mcpClientConfigCliTab": "Claude Code CLI",
+  "@mcpClientConfigCliTab": {
+    "description": "Segment label for the Claude Code CLI command."
+  },
+  "mcpClientConfigCopied": "設定をコピーしました",
+  "@mcpClientConfigCopied": {
+    "description": "SnackBar confirmation after copying MCP client configuration."
+  },
+  "mcpToolsSheetTitle": "利用可能なツール ({count})",
+  "@mcpToolsSheetTitle": {
+    "description": "Bottom sheet title listing currently exposed MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSheetSubtitle": "Jotsy 内蔵 AI ツールと同一のツール群で、有効な機能と MCP 権限に応じて公開されます。",
+  "@mcpToolsSheetSubtitle": {
+    "description": "Subtitle inside the available MCP tools sheet."
+  },
+  "mcpToolBadgeRead": "読取",
+  "@mcpToolBadgeRead": {
+    "description": "Effect badge for read-only MCP tools."
+  },
+  "mcpToolBadgeWrite": "変更",
+  "@mcpToolBadgeWrite": {
+    "description": "Effect badge for write MCP tools."
+  },
+  "mcpToolBadgeDelete": "削除",
+  "@mcpToolBadgeDelete": {
+    "description": "Effect badge for destructive/delete MCP tools."
+  },
+  "mcpToolBadgeNavigate": "遷移",
+  "@mcpToolBadgeNavigate": {
+    "description": "Effect badge for navigation MCP tools."
+  },
+  "mcpToolGroupApp": "アプリとガイド",
+  "@mcpToolGroupApp": {
+    "description": "Group heading for app context and guide tools in the MCP tools list."
+  },
+  "mcpToolGroupDiaries": "日記とコメント",
+  "@mcpToolGroupDiaries": {
+    "description": "Group heading for diary, link, image, and comment tools in the MCP tools list."
+  },
+  "mcpToolGroupOrganize": "ノートとタグ",
+  "@mcpToolGroupOrganize": {
+    "description": "Group heading for notebook and tag tools in the MCP tools list."
+  },
+  "mcpToolGroupTemplates": "テンプレート",
+  "@mcpToolGroupTemplates": {
+    "description": "Group heading for diary template tools in the MCP tools list."
+  },
+  "mcpToolGroupCalendar": "タスク・習慣・カレンダー",
+  "@mcpToolGroupCalendar": {
+    "description": "Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list."
+  },
+  "mcpToolGroupMemory": "メモリ",
+  "@mcpToolGroupMemory": {
+    "description": "Group heading for AI memory tools in the MCP tools list."
+  },
+  "mcpToolGroupSettings": "設定",
+  "@mcpToolGroupSettings": {
+    "description": "Group heading for app setting tools in the MCP tools list."
+  },
+  "mcpToolGroupNavigation": "ページ移動",
+  "@mcpToolGroupNavigation": {
+    "description": "Group heading for page navigation tools in the MCP tools list."
   }
 }

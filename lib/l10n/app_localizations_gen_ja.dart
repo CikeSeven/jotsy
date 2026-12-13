@@ -23382,4 +23382,238 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeWidgetsBadgeNew => '新着';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP サーバー';
+
+  @override
+  String get settingsFeaturesMcpSubtitle => '内蔵 AI ツールを外部 AI クライアントにローカル公開';
+
+  @override
+  String get mcpSettingsTitle => 'MCP サーバー';
+
+  @override
+  String get mcpEntrySubtitleStopped => '停止中';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return '稼働中・ポート $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => '起動に失敗しました';
+
+  @override
+  String get mcpStatusRunning => '稼働中';
+
+  @override
+  String get mcpStatusStarting => '起動中…';
+
+  @override
+  String get mcpStatusStopped => '停止中';
+
+  @override
+  String get mcpStatusError => '起動失敗';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    return '$count 個のツール';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    return '$count 件のアクティブセッション';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'MCP サーバーを有効にする';
+
+  @override
+  String get mcpEnableSwitchSubtitle => 'Jotsy の実行中にローカル接続を待機します';
+
+  @override
+  String get mcpEndpointLabel => 'エンドポイント';
+
+  @override
+  String get mcpLanEndpointsLabel => 'LAN アドレス';
+
+  @override
+  String get mcpCopyEndpoint => 'URL をコピー';
+
+  @override
+  String get mcpEndpointCopied => 'エンドポイント URL をコピーしました';
+
+  @override
+  String get mcpCopyClientConfig => 'クライアント設定';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'ツール ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => '再試行';
+
+  @override
+  String get mcpGroupAccess => 'アクセスとネットワーク';
+
+  @override
+  String get mcpTokenTitle => 'アクセストークン';
+
+  @override
+  String get mcpTokenShow => 'トークンを表示';
+
+  @override
+  String get mcpTokenHide => 'トークンを隠す';
+
+  @override
+  String get mcpTokenCopy => 'トークンをコピー';
+
+  @override
+  String get mcpTokenCopied => 'アクセストークンをコピーしました';
+
+  @override
+  String get mcpTokenRegenerate => 'トークンを再生成';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'アクセストークンを再生成しますか？';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      '古いトークンを使用している MCP クライアントは切断され、設定の更新が必要になります。';
+
+  @override
+  String get mcpTokenRegenerated => '新しいアクセストークンを生成しました';
+
+  @override
+  String get mcpPortTitle => 'ポート';
+
+  @override
+  String get mcpPortDialogTitle => 'MCP サーバーポート';
+
+  @override
+  String get mcpPortDialogHint => '1024〜65535 のポート番号を入力してください';
+
+  @override
+  String get mcpPortInvalid => 'ポートは 1024 から 65535 の整数で指定してください';
+
+  @override
+  String get mcpAllowLanTitle => 'LAN からのアクセスを許可';
+
+  @override
+  String get mcpAllowLanSubtitle => '0.0.0.0 で待ち受け、同じ LAN 上の端末からトークン付きで接続できます';
+
+  @override
+  String get mcpGroupPermissions => 'ツール権限とプライバシー';
+
+  @override
+  String get mcpAllowWritesTitle => 'データの変更を許可';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      '日記・タスク・習慣・タグ・ノート・テンプレート・安全な設定の作成や編集を許可します';
+
+  @override
+  String get mcpAllowDeletesTitle => 'データの削除を許可';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      '日記のゴミ箱移動やタスク・習慣・コメント・タグ・テンプレートの削除を許可します';
+
+  @override
+  String get mcpAllowImagesTitle => '写真の閲覧を許可';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'view_images ツールを公開し、閲覧可能な日記内の写真をクライアントから確認できるようにします';
+
+  @override
+  String get mcpDataScopeTitle => 'データ範囲と除外設定';
+
+  @override
+  String get mcpDataScopeSubtitle => '送信するフィールド、除外するノートやタグ、1 回あたりの文字数上限を設定します';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'プライベートノート、ゴミ箱、未開封のタイムカプセルは MCP 経由では一切アクセスできません。アクセストークンはこの端末のみに保存され、バックアップや同期には含まれません。';
+
+  @override
+  String get mcpGroupActivity => '最近の呼び出し';
+
+  @override
+  String get mcpActivityClear => 'クリア';
+
+  @override
+  String get mcpActivityEmpty =>
+      'MCP ツールの呼び出し履歴はまだありません。外部クライアントから呼び出されるとここに表示され、変更操作は元に戻せます。';
+
+  @override
+  String get mcpActivityUndone => '取り消し済み';
+
+  @override
+  String get mcpActivityOpenPage => '開く';
+
+  @override
+  String get mcpActivityUndo => '元に戻す';
+
+  @override
+  String get mcpClientConfigTitle => 'MCP クライアントを接続';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Cursor、Claude Desktop、Windsurf、Cherry Studio など Streamable HTTP 対応クライアントに貼り付けて利用できます。';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON 設定';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code CLI';
+
+  @override
+  String get mcpClientConfigCopied => '設定をコピーしました';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return '利用可能なツール ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Jotsy 内蔵 AI ツールと同一のツール群で、有効な機能と MCP 権限に応じて公開されます。';
+
+  @override
+  String get mcpToolBadgeRead => '読取';
+
+  @override
+  String get mcpToolBadgeWrite => '変更';
+
+  @override
+  String get mcpToolBadgeDelete => '削除';
+
+  @override
+  String get mcpToolBadgeNavigate => '遷移';
+
+  @override
+  String get mcpToolGroupApp => 'アプリとガイド';
+
+  @override
+  String get mcpToolGroupDiaries => '日記とコメント';
+
+  @override
+  String get mcpToolGroupOrganize => 'ノートとタグ';
+
+  @override
+  String get mcpToolGroupTemplates => 'テンプレート';
+
+  @override
+  String get mcpToolGroupCalendar => 'タスク・習慣・カレンダー';
+
+  @override
+  String get mcpToolGroupMemory => 'メモリ';
+
+  @override
+  String get mcpToolGroupSettings => '設定';
+
+  @override
+  String get mcpToolGroupNavigation => 'ページ移動';
 }

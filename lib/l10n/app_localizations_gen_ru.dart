@@ -27374,4 +27374,258 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetsBadgeNew => 'Новое';
+
+  @override
+  String get settingsFeaturesMcp => 'Сервер MCP';
+
+  @override
+  String get settingsFeaturesMcpSubtitle =>
+      'Локальный доступ внешним ИИ-клиентам к встроенным инструментам';
+
+  @override
+  String get mcpSettingsTitle => 'Сервер MCP';
+
+  @override
+  String get mcpEntrySubtitleStopped => 'Остановлен';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return 'Работает · порт $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => 'Не удалось запустить';
+
+  @override
+  String get mcpStatusRunning => 'Работает';
+
+  @override
+  String get mcpStatusStarting => 'Запуск…';
+
+  @override
+  String get mcpStatusStopped => 'Остановлен';
+
+  @override
+  String get mcpStatusError => 'Ошибка запуска';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count инструментов',
+      many: '$count инструментов',
+      few: '$count инструмента',
+      one: '$count инструмент',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count активных сессий',
+      many: '$count активных сессий',
+      few: '$count активные сессии',
+      one: '$count активная сессия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'Включить сервер MCP';
+
+  @override
+  String get mcpEnableSwitchSubtitle =>
+      'Принимать локальные подключения, пока открыт Jotsy';
+
+  @override
+  String get mcpEndpointLabel => 'Адрес';
+
+  @override
+  String get mcpLanEndpointsLabel => 'Адреса в локальной сети';
+
+  @override
+  String get mcpCopyEndpoint => 'Копировать URL';
+
+  @override
+  String get mcpEndpointCopied => 'URL сервера скопирован';
+
+  @override
+  String get mcpCopyClientConfig => 'Конфигурация клиента';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'Инструменты ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => 'Повторить';
+
+  @override
+  String get mcpGroupAccess => 'Доступ и сеть';
+
+  @override
+  String get mcpTokenTitle => 'Токен доступа';
+
+  @override
+  String get mcpTokenShow => 'Показать токен';
+
+  @override
+  String get mcpTokenHide => 'Скрыть токен';
+
+  @override
+  String get mcpTokenCopy => 'Копировать токен';
+
+  @override
+  String get mcpTokenCopied => 'Токен доступа скопирован';
+
+  @override
+  String get mcpTokenRegenerate => 'Пересоздать токен';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'Пересоздать токен доступа?';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      'Клиенты MCP со старым токеном будут отключены, пока вы не обновите их конфигурацию.';
+
+  @override
+  String get mcpTokenRegenerated => 'Создан новый токен доступа';
+
+  @override
+  String get mcpPortTitle => 'Порт';
+
+  @override
+  String get mcpPortDialogTitle => 'Порт сервера MCP';
+
+  @override
+  String get mcpPortDialogHint => 'Укажите порт от 1024 до 65535';
+
+  @override
+  String get mcpPortInvalid => 'Порт должен быть целым числом от 1024 до 65535';
+
+  @override
+  String get mcpAllowLanTitle => 'Разрешить доступ из локальной сети';
+
+  @override
+  String get mcpAllowLanSubtitle =>
+      'Слушать 0.0.0.0, чтобы устройства в той же сети могли подключаться по токену';
+
+  @override
+  String get mcpGroupPermissions => 'Права инструментов и приватность';
+
+  @override
+  String get mcpAllowWritesTitle => 'Разрешить изменение данных';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      'Создание и правка записей, задач, привычек, тегов, блокнотов, шаблонов и безопасных настроек';
+
+  @override
+  String get mcpAllowDeletesTitle => 'Разрешить удаление данных';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      'Перемещение записей в корзину и удаление задач, привычек, комментариев, тегов и шаблонов';
+
+  @override
+  String get mcpAllowImagesTitle => 'Разрешить просмотр фото';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'Открывает инструмент view_images для просмотра фото в доступных записях';
+
+  @override
+  String get mcpDataScopeTitle => 'Область данных и исключения';
+
+  @override
+  String get mcpDataScopeSubtitle =>
+      'Поля записей, исключённые блокноты и теги, а также лимит слов за запрос';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'Приватные блокноты, корзина и запечатанные капсулы времени никогда не доступны через MCP. Токен хранится только на этом устройстве и не попадает в резервные копии и синхронизацию.';
+
+  @override
+  String get mcpGroupActivity => 'Недавние вызовы';
+
+  @override
+  String get mcpActivityClear => 'Очистить';
+
+  @override
+  String get mcpActivityEmpty =>
+      'Вызовов MCP пока не было. Когда внешний клиент подключится, каждый вызов появится здесь, а изменения можно будет отменить.';
+
+  @override
+  String get mcpActivityUndone => 'Отменено';
+
+  @override
+  String get mcpActivityOpenPage => 'Открыть';
+
+  @override
+  String get mcpActivityUndo => 'Отменить';
+
+  @override
+  String get mcpClientConfigTitle => 'Подключение клиента MCP';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Вставьте эту конфигурацию в Cursor, Claude Desktop, Windsurf, Cherry Studio или другой клиент с поддержкой Streamable HTTP MCP.';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON-конфиг';
+
+  @override
+  String get mcpClientConfigCliTab => 'Команда Claude Code';
+
+  @override
+  String get mcpClientConfigCopied => 'Конфигурация скопирована';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return 'Доступные инструменты ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Тот же набор встроенных инструментов, что и у ИИ Jotsy, с учётом активных функций и прав MCP.';
+
+  @override
+  String get mcpToolBadgeRead => 'Чтение';
+
+  @override
+  String get mcpToolBadgeWrite => 'Запись';
+
+  @override
+  String get mcpToolBadgeDelete => 'Удаление';
+
+  @override
+  String get mcpToolBadgeNavigate => 'Переход';
+
+  @override
+  String get mcpToolGroupApp => 'Приложение и справка';
+
+  @override
+  String get mcpToolGroupDiaries => 'Записи и комментарии';
+
+  @override
+  String get mcpToolGroupOrganize => 'Блокноты и теги';
+
+  @override
+  String get mcpToolGroupTemplates => 'Шаблоны';
+
+  @override
+  String get mcpToolGroupCalendar => 'Задачи, привычки и календарь';
+
+  @override
+  String get mcpToolGroupMemory => 'Память';
+
+  @override
+  String get mcpToolGroupSettings => 'Настройки';
+
+  @override
+  String get mcpToolGroupNavigation => 'Навигация';
 }

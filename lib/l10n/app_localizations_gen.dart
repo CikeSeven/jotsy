@@ -41072,6 +41072,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New'**
   String get homeWidgetsBadgeNew;
+
+  /// Feature toggle title for the local MCP server in Settings -> Features.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get settingsFeaturesMcp;
+
+  /// Feature toggle subtitle for the local MCP server in Settings -> Features.
+  ///
+  /// In en, this message translates to:
+  /// **'Expose built-in AI tools locally to external AI clients'**
+  String get settingsFeaturesMcpSubtitle;
+
+  /// Title of the MCP server settings page and settings home row.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get mcpSettingsTitle;
+
+  /// Settings home subtitle for MCP server when the server is stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get mcpEntrySubtitleStopped;
+
+  /// Settings home subtitle for MCP server when running on a port.
+  ///
+  /// In en, this message translates to:
+  /// **'Running · Port {port}'**
+  String mcpEntrySubtitleRunning(int port);
+
+  /// Settings home subtitle for MCP server when startup failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start'**
+  String get mcpEntrySubtitleError;
+
+  /// Status badge label when the MCP server is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get mcpStatusRunning;
+
+  /// Status badge label while the MCP server is starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get mcpStatusStarting;
+
+  /// Status badge label when the MCP server is stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get mcpStatusStopped;
+
+  /// Status badge label when the MCP server failed to bind.
+  ///
+  /// In en, this message translates to:
+  /// **'Start failed'**
+  String get mcpStatusError;
+
+  /// Number of tools exposed by the MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String mcpStatusToolsCount(int count);
+
+  /// Number of active MCP client sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active session} other{{count} active sessions}}'**
+  String mcpStatusSessionsCount(int count);
+
+  /// Master switch to start or stop the local MCP HTTP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Run MCP server'**
+  String get mcpEnableSwitch;
+
+  /// Subtitle explaining that the MCP server runs while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen locally while Jotsy is running'**
+  String get mcpEnableSwitchSubtitle;
+
+  /// Label for the local MCP Streamable HTTP URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint'**
+  String get mcpEndpointLabel;
+
+  /// Label for LAN URLs shown when LAN access is enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN addresses'**
+  String get mcpLanEndpointsLabel;
+
+  /// Action tooltip to copy the MCP endpoint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get mcpCopyEndpoint;
+
+  /// SnackBar confirmation after copying the MCP endpoint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint URL copied'**
+  String get mcpEndpointCopied;
+
+  /// Button to open the MCP client configuration sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Client config'**
+  String get mcpCopyClientConfig;
+
+  /// Button to view the list of available MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools ({count})'**
+  String mcpViewTools(int count);
+
+  /// Button to retry starting the MCP server after an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get mcpRetryStart;
+
+  /// Settings section title for MCP token, port, and LAN binding.
+  ///
+  /// In en, this message translates to:
+  /// **'Access & network'**
+  String get mcpGroupAccess;
+
+  /// Row title for the local MCP bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token'**
+  String get mcpTokenTitle;
+
+  /// Tooltip for revealing the full MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Show token'**
+  String get mcpTokenShow;
+
+  /// Tooltip for masking the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide token'**
+  String get mcpTokenHide;
+
+  /// Tooltip for copying the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get mcpTokenCopy;
+
+  /// SnackBar confirmation after copying the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token copied'**
+  String get mcpTokenCopied;
+
+  /// Tooltip and button label to rotate the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate token'**
+  String get mcpTokenRegenerate;
+
+  /// Confirmation dialog title before regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate access token?'**
+  String get mcpTokenRegenerateConfirmTitle;
+
+  /// Confirmation dialog body explaining the impact of regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing MCP clients using the old token will be disconnected until you update their configuration.'**
+  String get mcpTokenRegenerateConfirmBody;
+
+  /// SnackBar confirmation after regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'New access token generated'**
+  String get mcpTokenRegenerated;
+
+  /// Row title for the MCP HTTP listening port.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get mcpPortTitle;
+
+  /// Dialog title for editing the MCP server port.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server port'**
+  String get mcpPortDialogTitle;
+
+  /// Helper text inside the MCP port editing dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a port between 1024 and 65535'**
+  String get mcpPortDialogHint;
+
+  /// Validation error when the entered MCP port is out of range.
+  ///
+  /// In en, this message translates to:
+  /// **'Port must be an integer from 1024 to 65535'**
+  String get mcpPortInvalid;
+
+  /// Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow LAN access'**
+  String get mcpAllowLanTitle;
+
+  /// Switch subtitle explaining LAN access for the MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on 0.0.0.0 so devices on the same Wi-Fi can connect with your token'**
+  String get mcpAllowLanSubtitle;
+
+  /// Settings section title for MCP write/delete/image permissions and privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool permissions & privacy'**
+  String get mcpGroupPermissions;
+
+  /// Switch title enabling write tools over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow modifying data'**
+  String get mcpAllowWritesTitle;
+
+  /// Switch subtitle describing write tools exposed over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Create or edit diaries, to-dos, habits, tags, notebooks, templates, and safe settings'**
+  String get mcpAllowWritesSubtitle;
+
+  /// Switch title enabling destructive/delete tools over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow deleting data'**
+  String get mcpAllowDeletesTitle;
+
+  /// Switch subtitle describing destructive tools exposed over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Move entries to the recycle bin, or delete to-dos, habits, comments, tags, and templates'**
+  String get mcpAllowDeletesSubtitle;
+
+  /// Switch title enabling view_images over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow viewing photos'**
+  String get mcpAllowImagesTitle;
+
+  /// Switch subtitle describing photo viewing over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Expose view_images so MCP clients can inspect photos inside accessible diaries'**
+  String get mcpAllowImagesSubtitle;
+
+  /// Navigation row title to open shared AI/MCP data privacy scope settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Data scope & exclusions'**
+  String get mcpDataScopeTitle;
+
+  /// Navigation row subtitle for shared data scope settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which diary fields, notebooks, tags, and word limits apply to MCP and AI'**
+  String get mcpDataScopeSubtitle;
+
+  /// Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Private notebooks, the recycle bin, and sealed time capsules are never accessible over MCP. Your access token stays on this device only and is excluded from backups and sync.'**
+  String get mcpPermissionsFooter;
+
+  /// Settings section title for the recent MCP tool call history.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent calls'**
+  String get mcpGroupActivity;
+
+  /// Action button to clear the in-memory MCP call history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get mcpActivityClear;
+
+  /// Empty state copy in the MCP recent calls card.
+  ///
+  /// In en, this message translates to:
+  /// **'No MCP tool calls yet. Once an external client connects, each call appears here and data changes can be undone.'**
+  String get mcpActivityEmpty;
+
+  /// Badge shown on an MCP call record after the user undoes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get mcpActivityUndone;
+
+  /// Action button on an MCP open_page record to open the destination page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mcpActivityOpenPage;
+
+  /// Action button on an MCP write/delete record to undo the change.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get mcpActivityUndo;
+
+  /// Bottom sheet title for viewing and copying MCP client configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an MCP client'**
+  String get mcpClientConfigTitle;
+
+  /// Short guidance inside the MCP client configuration sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste this into Cursor, Claude Desktop, Windsurf, Cherry Studio, or any client supporting Streamable HTTP MCP.'**
+  String get mcpClientConfigHint;
+
+  /// Segment label for standard mcpServers JSON configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON config'**
+  String get mcpClientConfigJsonTab;
+
+  /// Segment label for the Claude Code CLI command.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code CLI'**
+  String get mcpClientConfigCliTab;
+
+  /// SnackBar confirmation after copying MCP client configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration copied'**
+  String get mcpClientConfigCopied;
+
+  /// Bottom sheet title listing currently exposed MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Available MCP tools ({count})'**
+  String mcpToolsSheetTitle(int count);
+
+  /// Subtitle inside the available MCP tools sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Same built-in tool set as Jotsy AI, filtered by your enabled features and MCP permissions.'**
+  String get mcpToolsSheetSubtitle;
+
+  /// Effect badge for read-only MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get mcpToolBadgeRead;
+
+  /// Effect badge for write MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get mcpToolBadgeWrite;
+
+  /// Effect badge for destructive/delete MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get mcpToolBadgeDelete;
+
+  /// Effect badge for navigation MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mcpToolBadgeNavigate;
+
+  /// Group heading for app context and guide tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'App & guide'**
+  String get mcpToolGroupApp;
+
+  /// Group heading for diary, link, image, and comment tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Diaries & comments'**
+  String get mcpToolGroupDiaries;
+
+  /// Group heading for notebook and tag tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebooks & tags'**
+  String get mcpToolGroupOrganize;
+
+  /// Group heading for diary template tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get mcpToolGroupTemplates;
+
+  /// Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos, habits & calendar'**
+  String get mcpToolGroupCalendar;
+
+  /// Group heading for AI memory tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get mcpToolGroupMemory;
+
+  /// Group heading for app setting tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get mcpToolGroupSettings;
+
+  /// Group heading for page navigation tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get mcpToolGroupNavigation;
 }
 
 class _AppLocalizationsDelegate

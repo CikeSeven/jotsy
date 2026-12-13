@@ -26362,4 +26362,253 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetsBadgeNew => 'New';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP server';
+
+  @override
+  String get settingsFeaturesMcpSubtitle =>
+      'Expose built-in AI tools locally to external AI clients';
+
+  @override
+  String get mcpSettingsTitle => 'MCP server';
+
+  @override
+  String get mcpEntrySubtitleStopped => 'Stopped';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return 'Running · Port $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => 'Failed to start';
+
+  @override
+  String get mcpStatusRunning => 'Running';
+
+  @override
+  String get mcpStatusStarting => 'Starting…';
+
+  @override
+  String get mcpStatusStopped => 'Stopped';
+
+  @override
+  String get mcpStatusError => 'Start failed';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active sessions',
+      one: '1 active session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'Run MCP server';
+
+  @override
+  String get mcpEnableSwitchSubtitle => 'Listen locally while Jotsy is running';
+
+  @override
+  String get mcpEndpointLabel => 'Endpoint';
+
+  @override
+  String get mcpLanEndpointsLabel => 'LAN addresses';
+
+  @override
+  String get mcpCopyEndpoint => 'Copy URL';
+
+  @override
+  String get mcpEndpointCopied => 'Endpoint URL copied';
+
+  @override
+  String get mcpCopyClientConfig => 'Client config';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'Tools ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => 'Retry';
+
+  @override
+  String get mcpGroupAccess => 'Access & network';
+
+  @override
+  String get mcpTokenTitle => 'Access token';
+
+  @override
+  String get mcpTokenShow => 'Show token';
+
+  @override
+  String get mcpTokenHide => 'Hide token';
+
+  @override
+  String get mcpTokenCopy => 'Copy token';
+
+  @override
+  String get mcpTokenCopied => 'Access token copied';
+
+  @override
+  String get mcpTokenRegenerate => 'Regenerate token';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'Regenerate access token?';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      'Existing MCP clients using the old token will be disconnected until you update their configuration.';
+
+  @override
+  String get mcpTokenRegenerated => 'New access token generated';
+
+  @override
+  String get mcpPortTitle => 'Port';
+
+  @override
+  String get mcpPortDialogTitle => 'MCP server port';
+
+  @override
+  String get mcpPortDialogHint => 'Choose a port between 1024 and 65535';
+
+  @override
+  String get mcpPortInvalid => 'Port must be an integer from 1024 to 65535';
+
+  @override
+  String get mcpAllowLanTitle => 'Allow LAN access';
+
+  @override
+  String get mcpAllowLanSubtitle =>
+      'Listen on 0.0.0.0 so devices on the same Wi-Fi can connect with your token';
+
+  @override
+  String get mcpGroupPermissions => 'Tool permissions & privacy';
+
+  @override
+  String get mcpAllowWritesTitle => 'Allow modifying data';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      'Create or edit diaries, to-dos, habits, tags, notebooks, templates, and safe settings';
+
+  @override
+  String get mcpAllowDeletesTitle => 'Allow deleting data';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      'Move entries to the recycle bin, or delete to-dos, habits, comments, tags, and templates';
+
+  @override
+  String get mcpAllowImagesTitle => 'Allow viewing photos';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'Expose view_images so MCP clients can inspect photos inside accessible diaries';
+
+  @override
+  String get mcpDataScopeTitle => 'Data scope & exclusions';
+
+  @override
+  String get mcpDataScopeSubtitle =>
+      'Choose which diary fields, notebooks, tags, and word limits apply to MCP and AI';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'Private notebooks, the recycle bin, and sealed time capsules are never accessible over MCP. Your access token stays on this device only and is excluded from backups and sync.';
+
+  @override
+  String get mcpGroupActivity => 'Recent calls';
+
+  @override
+  String get mcpActivityClear => 'Clear';
+
+  @override
+  String get mcpActivityEmpty =>
+      'No MCP tool calls yet. Once an external client connects, each call appears here and data changes can be undone.';
+
+  @override
+  String get mcpActivityUndone => 'Undone';
+
+  @override
+  String get mcpActivityOpenPage => 'Open';
+
+  @override
+  String get mcpActivityUndo => 'Undo';
+
+  @override
+  String get mcpClientConfigTitle => 'Connect an MCP client';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Paste this into Cursor, Claude Desktop, Windsurf, Cherry Studio, or any client supporting Streamable HTTP MCP.';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON config';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code CLI';
+
+  @override
+  String get mcpClientConfigCopied => 'Configuration copied';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return 'Available MCP tools ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Same built-in tool set as Jotsy AI, filtered by your enabled features and MCP permissions.';
+
+  @override
+  String get mcpToolBadgeRead => 'Read';
+
+  @override
+  String get mcpToolBadgeWrite => 'Write';
+
+  @override
+  String get mcpToolBadgeDelete => 'Delete';
+
+  @override
+  String get mcpToolBadgeNavigate => 'Open';
+
+  @override
+  String get mcpToolGroupApp => 'App & guide';
+
+  @override
+  String get mcpToolGroupDiaries => 'Diaries & comments';
+
+  @override
+  String get mcpToolGroupOrganize => 'Notebooks & tags';
+
+  @override
+  String get mcpToolGroupTemplates => 'Templates';
+
+  @override
+  String get mcpToolGroupCalendar => 'To-dos, habits & calendar';
+
+  @override
+  String get mcpToolGroupMemory => 'Memory';
+
+  @override
+  String get mcpToolGroupSettings => 'Settings';
+
+  @override
+  String get mcpToolGroupNavigation => 'Navigation';
 }

@@ -53,6 +53,7 @@ void main() {
         'swipeArchive': true,
         'comments': false,
         'ai': false,
+        'mcp': false,
         'mindMaps': true,
         'todoFocus': true,
       });
@@ -68,6 +69,7 @@ void main() {
         swipeArchive: false,
         comments: true,
         ai: true,
+        mcp: true,
         mindMaps: false,
         todoFocus: false,
       );
@@ -84,6 +86,7 @@ void main() {
         'swipeArchive',
         'comments',
         'ai',
+        'mcp',
         'mindMaps',
         'todoFocus',
       ]);

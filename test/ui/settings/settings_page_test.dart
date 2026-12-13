@@ -60,7 +60,7 @@ void main() {
       .length;
 
   testWidgets('groups and rows follow the settings home order', (tester) async {
-    final h = await pumpSettings(tester, featuresRaw: '{"ai":true}');
+    final h = await pumpSettings(tester, featuresRaw: '{"ai":true,"mcp":true}');
     final l10n = h.l10n;
 
     final order = <String>[
@@ -83,6 +83,7 @@ void main() {
       l10n.lanSyncTitle,
       l10n.settingsAppLockAndPasscode,
       l10n.aiSettingsTitle,
+      l10n.mcpSettingsTitle,
       l10n.settingsAbout,
     ];
     for (final text in order) {
@@ -126,6 +127,7 @@ void main() {
     expect(find.byIcon(FontAwesomeIcons.book.data), findsNothing);
     expect(find.text(l10n.diaryTemplatesTitle), findsNothing);
     expect(find.text(l10n.aiSettingsTitle), findsNothing);
+    expect(find.text(l10n.mcpSettingsTitle), findsNothing);
     // 分组按项数插分割线：少了一行就少一条。
     expect(dividersIn(tester, l10n.settingsGroupOrganize), 2);
     expect(dividersIn(tester, l10n.settingsGroupWriting), 1);

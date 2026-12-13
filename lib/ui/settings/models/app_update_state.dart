@@ -55,6 +55,7 @@ class AppUpdateState {
     this.supportsInAppInstall = true,
     this.desktopTarget,
     this.desktopAsset,
+    this.pendingAutoPrompt = false,
   });
 
   final AppUpdatePhase phase;
@@ -91,6 +92,10 @@ class AppUpdateState {
   /// 之前的版本）时为 null，界面改为打开发布页面。
   final AppUpdateAsset? desktopAsset;
 
+  /// 自动检查发现了新版本且本次进程尚未弹出提示：若检查完成时用户不在首页
+  /// 或被锁屏遮罩盖住，由首页宿主在回到首页且解锁后自动补弹。
+  final bool pendingAutoPrompt;
+
   /// 有比本机新的版本（含下载中、待安装与下载失败）。
   bool get hasUpdate {
     final release = this.release;
@@ -99,6 +104,14 @@ class AppUpdateState {
         installed != null &&
         release.version.isNewerThan(installed.version);
   }
+
+  /// 是否存在应由首页宿主弹出的新版本提示。
+  bool get hasPendingAutoPrompt =>
+      pendingAutoPrompt &&
+      hasUpdate &&
+      !isSkipped &&
+      (phase == AppUpdatePhase.available ||
+          phase == AppUpdatePhase.readyToInstall);
 
   bool get busy =>
       phase == AppUpdatePhase.checking ||
@@ -123,6 +136,7 @@ class AppUpdateState {
     bool? awaitingInstallPermission,
     bool? supportsInAppInstall,
     AppUpdateAsset? Function()? desktopAsset,
+    bool? pendingAutoPrompt,
   }) {
     return AppUpdateState(
       phase: phase ?? this.phase,
@@ -139,6 +153,7 @@ class AppUpdateState {
       supportsInAppInstall: supportsInAppInstall ?? this.supportsInAppInstall,
       desktopTarget: desktopTarget,
       desktopAsset: desktopAsset == null ? this.desktopAsset : desktopAsset(),
+      pendingAutoPrompt: pendingAutoPrompt ?? this.pendingAutoPrompt,
     );
   }
 }

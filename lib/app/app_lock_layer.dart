@@ -24,14 +24,26 @@ class AppLockLayer extends StatelessWidget {
   final WidgetBuilder overlayBuilder;
   final Widget child;
 
+  /// 当前上下文是否被任一上层锁屏遮罩（应用锁或上锁日记本重锁）盖住。
+  ///
+  /// 订阅此方法后，遮罩盖上与揭开时调用方会自动重建（例如首页自动更新提示
+  /// 宿主据此避开锁屏遮罩，待解锁后再弹出面板）。无上层锁时返回 false。
+  static bool isLockedOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AppLockScope>()?.locked ??
+      false;
+
   @override
   Widget build(BuildContext context) {
+    final effectiveLocked = locked || isLockedOf(context);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        ExcludeFocus(
-          excluding: locked,
-          child: ExcludeSemantics(excluding: locked, child: child),
+        _AppLockScope(
+          locked: effectiveLocked,
+          child: ExcludeFocus(
+            excluding: locked,
+            child: ExcludeSemantics(excluding: locked, child: child),
+          ),
         ),
         AnimatedSwitcher(
           duration: Duration.zero,
@@ -50,4 +62,14 @@ class AppLockLayer extends StatelessWidget {
       ],
     );
   }
+}
+
+class _AppLockScope extends InheritedWidget {
+  const _AppLockScope({required this.locked, required super.child});
+
+  final bool locked;
+
+  @override
+  bool updateShouldNotify(covariant _AppLockScope oldWidget) =>
+      oldWidget.locked != locked;
 }

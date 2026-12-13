@@ -8025,6 +8025,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'インジケーターをスワイプに追従';
 
   @override
+  String get homeBarStyleInitialTab => '起動時のホーム';
+
+  @override
+  String get homeBarStyleInitialTabFooter => 'アプリ起動時に開き、他のタブから戻るときもここに移動します。';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries => '機能管理で他のページを有効にすると切り替えられます。';
+
+  @override
+  String get homeBarStyleInitialTabBadge => '現在のホーム';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'ナビゲーションの並び順';
+
+  @override
+  String get homeBarStyleTabOrderReset => '標準に戻す';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      '右側のハンドルをドラッグして並び替えます。機能管理でオフのページは表示されません。';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter => '現在バーに表示されるページは 1 つだけです。';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'ドラッグして「$name」を移動';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'コードブロック';
 
   @override

@@ -38,6 +38,7 @@ import '../../diary_templates/providers/diary_template_providers.dart';
 import '../../home/models/home_bar_style/home_bar_behavior.dart';
 import '../../home/models/home_bar_style/home_bar_settings.dart';
 import '../../home/models/home_bar_style/home_bar_style_enums.dart';
+import '../../home/models/home_tab.dart';
 import '../../home/providers/home_bar_settings_provider.dart';
 import '../../todos/models/todo_settings.dart';
 import '../../todos/models/todo_view.dart';

@@ -47,11 +47,12 @@ class _HomePageController {
 
   /// 把可见 Tab 对齐到 [next]（在 build 中、组装底栏与页面之前调用）。
   ///
-  /// 列表未变时什么也不做。变化时（设置 → 功能管理关闭或开启日历 / 探索，
-  /// 或恢复备份带来不同的开关）：
+  /// 列表未变时什么也不做。变化时（设置 → 功能管理关闭或开启日历 / 探索、
+  /// 自定义导航栏顺序、移动设置入口，或恢复备份带来不同的配置）：
   /// 1. 保持目标 Tab 不变，换算它在新列表中的下标；目标 Tab 自己被关闭时
-  ///    （如停在日历时恢复了关掉日历的备份）回到日记页。取目标而不是动画中
-  ///    的当前页，与底栏高亮一致。
+  ///    （如停在日历时恢复了关掉日历的备份）回到 [fallback]（生效的应用首页，
+  ///    仍不在列表中时兜底回日记页）。取目标而不是动画中的当前页，与底栏
+  ///    高亮一致。
   /// 2. 递增切页代次并结束切页态：进行中的切页动画结束后 `_settleTabSwitch`
   ///    因代次不符而不再改写下标。
   /// 3. 页面下标前移 / 后移时立即校正 PageView 的像素位置（`correctPixels`
@@ -62,7 +63,10 @@ class _HomePageController {
   ///
   /// 直接改字段而不 setState：调用时 HomePage 正在 build，随后的组装读的
   /// 就是新值；`_visibleTabs` 的监听者都在首页子树内，build 期间允许标脏。
-  void syncVisibleTabs(List<HomeTab> next) {
+  void syncVisibleTabs(
+    List<HomeTab> next, {
+    HomeTab fallback = HomeTab.diaries,
+  }) {
     final previous = _state._tabs;
     if (listEquals(previous, next)) {
       return;
@@ -70,7 +74,7 @@ class _HomePageController {
     final previousTarget = previous[_state._targetIndex];
     final kept = next.contains(previousTarget)
         ? previousTarget
-        : HomeTab.diaries;
+        : (next.contains(fallback) ? fallback : HomeTab.diaries);
     final keptIndex = next.indexOf(kept);
 
     for (final tab in previous) {

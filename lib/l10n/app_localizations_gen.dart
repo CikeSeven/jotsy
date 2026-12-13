@@ -14376,6 +14376,60 @@ abstract class AppLocalizations {
   /// **'Indicator follows swipes'**
   String get homeBarStyleIndicatorFollows;
 
+  /// Navigation bar style settings: title of the choice for the app's startup home tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Home page'**
+  String get homeBarStyleInitialTab;
+
+  /// Navigation bar style settings: footer explaining the home page option.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens when launching the app, and Back returns here from other tabs.'**
+  String get homeBarStyleInitialTabFooter;
+
+  /// Navigation bar style settings: hint shown when only Diaries is enabled as a selectable home tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable more pages in Features to switch the home page.'**
+  String get homeBarStyleInitialTabOnlyDiaries;
+
+  /// Navigation bar style settings: subtitle marking the current home page in the reorderable tab list.
+  ///
+  /// In en, this message translates to:
+  /// **'Home page'**
+  String get homeBarStyleInitialTabBadge;
+
+  /// Navigation bar style settings: header for the reorderable navigation tabs section.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation order'**
+  String get homeBarStyleTabOrderGroup;
+
+  /// Navigation bar style settings: button that restores the default navigation bar tab order.
+  ///
+  /// In en, this message translates to:
+  /// **'Default order'**
+  String get homeBarStyleTabOrderReset;
+
+  /// Navigation bar style settings: footer explaining how to reorder navigation bar tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the handles to reorder visible tabs. Pages turned off in Features stay hidden.'**
+  String get homeBarStyleTabOrderFooter;
+
+  /// Navigation bar style settings: footer shown when only a single tab is visible on the navigation bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one tab is shown on the bar right now.'**
+  String get homeBarStyleTabOrderSingleFooter;
+
+  /// Navigation bar style settings: screen-reader label of a navigation tab drag handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move “{name}”'**
+  String homeBarStyleDragHandle(String name);
+
   /// Title of the code block language panel.
   ///
   /// In en, this message translates to:

@@ -73,17 +73,20 @@ class _HomeBarStylePreviewState extends ConsumerState<HomeBarStylePreview>
   static const double _fabEnd = 20;
   static const double _topBarHeight = 56;
 
-  /// 预览栏里的项目：与首页底栏相同，按功能开关与“设置入口”取可见的 Tab
-  /// （固定顺序，日记在最左、设置在最右），build 时更新。看到的就是自己底栏的项数与
-  /// 宽度；画框比屏幕窄 32，画全部五项时 320dp 的屏上连同并排按钮放不下。
+  /// 预览栏里的项目：与首页底栏相同，按功能开关、“设置入口”与自定义顺序取
+  /// 可见的 Tab，build 时更新。看到的就是自己底栏的项数、顺序与宽度；画框
+  /// 比屏幕窄 32，画全部五项时 320dp 的屏上连同并排按钮放不下。
   List<HomeTab> _tabs = const <HomeTab>[HomeTab.diaries];
 
-  /// 初始选中日记（始终可见、排在最左）：画框里画的就是日记页。项数变化时
-  /// 越界的选中项由导航行夹到范围内。
-  int _selected = 0;
+  /// 预览栏当前选中的 Tab（按身份而不是下标，拖动排序时高亮跟着这一项走）。
+  HomeTab? _selectedTab;
 
-  /// 指示器跟随滑动时的“页面位置”，从旧选中项补间到新选中项；从日记的
-  /// 位置开始。上限按全部 Tab 取，项数少时导航行把位置夹到范围内。
+  /// 上一次看到的生效应用首页：用户在行为页改选应用首页时，预览高亮同步
+  /// 切过去反馈。
+  HomeTab? _lastInitialTab;
+
+  /// 指示器跟随滑动时的“页面位置”，从旧选中项补间到新选中项。上限按全部
+  /// Tab 取，项数少时导航行把位置夹到范围内。
   late final AnimationController _position = AnimationController(
     vsync: this,
     upperBound: (allHomeTabsInBarOrder.length - 1).toDouble(),
@@ -97,10 +100,14 @@ class _HomeBarStylePreviewState extends ConsumerState<HomeBarStylePreview>
   }
 
   void _select(int index) {
-    if (index == _selected) {
+    if (index < 0 || index >= _tabs.length) {
       return;
     }
-    setState(() => _selected = index);
+    final tab = _tabs[index];
+    if (tab == _selectedTab) {
+      return;
+    }
+    setState(() => _selectedTab = tab);
     _position.animateTo(
       index.toDouble(),
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.long),
@@ -123,13 +130,35 @@ class _HomeBarStylePreviewState extends ConsumerState<HomeBarStylePreview>
   /// 宽屏并排时手机画框的最大宽度。
   static const double _phoneFrameMaxWidth = 412;
 
+  int get _selectedIndex {
+    final tab = _selectedTab;
+    if (tab == null) {
+      return 0;
+    }
+    final index = _tabs.indexOf(tab);
+    return index < 0 ? 0 : index;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final behavior = controller.behavior;
     _tabs = visibleHomeTabs(
       ref.watch(appFeaturesProvider),
-      settings: widget.controller.behavior.settingsPlacement,
+      settings: behavior.settingsPlacement,
+      order: behavior.tabOrder,
     );
-    final controller = widget.controller;
+    final effectiveInitial = resolveInitialHomeTab(behavior.initialTab, _tabs);
+    if (_selectedTab == null ||
+        _lastInitialTab != effectiveInitial ||
+        !_tabs.contains(_selectedTab)) {
+      _selectedTab = effectiveInitial;
+      _lastInitialTab = effectiveInitial;
+    }
+    final selectedIndex = _selectedIndex;
+    if (!_position.isAnimating && _position.value != selectedIndex.toDouble()) {
+      _position.value = selectedIndex.toDouble();
+    }
     final appTheme = Theme.of(context);
     final brightness = controller.previewBrightness ?? appTheme.brightness;
     return Column(
@@ -198,7 +227,7 @@ class _HomeBarStylePreviewState extends ConsumerState<HomeBarStylePreview>
       bottom: bottomSpace,
       child: HomeFloatingBar(
         items: items,
-        selectedIndex: _selected,
+        selectedIndex: _selectedIndex,
         onTap: _select,
         style: resolved,
         position: position,

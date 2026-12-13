@@ -7905,6 +7905,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => '指示器跟随滑动';
 
   @override
+  String get homeBarStyleInitialTab => '应用首页';
+
+  @override
+  String get homeBarStyleInitialTabFooter => '打开应用时默认进入此页面，在其他页面按返回键也会先回到这里。';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries => '在功能管理中开启更多页面后可切换。';
+
+  @override
+  String get homeBarStyleInitialTabBadge => '当前首页';
+
+  @override
+  String get homeBarStyleTabOrderGroup => '导航栏顺序';
+
+  @override
+  String get homeBarStyleTabOrderReset => '恢复默认';
+
+  @override
+  String get homeBarStyleTabOrderFooter => '拖动右侧手柄调整导航栏显示顺序，功能管理中关闭的页面不显示。';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter => '当前导航栏仅有一个页面，无需调整顺序。';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return '拖动调整「$name」的位置';
+  }
+
+  @override
   String get codeBlockPanelTitle => '代码块';
 
   @override

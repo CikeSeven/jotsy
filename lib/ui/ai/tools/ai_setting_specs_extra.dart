@@ -213,6 +213,25 @@ final List<AiSettingSpec> _extraSettingSpecs = <AiSettingSpec>[
   ),
   // 首页导航栏行为。
   _homeBar(
+    'home_bar_initial_tab',
+    AiStringSchema(
+      enumValues: [
+        for (final tab in HomeTab.values)
+          if (tab.canBeInitialTab) tab.name,
+      ],
+      description:
+          'Default startup home tab: diaries, todos, calendar or explore. '
+          'Falls back to diaries if the chosen tab is disabled in Features.',
+    ),
+    name: (l10n) => l10n.homeBarStyleInitialTab,
+    get: (b) => b.initialTab.name,
+    set: (b, v) => b.copyWith(initialTab: HomeTab.values.byName(v as String)),
+    valueText: (l10n, value) => switch (HomeTab.values.asNameMap()[value]) {
+      final tab? when tab.canBeInitialTab => tab.label(l10n),
+      _ => null,
+    },
+  ),
+  _homeBar(
     'home_bar_settings_placement',
     AiStringSchema(
       enumValues: [for (final p in HomeBarSettingsPlacement.values) p.name],

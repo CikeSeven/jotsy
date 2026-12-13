@@ -8879,6 +8879,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'Indicator follows swipes';
 
   @override
+  String get homeBarStyleInitialTab => 'Home page';
+
+  @override
+  String get homeBarStyleInitialTabFooter =>
+      'Opens when launching the app, and Back returns here from other tabs.';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries =>
+      'Enable more pages in Features to switch the home page.';
+
+  @override
+  String get homeBarStyleInitialTabBadge => 'Home page';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'Navigation order';
+
+  @override
+  String get homeBarStyleTabOrderReset => 'Default order';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      'Drag the handles to reorder visible tabs. Pages turned off in Features stay hidden.';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter =>
+      'Only one tab is shown on the bar right now.';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'Drag to move “$name”';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'Code block';
 
   @override

@@ -63,12 +63,18 @@ extension _HomePageShortcuts on _HomePageState {
     unawaited(create.whenComplete(() => _shortcutCreateRunning = false));
   }
 
-  /// 日记页还没注册入口（首帧之前）时什么也不做。
+  /// 日记页尚未挂载（例如应用首页设为日历 / 探索且尚未切到过日记页）时
+  /// 直接打开全局日记搜索页，避免快捷键失效。
   void _searchFromShortcut() {
     if (_effectiveTab == HomeTab.todos) {
       unawaited(openTodoSearch(context));
       return;
     }
-    _diariesSearchAction?.call();
+    final search = _diariesSearchAction;
+    if (search != null) {
+      search();
+      return;
+    }
+    unawaited(Navigator.of(context).push(DiarySearchPage.buildRoute()));
   }
 }

@@ -194,6 +194,10 @@ diaryPreviewCoverGeometry(DiaryPreviewResolvedStyle resolved, double width) {
 
 /// 预览页标题（sliver）：以 headlineSmall 为基准按样式缩放字号、设字重、
 /// 对齐与颜色；字体跟随正文字体设置（[DiaryTextAppearance.titleStyle]）。
+///
+/// 开启 [selectable] 时把 [AppSelectionArea] 包在整行 [DiaryPreviewColumn]
+/// 外侧（覆盖上下留白、左右内边距与限宽居中两侧的留白），避免在“纸书”等
+/// 居中限宽样式里稍微偏离文字盒起手拖选落空（#570）。
 class DiaryPreviewTitle extends StatelessWidget {
   const DiaryPreviewTitle({
     super.key,
@@ -201,6 +205,7 @@ class DiaryPreviewTitle extends StatelessWidget {
     required this.appearance,
     required this.resolved,
     required this.topPadding,
+    this.bottomPadding = 0,
     this.selectable = false,
   });
 
@@ -208,21 +213,27 @@ class DiaryPreviewTitle extends StatelessWidget {
   final DiaryTextAppearance appearance;
   final DiaryPreviewResolvedStyle resolved;
   final double topPadding;
+  final double bottomPadding;
 
   /// 允许选择与复制标题文字（长图导出或关闭“长按选择文字”时为 false）。
   final bool selectable;
 
   @override
   Widget build(BuildContext context) {
-    return DiaryPreviewSection(
+    final column = DiaryPreviewColumn(
       resolved: resolved,
       top: topPadding,
+      bottom: bottomPadding,
       child: DiaryPreviewTitleBox(
         title: title,
         appearance: appearance,
         resolved: resolved,
-        selectable: selectable,
+        // 外层已由本组件统一包裹整行 AppSelectionArea，避免嵌套两层选区。
+        selectable: false,
       ),
+    );
+    return SliverToBoxAdapter(
+      child: selectable ? AppSelectionArea(child: column) : column,
     );
   }
 }

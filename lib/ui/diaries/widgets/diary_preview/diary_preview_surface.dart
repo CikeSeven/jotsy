@@ -252,6 +252,20 @@ class DiaryPreviewSurface extends StatelessWidget {
     // 换了配色基调或纸张深浅时整页换一套主题（见 DiaryPreviewResolvedStyle），
     // 默认样式时 resolved.theme 就是应用主题。始终包这一层：主题在两种之间
     // 切换时组件树结构不变，页面状态（滚动位置、正文控制器）得以保留。
-    return Theme(data: resolved.theme, child: scaffold);
+    // 同步包上 DefaultSelectionStyle：Text / AppSelectionArea 只读它而不读
+    // Theme.colorScheme，否则“心情色 + 纸书”或深浅翻转纸张里标题选区高亮会
+    // 停留在外层 MaterialApp 的主题色（#570）。
+    final colors = resolved.theme.colorScheme;
+    final selectionTheme = resolved.theme.textSelectionTheme;
+    return Theme(
+      data: resolved.theme,
+      child: DefaultSelectionStyle(
+        selectionColor:
+            selectionTheme.selectionColor ??
+            colors.primary.withValues(alpha: 0.40),
+        cursorColor: selectionTheme.cursorColor ?? colors.primary,
+        child: scaffold,
+      ),
+    );
   }
 }

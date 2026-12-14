@@ -17,6 +17,9 @@ const String dataLocationConfigFileName = 'data_location.json';
 /// 不随自定义数据目录迁移、不随备份导出、不参与同步）。
 const String windowStateFileName = 'window_state.json';
 
+/// 诊断日志只属于当前设备，桌面端固定在默认应用支持目录。
+const String diagnosticLogsDirectoryName = 'diagnostic_logs';
+
 /// 可执行文件同级目录下的可选数据位置配置：
 /// - 安装程序（`jotsy.iss`）在用户自定义路径时写入 `defaultPath`，供当前系统下
 ///   首次启动的用户账号继承；
@@ -563,6 +566,11 @@ class AppDataLocationStore {
       if (osMeta.contains(lower)) continue;
       if (lower.startsWith('.jotsy_write_probe_')) continue;
       if (isDefaultSupportDir && supportFiles.contains(name)) continue;
+      if (isDefaultSupportDir &&
+          entity is Directory &&
+          name == diagnosticLogsDirectoryName) {
+        continue;
+      }
       return true;
     }
     return false;

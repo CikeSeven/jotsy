@@ -24,7 +24,7 @@ extension CloudBackupIncrementalOps on CloudBackupService {
         onProgress: onProgress,
       ),
     );
-  });
+  }, operation: DiagnosticOperation.cloudIncrementalBackup);
 
   /// 自动备份一个位置：不该备份（见 [isCloudAutoBackupDue]）时返回 null；
   /// 否则静默执行并把结果记进本机状态，从不抛出。
@@ -80,7 +80,7 @@ extension CloudBackupIncrementalOps on CloudBackupService {
           (current) => current.withAuto(status, failed: failed),
         );
         return status;
-      });
+      }, operation: DiagnosticOperation.cloudAutoBackup);
 
   /// 下载并解开一份增量备份供预检；调用方用完必须 dispose。
   Future<IncrementalSnapshotOpened> openIncrementalSnapshot(
@@ -145,7 +145,7 @@ extension CloudBackupIncrementalOps on CloudBackupService {
       );
     }
     return result;
-  });
+  }, operation: DiagnosticOperation.cloudRestore);
 
   CloudBackupTarget _currentRestoreTarget(
     CloudBackupTarget target, {

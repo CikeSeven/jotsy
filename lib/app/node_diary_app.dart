@@ -50,6 +50,8 @@ import 'package:node_diary/ui/todos/providers/todo_system_calendar_providers.dar
 import 'package:node_diary/ui/widgets/day_boundary_scope.dart';
 import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
 
+import '../core/services/log_recorder.dart';
+import '../core/services/log_recording_hooks.dart';
 import '../core/services/settings_service.dart';
 import '../l10n/app_localizations.dart';
 
@@ -90,6 +92,7 @@ class NodeDiaryApp extends ConsumerStatefulWidget {
 }
 
 class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
+  final _logObserver = LogNavigationObserver(LogRecorder.instance.navigation);
   // 启动等待反馈采用“延迟出现 + 最短展示”：
   // - 设置与首屏日记在 [_loaderShowDelay] 内就绪：直接淡入首页，不出现加载页，
   //   避免此前固定 1.2s 最短展示把快速冷启动人为拉长；
@@ -436,6 +439,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     final fontsChanged = _cachedThemes != null && _cachedThemeFonts != fonts;
     final (lightTheme, darkTheme) = _themesFor(themeSeedColor, fonts);
     return MaterialApp(
+      navigatorObservers: [_logObserver],
       debugShowCheckedModeBanner: false,
       // Android 拉伸越界时不让滚动内容里的玻璃失去背景模糊，见 AppScrollBehavior。
       scrollBehavior: const AppScrollBehavior(),

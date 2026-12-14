@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../app_diagnostics.dart';
 import '../http_cancel_token.dart';
 import 'ai_client.dart';
 import 'ai_failure.dart';
@@ -130,6 +131,10 @@ class AiService {
     if (_rejectsReasoning.contains(key)) {
       effective = effective.copyWith(reasoning: false);
     }
+    final trace = AppDiagnostics.active?.begin(
+      DiagnosticOperation.aiGenerate,
+      kind: target.provider.protocol,
+    );
     var usage = const AiUsage();
     var started = false;
     var failed = false;
@@ -162,8 +167,10 @@ class AiService {
           if (cancelToken?.isCancelled ?? false) {
             throw const AiException(AiFailureKind.cancelled);
           }
+          trace?.finish();
           break;
         } on AiException catch (error) {
+          trace?.stage(error.kind);
           final cancelled = cancelToken?.isCancelled ?? false;
           // 只有服务端明确拒收（带 HTTP 状态码的 4xx）才按模型能力降级并记住；
           // 本机异常（地址无法解析、请求体编码失败等，statusCode 为 null）绝不能
@@ -215,12 +222,16 @@ class AiService {
         }
       }
     } on AiException catch (error) {
+      trace?.finish(failure: error.kind, status: error.statusCode);
       failed = error.kind != AiFailureKind.cancelled;
       rethrow;
     } catch (error) {
+      trace?.finish(error: error);
       failed = true;
       throw mapAiTransportError(error, cancelToken);
     } finally {
+      // 消费者中途取消流时不会经过 catch，未结束的请求在此收尾。
+      trace?.finish(outcome: AiFailureKind.cancelled);
       unawaited(
         _store
             .recordUsage(

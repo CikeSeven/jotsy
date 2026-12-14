@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/services/log_recorder.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/expressive_image_frame.dart';
@@ -13,6 +14,7 @@ import '../../widgets/long_image/long_image_policy.dart';
 import '../widgets/external_link.dart';
 import '../widgets/support_developer_sheet.dart';
 import 'changelog_page.dart';
+import 'log_recording_page.dart';
 import '../widgets/about_page_parts.dart';
 import '../../widgets/form_width.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
@@ -245,6 +247,23 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                                     onTap: () => openExternalLink(
                                       context,
                                       AboutPage._issueUrl,
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  ListenableBuilder(
+                                    listenable: LogRecorder.instance,
+                                    builder: (context, _) => AboutActionTile(
+                                      icon: FontAwesomeIcons.fileLines,
+                                      title: l10n.logRecordingTitle,
+                                      subtitle: LogRecorder.instance.recording
+                                          ? l10n.logRecordingActive
+                                          : null,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              const LogRecordingPage(),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   const Divider(height: 1),

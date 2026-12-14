@@ -41558,6 +41558,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Navigation'**
   String get mcpToolGroupNavigation;
+
+  /// Diagnostic log recording in Settings > About. Diagnostic logs
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic logs'**
+  String get logRecordingTitle;
+
+  /// Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.'**
+  String get logRecordingInfo;
+
+  /// Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs include app actions, database and network timings, error types and cursor positions. They exclude diary text, passwords and keys and are never uploaded automatically.'**
+  String get logRecordingPrivacy;
+
+  /// Diagnostic log recording in Settings > About. Start recording
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get logRecordingStart;
+
+  /// Diagnostic log recording in Settings > About. Recording logs
+  ///
+  /// In en, this message translates to:
+  /// **'Recording logs'**
+  String get logRecordingActive;
+
+  /// Diagnostic log recording in Settings > About. Stop and save
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and save'**
+  String get logRecordingStop;
+
+  /// Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the log. Check available storage and try again.'**
+  String get logRecordingFailed;
+
+  /// Diagnostic log recording in Settings > About. Saved on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get logRecordingHistory;
+
+  /// Diagnostic log recording in Settings > About. No saved logs yet
+  ///
+  /// In en, this message translates to:
+  /// **'No saved logs yet'**
+  String get logRecordingEmpty;
+
+  /// Diagnostic log recording in Settings > About. Delete this log from this device?
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this log from this device?'**
+  String get logRecordingDelete;
+
+  /// Diagnostic log recording in Settings > About. Log exported
+  ///
+  /// In en, this message translates to:
+  /// **'Log exported'**
+  String get logRecordingExported;
+
+  /// Diagnostic log recording in Settings > About. Could not access the log file. Please try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access the log file. Please try again.'**
+  String get logRecordingFileError;
 }
 
 class _AppLocalizationsDelegate

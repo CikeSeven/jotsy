@@ -33977,5 +33977,53 @@
   "mcpToolGroupNavigation": "ページ移動",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "logRecordingTitle": "ログの記録",
+  "@logRecordingTitle": {
+    "description": "Diagnostic log recording in Settings > About. Diagnostic logs"
+  },
+  "logRecordingInfo": "記録を開始し、この画面を離れて問題を再現してください。30 分後に自動で停止し、端末に保存します。",
+  "@logRecordingInfo": {
+    "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
+  },
+  "logRecordingPrivacy": "アプリの操作、データベース処理や通信の所要時間、エラーの種類、カーソル位置を記録します。日記の本文、パスワード、鍵は記録せず、ログの自動送信もしません。",
+  "@logRecordingPrivacy": {
+    "description": "Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage."
+  },
+  "logRecordingStart": "記録を開始",
+  "@logRecordingStart": {
+    "description": "Diagnostic log recording in Settings > About. Start recording"
+  },
+  "logRecordingActive": "ログを記録中",
+  "@logRecordingActive": {
+    "description": "Diagnostic log recording in Settings > About. Recording logs"
+  },
+  "logRecordingStop": "停止して保存",
+  "@logRecordingStop": {
+    "description": "Diagnostic log recording in Settings > About. Stop and save"
+  },
+  "logRecordingFailed": "記録できませんでした。空き容量を確認して再試行してください。",
+  "@logRecordingFailed": {
+    "description": "Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again."
+  },
+  "logRecordingHistory": "端末に保存済み",
+  "@logRecordingHistory": {
+    "description": "Diagnostic log recording in Settings > About. Saved on this device"
+  },
+  "logRecordingEmpty": "保存済みのログはありません",
+  "@logRecordingEmpty": {
+    "description": "Diagnostic log recording in Settings > About. No saved logs yet"
+  },
+  "logRecordingDelete": "この端末からログを削除しますか？",
+  "@logRecordingDelete": {
+    "description": "Diagnostic log recording in Settings > About. Delete this log from this device?"
+  },
+  "logRecordingExported": "ログを書き出しました",
+  "@logRecordingExported": {
+    "description": "Diagnostic log recording in Settings > About. Log exported"
+  },
+  "logRecordingFileError": "ログファイルにアクセスできません。もう一度お試しください。",
+  "@logRecordingFileError": {
+    "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
   }
 }

@@ -33977,5 +33977,53 @@
   "mcpToolGroupNavigation": "Навигация",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "logRecordingTitle": "Запись журналов",
+  "@logRecordingTitle": {
+    "description": "Diagnostic log recording in Settings > About. Diagnostic logs"
+  },
+  "logRecordingInfo": "Начните запись и воспроизведите проблему. С этой страницы можно уйти. Через 30 минут запись остановится и сохранится на устройстве.",
+  "@logRecordingInfo": {
+    "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
+  },
+  "logRecordingPrivacy": "В журнале сохраняются действия в приложении, время запросов к базе данных и сети, типы ошибок и позиции курсора. Текст дневника, пароли и ключи не записываются. Журнал не отправляется автоматически.",
+  "@logRecordingPrivacy": {
+    "description": "Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage."
+  },
+  "logRecordingStart": "Начать запись",
+  "@logRecordingStart": {
+    "description": "Diagnostic log recording in Settings > About. Start recording"
+  },
+  "logRecordingActive": "Идёт запись журнала",
+  "@logRecordingActive": {
+    "description": "Diagnostic log recording in Settings > About. Recording logs"
+  },
+  "logRecordingStop": "Остановить и сохранить",
+  "@logRecordingStop": {
+    "description": "Diagnostic log recording in Settings > About. Stop and save"
+  },
+  "logRecordingFailed": "Не удалось записать журнал. Проверьте свободное место и повторите попытку.",
+  "@logRecordingFailed": {
+    "description": "Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again."
+  },
+  "logRecordingHistory": "Сохранено на устройстве",
+  "@logRecordingHistory": {
+    "description": "Diagnostic log recording in Settings > About. Saved on this device"
+  },
+  "logRecordingEmpty": "Сохранённых журналов пока нет",
+  "@logRecordingEmpty": {
+    "description": "Diagnostic log recording in Settings > About. No saved logs yet"
+  },
+  "logRecordingDelete": "Удалить этот журнал с устройства?",
+  "@logRecordingDelete": {
+    "description": "Diagnostic log recording in Settings > About. Delete this log from this device?"
+  },
+  "logRecordingExported": "Журнал экспортирован",
+  "@logRecordingExported": {
+    "description": "Diagnostic log recording in Settings > About. Log exported"
+  },
+  "logRecordingFileError": "Нет доступа к файлу журнала. Повторите попытку.",
+  "@logRecordingFileError": {
+    "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
   }
 }

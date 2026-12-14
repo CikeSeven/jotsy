@@ -23378,4 +23378,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => '打开页面';
+
+  @override
+  String get logRecordingTitle => '日志录制';
+
+  @override
+  String get logRecordingInfo => '开始录制后，离开此页去复现问题。录制满 30 分钟会自动停止并保存到本机。';
+
+  @override
+  String get logRecordingPrivacy =>
+      '记录应用操作、数据库和网络请求耗时、错误类型及光标位置。不记录日记正文、密码或密钥，不自动上传。';
+
+  @override
+  String get logRecordingStart => '开始录制';
+
+  @override
+  String get logRecordingActive => '正在录制日志';
+
+  @override
+  String get logRecordingStop => '停止并保存';
+
+  @override
+  String get logRecordingFailed => '日志录制失败，请检查存储空间后重试。';
+
+  @override
+  String get logRecordingHistory => '已保存在本机';
+
+  @override
+  String get logRecordingEmpty => '暂无已保存的日志';
+
+  @override
+  String get logRecordingDelete => '删除本机上的这份日志？';
+
+  @override
+  String get logRecordingExported => '日志已导出';
+
+  @override
+  String get logRecordingFileError => '无法读写日志文件，请重试。';
 }

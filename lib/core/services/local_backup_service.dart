@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
 import 'app_data_directory.dart';
+import 'app_diagnostics.dart';
+import 'backup_diagnostics.dart';
 import 'backup_constants.dart';
 import 'backup_import_models.dart';
 import 'cloud_backup_incremental.dart';
@@ -469,9 +471,13 @@ class LocalBackupService {
     }
   }
 
-  Future<T> _locked<T>(String targetId, Future<T> Function() action) {
+  Future<T> _locked<T>(
+    String targetId,
+    Future<T> Function() action, {
+    DiagnosticOperation? operation,
+  }) {
     final previous = _locks[targetId] ?? Future<void>.value();
-    final result = previous.then((_) => action());
+    final result = previous.then((_) => traceBackup(operation, action));
     late final Future<void> tail;
     tail = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
       if (identical(_locks[targetId], tail)) {

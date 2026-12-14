@@ -466,7 +466,14 @@ class _ImageViewerPageState extends State<ImageViewerPage> {
     final l10n = context.l10n;
     switch (action) {
       case ImageViewerShareAction(:final target):
-        _showHintIfAny(await _export.shareTo(target, item.source, l10n));
+        _showHintIfAny(
+          await _export.shareTo(
+            target,
+            item.source,
+            l10n,
+            anchor: action.anchor,
+          ),
+        );
       case ImageViewerSaveAction():
         _showHintIfAny(await _export.saveToGallery(item.source, l10n));
       case ImageViewerOpenDiaryAction():

@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/expressive_button_group.dart';
@@ -30,9 +31,11 @@ Future<void> showMindMapExportSheet(
         : null,
     builder: (BuildContext sheetContext) => _MindMapExportSheet(
       initialOutline: outline,
-      onExport: (MindMapExportKind kind, MindMapDelivery delivery) {
+      onExport: (kind, delivery, anchor) {
         Navigator.of(sheetContext).pop();
-        if (host.mounted) exportMindMap(host, document, kind, delivery);
+        if (host.mounted) {
+          exportMindMap(host, document, kind, delivery, anchor: anchor);
+        }
       },
       onCopyOutline: () {
         Navigator.of(sheetContext).pop();
@@ -50,7 +53,11 @@ class _MindMapExportSheet extends StatefulWidget {
   });
 
   final bool initialOutline;
-  final void Function(MindMapExportKind kind, MindMapDelivery delivery)
+  final void Function(
+    MindMapExportKind kind,
+    MindMapDelivery delivery,
+    ShareAnchor? anchor,
+  )
   onExport;
   final VoidCallback onCopyOutline;
 
@@ -122,8 +129,15 @@ class _MindMapExportSheetState extends State<_MindMapExportSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final share = AppPlatform.supportsSystemFileShare;
-    void run(MindMapExportKind kind, MindMapDelivery delivery) =>
-        widget.onExport(kind, delivery);
+    void run(
+      MindMapExportKind kind,
+      MindMapDelivery delivery, [
+      BuildContext? source,
+    ]) => widget.onExport(
+      kind,
+      delivery,
+      source == null ? null : ShareAnchor.capture(source),
+    );
 
     Widget row(MindMapExportKind kind) {
       final (icon, title, subtitle) = _describe(l10n, kind);
@@ -132,8 +146,11 @@ class _MindMapExportSheetState extends State<_MindMapExportSheet> {
         icon: icon,
         title: title,
         subtitle: subtitle,
-        onTap: () =>
-            run(kind, share ? MindMapDelivery.share : MindMapDelivery.save),
+        onTap: (row) => run(
+          kind,
+          share ? MindMapDelivery.share : MindMapDelivery.save,
+          row,
+        ),
         actions: <Widget>[
           if (kind == MindMapExportKind.image &&
               AppPlatform.savesImagesToGallery)
@@ -143,10 +160,12 @@ class _MindMapExportSheetState extends State<_MindMapExportSheet> {
               icon: const FaIcon(FontAwesomeIcons.images, size: 16),
             ),
           if (share)
-            IconButton(
-              tooltip: l10n.mindMapShare,
-              onPressed: () => run(kind, MindMapDelivery.share),
-              icon: const FaIcon(FontAwesomeIcons.shareNodes, size: 16),
+            Builder(
+              builder: (button) => IconButton(
+                tooltip: l10n.mindMapShare,
+                onPressed: () => run(kind, MindMapDelivery.share, button),
+                icon: const FaIcon(FontAwesomeIcons.shareNodes, size: 16),
+              ),
             ),
           IconButton(
             tooltip: l10n.mindMapSaveFile,
@@ -213,7 +232,7 @@ class _MindMapExportSheetState extends State<_MindMapExportSheet> {
                       icon: FontAwesomeIcons.copy,
                       title: l10n.mindMapCopyOutline,
                       subtitle: l10n.mindMapCopyOutlineHint,
-                      onTap: widget.onCopyOutline,
+                      onTap: (_) => widget.onCopyOutline(),
                       actions: const <Widget>[],
                     ),
                 ],
@@ -239,7 +258,7 @@ class _ExportRow extends StatelessWidget {
   final FaIconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final ValueChanged<BuildContext> onTap;
   final List<Widget> actions;
 
   @override
@@ -247,7 +266,7 @@ class _ExportRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return InkWell(
-      onTap: onTap,
+      onTap: () => onTap(context),
       borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

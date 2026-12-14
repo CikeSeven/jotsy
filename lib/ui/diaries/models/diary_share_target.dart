@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/diary_share_channel.dart';
+import '../../../core/services/system_share.dart';
 
 /// 分享文字里标签的写法。
 enum DiaryShareTagStyle {
@@ -93,22 +94,25 @@ class DiaryShareRequest {
     DiaryShareTarget this.target, {
     required this.text,
     required this.images,
+    this.anchor,
   }) : action = DiaryShareAction.target;
 
   /// 只把文字复制到剪贴板。
   const DiaryShareRequest.copyText(this.text)
-    : action = DiaryShareAction.copyText,
+    : anchor = null,
+      action = DiaryShareAction.copyText,
       target = null,
       images = const <String>[];
 
   /// 把勾选的图片保存到文件（没有系统分享的平台，如 Linux）。
   const DiaryShareRequest.saveImages(this.images)
-    : action = DiaryShareAction.saveImages,
+    : anchor = null,
+      action = DiaryShareAction.saveImages,
       target = null,
       text = '';
 
   /// 截取预览页生成长图后交给系统分享（桌面改为弹出保存对话框）。
-  const DiaryShareRequest.longImage()
+  const DiaryShareRequest.longImage({this.anchor})
     : action = DiaryShareAction.longImage,
       target = null,
       text = '',
@@ -116,11 +120,13 @@ class DiaryShareRequest {
 
   /// 截取预览页生成长图后存进系统相册（只在有相册的手机上提供）。
   const DiaryShareRequest.saveLongImage()
-    : action = DiaryShareAction.saveLongImage,
+    : anchor = null,
+      action = DiaryShareAction.saveLongImage,
       target = null,
       text = '',
       images = const <String>[];
 
+  final ShareAnchor? anchor;
   final DiaryShareAction action;
   final DiaryShareTarget? target;
   final String text;

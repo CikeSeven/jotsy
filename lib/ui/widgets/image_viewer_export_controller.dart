@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/image_export_service.dart';
+import 'package:node_diary/core/services/system_share.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_share_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_share_target.dart';
@@ -73,8 +74,9 @@ class ImageViewerExportController extends ChangeNotifier {
   Future<String?> shareTo(
     DiaryShareTarget target,
     String source,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    ShareAnchor? anchor,
+  }) {
     return _run(
       label: l10n.imageViewerSharing,
       task: () async {
@@ -84,9 +86,12 @@ class ImageViewerExportController extends ChangeNotifier {
             text: '',
             images: <String>[source],
             chooserTitle: l10n.diaryShareTargetsSection,
+            anchor: anchor,
           );
           return switch (result.outcome) {
-            DiaryShareOutcome.shared || DiaryShareOutcome.copied => null,
+            DiaryShareOutcome.shared ||
+            DiaryShareOutcome.copied ||
+            DiaryShareOutcome.cancelled => null,
             DiaryShareOutcome.appUnavailable => l10n.diaryShareAppUnavailable(
               diaryShareTargetLabel(l10n, target),
             ),

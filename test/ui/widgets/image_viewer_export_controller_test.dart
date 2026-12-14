@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/image_export_service.dart';
+import 'package:node_diary/core/services/system_share.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_share_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_share_target.dart';
@@ -48,6 +49,7 @@ class _FakeShareController extends DiaryShareController {
     required String text,
     required List<String> images,
     String? chooserTitle,
+    ShareAnchor? anchor,
   }) {
     calls.add((target: target, text: text, images: images));
     return next.future;

@@ -237,7 +237,7 @@ extension _CalendarPageSections on _CalendarPageState {
         exporting: _exportingYear,
         onMonthTap: _controller.openMonthFromYear,
         onBasisChanged: _controller.setYearBasis,
-        onExport: () => unawaited(_controller.exportYearImage()),
+        onExport: (anchor) => unawaited(_controller.exportYearImage(anchor)),
         // 页头没有箭头（手机）时，年视图自己放上一年 / 下一年：年视图不像
         // 月网格那样能左右滑。
         onPreviousYear: yearArrows ? _controller.goToPreviousMonth : null,

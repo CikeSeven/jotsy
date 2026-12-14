@@ -156,7 +156,7 @@ Future<void> runDiaryExportFlow(
         dialogTitle: l10n.previewExportSaveDialogTitle,
       );
     } else {
-      await controller.share(artifact);
+      if (!await controller.share(artifact, anchor: request.anchor)) return;
     }
     final message = diaryExportResultMessage(
       l10n,

@@ -119,10 +119,12 @@ class AiRecapViewPage extends ConsumerWidget {
                 label: l10n.aiPanelCopy,
                 onPressed: () => unawaited(copyAiText(context, row.content)),
               ),
-              AiRecapAction(
-                icon: FontAwesomeIcons.shareNodes,
-                label: l10n.aiRecapShare,
-                onPressed: () => unawaited(shareAiText(context, row.content)),
+              Builder(
+                builder: (button) => AiRecapAction(
+                  icon: FontAwesomeIcons.shareNodes,
+                  label: l10n.aiRecapShare,
+                  onPressed: () => unawaited(shareAiText(button, row.content)),
+                ),
               ),
               AiRecapAction(
                 icon: FontAwesomeIcons.filePen,

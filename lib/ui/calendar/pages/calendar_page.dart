@@ -11,7 +11,6 @@ import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../app/theme/app_breakpoints.dart';
@@ -24,6 +23,7 @@ import '../../../core/services/app_service.dart';
 import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/desktop_save_service.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/services/system_share.dart';
 import '../../anniversaries/controllers/anniversary_navigation.dart';
 import '../../anniversaries/models/anniversary_draft.dart';
 import '../../anniversaries/providers/anniversary_providers.dart';

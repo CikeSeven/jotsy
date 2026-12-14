@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/system_share.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../models/diary_share_content.dart';
 import '../models/diary_share_options.dart';
@@ -124,10 +125,11 @@ class _DiaryShareSheetState extends State<DiaryShareSheet> {
     });
   }
 
-  void _shareTo(DiaryShareTarget target) {
+  void _shareTo(DiaryShareTarget target, {ShareAnchor? anchor}) {
     Navigator.of(context).pop(
       DiaryShareRequest.toTarget(
         target,
+        anchor: anchor,
         text: _composeText(target.tagStyle),
         images: _imagesToSend,
       ),
@@ -210,20 +212,24 @@ class _DiaryShareSheetState extends State<DiaryShareSheet> {
                 label: l10n.diaryShareMoreSection,
               ),
               const SizedBox(height: AppSpacing.xs),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s,
+              Builder(
+                builder: (tile) => ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s,
+                  ),
+                  leading: const FaIcon(FontAwesomeIcons.image, size: 16),
+                  title: Text(
+                    AppPlatform.isDesktop
+                        ? l10n.diaryShareLongImageSave
+                        : l10n.diaryShareLongImage,
+                  ),
+                  subtitle: Text(l10n.diaryShareLongImageSubtitle),
+                  onTap: () => Navigator.of(context).pop(
+                    DiaryShareRequest.longImage(
+                      anchor: ShareAnchor.capture(tile),
+                    ),
+                  ),
                 ),
-                leading: const FaIcon(FontAwesomeIcons.image, size: 16),
-                title: Text(
-                  AppPlatform.isDesktop
-                      ? l10n.diaryShareLongImageSave
-                      : l10n.diaryShareLongImage,
-                ),
-                subtitle: Text(l10n.diaryShareLongImageSubtitle),
-                onTap: () => Navigator.of(
-                  context,
-                ).pop(const DiaryShareRequest.longImage()),
               ),
               if (AppPlatform.savesImagesToGallery)
                 ListTile(
@@ -352,10 +358,17 @@ class _DiaryShareSheetState extends State<DiaryShareSheet> {
                 onTap: tapFor(target),
               ),
             if (AppPlatform.supportsSystemFileShare)
-              DiaryShareTargetButton.forTarget(
-                l10n,
-                DiaryShareTarget.system,
-                onTap: tapFor(DiaryShareTarget.system),
+              Builder(
+                builder: (button) => DiaryShareTargetButton.forTarget(
+                  l10n,
+                  DiaryShareTarget.system,
+                  onTap: hasContent
+                      ? () => _shareTo(
+                          DiaryShareTarget.system,
+                          anchor: ShareAnchor.capture(button),
+                        )
+                      : null,
+                ),
               )
             else
               DiaryShareTargetButton(

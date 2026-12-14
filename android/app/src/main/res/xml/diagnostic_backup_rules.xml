@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PathUtils.getDataDirectory uses Context.getDir("flutter", MODE_PRIVATE). -->
+<full-backup-content>
+    <exclude domain="root" path="app_flutter/diagnostic_logs" />
+</full-backup-content>

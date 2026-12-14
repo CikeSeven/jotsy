@@ -92,8 +92,9 @@ class AppUpdateHttp {
     final client = _clientFactory();
     cancelToken?.attach(client);
     final trace = AppDiagnostics.active?.http(HttpService.update, 'GET');
+    int? status;
     try {
-      return await () async {
+      final result = await () async {
         client.connectionTimeout = timeout;
         final request = await client.getUrl(uri);
         request.followRedirects = followRedirects;
@@ -102,7 +103,7 @@ class AppUpdateHttp {
           ..set(HttpHeaders.acceptHeader, accept)
           ..set(HttpHeaders.cacheControlHeader, 'no-cache');
         final response = await request.close();
-        trace?.finish(status: response.statusCode);
+        status = response.statusCode;
         final bytes = <int>[];
         await for (final chunk in response) {
           bytes.addAll(chunk);
@@ -116,8 +117,11 @@ class AppUpdateHttp {
           response.headers.value(HttpHeaders.locationHeader),
         );
       }().timeout(timeout);
+      // 收到响应头后仍可能断流、超时或超出大小上限。
+      trace?.finish(status: result.statusCode);
+      return result;
     } catch (error) {
-      trace?.finish(error: error);
+      trace?.finish(error: error, status: status);
       rethrow;
     } finally {
       cancelToken?.detach(client);

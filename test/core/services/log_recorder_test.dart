@@ -72,7 +72,7 @@ void main() {
           ),
           isTrue,
         );
-        recorder.editorDelta(
+        final report = recorder.editorDelta(
           const TextEditingDeltaInsertion(
             oldText: 'private note',
             textInserted: 'secret',
@@ -82,7 +82,7 @@ void main() {
           ),
           12,
         );
-        recorder.editorResult(accepted: true, caret: 18);
+        report!(accepted: true, caret: 18);
         recorder.editorResync();
         recorder.navigation(pushed: true, page: true);
         await recorder.stop();

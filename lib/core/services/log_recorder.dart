@@ -9,27 +9,30 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_data_directory.dart';
+import 'app_data_location.dart';
 import 'app_diagnostics.dart';
 import 'log_recording_hooks.dart';
 
 typedef RecordedLog = ({File file, DateTime started, int bytes});
 
+typedef EditorResultCallback =
+    void Function({required bool accepted, required int? caret});
+
 enum LogPhase { idle, starting, recording, saving, saved, failed }
 
 class LogRecorder extends ChangeNotifier {
   LogRecorder({
-    Future<Directory> Function()? root,
+    this._root,
     DateTime Function()? now,
     Timer Function(Duration, VoidCallback)? timer,
-  }) : _root = root ?? appDataRootDirectory,
-       _now = now ?? DateTime.now,
+  }) : _now = now ?? DateTime.now,
        _timerFactory = timer ?? Timer.new;
 
   static final instance = LogRecorder();
   static const limit = Duration(minutes: 30);
   static final _name = RegExp(r'^jotsy-log-(\d{16,17})\.txt$');
 
-  final Future<Directory> Function() _root;
+  final Future<Directory> Function()? _root;
   final DateTime Function() _now;
   final Timer Function(Duration, VoidCallback) _timerFactory;
   final _watch = Stopwatch();
@@ -53,8 +56,11 @@ class LogRecorder extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Directory> _directory() async =>
-      Directory(p.join((await _root()).path, 'diagnostic_logs'));
+  Future<Directory> _directory() async {
+    final root = _root;
+    if (root == null) return diagnosticLogDirectory();
+    return Directory(p.join((await root()).path, diagnosticLogsDirectoryName));
+  }
 
   Future<List<RecordedLog>> history() async {
     final folder = await _directory();
@@ -193,8 +199,9 @@ class LogRecorder extends ChangeNotifier {
   }
 
   // 只读取变化类型、长度和偏移。绝不写入段落、候选字、节点 ID 或剪贴板。
-  void editorDelta(TextEditingDelta delta, int? caret) {
-    if (!recording) return;
+  EditorResultCallback? editorDelta(TextEditingDelta delta, int? caret) {
+    if (!recording) return null;
+    final session = _diagnostics;
     final change = switch (delta) {
       TextEditingDeltaInsertion d =>
         'insert +${d.textInserted.length} at=${d.insertionOffset}',
@@ -206,13 +213,15 @@ class LogRecorder extends ChangeNotifier {
     _event(
       'ime $change caret=$caret next=${delta.selection.baseOffset}:${delta.selection.extentOffset} composing=${range.isValid && !range.isCollapsed}',
     );
+    // 异步拦截或粘贴可能跨越停止和下一次开始，只能回写接收输入的会话。
+    return ({required bool accepted, required int? caret}) {
+      if (identical(session, _diagnostics)) {
+        _event('ime accepted=$accepted caret=$caret');
+      }
+    };
   }
 
   void editorResync() => _event('ime resync');
-
-  void editorResult({required bool accepted, required int? caret}) {
-    if (recording) _event('ime accepted=$accepted caret=$caret');
-  }
 
   Future<void> stop() => _finish();
 

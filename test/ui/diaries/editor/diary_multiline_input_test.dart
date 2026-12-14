@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
+import 'package:node_diary/core/services/log_recorder.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
@@ -13,6 +16,7 @@ import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_multiline_input_interceptor.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -152,6 +156,68 @@ void main() {
       await tester.pump(const Duration(milliseconds: 30));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('a paused IME callback cannot finish in a later recording', (
+      tester,
+    ) async {
+      final controller = await start(tester);
+      final probe = _PausedInsert();
+      controller.state.service.keyboardService!.registerInterceptor(probe);
+      final dir = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('jotsy-ime-'),
+      ))!;
+      const paths = MethodChannel('plugins.flutter.io/path_provider');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        paths,
+        (_) async => dir.path,
+      );
+      PackageInfo.setMockInitialValues(
+        appName: 'Jotsy',
+        packageName: 'test',
+        version: '1',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      final recorder = LogRecorder.instance;
+      addTearDown(() async {
+        if (!probe.release.isCompleted) probe.release.complete(false);
+        await recorder.stop();
+        await dir.delete(recursive: true);
+      });
+      // 文件写入在真实事件循环完成，输入回调在测试时钟里运行，交替推进两者。
+      Future<void> waitForIo(Future<void> io) async {
+        var done = false;
+        unawaited(io.whenComplete(() => done = true));
+        for (var i = 0; i < 100 && !done; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+        }
+        expect(done, isTrue, reason: recorder.phase.name);
+      }
+
+      await waitForIo(recorder.start());
+      expect(recorder.recording, isTrue);
+      await update(tester, '日记甲');
+      expect(probe.entered, isTrue);
+      await waitForIo(recorder.stop());
+      await waitForIo(recorder.start());
+      expect(recorder.recording, isTrue);
+      probe.release.complete(false);
+      await tester.pumpAndSettle();
+      expect(controller.plainText, '日记甲');
+      await waitForIo(recorder.stop());
+      await tester.runAsync(() async {
+        final logs = await recorder.history();
+        expect(logs, hasLength(2));
+        expect(await logs.last.file.readAsString(), contains('ime insert'));
+        expect(
+          await logs.first.file.readAsString(),
+          isNot(contains('ime accepted=')),
+        );
+      });
+    });
 
     testWidgets(
       'a revised transcript replaces its old tail and can be undone',
@@ -484,6 +550,21 @@ void main() {
     expect(handled, isFalse);
     expect(controller.plainText, isEmpty);
   });
+}
+
+class _PausedInsert extends af.AppFlowyKeyboardServiceInterceptor {
+  final release = Completer<bool>();
+  bool entered = false;
+
+  @override
+  Future<bool> interceptInsert(
+    TextEditingDeltaInsertion insertion,
+    af.EditorState editorState,
+    List<af.CharacterShortcutEvent> characterShortcutEvents,
+  ) {
+    entered = true;
+    return release.future;
+  }
 }
 
 class _CommitProbe extends af.AppFlowyKeyboardServiceInterceptor {

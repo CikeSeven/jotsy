@@ -72,9 +72,9 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     Future<bool> Function(T) next,
   ) async {
     final recorder = LogRecorder.instance;
-    if (recorder.recording) {
-      recorder.editorDelta(delta, state.selection?.start.offset);
-    }
+    final report = recorder.recording
+        ? recorder.editorDelta(delta, state.selection?.start.offset)
+        : null;
     if (AppPlatform.isMobile) {
       // 插入也可能按当前光标直接写入，必须在所有写入分支前校验段落和旧文。
       final selection = state.selection;
@@ -102,12 +102,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
           delta.insertionOffset != selection?.start.offset &&
           !delta.textInserted.contains('\n') &&
           await _insertAwayFromCaret(state, delta)) {
-        if (recorder.recording) {
-          recorder.editorResult(
-            accepted: true,
-            caret: state.selection?.start.offset,
-          );
-        }
+        report?.call(accepted: true, caret: state.selection?.start.offset);
         return true;
       }
     }
@@ -119,12 +114,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     final applied = await next(delta);
     final accepted =
         applied || !identical(input.currentTextEditingValue, received);
-    if (recorder.recording) {
-      recorder.editorResult(
-        accepted: accepted,
-        caret: state.selection?.start.offset,
-      );
-    }
+    report?.call(accepted: accepted, caret: state.selection?.start.offset);
     return accepted;
   }
 

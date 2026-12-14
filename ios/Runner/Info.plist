@@ -66,6 +66,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Jotsy uses Face ID to verify your identity when you unlock the app or a protected notebook.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>补写日记时，列出相册里那一天拍的照片和视频供你挑选插入。</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>

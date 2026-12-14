@@ -55,7 +55,7 @@ class HomeWidgetStudioPreview extends ConsumerWidget {
       instance,
       watchHomeWidgetNativeContext(ref, l10n),
     );
-    final sizes = HomeWidgetCellSize.sizesOf(instance.kind);
+    final sizes = HomeWidgetCellSize.orderedSizesOf(instance.kind);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomPadding),
       child: Column(
@@ -86,30 +86,74 @@ class HomeWidgetStudioPreview extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Semantics(
-            label: l10n.homeWidgetPreviewSize,
-            child: ExpressiveButtonGroup<HomeWidgetCellSize>(
-              dense: true,
-              segments: <ButtonSegment<HomeWidgetCellSize>>[
-                for (final size in sizes)
-                  ButtonSegment<HomeWidgetCellSize>(
-                    value: size,
-                    label: Text(size.label),
-                  ),
-              ],
-              selected: <HomeWidgetCellSize>{controller.size},
-              onSelectionChanged: (Set<HomeWidgetCellSize> selected) =>
-                  controller.size = selected.first,
+          if (onAddToHome != null) ...<Widget>[
+            Semantics(
+              label: l10n.homeWidgetPreviewSize,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ExpressiveButtonGroup<HomeWidgetCellSize>(
+                  dense: true,
+                  segmentPadding: sizes.length >= 5
+                      ? const EdgeInsets.symmetric(horizontal: 8)
+                      : null,
+                  segments: <ButtonSegment<HomeWidgetCellSize>>[
+                    for (final size in sizes)
+                      ButtonSegment<HomeWidgetCellSize>(
+                        value: size,
+                        label: Text(size.label),
+                      ),
+                  ],
+                  selected: <HomeWidgetCellSize>{controller.size},
+                  onSelectionChanged: (Set<HomeWidgetCellSize> selected) =>
+                      controller.size = selected.first,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          if (onAddToHome != null)
+            const SizedBox(height: 8),
+            Text(
+              l10n.homeWidgetPreviewSizeHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: onAddToHome,
               icon: const FaIcon(FontAwesomeIcons.plus, size: 16),
               label: Text(l10n.homeWidgetAddToHome),
-            )
-          else
+            ),
+          ] else ...<Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    FaIcon(
+                      FontAwesomeIcons.mobileScreen,
+                      size: 13,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.homeWidgetCurrentSize(controller.size.label),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               l10n.homeWidgetsInstalledHint,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -117,6 +161,7 @@ class HomeWidgetStudioPreview extends ConsumerWidget {
               ),
               textAlign: TextAlign.center,
             ),
+          ],
         ],
       ),
     );

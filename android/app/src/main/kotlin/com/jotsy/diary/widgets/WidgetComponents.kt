@@ -144,68 +144,127 @@ fun WidgetText(
 /** 还没有快照（首次安装 / 未打开过应用）：九瓣饼干强调色徽章 + 钢笔图标 + 提示文案。 */
 @Composable
 fun WidgetSetupMessage(scope: WidgetScope, message: String) {
-  WidgetFrame(scope, WidgetLaunch.action(scope.context, "home")) {
-    val compact = scope.size.height < 110.dp
-    if (compact) {
-      Row(
-        modifier = GlanceModifier.fillMaxSize(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        WidgetShapeBox(scope, WidgetShape.COOKIE9, 44.dp, scope.colors.accent) {
-          WidgetIcon(scope, "write", 16.dp, scope.colors.onAccent)
+  val tiny = scope.size.width < 110.dp && scope.size.height < 110.dp
+  val compact = scope.size.height < 110.dp
+  WidgetFrame(
+    scope,
+    WidgetLaunch.action(scope.context, "home"),
+    padding = if (tiny) 6.dp else if (compact) 10.dp else scope.metrics.padding,
+  ) {
+    when {
+      tiny ->
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 48.dp, scope.colors.accent) {
+            WidgetIcon(scope, "write", 18.dp, scope.colors.onAccent)
+          }
         }
-        Spacer(GlanceModifier.width(10.dp))
-        WidgetText(scope, message, 12.5f, scope.colors.content, FontWeight.Medium, maxLines = 2)
-      }
-    } else {
-      Column(
-        modifier = GlanceModifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, scope.colors.accent) {
-          WidgetIcon(scope, "write", 18.dp, scope.colors.onAccent)
+      compact ->
+        Row(
+          modifier = GlanceModifier.fillMaxSize(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 44.dp, scope.colors.accent) {
+            WidgetIcon(scope, "write", 16.dp, scope.colors.onAccent)
+          }
+          Spacer(GlanceModifier.width(10.dp))
+          WidgetText(
+            scope,
+            message,
+            12.5f,
+            scope.colors.content,
+            FontWeight.Medium,
+            maxLines = 2,
+            modifier = GlanceModifier.defaultWeight(),
+          )
         }
-        Spacer(GlanceModifier.height(10.dp))
-        WidgetText(
-          scope,
-          message,
-          12f,
-          scope.colors.content,
-          FontWeight.Medium,
-          maxLines = 2,
-          align = TextAlign.Center,
-        )
-      }
+      else ->
+        Column(
+          modifier = GlanceModifier.fillMaxSize(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, scope.colors.accent) {
+            WidgetIcon(scope, "write", 18.dp, scope.colors.onAccent)
+          }
+          Spacer(GlanceModifier.height(10.dp))
+          WidgetText(
+            scope,
+            message,
+            12f,
+            scope.colors.content,
+            FontWeight.Medium,
+            maxLines = 2,
+            align = TextAlign.Center,
+          )
+        }
     }
   }
 }
 
-/** 所需功能在功能管理里已关闭：中性圆底 + 对应图标 + 提示文案。 */
+/** 所需功能在功能管理里已关闭：1×1 居中图标、2×1/4×1 横排、2×2+ 竖排。 */
 @Composable
 fun WidgetDisabledMessage(scope: WidgetScope, message: String, iconKey: String = "grid") {
-  WidgetFrame(scope, WidgetLaunch.action(scope.context, "home")) {
-    Column(
-      modifier = GlanceModifier.fillMaxSize(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-        modifier = GlanceModifier.size(52.dp).roundedBackground(scope.colors.neutralTile, 26.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        WidgetIcon(scope, iconKey, 18.dp, scope.colors.contentVariant)
-      }
-      Spacer(GlanceModifier.height(10.dp))
-      WidgetText(
-        scope,
-        message,
-        12f,
-        scope.colors.contentVariant,
-        maxLines = 2,
-        align = TextAlign.Center,
-      )
+  val tiny = scope.size.width < 110.dp && scope.size.height < 110.dp
+  val compact = scope.size.height < 110.dp
+  WidgetFrame(
+    scope,
+    WidgetLaunch.action(scope.context, "home"),
+    padding = if (tiny) 6.dp else if (compact) 10.dp else scope.metrics.padding,
+  ) {
+    when {
+      tiny ->
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Box(
+            modifier = GlanceModifier.size(48.dp).roundedBackground(scope.colors.neutralTile, 24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            WidgetIcon(scope, iconKey, 18.dp, scope.colors.contentVariant)
+          }
+        }
+      compact ->
+        Row(
+          modifier = GlanceModifier.fillMaxSize(),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier = GlanceModifier.size(40.dp).roundedBackground(scope.colors.neutralTile, 20.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            WidgetIcon(scope, iconKey, 15.dp, scope.colors.contentVariant)
+          }
+          Spacer(GlanceModifier.width(8.dp))
+          WidgetText(
+            scope,
+            message,
+            11.5f,
+            scope.colors.contentVariant,
+            maxLines = 2,
+            modifier = GlanceModifier.defaultWeight(),
+          )
+        }
+      else ->
+        Column(
+          modifier = GlanceModifier.fillMaxSize(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier = GlanceModifier.size(52.dp).roundedBackground(scope.colors.neutralTile, 26.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            WidgetIcon(scope, iconKey, 18.dp, scope.colors.contentVariant)
+          }
+          Spacer(GlanceModifier.height(10.dp))
+          WidgetText(
+            scope,
+            message,
+            12f,
+            scope.colors.contentVariant,
+            maxLines = 2,
+            align = TextAlign.Center,
+          )
+        }
     }
   }
 }
@@ -217,6 +276,7 @@ fun WidgetMessage(scope: WidgetScope, message: String) = WidgetSetupMessage(scop
 /**
  * 锁定占位（开启应用锁时，涉及日记内容 / 日记本的小组件，见 `Styles.dc.html`）：
  * - 1×1：居中九瓣饼干 + 锁图标；
+ * - 2×1 / 4×1（高 < 110dp）：横排 48dp 九瓣饼干锁 +“已锁定”+“点按解锁”；
  * - 4×2 / 4×4（宽 ≥ 230dp）：左右横排，左 84dp 饼干锁、右种类眉标 +“已锁定”+ 详细说明；
  * - 2×2：居中 56dp 饼干锁 +“已锁定”+“点按解锁”。
  */
@@ -225,17 +285,39 @@ fun WidgetLocked(scope: WidgetScope, titleKey: String? = null) {
   val colors = scope.colors
   val snap = scope.snapshot
   val tiny = scope.size.width < 110.dp && scope.size.height < 110.dp
+  val row = scope.size.height < 110.dp && !tiny
   val wide = scope.size.width >= 230.dp && scope.size.height >= 110.dp
   WidgetFrame(
     scope,
     WidgetLaunch.action(scope.context, "home"),
-    padding = if (tiny) 8.dp else if (wide) 20.dp else scope.metrics.padding,
+    padding =
+      when {
+        tiny -> 8.dp
+        row -> 10.dp
+        wide -> 20.dp
+        else -> scope.metrics.padding
+      },
   ) {
     when {
       tiny ->
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, colors.primaryTile) {
             WidgetIcon(scope, "lock", 18.dp, colors.onPrimaryTile)
+          }
+        }
+      row ->
+        Row(
+          modifier = GlanceModifier.fillMaxSize(),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 48.dp, colors.primaryTile) {
+            WidgetIcon(scope, "lock", 16.dp, colors.onPrimaryTile)
+          }
+          Spacer(GlanceModifier.width(10.dp))
+          Column(modifier = GlanceModifier.defaultWeight()) {
+            WidgetText(scope, snap.string("locked"), 14f, colors.content, FontWeight.Bold)
+            Spacer(GlanceModifier.height(2.dp))
+            WidgetText(scope, snap.string("lockedHint"), 11f, colors.contentVariant)
           }
         }
       wide ->
@@ -282,7 +364,7 @@ fun WidgetLocked(scope: WidgetScope, titleKey: String? = null) {
   }
 }
 
-/** 空状态占位（见 `Styles.dc.html`）：花朵第三容器徽章 + 提示文字 + 可选强调色胶囊按钮。 */
+/** 空状态占位（见 `Styles.dc.html`）：1×1 居中图标、单行横排、多行竖排 + 可选强调色胶囊按钮。 */
 @Composable
 fun WidgetEmptyState(
   scope: WidgetScope,
@@ -292,8 +374,15 @@ fun WidgetEmptyState(
   onCtaClick: Action? = null,
 ) {
   val colors = scope.colors
+  val tiny = scope.size.width < 110.dp && scope.size.height < 110.dp
   val compact = scope.size.height < 110.dp
-  if (compact) {
+  if (tiny) {
+    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+      WidgetShapeBox(scope, WidgetShape.FLOWER, 48.dp, colors.tertiaryTile) {
+        WidgetIcon(scope, iconKey, 18.dp, colors.onTertiaryTile)
+      }
+    }
+  } else if (compact) {
     Row(
       modifier = GlanceModifier.fillMaxSize(),
       verticalAlignment = Alignment.CenterVertically,
@@ -303,7 +392,14 @@ fun WidgetEmptyState(
         WidgetIcon(scope, iconKey, 15.dp, colors.onTertiaryTile)
       }
       Spacer(GlanceModifier.width(10.dp))
-      WidgetText(scope, message, 12f, colors.contentVariant, maxLines = 2)
+      WidgetText(
+        scope,
+        message,
+        12f,
+        colors.contentVariant,
+        maxLines = 2,
+        modifier = GlanceModifier.defaultWeight(),
+      )
     }
   } else {
     Column(

@@ -15,6 +15,7 @@ import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_paged_background.dart';
 import 'package:node_diary/ui/calendar/pages/calendar_page.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
+import 'package:node_diary/ui/diaries/pages/diary_search_page.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_create_entry_flow.dart';
 import 'package:node_diary/ui/explore/pages/explore_page.dart';
 import 'package:node_diary/ui/todos/controllers/todo_navigation.dart';
@@ -50,9 +51,9 @@ import 'package:node_diary/ui/lan_sync/controllers/lan_sync_auto_sync_notices.da
 import 'package:node_diary/ui/lan_sync/pages/lan_sync_page.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
 import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
-import 'package:node_diary/ui/settings/controllers/app_update_auto_check.dart';
 import 'package:node_diary/ui/settings/controllers/cloud_backup_auto_scheduler.dart';
 import 'package:node_diary/ui/settings/controllers/local_backup_auto_scheduler.dart';
+import 'package:node_diary/ui/settings/widgets/app_update_auto_check_host.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
@@ -140,9 +141,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   // FAB 与提示上沿之间保留的间隙。
   static const double _fabGapAboveHint = 6;
 
-  /// 冷启动与回到前台时自动检查更新（时机与间隔见 [AppUpdateAutoChecker]）。
-  late final AppUpdateAutoChecker _updateAutoChecker;
-
   /// 网盘自动备份：冷启动、切到后台与前台定时检查（见
   /// [CloudBackupAutoScheduler]），全程静默。
   late final CloudBackupAutoScheduler _cloudAutoBackup;
@@ -175,6 +173,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Future<void> Function()? _todosCreateAction;
   Future<void> Function()? _todosOpenViewsAction;
   VoidCallback? _diariesSearchAction;
+  bool Function()? _diariesHandlesBack;
   bool _diariesFabVisibleByScroll = true;
 
   /// 待办页是否在多选：多选时隐藏新建入口，返回键交给待办页退出多选。
@@ -185,6 +184,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   late final ValueChanged<Future<void> Function()?>
   _todosOpenViewsActionChanged;
   late final ValueChanged<VoidCallback?> _diariesSearchActionChanged;
+  late final ValueChanged<bool Function()?> _diariesHandlesBackChanged;
   late final ValueChanged<bool> _diariesFabVisibilityChanged;
   late final ValueChanged<bool> _todosSelectionChanged;
   late final _HomePageController _controller;
@@ -299,23 +299,25 @@ class _HomePageState extends ConsumerState<HomePage> {
     _todosCreateActionChanged = (action) => _todosCreateAction = action;
     _todosOpenViewsActionChanged = (action) => _todosOpenViewsAction = action;
     _diariesSearchActionChanged = (action) => _diariesSearchAction = action;
+    _diariesHandlesBackChanged = (handler) => _diariesHandlesBack = handler;
     _diariesFabVisibilityChanged = _handleFabVisibilityChanged;
     _todosSelectionChanged = (bool selecting) {
       if (_todosSelecting == selecting || !mounted) return;
       setState(() => _todosSelecting = selecting);
     };
-    // settings 在首页构建前已就绪（启动门槛），首帧即是真实的开关与设置
-    // 入口，不会先出现五个 Tab 再收起。
-    final settingsPlacement = ref
-        .read(homeBarBehaviorProvider)
-        .settingsPlacement;
-    _settingsInMenu = settingsPlacement == HomeBarSettingsPlacement.moreMenu;
+    // settings 在首页构建前已就绪（启动门槛），首帧即是真实的开关、顺序、
+    // 设置入口与应用首页，不会先闪出默认顺序或日记页再跳走。
+    final behavior = ref.read(homeBarBehaviorProvider);
+    _settingsInMenu = !behavior.settingsInBar;
     _tabs = visibleHomeTabs(
       ref.read(appFeaturesProvider),
-      settings: settingsPlacement,
+      settings: behavior.settingsPlacement,
+      order: behavior.tabOrder,
     );
-    // 启动落在日记页（它始终可见）；PageController 的初始页取自这里。
-    _currentIndex = _targetIndex = _tabs.indexOf(HomeTab.diaries);
+    // 启动落在应用首页（配置项被关闭时自动回退日记页）；PageController 的
+    // 初始页取自这里。
+    final initialTab = resolveInitialHomeTab(behavior.initialTab, _tabs);
+    _currentIndex = _targetIndex = _tabs.indexOf(initialTab);
     _pageOrder = HomeTabPageOrder.canonical(_tabs);
     // 启动页一开始就实时显示在正中。
     _snapshotReadyTabs.add(_tabs[_currentIndex]);
@@ -335,11 +337,6 @@ class _HomePageState extends ConsumerState<HomePage> {
       map: (double page) => _pageOrder.barPosition(page),
     );
     widget.homeHintVisibleListenable.addListener(_handleHomeHintVisibility);
-    _updateAutoChecker = AppUpdateAutoChecker(() async {
-      if (mounted) {
-        await runAutoUpdateCheck(context, ref);
-      }
-    })..start();
     _cloudAutoBackup = CloudBackupAutoScheduler(
       () => runCloudAutoBackups(
         ref,
@@ -475,7 +472,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void dispose() {
     _aiReturnHint.cancel();
-    _updateAutoChecker.dispose();
     _cloudAutoBackup.dispose();
     _localAutoBackup.dispose();
     _lanSyncNotices?.dispose();
@@ -529,6 +525,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             onCreateActionChanged: _diariesCreateActionChanged,
             onSearchActionChanged: _diariesSearchActionChanged,
             onFabVisibilityChanged: _diariesFabVisibilityChanged,
+            onHandlesBackChanged: _diariesHandlesBackChanged,
             // 设置在导航栏时菜单里不再列它，两处不同时出现。
             onOpenSettings: _settingsInMenu ? _openSettingsPage : null,
           ),
@@ -609,15 +606,16 @@ class _HomePageState extends ConsumerState<HomePage> {
       _settingsInMenu = settingsInMenu;
       _tabPageConfigRevision.value++;
     }
-    // 功能管理开关或设置入口变化（设置页写入、备份恢复）时在这里对齐可见
-    // Tab，必须早于下面按 [_tabs] 组装底栏与页面。停在设置 Tab 时把它改到
-    // 菜单里，按“当前 Tab 被关闭”回到日记页。
-    _controller.syncVisibleTabs(
-      visibleHomeTabs(
-        ref.watch(appFeaturesProvider),
-        settings: barBehavior.settingsPlacement,
-      ),
+    // 功能管理开关、导航栏顺序或设置入口变化（设置页写入、备份恢复）时在
+    // 这里对齐可见 Tab，必须早于下面按 [_tabs] 组装底栏与页面。当前 Tab 被
+    // 关闭或移到菜单里时回到生效的应用首页。
+    final nextTabs = visibleHomeTabs(
+      ref.watch(appFeaturesProvider),
+      settings: barBehavior.settingsPlacement,
+      order: barBehavior.tabOrder,
     );
+    final homeTab = resolveInitialHomeTab(barBehavior.initialTab, nextTabs);
+    _controller.syncVisibleTabs(nextTabs, fallback: homeTab);
     final l10n = context.l10n;
     final navItems = <BottomNavItem>[
       for (final tab in _tabs)
@@ -677,6 +675,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       navItems: navItems,
       barStyle: barStyle,
       barBehavior: barBehavior,
+      homeTab: homeTab,
+      hasAiReturn: ref.watch(aiChatReturnProvider) != null,
     );
   }
 
@@ -686,6 +686,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     required List<BottomNavItem> navItems,
     required HomeBarResolvedStyle barStyle,
     required HomeBarBehavior barBehavior,
+    required HomeTab homeTab,
+    required bool hasAiReturn,
   }) {
     final wide = _wide;
     final hasBottomBar = _hasBottomBar;
@@ -708,6 +710,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           // 里程碑庆祝：不占位置，首页是当前页时弹窗（待办关着时不订阅）。
           const TodoMilestoneCelebrationHost(),
+          // 自动检查更新：不占位置，负责定时/切回检查与首页栈顶且解锁时补弹提示。
+          const AppUpdateAutoCheckHost(),
           if (!wide && !inlineCreate) _buildGlobalCreateFab(barStyle),
         ],
       ),
@@ -721,22 +725,35 @@ class _HomePageState extends ConsumerState<HomePage> {
         data: baseTheme.copyWith(snackBarTheme: snackBarTheme),
         child: PopScope(
           // 目标 tab 会在点击时立即更新，返回键跟随目标态而不是动画前旧页。
-          canPop: _effectiveTab == HomeTab.diaries,
+          // 停在应用首页且没有挂起的“回到 AI 对话”时放行（退到桌面）；日记页
+          // 的“回到 AI 对话”与内部状态由它自己的 PopScope 处理。
+          canPop:
+              _effectiveTab == homeTab &&
+              (_effectiveTab == HomeTab.diaries || !hasAiReturn),
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) {
               return;
             }
             // 待办页多选时由它自己的 PopScope 退出多选，这里不切 Tab。
             if (_effectiveTab == HomeTab.todos && _todosSelecting) return;
-            // 是 AI 卡片带过来的：返回回到那段对话（日记页由它自己的
-            // PopScope 处理，先让它退出多选、收起标签栏）。
+            // 日记页有内部状态（卡组、多选、标签栏、子本）或“回到 AI 对话”
+            // 时由它自己的 PopScope 处理，这里不切 Tab。
+            if (_effectiveTab == HomeTab.diaries &&
+                ((_diariesHandlesBack?.call() ?? false) ||
+                    ref.read(aiChatReturnProvider) != null)) {
+              return;
+            }
+            // 是 AI 卡片带过来的：返回回到那段对话。
             if (_effectiveTab != HomeTab.diaries &&
                 ref.read(aiChatReturnProvider) != null) {
               unawaited(reopenAiChat(context, ref));
               return;
             }
-            // 其他 tab 按返回时先切回日记页，避免直接退出应用。
-            unawaited(_controller.switchToDiariesTab());
+            if (_effectiveTab == homeTab) {
+              return;
+            }
+            // 其他 tab 按返回时先切回应用首页，避免直接退出应用。
+            unawaited(_controller.switchToHomeTab(homeTab));
           },
           child: _wrapShortcuts(
             // 各 Tab 区域的背景画在整个首页 Scaffold 下面（键盘弹出时不动），

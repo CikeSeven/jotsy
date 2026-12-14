@@ -1,6 +1,7 @@
 package com.jotsy.diary.widgets
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
@@ -40,6 +41,7 @@ import org.json.JSONObject
 class WidgetPreviewFactory(
   private val appContext: Context,
   private val messenger: BinaryMessenger,
+  private val activityProvider: () -> Activity? = { null },
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
   private val views = HashMap<Int, WidgetPreviewView>()
   private val publishScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -65,6 +67,22 @@ class WidgetPreviewFactory(
                 withContext(Dispatchers.Main) { result.success(outcome) }
               }
             }
+          }
+          "requestPin" -> {
+            val qualifiedName = call.argument<String>("qualifiedAndroidName")
+            if (qualifiedName.isNullOrBlank()) {
+              result.error("bad_args", "qualifiedAndroidName is required", null)
+            } else {
+              result.success(WidgetPinHelper.requestPin(appContext, qualifiedName))
+            }
+          }
+          "openPinPermissionSettings" -> {
+            result.success(WidgetPinHelper.openPinPermissionSettings(appContext, activityProvider()))
+          }
+          "installedSizes" -> {
+            val rawIds = call.argument<List<*>>("widgetIds").orEmpty()
+            val ids = rawIds.mapNotNull { (it as? Number)?.toInt() }
+            result.success(WidgetPinHelper.installedSizes(appContext, ids))
           }
           else -> result.notImplemented()
         }

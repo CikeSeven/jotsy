@@ -8896,6 +8896,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'Indicator follows swipes';
 
   @override
+  String get homeBarStyleInitialTab => 'Home page';
+
+  @override
+  String get homeBarStyleInitialTabFooter =>
+      'Opens when launching the app, and Back returns here from other tabs.';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries =>
+      'Enable more pages in Features to switch the home page.';
+
+  @override
+  String get homeBarStyleInitialTabBadge => 'Home page';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'Navigation order';
+
+  @override
+  String get homeBarStyleTabOrderReset => 'Default order';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      'Drag the handles to reorder visible tabs. Pages turned off in Features stay hidden.';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter =>
+      'Only one tab is shown on the bar right now.';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'Drag to move “$name”';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'Code block';
 
   @override
@@ -9847,6 +9880,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explorePeriodAll => 'All time';
+
+  @override
+  String get explorePeriodCustom => 'Custom';
+
+  @override
+  String get explorePeriodCustomPick => 'Choose date range';
+
+  @override
+  String get explorePeriodCustomClear => 'Clear custom range';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$range · $_temp0';
+  }
 
   @override
   String get explorePeriodEmpty => 'No entries in this period yet';
@@ -18420,7 +18478,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetsInstalledHint =>
-      'Changes appear on the home screen right away.';
+      'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.';
 
   @override
   String get homeWidgetsGalleryGroup => 'Widget gallery';
@@ -18466,6 +18524,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'Added to home screen';
+
+  @override
+  String get homeWidgetPinBlockedTitle => 'Could not add directly';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “$name” you add within 15 minutes will automatically use your setup.';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'App settings';
+
+  @override
   String get homeWidgetTabContent => 'Content';
 
   @override
@@ -18473,6 +18545,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'Preview size';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return 'Home screen size: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'Preview size only. Long-press the widget on your home screen to resize after adding.';
 
   @override
   String get homeWidgetStylePalette => 'Colors';
@@ -26004,4 +26085,580 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoSettingsRepeatLeadHint =>
       'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.';
+
+  @override
+  String get homeWidgetKindQuickShortcut => 'Single shortcut';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      'One frequent action as a compact 1×1 icon or 2×1 status pill. Place as many as you like.';
+
+  @override
+  String get homeWidgetKindHabits => 'Habits';
+
+  @override
+  String get homeWidgetKindHabitsDescription =>
+      'Tap a ring to log once without opening the app. Show one habit or all due today.';
+
+  @override
+  String get homeWidgetQuickActionBrowse => 'View entries';
+
+  @override
+  String get homeWidgetQuickActionHabit => 'Habits';
+
+  @override
+  String get homeWidgetQuickActionFocus => 'Start focus';
+
+  @override
+  String get homeWidgetQuickActionMindMap => 'New mind map';
+
+  @override
+  String get homeWidgetQuickActionAi => 'Ask AI';
+
+  @override
+  String get homeWidgetShortcutPickAction => 'Action';
+
+  @override
+  String get homeWidgetShortcutShowStatus => 'Show live status';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => 'All entries';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => 'Search entries';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => 'Blank canvas';
+
+  @override
+  String get homeWidgetShortcutStatusAi => 'New chat';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return 'Today $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '$minutes min today';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => 'Primary metric';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint =>
+      'Shown alone on 1×1 to 2×2 sizes';
+
+  @override
+  String get homeWidgetStatsMetricStreak => 'Streak';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => 'Days written';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => 'Total entries';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => 'Total words';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => 'Entries this month';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => 'Words this month';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => 'Entries this year';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => 'Total';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => 'All words';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => 'Days';
+
+  @override
+  String get homeWidgetStatsUnitDays => 'days';
+
+  @override
+  String get homeWidgetStatsUnitEntries => 'entries';
+
+  @override
+  String get homeWidgetStatsUnitWords => 'words';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Best $count days',
+      one: 'Best 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return 'Since $date';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return 'Month +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => 'This month';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => 'No entries yet';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => 'Mood · 13 weeks';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count good days',
+      one: '1 good day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => 'Focusing';
+
+  @override
+  String get homeWidgetFocusBreak => 'On a break';
+
+  @override
+  String get homeWidgetFocusPaused => 'Paused';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return 'Ends at $time';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => 'Ends';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '$minutes min left';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => 'Today\'s habits';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total done';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left',
+      one: '1 left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => 'All done today';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '$step / tap';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => 'Done';
+
+  @override
+  String get homeWidgetHabitsRestToday => 'Rest day';
+
+  @override
+  String get homeWidgetHabitsOffToday => 'Not scheduled';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => 'No habits yet';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => 'Create one in To-dos';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => 'Nothing due today';
+
+  @override
+  String get homeWidgetHabitsWeekRate => 'This week';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times this week',
+      one: '1 time this week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => 'Log once';
+
+  @override
+  String get homeWidgetHabitsMode => 'Show';
+
+  @override
+  String get homeWidgetHabitsModeSingle => 'One habit';
+
+  @override
+  String get homeWidgetHabitsModeToday => 'All today';
+
+  @override
+  String get homeWidgetHabitsPick => 'Which habit';
+
+  @override
+  String get homeWidgetHabitsPickHint =>
+      'Falls back to all today if deleted later';
+
+  @override
+  String get homeWidgetHabitsTapRing => 'On ring tap';
+
+  @override
+  String get homeWidgetHabitsTapLog => 'Log once';
+
+  @override
+  String get homeWidgetHabitsTapOpen => 'Open details';
+
+  @override
+  String get homeWidgetNotebookSmallTap => 'Compact tap action';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => 'New entry';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => 'Open notebook';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more',
+      one: '1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => 'Drink water';
+
+  @override
+  String get homeWidgetSampleHabit2 => 'Running';
+
+  @override
+  String get homeWidgetSampleHabit3 => 'Vocabulary';
+
+  @override
+  String get homeWidgetSampleHabit4 => 'Sleep early';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => 'words';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count placed · Tap to edit',
+      one: '1 placed · Tap to edit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => 'All';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => 'Single shortcuts';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => 'Tap to pin directly';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return 'Supports $size';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count widgets',
+      one: '1 widget',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => 'New';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP server';
+
+  @override
+  String get settingsFeaturesMcpSubtitle =>
+      'Expose built-in AI tools locally to external AI clients';
+
+  @override
+  String get mcpSettingsTitle => 'MCP server';
+
+  @override
+  String get mcpEntrySubtitleStopped => 'Stopped';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return 'Running · Port $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => 'Failed to start';
+
+  @override
+  String get mcpStatusRunning => 'Running';
+
+  @override
+  String get mcpStatusStarting => 'Starting…';
+
+  @override
+  String get mcpStatusStopped => 'Stopped';
+
+  @override
+  String get mcpStatusError => 'Start failed';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tools',
+      one: '1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active sessions',
+      one: '1 active session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'Run MCP server';
+
+  @override
+  String get mcpEnableSwitchSubtitle => 'Listen locally while Jotsy is running';
+
+  @override
+  String get mcpEndpointLabel => 'Endpoint';
+
+  @override
+  String get mcpLanEndpointsLabel => 'LAN addresses';
+
+  @override
+  String get mcpCopyEndpoint => 'Copy URL';
+
+  @override
+  String get mcpEndpointCopied => 'Endpoint URL copied';
+
+  @override
+  String get mcpCopyClientConfig => 'Client config';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'Tools ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => 'Retry';
+
+  @override
+  String get mcpGroupAccess => 'Access & network';
+
+  @override
+  String get mcpTokenTitle => 'Access token';
+
+  @override
+  String get mcpTokenShow => 'Show token';
+
+  @override
+  String get mcpTokenHide => 'Hide token';
+
+  @override
+  String get mcpTokenCopy => 'Copy token';
+
+  @override
+  String get mcpTokenCopied => 'Access token copied';
+
+  @override
+  String get mcpTokenRegenerate => 'Regenerate token';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'Regenerate access token?';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      'Existing MCP clients using the old token will be disconnected until you update their configuration.';
+
+  @override
+  String get mcpTokenRegenerated => 'New access token generated';
+
+  @override
+  String get mcpPortTitle => 'Port';
+
+  @override
+  String get mcpPortDialogTitle => 'MCP server port';
+
+  @override
+  String get mcpPortDialogHint => 'Choose a port between 1024 and 65535';
+
+  @override
+  String get mcpPortInvalid => 'Port must be an integer from 1024 to 65535';
+
+  @override
+  String get mcpAllowLanTitle => 'Allow LAN access';
+
+  @override
+  String get mcpAllowLanSubtitle =>
+      'Listen on 0.0.0.0 so devices on the same Wi-Fi can connect with your token';
+
+  @override
+  String get mcpGroupPermissions => 'Tool permissions & privacy';
+
+  @override
+  String get mcpAllowWritesTitle => 'Allow modifying data';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      'Create or edit diaries, to-dos, habits, tags, notebooks, templates, and safe settings';
+
+  @override
+  String get mcpAllowDeletesTitle => 'Allow deleting data';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      'Move entries to the recycle bin, or delete to-dos, habits, comments, tags, and templates';
+
+  @override
+  String get mcpAllowImagesTitle => 'Allow viewing photos';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'Expose view_images so MCP clients can inspect photos inside accessible diaries';
+
+  @override
+  String get mcpDataScopeTitle => 'Data scope & exclusions';
+
+  @override
+  String get mcpDataScopeSubtitle =>
+      'Choose which diary fields, notebooks, tags, and word limits apply to MCP and AI';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'Private notebooks, the recycle bin, and sealed time capsules are never accessible over MCP. Your access token stays on this device only and is excluded from backups and sync.';
+
+  @override
+  String get mcpGroupActivity => 'Recent calls';
+
+  @override
+  String get mcpActivityClear => 'Clear';
+
+  @override
+  String get mcpActivityEmpty =>
+      'No MCP tool calls yet. Once an external client connects, each call appears here and data changes can be undone.';
+
+  @override
+  String get mcpActivityUndone => 'Undone';
+
+  @override
+  String get mcpActivityOpenPage => 'Open';
+
+  @override
+  String get mcpActivityUndo => 'Undo';
+
+  @override
+  String get mcpClientConfigTitle => 'Connect an MCP client';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Paste this into Cursor, Claude Desktop, Windsurf, Cherry Studio, or any client supporting Streamable HTTP MCP.';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON config';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code CLI';
+
+  @override
+  String get mcpClientConfigCopied => 'Configuration copied';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return 'Available MCP tools ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Same built-in tool set as Jotsy AI, filtered by your enabled features and MCP permissions.';
+
+  @override
+  String get mcpToolBadgeRead => 'Read';
+
+  @override
+  String get mcpToolBadgeWrite => 'Write';
+
+  @override
+  String get mcpToolBadgeDelete => 'Delete';
+
+  @override
+  String get mcpToolBadgeNavigate => 'Open';
+
+  @override
+  String get mcpToolGroupApp => 'App & guide';
+
+  @override
+  String get mcpToolGroupDiaries => 'Diaries & comments';
+
+  @override
+  String get mcpToolGroupOrganize => 'Notebooks & tags';
+
+  @override
+  String get mcpToolGroupTemplates => 'Templates';
+
+  @override
+  String get mcpToolGroupCalendar => 'To-dos, habits & calendar';
+
+  @override
+  String get mcpToolGroupMemory => 'Memory';
+
+  @override
+  String get mcpToolGroupSettings => 'Settings';
+
+  @override
+  String get mcpToolGroupNavigation => 'Navigation';
 }

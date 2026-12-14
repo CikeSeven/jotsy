@@ -93,7 +93,7 @@ abstract class JotsyGlanceWidget(
         WidgetDisabledMessage(
           scope,
           scope.snapshot.string("featureOff", context.getString(com.jotsy.diary.R.string.widget_open_app)),
-          iconKey = featureIconKey,
+          iconKey = scope.instance.disabledIcon ?: featureIconKey,
         )
       else -> Content(scope)
     }

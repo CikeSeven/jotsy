@@ -5,6 +5,7 @@ import 'dart:ui' show Color, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_features.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_content.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_gateway.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_kind.dart';
@@ -12,10 +13,12 @@ import 'package:node_diary/core/services/home_widgets/home_widget_settings.dart'
 import 'package:node_diary/core/services/home_widgets/home_widget_style.dart';
 import 'package:node_diary/l10n/app_localizations_gen.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_data_source.dart';
+import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_habits_section.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_palette.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_snapshot_builder.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_today_section.dart';
 import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
+import 'package:node_diary/ui/todos/models/todo_focus_run.dart';
 
 import '../../support/anniversary_fixtures.dart';
 import '../../support/fake_home_widget_data.dart';
@@ -27,23 +30,30 @@ const String _fixturePath =
 final DateTime _now = DateTime(2026, 11, 15, 14, 30);
 
 HomeWidgetSnapshotInput _input({
+  DateTime? now,
   String language = 'zh',
   AppFeatures features = const AppFeatures(todos: true),
+  bool aiHubAvailable = false,
   bool appLocked = false,
   HomeWidgetSettings settings = HomeWidgetSettings.empty,
   List<InstalledHomeWidget> installed = const <InstalledHomeWidget>[
     InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.today),
   ],
   Set<HomeWidgetKind>? kinds,
+  DayBoundary todoDayBoundary = DayBoundary.midnight,
+  TodoFocusRun? activeFocusRun,
 }) => HomeWidgetSnapshotInput(
-  now: _now,
+  now: now ?? _now,
   l10n: lookupAppLocalizations(Locale(language)),
   appSeed: const Color(0xFF1E6586),
   features: features,
+  aiHubAvailable: aiHubAvailable,
   appLocked: appLocked,
   settings: settings,
   installed: installed,
   kinds: kinds ?? installed.map((widget) => widget.kind).toSet(),
+  todoDayBoundary: todoDayBoundary,
+  activeFocusRun: activeFocusRun,
 );
 
 Map<String, Object?> _config(Map<String, Object?> snapshot, int id) =>
@@ -304,6 +314,328 @@ void main() {
     expect(_config(snapshot, 1)['disabled'], isTrue);
   });
 
+  test(
+    'focus active run encodes running, paused and drops expired runs',
+    () async {
+      final running = TodoFocusRun(
+        phase: TodoFocusPhase.focus,
+        todoId: null,
+        title: '写设计稿',
+        round: 1,
+        plannedSeconds: 25 * 60,
+        startedAt: _now.subtract(const Duration(minutes: 10)),
+      );
+      final runningSnap = await HomeWidgetSnapshotBuilder(_fixtureData()).build(
+        _input(
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+          ],
+          features: const AppFeatures(todos: true, todoFocus: true),
+          activeFocusRun: running,
+        ),
+      );
+      final activeMap = ((runningSnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(activeMap['phase'], 'focus');
+      expect(activeMap['title'], '写设计稿');
+      expect(activeMap['paused'], isFalse);
+      expect(activeMap['endsAtMs'], running.endsAt.millisecondsSinceEpoch);
+      expect(activeMap['endsAtLabel'], isNotEmpty);
+
+      final paused = running.pause(_now);
+      final pausedSnap = await HomeWidgetSnapshotBuilder(_fixtureData()).build(
+        _input(
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+          ],
+          features: const AppFeatures(todos: true, todoFocus: true),
+          activeFocusRun: paused,
+        ),
+      );
+      final pausedMap = ((pausedSnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(pausedMap['paused'], isTrue);
+      expect(pausedMap.containsKey('endsAtMs'), isFalse);
+      expect(pausedMap['remainingMinutes'], 15);
+
+      final expired = TodoFocusRun(
+        phase: TodoFocusPhase.focus,
+        todoId: null,
+        title: '',
+        round: 1,
+        plannedSeconds: 25 * 60,
+        startedAt: _now.subtract(const Duration(minutes: 30)),
+      );
+      final expiredSnap = await HomeWidgetSnapshotBuilder(_fixtureData()).build(
+        _input(
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+          ],
+          features: const AppFeatures(todos: true, todoFocus: true),
+          activeFocusRun: expired,
+        ),
+      );
+      expect((expiredSnap['focus']! as Map).containsKey('active'), isFalse);
+    },
+  );
+
+  test(
+    'habits section honors atMost, missing presets, rest day and feature guard',
+    () async {
+      final habitsData = FakeHomeWidgetData(
+        habits: <TodoRow>[
+          _habitRow(
+            'h-atmost',
+            '少喝咖啡',
+            TodoHabit(
+              kind: TodoHabitKind.amount,
+              mode: TodoHabitGoalMode.atMost,
+              goal: 2,
+              unit: '杯',
+              presets: const <double>[1],
+              iconKey: 'coffee',
+            ),
+          ),
+          _habitRow(
+            'h-no-preset',
+            '自由阅读',
+            TodoHabit(
+              kind: TodoHabitKind.duration,
+              goal: 30,
+              presets: const <double>[],
+              iconKey: 'book',
+            ),
+          ),
+          _habitRow(
+            'h-rest',
+            '冥想',
+            TodoHabit(kind: TodoHabitKind.check, goal: 1, iconKey: 'meditate'),
+          ),
+        ],
+        checkins: <TodoCheckinRow>[
+          _checkin('h-atmost', '2026-11-15', value: 3),
+          _checkin(
+            'h-rest',
+            '2026-11-15',
+            kind: TodoCheckinKind.rest,
+            value: 0,
+          ),
+        ],
+      );
+
+      // 应用锁开启时打卡照常显示。
+      final snap = await HomeWidgetSnapshotBuilder(habitsData).build(
+        _input(
+          appLocked: true,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.habits),
+          ],
+          features: const AppFeatures(todos: true),
+        ),
+      );
+      final habitsMap = (snap['habits']! as Map).cast<String, Object?>();
+      final items = (habitsMap['items']! as List).cast<Map<Object?, Object?>>();
+      expect(items, hasLength(3));
+      expect(items[0]['atLeast'], isFalse);
+      expect(items[0]['step'], 1.0);
+      // 未配快捷步长时不导出 step，原生退化为打开详情。
+      expect(items[1].containsKey('step'), isFalse);
+      expect(items[2]['restToday'], isTrue);
+
+      // 关闭待办功能后跳过 habits 并标记禁用。
+      final offSnap = await HomeWidgetSnapshotBuilder(habitsData).build(
+        _input(
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.habits),
+          ],
+          features: const AppFeatures(todos: false),
+        ),
+      );
+      expect(offSnap.containsKey('habits'), isFalse);
+      expect(_config(offSnap, 1)['disabled'], isTrue);
+    },
+  );
+
+  test(
+    'quick shortcut marks disabled with action icon when AI hub is unavailable',
+    () async {
+      final settings = HomeWidgetSettings.empty.withInstance(
+        9,
+        const HomeWidgetInstance(
+          kind: HomeWidgetKind.quickShortcut,
+          content: QuickShortcutContent(action: QuickCaptureAction.ai),
+        ),
+      );
+      // 总开关开着但未配服务商或模块关闭（aiHubAvailable=false）同样禁用。
+      final unconfigured = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              features: const AppFeatures(ai: true),
+              aiHubAvailable: false,
+              settings: settings,
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(
+                  widgetId: 9,
+                  kind: HomeWidgetKind.quickShortcut,
+                ),
+              ],
+            ),
+          );
+      expect(_config(unconfigured, 9)['disabled'], isTrue);
+      expect(_config(unconfigured, 9)['disabledIcon'], 'ai');
+
+      // 总开关开且服务与模块就绪时启用。
+      final ready = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData()).build(
+        _input(
+          features: const AppFeatures(ai: true),
+          aiHubAvailable: true,
+          settings: settings,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(
+              widgetId: 9,
+              kind: HomeWidgetKind.quickShortcut,
+            ),
+          ],
+        ),
+      );
+      expect(_config(ready, 9)['disabled'], isFalse);
+    },
+  );
+
+  test(
+    'habits snapshot prioritizes configured single-select habit beyond 16 and exports schedule days & ops',
+    () async {
+      final habits = <TodoRow>[
+        for (var i = 1; i <= 18; i++)
+          _habitRow(
+            'habit-$i',
+            '打卡 $i',
+            TodoHabit(
+              kind: TodoHabitKind.check,
+              goal: 1,
+              schedule: i == 18
+                  ? TodoHabitSchedule.weekdays(const <int>[DateTime.sunday])
+                  : const TodoHabitSchedule.daily(),
+            ),
+          ),
+      ];
+      final data = FakeHomeWidgetData(
+        habits: habits,
+        checkins: <TodoCheckinRow>[
+          _checkin('habit-18', '2026-11-15', value: 1),
+        ],
+      );
+      final settings = HomeWidgetSettings.empty.withInstance(
+        21,
+        const HomeWidgetInstance(
+          kind: HomeWidgetKind.habits,
+          content: HabitsWidgetContent(
+            mode: HabitsWidgetMode.single,
+            habitId: 'habit-18',
+          ),
+        ),
+      );
+      // 2026-11-15 是周日，2026-11-16 是周一。
+      final snap = await HomeWidgetSnapshotBuilder(data).build(
+        _input(
+          settings: settings,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 21, kind: HomeWidgetKind.habits),
+          ],
+        ),
+      );
+      final section = (snap['habits']! as Map).cast<String, Object?>();
+      expect(section['dueCount'], 18);
+      expect(section['doneCount'], 1);
+      final items = (section['items']! as List).cast<Map<Object?, Object?>>();
+      expect(items, hasLength(kHomeWidgetHabitLimit));
+      final picked = items.firstWhere((e) => e['id'] == 'habit-18');
+      expect(picked['ops'], contains('chk-habit-18-2026-11-15-1.0'));
+      final days = (picked['days']! as Map).cast<String, Object?>();
+      expect((days['2026-11-15']! as Map)['scheduled'], isTrue);
+      expect((days['2026-11-16']! as Map)['scheduled'], isFalse);
+      expect((days['2026-11-16']! as Map)['due'], isFalse);
+      final dailyTotals = (section['dailyTotals']! as Map)
+          .cast<String, Object?>();
+      expect((dailyTotals['2026-11-16']! as Map)['due'], 17);
+    },
+  );
+
+  test(
+    'focus endsAtLabel respects cross-day todo boundary clock style while keeping raw endsAtMs',
+    () async {
+      final run = TodoFocusRun(
+        todoId: null,
+        round: 1,
+        phase: TodoFocusPhase.focus,
+        startedAt: DateTime(2026, 11, 16, 1, 5),
+        plannedSeconds: 25 * 60,
+        title: '深夜写字',
+      );
+      final extendedSnap = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              now: DateTime(2026, 11, 16, 1, 10),
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+              ],
+              todoDayBoundary: const DayBoundary(
+                startHour: 4,
+                timeDisplay: DayStartTimeDisplay.extended24,
+              ),
+              activeFocusRun: run,
+            ),
+          );
+      final activeExt = ((extendedSnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(activeExt['endsAtLabel'], '25:30');
+      expect(activeExt['endsAtMs'], run.endsAt.millisecondsSinceEpoch);
+
+      final nextDaySnap = await HomeWidgetSnapshotBuilder(FakeHomeWidgetData())
+          .build(
+            _input(
+              now: DateTime(2026, 11, 16, 1, 10),
+              installed: const <InstalledHomeWidget>[
+                InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+              ],
+              todoDayBoundary: const DayBoundary(
+                startHour: 4,
+                timeDisplay: DayStartTimeDisplay.nextDay,
+              ),
+              activeFocusRun: run,
+            ),
+          );
+      final activeNext = ((nextDaySnap['focus']! as Map)['active']! as Map)
+          .cast<String, Object?>();
+      expect(activeNext['endsAtLabel'], '次日 01:30');
+      expect(activeNext['endsAtMs'], run.endsAt.millisecondsSinceEpoch);
+    },
+  );
+
+  test(
+    'year moods recent13Weeks spans across the previous year boundary',
+    () async {
+      final earlyJan = DateTime(2026, 1, 5, 10);
+      final data = FakeHomeWidgetData(
+        moods: <String, DayMood>{
+          '2025-12-20': DayMood.great,
+          '2026-01-04': DayMood.good,
+        },
+      );
+      final snap = await HomeWidgetSnapshotBuilder(data).build(
+        _input(
+          now: earlyJan,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.yearPixels),
+          ],
+        ),
+      );
+      final yearMoods = (snap['yearMoods']! as Map).cast<String, Object?>();
+      expect((yearMoods['recentStart']! as String).startsWith('2025-'), isTrue);
+      expect(yearMoods['recentHappyCount'], 2);
+    },
+  );
+
   test('the native render fixture matches the builder output', () async {
     // Kotlin 的渲染测试（WidgetRenderTest.kt）读这份快照；格式一变这里就失败，
     // 用 UPDATE_WIDGET_FIXTURE=1 重新生成。
@@ -335,12 +667,15 @@ void main() {
           InstalledHomeWidget(widgetId: 13, kind: HomeWidgetKind.focus),
           InstalledHomeWidget(widgetId: 14, kind: HomeWidgetKind.notebook),
           InstalledHomeWidget(widgetId: 15, kind: HomeWidgetKind.timeProgress),
+          InstalledHomeWidget(widgetId: 16, kind: HomeWidgetKind.quickShortcut),
+          InstalledHomeWidget(widgetId: 17, kind: HomeWidgetKind.habits),
         ],
         features: const AppFeatures(
           todos: true,
           todoFocus: true,
           anniversaries: true,
           notebooks: true,
+          ai: true,
         ),
       ),
     );
@@ -508,6 +843,72 @@ FakeHomeWidgetData _fixtureData() => FakeHomeWidgetData(
       ],
     ),
   ],
+  habits: <TodoRow>[
+    _habitRow(
+      'habit-water',
+      '喝水',
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 2000,
+        unit: 'ml',
+        presets: const <double>[250, 500],
+        iconKey: 'water',
+        colorKey: 'FF006876',
+      ),
+    ),
+    _habitRow(
+      'habit-run',
+      '跑步',
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 5,
+        unit: 'km',
+        presets: const <double>[1, 2],
+        iconKey: 'run',
+        colorKey: 'FF8B5023',
+      ),
+    ),
+    _habitRow(
+      'habit-words',
+      '背单词',
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 50,
+        unit: '个',
+        presets: const <double>[10, 20],
+        iconKey: 'language',
+        colorKey: 'FF3B6939',
+      ),
+    ),
+    _habitRow(
+      'habit-coffee',
+      '少喝咖啡',
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        mode: TodoHabitGoalMode.atMost,
+        goal: 2,
+        unit: '杯',
+        presets: const <double>[1],
+        iconKey: 'coffee',
+        colorKey: 'FF794F81',
+      ),
+    ),
+  ],
+  checkins: <TodoCheckinRow>[
+    for (final day in <String>[
+      '2026-11-09',
+      '2026-11-10',
+      '2026-11-11',
+      '2026-11-12',
+      '2026-11-13',
+      '2026-11-14',
+    ])
+      _checkin('habit-water', day, value: 2000),
+    _checkin('habit-water', '2026-11-15', value: 1500),
+    _checkin('habit-run', '2026-11-15', value: 2),
+    _checkin('habit-words', '2026-11-15', value: 50),
+    _checkin('habit-coffee', '2026-11-15', value: 1),
+  ],
 );
 
 Map<String, DayMood> _fixtureYearMoods() {
@@ -578,4 +979,35 @@ TodoListRow _list(String id, String name) => TodoListRow(
   metadata: '{}',
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
+);
+
+TodoRow _habitRow(String id, String title, TodoHabit habit) => TodoRow(
+  id: id.hashCode,
+  todoId: id,
+  title: title,
+  note: '',
+  priority: 0,
+  reminders: '[]',
+  steps: '[]',
+  habit: habit.encode(),
+  sortOrder: 0,
+  metadata: '{}',
+  createdAt: DateTime(2026, 1, 1),
+  updatedAt: DateTime(2026, 11, 15),
+);
+
+TodoCheckinRow _checkin(
+  String todoId,
+  String day, {
+  TodoCheckinKind kind = TodoCheckinKind.log,
+  double value = 1,
+}) => TodoCheckinRow(
+  id: '$todoId|$day|$value'.hashCode,
+  checkinId: 'chk-$todoId-$day-$value',
+  todoId: todoId,
+  day: day,
+  kind: kind.name,
+  value: value,
+  metadata: '{}',
+  createdAt: DateTime(2026, 11, 15, 9),
 );

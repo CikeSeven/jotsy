@@ -21,6 +21,7 @@ class TodoCheckinInput {
     this.value = 1,
     this.kind = TodoCheckinKind.log,
     this.focusSessionId,
+    this.checkinId,
     this.at,
   });
 
@@ -36,6 +37,9 @@ class TodoCheckinInput {
 
   /// 由哪段专注记下（写进 `metadata`）。
   final String? focusSessionId;
+
+  /// 调用方指定的幂等业务 id（如桌面小组件单次点击的操作号）；已存在时忽略写入。
+  final String? checkinId;
 
   /// 记下的时刻；null 为现在。
   final DateTime? at;
@@ -213,10 +217,21 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
                 .get();
         if (existing.isNotEmpty) return existing.first.checkinId;
       }
+      final requestedId = input.checkinId?.trim();
+      if (requestedId != null && requestedId.isNotEmpty) {
+        final duplicate =
+            await (selectOnly(todoCheckins)
+                  ..addColumns(<Expression<Object>>[todoCheckins.id])
+                  ..where(todoCheckins.checkinId.equals(requestedId)))
+                .getSingleOrNull();
+        if (duplicate != null) return null;
+      }
       final value = input.value.isFinite
           ? input.value.clamp(0.0, TodoHabitRules.maxValue)
           : 0.0;
-      final id = _newBusinessUuid();
+      final id = (requestedId != null && requestedId.isNotEmpty)
+          ? requestedId
+          : _newBusinessUuid();
       await into(todoCheckins).insert(
         TodoCheckinsCompanion.insert(
           checkinId: id,

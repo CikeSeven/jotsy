@@ -35,6 +35,7 @@ Widget? buildExploreModule(
   required ExploreData data,
   required DateTime now,
   required ExplorePeriod period,
+  ExploreDateRange? customRange,
   required List<String> moodOptions,
 }) {
   switch (config.id) {
@@ -80,7 +81,13 @@ Widget? buildExploreModule(
       final overview = data.overview;
       return overview == null
           ? null
-          : ExploreOverviewCard(config: config, data: overview, period: period);
+          : ExploreOverviewCard(
+              config: config,
+              data: overview,
+              period: period,
+              customRange: customRange,
+              now: now,
+            );
     case ExploreModuleId.heatmap:
       final heatmap = data.heatmap;
       return heatmap == null

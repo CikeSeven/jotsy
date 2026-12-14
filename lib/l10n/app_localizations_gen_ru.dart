@@ -9188,6 +9188,39 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'Индикатор следует за свайпом';
 
   @override
+  String get homeBarStyleInitialTab => 'Стартовая вкладка';
+
+  @override
+  String get homeBarStyleInitialTabFooter =>
+      'Открывается при запуске приложения, сюда же ведёт кнопка «Назад» с других вкладок.';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries =>
+      'Включите другие вкладки в разделе «Функции», чтобы сменить стартовую.';
+
+  @override
+  String get homeBarStyleInitialTabBadge => 'Стартовая';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'Порядок вкладок';
+
+  @override
+  String get homeBarStyleTabOrderReset => 'По умолчанию';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      'Перетаскивайте за ручки справа, чтобы изменить порядок. Отключённые в «Функциях» вкладки скрыты.';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter =>
+      'Сейчас на панели отображается только одна вкладка.';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'Перетащите, чтобы переместить «$name»';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'Блок кода';
 
   @override
@@ -10169,6 +10202,33 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get explorePeriodAll => 'За всё время';
+
+  @override
+  String get explorePeriodCustom => 'Свой период';
+
+  @override
+  String get explorePeriodCustomPick => 'Выбрать период';
+
+  @override
+  String get explorePeriodCustomClear => 'Сбросить период';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$range · $_temp0';
+  }
 
   @override
   String get explorePeriodEmpty => 'За этот период записей пока нет';
@@ -19186,7 +19246,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetsInstalledHint =>
-      'Изменения сразу появятся на главном экране.';
+      'Изменения содержимого и стиля применяются сразу. Чтобы изменить размер, удерживайте виджет на главном экране.';
 
   @override
   String get homeWidgetsGalleryGroup => 'Галерея виджетов';
@@ -19233,6 +19293,20 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'Добавлено на главный экран';
+
+  @override
+  String get homeWidgetPinBlockedTitle => 'Не удалось добавить напрямую';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'Лаунчер не ответил на запрос добавления. На некоторых устройствах нужно разрешить «Ярлыки на главном экране» в правах приложения или добавить вручную: долгий тап по рабочему столу → Виджеты → Jotsy. Следующий виджет «$name», добавленный в течение 15 минут, автоматически получит ваши настройки.';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'Настройки приложения';
+
+  @override
   String get homeWidgetTabContent => 'Содержимое';
 
   @override
@@ -19240,6 +19314,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'Размер предпросмотра';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return 'Размер на экране: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'Только размер предпросмотра. После добавления размер меняется долгим нажатием на главном экране.';
 
   @override
   String get homeWidgetStylePalette => 'Цвета';
@@ -27000,4 +27083,599 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get todoSettingsRepeatLeadHint =>
       'Для повторяющихся задач без своего времени показа. Разовые задачи показываются сразу.';
+
+  @override
+  String get homeWidgetKindQuickShortcut => 'Быстрая кнопка';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      'Одно частое действие в виде значка 1×1 или капсулы 2×1 со статусом.';
+
+  @override
+  String get homeWidgetKindHabits => 'Привычки';
+
+  @override
+  String get homeWidgetKindHabitsDescription =>
+      'Нажмите на кольцо, чтобы отметить привычку прямо с рабочего стола.';
+
+  @override
+  String get homeWidgetQuickActionBrowse => 'Все записи';
+
+  @override
+  String get homeWidgetQuickActionHabit => 'Привычки';
+
+  @override
+  String get homeWidgetQuickActionFocus => 'Начать фокус';
+
+  @override
+  String get homeWidgetQuickActionMindMap => 'Новая карта';
+
+  @override
+  String get homeWidgetQuickActionAi => 'Спросить ИИ';
+
+  @override
+  String get homeWidgetShortcutPickAction => 'Действие';
+
+  @override
+  String get homeWidgetShortcutShowStatus => 'Показывать статус';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => 'Все записи';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => 'Поиск записей';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => 'Чистый холст';
+
+  @override
+  String get homeWidgetShortcutStatusAi => 'Новый диалог';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return 'Сегодня $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return 'Сегодня $minutes мин';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => 'Главный показатель';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint =>
+      'Показывается на размерах от 1×1 до 2×2';
+
+  @override
+  String get homeWidgetStatsMetricStreak => 'Серия дней';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => 'Дней с записями';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => 'Всего записей';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => 'Всего слов';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => 'Записей за месяц';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => 'Слов за месяц';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => 'Записей за год';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => 'Всего';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => 'Все слова';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => 'Дней';
+
+  @override
+  String get homeWidgetStatsUnitDays => 'дн.';
+
+  @override
+  String get homeWidgetStatsUnitEntries => 'зап.';
+
+  @override
+  String get homeWidgetStatsUnitWords => 'слов';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Рекорд $count дня',
+      many: 'Рекорд $count дней',
+      few: 'Рекорд $count дня',
+      one: 'Рекорд $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return 'С $date';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return 'Месяц +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => 'За месяц';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => 'Пока нет записей';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => 'Настроение · 13 нед.';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count хороших дня',
+      many: '$count хороших дней',
+      few: '$count хороших дня',
+      one: '$count хороший день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => 'Фокус';
+
+  @override
+  String get homeWidgetFocusBreak => 'Перерыв';
+
+  @override
+  String get homeWidgetFocusPaused => 'Пауза';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return 'До $time';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => 'Конец';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return 'Осталось $minutes мин';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => 'Привычки сегодня';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return 'Выполнено $done / $total';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count',
+      many: 'Осталось $count',
+      few: 'Осталось $count',
+      one: 'Осталась $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => 'Все цели выполнены';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '$step за нажатие';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => 'Готово';
+
+  @override
+  String get homeWidgetHabitsRestToday => 'Выходной';
+
+  @override
+  String get homeWidgetHabitsOffToday => 'Не на сегодня';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => 'Пока нет привычек';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => 'Создайте в задачах';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => 'На сегодня ничего нет';
+
+  @override
+  String get homeWidgetHabitsWeekRate => 'За эту неделю';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count раза на неделе',
+      many: '$count раз на неделе',
+      few: '$count раза на неделе',
+      one: '$count раз на неделе',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => 'Отметить';
+
+  @override
+  String get homeWidgetHabitsMode => 'Показать';
+
+  @override
+  String get homeWidgetHabitsModeSingle => 'Одну';
+
+  @override
+  String get homeWidgetHabitsModeToday => 'Все сегодня';
+
+  @override
+  String get homeWidgetHabitsPick => 'Какую привычку';
+
+  @override
+  String get homeWidgetHabitsPickHint =>
+      'Если удалить позже, вернутся все на сегодня';
+
+  @override
+  String get homeWidgetHabitsTapRing => 'При нажатии на кольцо';
+
+  @override
+  String get homeWidgetHabitsTapLog => 'Отметить';
+
+  @override
+  String get homeWidgetHabitsTapOpen => 'Открыть';
+
+  @override
+  String get homeWidgetNotebookSmallTap => 'Нажатие на компактном';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => 'Новая запись';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => 'Открыть блокнот';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё $count',
+      many: 'Ещё $count',
+      few: 'Ещё $count',
+      one: 'Ещё $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => 'Вода';
+
+  @override
+  String get homeWidgetSampleHabit2 => 'Бег';
+
+  @override
+  String get homeWidgetSampleHabit3 => 'Слова';
+
+  @override
+  String get homeWidgetSampleHabit4 => 'Ранний сон';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => 'слов';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавлено $count · Изменить',
+      many: 'Добавлено $count · Изменить',
+      few: 'Добавлено $count · Изменить',
+      one: 'Добавлен $count · Изменить',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => 'Все';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => 'Быстрые кнопки';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => 'Нажмите, чтобы добавить';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return 'Доступно в $size';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count виджета',
+      many: '$count виджетов',
+      few: '$count виджета',
+      one: '$count виджет',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => 'Новое';
+
+  @override
+  String get settingsFeaturesMcp => 'Сервер MCP';
+
+  @override
+  String get settingsFeaturesMcpSubtitle =>
+      'Локальный доступ внешним ИИ-клиентам к встроенным инструментам';
+
+  @override
+  String get mcpSettingsTitle => 'Сервер MCP';
+
+  @override
+  String get mcpEntrySubtitleStopped => 'Остановлен';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return 'Работает · порт $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => 'Не удалось запустить';
+
+  @override
+  String get mcpStatusRunning => 'Работает';
+
+  @override
+  String get mcpStatusStarting => 'Запуск…';
+
+  @override
+  String get mcpStatusStopped => 'Остановлен';
+
+  @override
+  String get mcpStatusError => 'Ошибка запуска';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count инструментов',
+      many: '$count инструментов',
+      few: '$count инструмента',
+      one: '$count инструмент',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count активных сессий',
+      many: '$count активных сессий',
+      few: '$count активные сессии',
+      one: '$count активная сессия',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'Включить сервер MCP';
+
+  @override
+  String get mcpEnableSwitchSubtitle =>
+      'Принимать локальные подключения, пока открыт Jotsy';
+
+  @override
+  String get mcpEndpointLabel => 'Адрес';
+
+  @override
+  String get mcpLanEndpointsLabel => 'Адреса в локальной сети';
+
+  @override
+  String get mcpCopyEndpoint => 'Копировать URL';
+
+  @override
+  String get mcpEndpointCopied => 'URL сервера скопирован';
+
+  @override
+  String get mcpCopyClientConfig => 'Конфигурация клиента';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'Инструменты ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => 'Повторить';
+
+  @override
+  String get mcpGroupAccess => 'Доступ и сеть';
+
+  @override
+  String get mcpTokenTitle => 'Токен доступа';
+
+  @override
+  String get mcpTokenShow => 'Показать токен';
+
+  @override
+  String get mcpTokenHide => 'Скрыть токен';
+
+  @override
+  String get mcpTokenCopy => 'Копировать токен';
+
+  @override
+  String get mcpTokenCopied => 'Токен доступа скопирован';
+
+  @override
+  String get mcpTokenRegenerate => 'Пересоздать токен';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'Пересоздать токен доступа?';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      'Клиенты MCP со старым токеном будут отключены, пока вы не обновите их конфигурацию.';
+
+  @override
+  String get mcpTokenRegenerated => 'Создан новый токен доступа';
+
+  @override
+  String get mcpPortTitle => 'Порт';
+
+  @override
+  String get mcpPortDialogTitle => 'Порт сервера MCP';
+
+  @override
+  String get mcpPortDialogHint => 'Укажите порт от 1024 до 65535';
+
+  @override
+  String get mcpPortInvalid => 'Порт должен быть целым числом от 1024 до 65535';
+
+  @override
+  String get mcpAllowLanTitle => 'Разрешить доступ из локальной сети';
+
+  @override
+  String get mcpAllowLanSubtitle =>
+      'Слушать 0.0.0.0, чтобы устройства в той же сети могли подключаться по токену';
+
+  @override
+  String get mcpGroupPermissions => 'Права инструментов и приватность';
+
+  @override
+  String get mcpAllowWritesTitle => 'Разрешить изменение данных';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      'Создание и правка записей, задач, привычек, тегов, блокнотов, шаблонов и безопасных настроек';
+
+  @override
+  String get mcpAllowDeletesTitle => 'Разрешить удаление данных';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      'Перемещение записей в корзину и удаление задач, привычек, комментариев, тегов и шаблонов';
+
+  @override
+  String get mcpAllowImagesTitle => 'Разрешить просмотр фото';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'Открывает инструмент view_images для просмотра фото в доступных записях';
+
+  @override
+  String get mcpDataScopeTitle => 'Область данных и исключения';
+
+  @override
+  String get mcpDataScopeSubtitle =>
+      'Поля записей, исключённые блокноты и теги, а также лимит слов за запрос';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'Приватные блокноты, корзина и запечатанные капсулы времени никогда не доступны через MCP. Токен хранится только на этом устройстве и не попадает в резервные копии и синхронизацию.';
+
+  @override
+  String get mcpGroupActivity => 'Недавние вызовы';
+
+  @override
+  String get mcpActivityClear => 'Очистить';
+
+  @override
+  String get mcpActivityEmpty =>
+      'Вызовов MCP пока не было. Когда внешний клиент подключится, каждый вызов появится здесь, а изменения можно будет отменить.';
+
+  @override
+  String get mcpActivityUndone => 'Отменено';
+
+  @override
+  String get mcpActivityOpenPage => 'Открыть';
+
+  @override
+  String get mcpActivityUndo => 'Отменить';
+
+  @override
+  String get mcpClientConfigTitle => 'Подключение клиента MCP';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Вставьте эту конфигурацию в Cursor, Claude Desktop, Windsurf, Cherry Studio или другой клиент с поддержкой Streamable HTTP MCP.';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON-конфиг';
+
+  @override
+  String get mcpClientConfigCliTab => 'Команда Claude Code';
+
+  @override
+  String get mcpClientConfigCopied => 'Конфигурация скопирована';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return 'Доступные инструменты ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Тот же набор встроенных инструментов, что и у ИИ Jotsy, с учётом активных функций и прав MCP.';
+
+  @override
+  String get mcpToolBadgeRead => 'Чтение';
+
+  @override
+  String get mcpToolBadgeWrite => 'Запись';
+
+  @override
+  String get mcpToolBadgeDelete => 'Удаление';
+
+  @override
+  String get mcpToolBadgeNavigate => 'Переход';
+
+  @override
+  String get mcpToolGroupApp => 'Приложение и справка';
+
+  @override
+  String get mcpToolGroupDiaries => 'Записи и комментарии';
+
+  @override
+  String get mcpToolGroupOrganize => 'Блокноты и теги';
+
+  @override
+  String get mcpToolGroupTemplates => 'Шаблоны';
+
+  @override
+  String get mcpToolGroupCalendar => 'Задачи, привычки и календарь';
+
+  @override
+  String get mcpToolGroupMemory => 'Память';
+
+  @override
+  String get mcpToolGroupSettings => 'Настройки';
+
+  @override
+  String get mcpToolGroupNavigation => 'Навигация';
 }

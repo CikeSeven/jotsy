@@ -8042,6 +8042,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => 'インジケーターをスワイプに追従';
 
   @override
+  String get homeBarStyleInitialTab => '起動時のホーム';
+
+  @override
+  String get homeBarStyleInitialTabFooter => 'アプリ起動時に開き、他のタブから戻るときもここに移動します。';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries => '機能管理で他のページを有効にすると切り替えられます。';
+
+  @override
+  String get homeBarStyleInitialTabBadge => '現在のホーム';
+
+  @override
+  String get homeBarStyleTabOrderGroup => 'ナビゲーションの並び順';
+
+  @override
+  String get homeBarStyleTabOrderReset => '標準に戻す';
+
+  @override
+  String get homeBarStyleTabOrderFooter =>
+      '右側のハンドルをドラッグして並び替えます。機能管理でオフのページは表示されません。';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter => '現在バーに表示されるページは 1 つだけです。';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return 'ドラッグして「$name」を移動';
+  }
+
+  @override
   String get codeBlockPanelTitle => 'コードブロック';
 
   @override
@@ -8914,6 +8944,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get explorePeriodAll => '全期間';
+
+  @override
+  String get explorePeriodCustom => 'カスタム';
+
+  @override
+  String get explorePeriodCustomPick => '期間を選択';
+
+  @override
+  String get explorePeriodCustomClear => 'カスタム期間をクリア';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    return '$range · $days日間';
+  }
 
   @override
   String get explorePeriodEmpty => 'この期間の日記はまだありません';
@@ -16200,7 +16249,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'ホーム画面にはまだウィジェットがありません。下のギャラリーから選んでください。';
 
   @override
-  String get homeWidgetsInstalledHint => '変更はすぐにホーム画面に反映されます。';
+  String get homeWidgetsInstalledHint =>
+      '内容とスタイルの変更はすぐに反映されます。サイズ変更はホーム画面で長押ししてドラッグしてください。';
 
   @override
   String get homeWidgetsGalleryGroup => 'ウィジェットギャラリー';
@@ -16245,6 +16295,20 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => 'ホーム画面に追加しました';
+
+  @override
+  String get homeWidgetPinBlockedTitle => '直接追加できませんでした';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return 'ランチャーがアプリ内からの追加に応答しませんでした。端末によってはアプリの権限で「ホーム画面のショートカット」を許可するか、ホーム画面を長押し → ウィジェット → Jotsy から手動で追加してください。15 分以内に追加する次の「$name」に設定が自動で適用されます。';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => 'アプリ設定を開く';
+
+  @override
   String get homeWidgetTabContent => '内容';
 
   @override
@@ -16252,6 +16316,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => 'プレビューのサイズ';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return '現在のサイズ: $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint =>
+      'プレビュー表示のみの切り替えです。追加後はホーム画面で長押ししてサイズを変更できます。';
 
   @override
   String get homeWidgetStylePalette => '配色';
@@ -23073,4 +23146,521 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get todoSettingsRepeatLeadHint =>
       '表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。';
+
+  @override
+  String get homeWidgetKindQuickShortcut => 'シングルショートカット';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      'よく使う1つの操作を1×1アイコンや2×1カプセルで配置できます。';
+
+  @override
+  String get homeWidgetKindHabits => '習慣';
+
+  @override
+  String get homeWidgetKindHabitsDescription =>
+      'リングをタップしてアプリを開かずに記録。1つまたは今日のすべてを表示。';
+
+  @override
+  String get homeWidgetQuickActionBrowse => '日記を見る';
+
+  @override
+  String get homeWidgetQuickActionHabit => '習慣';
+
+  @override
+  String get homeWidgetQuickActionFocus => '集中を開始';
+
+  @override
+  String get homeWidgetQuickActionMindMap => '新しいマインドマップ';
+
+  @override
+  String get homeWidgetQuickActionAi => 'AI に聞く';
+
+  @override
+  String get homeWidgetShortcutPickAction => '操作';
+
+  @override
+  String get homeWidgetShortcutShowStatus => '現在の状態を表示';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => 'すべての日記';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => '日記を検索';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => '白紙から作成';
+
+  @override
+  String get homeWidgetShortcutStatusAi => '新しいチャット';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return '今日 $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '今日 $minutes 分';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => 'メイン指標';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint => '1×1〜2×2ではこの指標を表示';
+
+  @override
+  String get homeWidgetStatsMetricStreak => '連続日数';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => '書いた日数';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => '累計記事数';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => '累計文字数';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => '今月の記事数';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => '今月の文字数';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => '今年の記事数';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => '累計記事';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => '累計文字';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => '書いた日';
+
+  @override
+  String get homeWidgetStatsUnitDays => '日';
+
+  @override
+  String get homeWidgetStatsUnitEntries => '件';
+
+  @override
+  String get homeWidgetStatsUnitWords => '字';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    return '最長 $count 日';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return '$dateから';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return '今月 +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => '今月';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => 'まだ日記がありません';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => '気分・直近13週';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    return '良い気分 $count 日';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => '集中中';
+
+  @override
+  String get homeWidgetFocusBreak => '休憩中';
+
+  @override
+  String get homeWidgetFocusPaused => '一時停止中';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return '$time に終了';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => '終了';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '残り $minutes 分';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => '今日の習慣';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total 達成';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    return 'あと $count 件';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => '今日はすべて達成';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '1回 $step';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => '達成';
+
+  @override
+  String get homeWidgetHabitsRestToday => '今日はお休み';
+
+  @override
+  String get homeWidgetHabitsOffToday => '今日は予定なし';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => '習慣がまだありません';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => 'やることから作成';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => '今日の予定はありません';
+
+  @override
+  String get homeWidgetHabitsWeekRate => '今週の達成率';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    return '今週 $count 回';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => '1回記録';
+
+  @override
+  String get homeWidgetHabitsMode => '表示';
+
+  @override
+  String get homeWidgetHabitsModeSingle => '1つ';
+
+  @override
+  String get homeWidgetHabitsModeToday => '今日のすべて';
+
+  @override
+  String get homeWidgetHabitsPick => 'どの習慣';
+
+  @override
+  String get homeWidgetHabitsPickHint => '削除された場合は「今日のすべて」に戻ります';
+
+  @override
+  String get homeWidgetHabitsTapRing => 'リングをタップ時';
+
+  @override
+  String get homeWidgetHabitsTapLog => '1回記録';
+
+  @override
+  String get homeWidgetHabitsTapOpen => '詳細を開く';
+
+  @override
+  String get homeWidgetNotebookSmallTap => '小サイズタップ時';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => '新しく書く';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => 'ノートを開く';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    return 'ほか $count 件';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => '水を飲む';
+
+  @override
+  String get homeWidgetSampleHabit2 => 'ランニング';
+
+  @override
+  String get homeWidgetSampleHabit3 => '単語学習';
+
+  @override
+  String get homeWidgetSampleHabit4 => '早寝';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => '語';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    return '$count個配置済み・タップして編集';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => 'すべて';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => 'シングルショートカット';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => 'タップですぐホームに追加';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return '$size に対応';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    return '$count 種類';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => '新着';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP サーバー';
+
+  @override
+  String get settingsFeaturesMcpSubtitle => '内蔵 AI ツールを外部 AI クライアントにローカル公開';
+
+  @override
+  String get mcpSettingsTitle => 'MCP サーバー';
+
+  @override
+  String get mcpEntrySubtitleStopped => '停止中';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return '稼働中・ポート $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => '起動に失敗しました';
+
+  @override
+  String get mcpStatusRunning => '稼働中';
+
+  @override
+  String get mcpStatusStarting => '起動中…';
+
+  @override
+  String get mcpStatusStopped => '停止中';
+
+  @override
+  String get mcpStatusError => '起動失敗';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    return '$count 個のツール';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    return '$count 件のアクティブセッション';
+  }
+
+  @override
+  String get mcpEnableSwitch => 'MCP サーバーを有効にする';
+
+  @override
+  String get mcpEnableSwitchSubtitle => 'Jotsy の実行中にローカル接続を待機します';
+
+  @override
+  String get mcpEndpointLabel => 'エンドポイント';
+
+  @override
+  String get mcpLanEndpointsLabel => 'LAN アドレス';
+
+  @override
+  String get mcpCopyEndpoint => 'URL をコピー';
+
+  @override
+  String get mcpEndpointCopied => 'エンドポイント URL をコピーしました';
+
+  @override
+  String get mcpCopyClientConfig => 'クライアント設定';
+
+  @override
+  String mcpViewTools(int count) {
+    return 'ツール ($count)';
+  }
+
+  @override
+  String get mcpRetryStart => '再試行';
+
+  @override
+  String get mcpGroupAccess => 'アクセスとネットワーク';
+
+  @override
+  String get mcpTokenTitle => 'アクセストークン';
+
+  @override
+  String get mcpTokenShow => 'トークンを表示';
+
+  @override
+  String get mcpTokenHide => 'トークンを隠す';
+
+  @override
+  String get mcpTokenCopy => 'トークンをコピー';
+
+  @override
+  String get mcpTokenCopied => 'アクセストークンをコピーしました';
+
+  @override
+  String get mcpTokenRegenerate => 'トークンを再生成';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => 'アクセストークンを再生成しますか？';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      '古いトークンを使用している MCP クライアントは切断され、設定の更新が必要になります。';
+
+  @override
+  String get mcpTokenRegenerated => '新しいアクセストークンを生成しました';
+
+  @override
+  String get mcpPortTitle => 'ポート';
+
+  @override
+  String get mcpPortDialogTitle => 'MCP サーバーポート';
+
+  @override
+  String get mcpPortDialogHint => '1024〜65535 のポート番号を入力してください';
+
+  @override
+  String get mcpPortInvalid => 'ポートは 1024 から 65535 の整数で指定してください';
+
+  @override
+  String get mcpAllowLanTitle => 'LAN からのアクセスを許可';
+
+  @override
+  String get mcpAllowLanSubtitle => '0.0.0.0 で待ち受け、同じ LAN 上の端末からトークン付きで接続できます';
+
+  @override
+  String get mcpGroupPermissions => 'ツール権限とプライバシー';
+
+  @override
+  String get mcpAllowWritesTitle => 'データの変更を許可';
+
+  @override
+  String get mcpAllowWritesSubtitle =>
+      '日記・タスク・習慣・タグ・ノート・テンプレート・安全な設定の作成や編集を許可します';
+
+  @override
+  String get mcpAllowDeletesTitle => 'データの削除を許可';
+
+  @override
+  String get mcpAllowDeletesSubtitle =>
+      '日記のゴミ箱移動やタスク・習慣・コメント・タグ・テンプレートの削除を許可します';
+
+  @override
+  String get mcpAllowImagesTitle => '写真の閲覧を許可';
+
+  @override
+  String get mcpAllowImagesSubtitle =>
+      'view_images ツールを公開し、閲覧可能な日記内の写真をクライアントから確認できるようにします';
+
+  @override
+  String get mcpDataScopeTitle => 'データ範囲と除外設定';
+
+  @override
+  String get mcpDataScopeSubtitle => '送信するフィールド、除外するノートやタグ、1 回あたりの文字数上限を設定します';
+
+  @override
+  String get mcpPermissionsFooter =>
+      'プライベートノート、ゴミ箱、未開封のタイムカプセルは MCP 経由では一切アクセスできません。アクセストークンはこの端末のみに保存され、バックアップや同期には含まれません。';
+
+  @override
+  String get mcpGroupActivity => '最近の呼び出し';
+
+  @override
+  String get mcpActivityClear => 'クリア';
+
+  @override
+  String get mcpActivityEmpty =>
+      'MCP ツールの呼び出し履歴はまだありません。外部クライアントから呼び出されるとここに表示され、変更操作は元に戻せます。';
+
+  @override
+  String get mcpActivityUndone => '取り消し済み';
+
+  @override
+  String get mcpActivityOpenPage => '開く';
+
+  @override
+  String get mcpActivityUndo => '元に戻す';
+
+  @override
+  String get mcpClientConfigTitle => 'MCP クライアントを接続';
+
+  @override
+  String get mcpClientConfigHint =>
+      'Cursor、Claude Desktop、Windsurf、Cherry Studio など Streamable HTTP 対応クライアントに貼り付けて利用できます。';
+
+  @override
+  String get mcpClientConfigJsonTab => 'JSON 設定';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code CLI';
+
+  @override
+  String get mcpClientConfigCopied => '設定をコピーしました';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return '利用可能なツール ($count)';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      'Jotsy 内蔵 AI ツールと同一のツール群で、有効な機能と MCP 権限に応じて公開されます。';
+
+  @override
+  String get mcpToolBadgeRead => '読取';
+
+  @override
+  String get mcpToolBadgeWrite => '変更';
+
+  @override
+  String get mcpToolBadgeDelete => '削除';
+
+  @override
+  String get mcpToolBadgeNavigate => '遷移';
+
+  @override
+  String get mcpToolGroupApp => 'アプリとガイド';
+
+  @override
+  String get mcpToolGroupDiaries => '日記とコメント';
+
+  @override
+  String get mcpToolGroupOrganize => 'ノートとタグ';
+
+  @override
+  String get mcpToolGroupTemplates => 'テンプレート';
+
+  @override
+  String get mcpToolGroupCalendar => 'タスク・習慣・カレンダー';
+
+  @override
+  String get mcpToolGroupMemory => 'メモリ';
+
+  @override
+  String get mcpToolGroupSettings => '設定';
+
+  @override
+  String get mcpToolGroupNavigation => 'ページ移動';
 }

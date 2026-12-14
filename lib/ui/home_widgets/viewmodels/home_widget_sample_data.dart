@@ -45,6 +45,8 @@ Future<Map<String, Object?>> buildHomeWidgetSampleSnapshot({
       anniversaries: true,
       notebooks: true,
       todoFocus: true,
+      mindMaps: true,
+      ai: true,
     ),
     appLocked: false,
     settings: HomeWidgetSettings.empty,
@@ -399,6 +401,105 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
         lastEntryAt: _day(-1, 20),
         entryCreatedAts: <DateTime>[_day(-1, 20), _day(0, 9)],
       ),
+    ];
+  }
+
+  @override
+  Future<List<TodoRow>> todoHabits() async => <TodoRow>[
+    _habitRow(
+      101,
+      'sample-habit-water',
+      l10n.homeWidgetSampleHabit1,
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 2000,
+        unit: 'ml',
+        presets: const <double>[250, 500],
+        colorKey: 'FF006876',
+        iconKey: 'water',
+      ),
+    ),
+    _habitRow(
+      102,
+      'sample-habit-run',
+      l10n.homeWidgetSampleHabit2,
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 5,
+        unit: 'km',
+        presets: const <double>[1, 2],
+        colorKey: 'FF8B5023',
+        iconKey: 'run',
+      ),
+    ),
+    _habitRow(
+      103,
+      'sample-habit-words',
+      l10n.homeWidgetSampleHabit3,
+      TodoHabit(
+        kind: TodoHabitKind.amount,
+        goal: 50,
+        unit: l10n.homeWidgetSampleHabitUnit3,
+        presets: const <double>[10, 20],
+        colorKey: 'FF3B6939',
+        iconKey: 'language',
+      ),
+    ),
+    _habitRow(
+      104,
+      'sample-habit-sleep',
+      l10n.homeWidgetSampleHabit4,
+      TodoHabit(kind: TodoHabitKind.check, goal: 1, iconKey: 'sleep'),
+    ),
+  ];
+
+  TodoRow _habitRow(int id, String todoId, String title, TodoHabit habit) =>
+      TodoRow(
+        id: id,
+        todoId: todoId,
+        title: title,
+        note: '',
+        priority: 0,
+        reminders: '[]',
+        steps: '[]',
+        habit: habit.encode(),
+        sortOrder: id.toDouble(),
+        metadata: '{}',
+        createdAt: _day(-30),
+        updatedAt: _day(0),
+      );
+
+  @override
+  Future<List<TodoCheckinRow>> todoCheckins() async {
+    var nextId = 1;
+    TodoCheckinRow log(String todoId, int dayOffset, double value) {
+      final d = _day(dayOffset, 9);
+      return TodoCheckinRow(
+        id: nextId++,
+        checkinId: 'sample-chk-$nextId',
+        todoId: todoId,
+        day: homeWidgetDayKey(d),
+        value: value,
+        kind: TodoCheckinKind.log.name,
+        metadata: '{}',
+        createdAt: d,
+      );
+    }
+
+    return <TodoCheckinRow>[
+      log('sample-habit-water', -4, 2000),
+      log('sample-habit-water', -3, 2000),
+      log('sample-habit-water', -2, 2000),
+      log('sample-habit-water', 0, 1500),
+      log('sample-habit-run', -4, 5),
+      log('sample-habit-run', -2, 5),
+      log('sample-habit-run', -1, 5),
+      log('sample-habit-run', 0, 3.2),
+      log('sample-habit-words', -4, 50),
+      log('sample-habit-words', -3, 50),
+      log('sample-habit-words', -1, 50),
+      log('sample-habit-words', 0, 30),
+      for (var d = -11; d <= 0; d++) log('sample-habit-sleep', d, 1),
     ];
   }
 }

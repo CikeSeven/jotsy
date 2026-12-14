@@ -92,14 +92,25 @@ class _HomeNavBarState extends State<HomeNavBar>
   double _indicatorVelocity() =>
       _indicator.isAnimating ? _indicator.velocity : 0;
 
+  static bool _sameItemOrder(List<BottomNavItem> a, List<BottomNavItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].label != b[i].label || a[i].icon != b[i].icon) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
   void didUpdateWidget(HomeNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     final target = _clampedIndex.toDouble();
     if (widget.position != null ||
-        oldWidget.items.length != widget.items.length) {
-      // 跟随滑动时位置由页面给出；Tab 集合变化（功能管理开关）时旧序号
-      // 已不对应同一项，滑过去只会经过无关的项——两种情况都直接到位。
+        !_sameItemOrder(oldWidget.items, widget.items)) {
+      // 跟随滑动时位置由页面给出；Tab 集合或顺序变化（功能管理开关、
+      // 自定义顺序）时旧序号已不对应同一项，滑过去只会经过无关的项——
+      // 这些情况都直接到位。
       _indicator.value = target;
       return;
     }

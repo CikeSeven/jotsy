@@ -22,7 +22,10 @@ Future<void> completeTodosWithUndo(
   AppDatabase database,
   Iterable<String> ids,
 ) async {
-  final completions = await database.completeTodos(ids);
+  final completions = await database.completeTodos(
+    ids,
+    boundary: todoDayBoundaryOf(context),
+  );
   if (completions.isEmpty || !context.mounted) return;
   final undone = await showTodoUndoHint(
     context,

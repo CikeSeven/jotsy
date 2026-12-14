@@ -16,11 +16,32 @@ import '../../widgets/mood_band_palette.dart';
 import 'home_widget_month_section.dart';
 import 'home_widget_today_section.dart';
 
-/// 今年全年打点的查询范围：`[YYYY-01-01, (YYYY+1)-01-01)`（含跨日偏移）。
+/// 心情年历 2×2 的近几周数（13 列 × 7 行）。
+const int kHomeWidgetYearMoodRecentWeeks = 13;
+
+/// 近 13 周的起始日（含本周第一天往前推 12 周）。
+DateTime homeWidgetYearRecentStart(DateTime today, int firstWeekday) {
+  final offset = (today.weekday - firstWeekday + 7) % 7;
+  return DateTime(
+    today.year,
+    today.month,
+    today.day - offset - 7 * (kHomeWidgetYearMoodRecentWeeks - 1),
+  );
+}
+
+/// 心情年历查询范围：覆盖当年全年以及跨年时的近 13 周。
 (DateTime, DateTime) homeWidgetYearRange(
   DateTime now, {
   DayBoundary boundary = DayBoundary.midnight,
-}) => boundary.yearRange(boundary.dayOf(now).year);
+  int firstWeekday = DateTime.monday,
+}) {
+  final today = boundary.dayOf(now);
+  final (yearStart, yearEnd) = boundary.yearRange(today.year);
+  final recentStart = boundary
+      .dayRange(homeWidgetYearRecentStart(today, firstWeekday))
+      .$1;
+  return (recentStart.isBefore(yearStart) ? recentStart : yearStart, yearEnd);
+}
 
 Map<String, Object?> buildHomeWidgetYearMoodsSection({
   required DateTime now,
@@ -39,6 +60,19 @@ Map<String, Object?> buildHomeWidgetYearMoodsSection({
   );
   final today = boundary.dayOf(now);
   final year = today.year;
+  final firstWeekday = homeWidgetFirstWeekday(weekStart, l10n.localeName);
+  int? bandOf(DateTime day) {
+    if (day.isAfter(today)) return null;
+    final dayMood = dayMoods[homeWidgetDayKey(day)];
+    final summary = summaries[day];
+    final band = switch ((dayMood, summary?.averageMoodWeight)) {
+      (final DayMood mood, _) => mood.index,
+      (null, final int weight) => MoodBandPalette.bandForWeight(weight),
+      _ => null,
+    };
+    return band != null && band >= 0 && band < 5 ? band : null;
+  }
+
   final buffer = StringBuffer();
   var logged = 0;
   var happy = 0;
@@ -46,24 +80,30 @@ Map<String, Object?> buildHomeWidgetYearMoodsSection({
     final daysInMonth = DateUtils.getDaysInMonth(year, m);
     for (var d = 1; d <= daysInMonth; d++) {
       final day = DateTime(year, m, d);
-      if (day.isAfter(today)) {
-        buffer.write('0');
-        continue;
-      }
-      final dayMood = dayMoods[homeWidgetDayKey(day)];
-      final summary = summaries[day];
-      final band = switch ((dayMood, summary?.averageMoodWeight)) {
-        (final DayMood mood, _) => mood.index,
-        (null, final int weight) => MoodBandPalette.bandForWeight(weight),
-        _ => null,
-      };
-      if (band != null && band >= 0 && band < 5) {
+      final band = bandOf(day);
+      if (band != null) {
         buffer.write('${band + 1}');
         logged++;
         if (band >= 3) happy++;
       } else {
         buffer.write('0');
       }
+    }
+  }
+  final recentStart = homeWidgetYearRecentStart(today, firstWeekday);
+  final recentBuffer = StringBuffer();
+  var recentHappy = 0;
+  for (
+    var day = recentStart;
+    !day.isAfter(today);
+    day = DateTime(day.year, day.month, day.day + 1)
+  ) {
+    final band = bandOf(day);
+    if (band != null) {
+      recentBuffer.write('${band + 1}');
+      if (band >= 3) recentHappy++;
+    } else {
+      recentBuffer.write('0');
     }
   }
   final monthLabels = <String>[
@@ -76,7 +116,10 @@ Map<String, Object?> buildHomeWidgetYearMoodsSection({
   return <String, Object?>{
     'year': year,
     'days': buffer.toString(),
-    'firstWeekday': homeWidgetFirstWeekday(weekStart, l10n.localeName),
+    'recentStart': homeWidgetDayKey(recentStart),
+    'recentDays': recentBuffer.toString(),
+    'recentHappyCount': recentHappy,
+    'firstWeekday': firstWeekday,
     'monthLabels': monthLabels,
     'loggedCount': logged,
     'happyCount': happy,

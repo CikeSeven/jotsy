@@ -97,7 +97,8 @@ class AppUpdateHttp {
         request.followRedirects = followRedirects;
         request.headers
           ..set(HttpHeaders.userAgentHeader, userAgent)
-          ..set(HttpHeaders.acceptHeader, accept);
+          ..set(HttpHeaders.acceptHeader, accept)
+          ..set(HttpHeaders.cacheControlHeader, 'no-cache');
         final response = await request.close();
         final bytes = <int>[];
         await for (final chunk in response) {

@@ -11443,6 +11443,47 @@
   "@homeBarStyleIndicatorFollows": {
     "description": "Navigation bar style settings: switch for the indicator following swipes."
   },
+  "homeBarStyleInitialTab": "起動時のホーム",
+  "@homeBarStyleInitialTab": {
+    "description": "Navigation bar style settings: title of the choice for the app's startup home tab."
+  },
+  "homeBarStyleInitialTabFooter": "アプリ起動時に開き、他のタブから戻るときもここに移動します。",
+  "@homeBarStyleInitialTabFooter": {
+    "description": "Navigation bar style settings: footer explaining the home page option."
+  },
+  "homeBarStyleInitialTabOnlyDiaries": "機能管理で他のページを有効にすると切り替えられます。",
+  "@homeBarStyleInitialTabOnlyDiaries": {
+    "description": "Navigation bar style settings: hint shown when only Diaries is enabled as a selectable home tab."
+  },
+  "homeBarStyleInitialTabBadge": "現在のホーム",
+  "@homeBarStyleInitialTabBadge": {
+    "description": "Navigation bar style settings: subtitle marking the current home page in the reorderable tab list."
+  },
+  "homeBarStyleTabOrderGroup": "ナビゲーションの並び順",
+  "@homeBarStyleTabOrderGroup": {
+    "description": "Navigation bar style settings: header for the reorderable navigation tabs section."
+  },
+  "homeBarStyleTabOrderReset": "標準に戻す",
+  "@homeBarStyleTabOrderReset": {
+    "description": "Navigation bar style settings: button that restores the default navigation bar tab order."
+  },
+  "homeBarStyleTabOrderFooter": "右側のハンドルをドラッグして並び替えます。機能管理でオフのページは表示されません。",
+  "@homeBarStyleTabOrderFooter": {
+    "description": "Navigation bar style settings: footer explaining how to reorder navigation bar tabs."
+  },
+  "homeBarStyleTabOrderSingleFooter": "現在バーに表示されるページは 1 つだけです。",
+  "@homeBarStyleTabOrderSingleFooter": {
+    "description": "Navigation bar style settings: footer shown when only a single tab is visible on the navigation bar."
+  },
+  "homeBarStyleDragHandle": "ドラッグして「{name}」を移動",
+  "@homeBarStyleDragHandle": {
+    "description": "Navigation bar style settings: screen-reader label of a navigation tab drag handle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "codeBlockPanelTitle": "コードブロック",
   "@codeBlockPanelTitle": {
     "description": "Title of the code block language panel."
@@ -12663,6 +12704,42 @@
   "explorePeriodAll": "全期間",
   "@explorePeriodAll": {
     "description": "Explore statistics range: all entries."
+  },
+  "explorePeriodCustom": "カスタム",
+  "@explorePeriodCustom": {
+    "description": "Explore statistics range: user-selected custom date range."
+  },
+  "explorePeriodCustomPick": "期間を選択",
+  "@explorePeriodCustomPick": {
+    "description": "Explore statistics range bar: button tooltip and date range picker title."
+  },
+  "explorePeriodCustomClear": "カスタム期間をクリア",
+  "@explorePeriodCustomClear": {
+    "description": "Explore statistics range bar: button tooltip to clear the custom date range and return to all time."
+  },
+  "explorePeriodCustomRange": "{start} – {end}",
+  "@explorePeriodCustomRange": {
+    "description": "Explore statistics custom date range label; start and end are formatted dates.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "explorePeriodCustomSummary": "{range} · {days}日間",
+  "@explorePeriodCustomSummary": {
+    "description": "Explore statistics custom date range summary shown under the range bar with day count.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
   },
   "explorePeriodEmpty": "この期間の日記はまだありません",
   "@explorePeriodEmpty": {
@@ -23242,7 +23319,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "Widgets page: shown when no widget is on the home screen."
   },
-  "homeWidgetsInstalledHint": "変更はすぐにホーム画面に反映されます。",
+  "homeWidgetsInstalledHint": "内容とスタイルの変更はすぐに反映されます。サイズ変更はホーム画面で長押ししてドラッグしてください。",
   "@homeWidgetsInstalledHint": {
     "description": "Widget studio: note under the preview when editing a widget already on the home screen."
   },
@@ -23303,6 +23380,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "ホーム画面に追加しました",
+  "@homeWidgetPinAdded": {
+    "description": "Snackbar after the launcher silently pins a widget directly to the home screen."
+  },
+  "homeWidgetPinBlockedTitle": "直接追加できませんでした",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "Dialog title when the launcher ignores or blocks an in-app pin request."
+  },
+  "homeWidgetPinBlockedBody": "ランチャーがアプリ内からの追加に応答しませんでした。端末によってはアプリの権限で「ホーム画面のショートカット」を許可するか、ホーム画面を長押し → ウィジェット → Jotsy から手動で追加してください。15 分以内に追加する次の「{name}」に設定が自動で適用されます。",
+  "@homeWidgetPinBlockedBody": {
+    "description": "Dialog body guiding users on launchers that block or silently drop in-app widget pinning.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "アプリ設定を開く",
+  "@homeWidgetPinOpenSettings": {
+    "description": "Dialog action that opens Android app details / shortcut permission settings."
+  },
   "homeWidgetTabContent": "内容",
   "@homeWidgetTabContent": {
     "description": "Widget studio tab: content options."
@@ -23314,6 +23412,19 @@
   "homeWidgetPreviewSize": "プレビューのサイズ",
   "@homeWidgetPreviewSize": {
     "description": "Widget studio: label of the preview size buttons."
+  },
+  "homeWidgetCurrentSize": "現在のサイズ: {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "Widget studio: read-only pill showing the actual home screen size of an installed widget.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "プレビュー表示のみの切り替えです。追加後はホーム画面で長押ししてサイズを変更できます。",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "Widget studio: note under the size buttons when designing a new widget."
   },
   "homeWidgetStylePalette": "配色",
   "@homeWidgetStylePalette": {
@@ -33155,5 +33266,736 @@
   "todoSettingsRepeatLeadHint": "表示タイミングを個別に設定していない繰り返しのやることに適用されます。一度きりのやることはすぐに表示されます。",
   "@todoSettingsRepeatLeadHint": {
     "description": "Hint in the recurring to-do show-time sheet."
+  },
+  "homeWidgetKindQuickShortcut": "シングルショートカット",
+  "@homeWidgetKindQuickShortcut": {
+    "description": "Name of the 1x1/2x1 single-action shortcut home widget."
+  },
+  "homeWidgetKindQuickShortcutDescription": "よく使う1つの操作を1×1アイコンや2×1カプセルで配置できます。",
+  "@homeWidgetKindQuickShortcutDescription": {
+    "description": "Description of the single shortcut home widget."
+  },
+  "homeWidgetKindHabits": "習慣",
+  "@homeWidgetKindHabits": {
+    "description": "Name of the habits home widget."
+  },
+  "homeWidgetKindHabitsDescription": "リングをタップしてアプリを開かずに記録。1つまたは今日のすべてを表示。",
+  "@homeWidgetKindHabitsDescription": {
+    "description": "Description of the habits home widget."
+  },
+  "homeWidgetQuickActionBrowse": "日記を見る",
+  "@homeWidgetQuickActionBrowse": {
+    "description": "Quick capture / shortcut action: open the journal entry list."
+  },
+  "homeWidgetQuickActionHabit": "習慣",
+  "@homeWidgetQuickActionHabit": {
+    "description": "Quick capture / shortcut action: open the habits view."
+  },
+  "homeWidgetQuickActionFocus": "集中を開始",
+  "@homeWidgetQuickActionFocus": {
+    "description": "Quick capture / shortcut action: start a focus session."
+  },
+  "homeWidgetQuickActionMindMap": "新しいマインドマップ",
+  "@homeWidgetQuickActionMindMap": {
+    "description": "Quick capture / shortcut action: create a blank mind map entry."
+  },
+  "homeWidgetQuickActionAi": "AI に聞く",
+  "@homeWidgetQuickActionAi": {
+    "description": "Quick capture / shortcut action: open AI assistant."
+  },
+  "homeWidgetShortcutPickAction": "操作",
+  "@homeWidgetShortcutPickAction": {
+    "description": "Studio option label for choosing the single shortcut action."
+  },
+  "homeWidgetShortcutShowStatus": "現在の状態を表示",
+  "@homeWidgetShortcutShowStatus": {
+    "description": "Studio toggle for showing a second status line on the 2x1 shortcut pill."
+  },
+  "homeWidgetShortcutStatusBrowse": "すべての日記",
+  "@homeWidgetShortcutStatusBrowse": {
+    "description": "2x1 single shortcut subtitle for View entries."
+  },
+  "homeWidgetShortcutStatusSearch": "日記を検索",
+  "@homeWidgetShortcutStatusSearch": {
+    "description": "2x1 single shortcut subtitle for Search."
+  },
+  "homeWidgetShortcutStatusMindMap": "白紙から作成",
+  "@homeWidgetShortcutStatusMindMap": {
+    "description": "2x1 single shortcut subtitle for New mind map."
+  },
+  "homeWidgetShortcutStatusAi": "新しいチャット",
+  "@homeWidgetShortcutStatusAi": {
+    "description": "2x1 single shortcut subtitle for Ask AI."
+  },
+  "homeWidgetShortcutStatusHabit": "今日 {done} / {total}",
+  "@homeWidgetShortcutStatusHabit": {
+    "description": "2x1 single shortcut subtitle for Habits showing today's completion progress.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetShortcutStatusFocus": "今日 {minutes} 分",
+  "@homeWidgetShortcutStatusFocus": {
+    "description": "2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsPrimaryMetric": "メイン指標",
+  "@homeWidgetStatsPrimaryMetric": {
+    "description": "Studio option title for choosing the primary writing stats metric."
+  },
+  "homeWidgetStatsPrimaryMetricHint": "1×1〜2×2ではこの指標を表示",
+  "@homeWidgetStatsPrimaryMetricHint": {
+    "description": "Studio hint under primary writing stats metric selector."
+  },
+  "homeWidgetStatsMetricStreak": "連続日数",
+  "@homeWidgetStatsMetricStreak": {
+    "description": "Writing stats primary metric option: current writing streak."
+  },
+  "homeWidgetStatsMetricWrittenDays": "書いた日数",
+  "@homeWidgetStatsMetricWrittenDays": {
+    "description": "Writing stats primary metric option: total days with at least one entry."
+  },
+  "homeWidgetStatsMetricTotalEntries": "累計記事数",
+  "@homeWidgetStatsMetricTotalEntries": {
+    "description": "Writing stats primary metric option: total entry count."
+  },
+  "homeWidgetStatsMetricTotalWords": "累計文字数",
+  "@homeWidgetStatsMetricTotalWords": {
+    "description": "Writing stats primary metric option: total word count."
+  },
+  "homeWidgetStatsMetricMonthEntries": "今月の記事数",
+  "@homeWidgetStatsMetricMonthEntries": {
+    "description": "Writing stats primary metric option: entries written this month."
+  },
+  "homeWidgetStatsMetricMonthWords": "今月の文字数",
+  "@homeWidgetStatsMetricMonthWords": {
+    "description": "Writing stats primary metric option: words written this month."
+  },
+  "homeWidgetStatsMetricYearEntries": "今年の記事数",
+  "@homeWidgetStatsMetricYearEntries": {
+    "description": "Writing stats primary metric option: entries written this year."
+  },
+  "homeWidgetStatsTotalEntriesShort": "累計記事",
+  "@homeWidgetStatsTotalEntriesShort": {
+    "description": "Short stat column label for total entries on writing stats widgets."
+  },
+  "homeWidgetStatsTotalWordsShort": "累計文字",
+  "@homeWidgetStatsTotalWordsShort": {
+    "description": "Short stat column label for total words on writing stats widgets."
+  },
+  "homeWidgetStatsWrittenDaysShort": "書いた日",
+  "@homeWidgetStatsWrittenDaysShort": {
+    "description": "Short stat column label for written days on writing stats widgets."
+  },
+  "homeWidgetStatsUnitDays": "日",
+  "@homeWidgetStatsUnitDays": {
+    "description": "Compact 1x1 unit label for day counts."
+  },
+  "homeWidgetStatsUnitEntries": "件",
+  "@homeWidgetStatsUnitEntries": {
+    "description": "Compact 1x1 unit label for entry counts."
+  },
+  "homeWidgetStatsUnitWords": "字",
+  "@homeWidgetStatsUnitWords": {
+    "description": "Compact 1x1 unit label for word counts."
+  },
+  "homeWidgetStatsLongest": "最長 {count} 日",
+  "@homeWidgetStatsLongest": {
+    "description": "Subtitle on 2x1 writing stats widget showing the longest streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsSince": "{date}から",
+  "@homeWidgetStatsSince": {
+    "description": "Subtitle showing the earliest month an entry was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthDelta": "今月 +{value}",
+  "@homeWidgetStatsMonthDelta": {
+    "description": "Subtitle showing this month's added entries or words.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthLabel": "今月",
+  "@homeWidgetStatsMonthLabel": {
+    "description": "Top-right corner caption on 2x2 writing stats widget."
+  },
+  "homeWidgetStatsNoEntriesYet": "まだ日記がありません",
+  "@homeWidgetStatsNoEntriesYet": {
+    "description": "Fallback subtitle when no entries exist yet."
+  },
+  "homeWidgetYearPixelsRecent13Weeks": "気分・直近13週",
+  "@homeWidgetYearPixelsRecent13Weeks": {
+    "description": "Header on 2x2 Year in pixels widget showing the last 13 weeks."
+  },
+  "homeWidgetYearPixelsHappyDays": "良い気分 {count} 日",
+  "@homeWidgetYearPixelsHappyDays": {
+    "description": "Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRunning": "集中中",
+  "@homeWidgetFocusRunning": {
+    "description": "Focus widget title while a focus session is actively running."
+  },
+  "homeWidgetFocusBreak": "休憩中",
+  "@homeWidgetFocusBreak": {
+    "description": "Focus widget title while a break timer is running."
+  },
+  "homeWidgetFocusPaused": "一時停止中",
+  "@homeWidgetFocusPaused": {
+    "description": "Focus widget title while the timer is paused."
+  },
+  "homeWidgetFocusEndsAt": "{time} に終了",
+  "@homeWidgetFocusEndsAt": {
+    "description": "Focus widget subtitle showing when the active session ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetFocusEndShort": "終了",
+  "@homeWidgetFocusEndShort": {
+    "description": "Short label under the end time on the 1x1 active focus widget."
+  },
+  "homeWidgetFocusRemainingMin": "残り {minutes} 分",
+  "@homeWidgetFocusRemainingMin": {
+    "description": "Focus widget subtitle showing remaining minutes when paused.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsTitle": "今日の習慣",
+  "@homeWidgetHabitsTitle": {
+    "description": "Header title for the Habits home widget."
+  },
+  "homeWidgetHabitsDoneSummary": "{done} / {total} 達成",
+  "@homeWidgetHabitsDoneSummary": {
+    "description": "Completion counter on 4x2 Habits widget.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLeft": "あと {count} 件",
+  "@homeWidgetHabitsLeft": {
+    "description": "Subtitle on 4x4 Habits widget showing how many habits remain today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsAllDone": "今日はすべて達成",
+  "@homeWidgetHabitsAllDone": {
+    "description": "Subtitle when all habits due today are completed."
+  },
+  "homeWidgetHabitsStep": "1回 {step}",
+  "@homeWidgetHabitsStep": {
+    "description": "Top-right hint on 2x2 single habit widget showing quick-log increment.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetHabitsDone": "達成",
+  "@homeWidgetHabitsDone": {
+    "description": "Status text for a completed habit tile."
+  },
+  "homeWidgetHabitsRestToday": "今日はお休み",
+  "@homeWidgetHabitsRestToday": {
+    "description": "Status text when a habit has a rest day logged today."
+  },
+  "homeWidgetHabitsOffToday": "今日は予定なし",
+  "@homeWidgetHabitsOffToday": {
+    "description": "Status text when a single selected habit is not scheduled for today."
+  },
+  "homeWidgetHabitsEmptyTitle": "習慣がまだありません",
+  "@homeWidgetHabitsEmptyTitle": {
+    "description": "Empty state title on the Habits widget."
+  },
+  "homeWidgetHabitsEmptyHint": "やることから作成",
+  "@homeWidgetHabitsEmptyHint": {
+    "description": "Empty state subtitle on the Habits widget."
+  },
+  "homeWidgetHabitsNoDueToday": "今日の予定はありません",
+  "@homeWidgetHabitsNoDueToday": {
+    "description": "Message when active habits exist but none are scheduled today."
+  },
+  "homeWidgetHabitsWeekRate": "今週の達成率",
+  "@homeWidgetHabitsWeekRate": {
+    "description": "Footer label on 4x4 Habits widget for weekly completion rate."
+  },
+  "homeWidgetHabitsWeekTimes": "今週 {count} 回",
+  "@homeWidgetHabitsWeekTimes": {
+    "description": "Secondary progress text on 4x4 Habits widget for weekly frequency.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLogAction": "1回記録",
+  "@homeWidgetHabitsLogAction": {
+    "description": "Accessibility label for tapping a habit ring to log once."
+  },
+  "homeWidgetHabitsMode": "表示",
+  "@homeWidgetHabitsMode": {
+    "description": "Studio section title for Habits widget display mode."
+  },
+  "homeWidgetHabitsModeSingle": "1つ",
+  "@homeWidgetHabitsModeSingle": {
+    "description": "Segmented button option for showing a single habit."
+  },
+  "homeWidgetHabitsModeToday": "今日のすべて",
+  "@homeWidgetHabitsModeToday": {
+    "description": "Segmented button option for showing all habits due today."
+  },
+  "homeWidgetHabitsPick": "どの習慣",
+  "@homeWidgetHabitsPick": {
+    "description": "Studio section title for picking a single habit."
+  },
+  "homeWidgetHabitsPickHint": "削除された場合は「今日のすべて」に戻ります",
+  "@homeWidgetHabitsPickHint": {
+    "description": "Studio hint under single habit picker."
+  },
+  "homeWidgetHabitsTapRing": "リングをタップ時",
+  "@homeWidgetHabitsTapRing": {
+    "description": "Studio option title for choosing tap behavior on habit rings."
+  },
+  "homeWidgetHabitsTapLog": "1回記録",
+  "@homeWidgetHabitsTapLog": {
+    "description": "Habit ring tap option: log one preset increment."
+  },
+  "homeWidgetHabitsTapOpen": "詳細を開く",
+  "@homeWidgetHabitsTapOpen": {
+    "description": "Habit ring tap option: open habit detail sheet."
+  },
+  "homeWidgetNotebookSmallTap": "小サイズタップ時",
+  "@homeWidgetNotebookSmallTap": {
+    "description": "Studio option for 1x1 and 2x1 Notebook widget tap behavior."
+  },
+  "homeWidgetNotebookSmallTapWrite": "新しく書く",
+  "@homeWidgetNotebookSmallTapWrite": {
+    "description": "Compact Notebook widget tap option: write an entry in this notebook."
+  },
+  "homeWidgetNotebookSmallTapOpen": "ノートを開く",
+  "@homeWidgetNotebookSmallTapOpen": {
+    "description": "Compact Notebook widget tap option: open this notebook."
+  },
+  "homeWidgetTodosMoreLeft": "ほか {count} 件",
+  "@homeWidgetTodosMoreLeft": {
+    "description": "Compact 2x1 and 4x1 To-do widget count of remaining open tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleHabit1": "水を飲む",
+  "@homeWidgetSampleHabit1": {
+    "description": "Sample habit name 1 for widget previews."
+  },
+  "homeWidgetSampleHabit2": "ランニング",
+  "@homeWidgetSampleHabit2": {
+    "description": "Sample habit name 2 for widget previews."
+  },
+  "homeWidgetSampleHabit3": "単語学習",
+  "@homeWidgetSampleHabit3": {
+    "description": "Sample habit name 3 for widget previews."
+  },
+  "homeWidgetSampleHabit4": "早寝",
+  "@homeWidgetSampleHabit4": {
+    "description": "Sample habit name 4 for widget previews."
+  },
+  "homeWidgetSampleHabitUnit3": "語",
+  "@homeWidgetSampleHabitUnit3": {
+    "description": "Sample habit unit for Vocabulary habit in previews."
+  },
+  "homeWidgetsInstalledSummary": "{count}個配置済み・タップして編集",
+  "@homeWidgetsInstalledSummary": {
+    "description": "Summary subtitle on the installed widgets entry tile.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsFilterAll": "すべて",
+  "@homeWidgetsFilterAll": {
+    "description": "Size filter chip label to show all widget sizes."
+  },
+  "homeWidgetsQuickShortcutsTitle": "シングルショートカット",
+  "@homeWidgetsQuickShortcutsTitle": {
+    "description": "Section title for the horizontal 1x1 quick shortcut strip in the widget library."
+  },
+  "homeWidgetsQuickShortcutsHint": "タップですぐホームに追加",
+  "@homeWidgetsQuickShortcutsHint": {
+    "description": "Hint beside the single shortcuts section title."
+  },
+  "homeWidgetsSizeMatchTitle": "{size} に対応",
+  "@homeWidgetsSizeMatchTitle": {
+    "description": "Filtered widget library section header showing which widgets fit the chosen size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetsSizeMatchCount": "{count} 種類",
+  "@homeWidgetsSizeMatchCount": {
+    "description": "Count badge beside the filtered widget library section header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsBadgeNew": "新着",
+  "@homeWidgetsBadgeNew": {
+    "description": "Small badge next to newly added widget kinds in the widget library."
+  },
+  "settingsFeaturesMcp": "MCP サーバー",
+  "@settingsFeaturesMcp": {
+    "description": "Feature toggle title for the local MCP server in Settings -> Features."
+  },
+  "settingsFeaturesMcpSubtitle": "内蔵 AI ツールを外部 AI クライアントにローカル公開",
+  "@settingsFeaturesMcpSubtitle": {
+    "description": "Feature toggle subtitle for the local MCP server in Settings -> Features."
+  },
+  "mcpSettingsTitle": "MCP サーバー",
+  "@mcpSettingsTitle": {
+    "description": "Title of the MCP server settings page and settings home row."
+  },
+  "mcpEntrySubtitleStopped": "停止中",
+  "@mcpEntrySubtitleStopped": {
+    "description": "Settings home subtitle for MCP server when the server is stopped."
+  },
+  "mcpEntrySubtitleRunning": "稼働中・ポート {port}",
+  "@mcpEntrySubtitleRunning": {
+    "description": "Settings home subtitle for MCP server when running on a port.",
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEntrySubtitleError": "起動に失敗しました",
+  "@mcpEntrySubtitleError": {
+    "description": "Settings home subtitle for MCP server when startup failed."
+  },
+  "mcpStatusRunning": "稼働中",
+  "@mcpStatusRunning": {
+    "description": "Status badge label when the MCP server is running."
+  },
+  "mcpStatusStarting": "起動中…",
+  "@mcpStatusStarting": {
+    "description": "Status badge label while the MCP server is starting."
+  },
+  "mcpStatusStopped": "停止中",
+  "@mcpStatusStopped": {
+    "description": "Status badge label when the MCP server is stopped."
+  },
+  "mcpStatusError": "起動失敗",
+  "@mcpStatusError": {
+    "description": "Status badge label when the MCP server failed to bind."
+  },
+  "mcpStatusToolsCount": "{count} 個のツール",
+  "@mcpStatusToolsCount": {
+    "description": "Number of tools exposed by the MCP server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpStatusSessionsCount": "{count} 件のアクティブセッション",
+  "@mcpStatusSessionsCount": {
+    "description": "Number of active MCP client sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEnableSwitch": "MCP サーバーを有効にする",
+  "@mcpEnableSwitch": {
+    "description": "Master switch to start or stop the local MCP HTTP server."
+  },
+  "mcpEnableSwitchSubtitle": "Jotsy の実行中にローカル接続を待機します",
+  "@mcpEnableSwitchSubtitle": {
+    "description": "Subtitle explaining that the MCP server runs while the app is open."
+  },
+  "mcpEndpointLabel": "エンドポイント",
+  "@mcpEndpointLabel": {
+    "description": "Label for the local MCP Streamable HTTP URL."
+  },
+  "mcpLanEndpointsLabel": "LAN アドレス",
+  "@mcpLanEndpointsLabel": {
+    "description": "Label for LAN URLs shown when LAN access is enabled."
+  },
+  "mcpCopyEndpoint": "URL をコピー",
+  "@mcpCopyEndpoint": {
+    "description": "Action tooltip to copy the MCP endpoint URL."
+  },
+  "mcpEndpointCopied": "エンドポイント URL をコピーしました",
+  "@mcpEndpointCopied": {
+    "description": "SnackBar confirmation after copying the MCP endpoint URL."
+  },
+  "mcpCopyClientConfig": "クライアント設定",
+  "@mcpCopyClientConfig": {
+    "description": "Button to open the MCP client configuration sheet."
+  },
+  "mcpViewTools": "ツール ({count})",
+  "@mcpViewTools": {
+    "description": "Button to view the list of available MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRetryStart": "再試行",
+  "@mcpRetryStart": {
+    "description": "Button to retry starting the MCP server after an error."
+  },
+  "mcpGroupAccess": "アクセスとネットワーク",
+  "@mcpGroupAccess": {
+    "description": "Settings section title for MCP token, port, and LAN binding."
+  },
+  "mcpTokenTitle": "アクセストークン",
+  "@mcpTokenTitle": {
+    "description": "Row title for the local MCP bearer token."
+  },
+  "mcpTokenShow": "トークンを表示",
+  "@mcpTokenShow": {
+    "description": "Tooltip for revealing the full MCP access token."
+  },
+  "mcpTokenHide": "トークンを隠す",
+  "@mcpTokenHide": {
+    "description": "Tooltip for masking the MCP access token."
+  },
+  "mcpTokenCopy": "トークンをコピー",
+  "@mcpTokenCopy": {
+    "description": "Tooltip for copying the MCP access token."
+  },
+  "mcpTokenCopied": "アクセストークンをコピーしました",
+  "@mcpTokenCopied": {
+    "description": "SnackBar confirmation after copying the MCP access token."
+  },
+  "mcpTokenRegenerate": "トークンを再生成",
+  "@mcpTokenRegenerate": {
+    "description": "Tooltip and button label to rotate the MCP access token."
+  },
+  "mcpTokenRegenerateConfirmTitle": "アクセストークンを再生成しますか？",
+  "@mcpTokenRegenerateConfirmTitle": {
+    "description": "Confirmation dialog title before regenerating the MCP token."
+  },
+  "mcpTokenRegenerateConfirmBody": "古いトークンを使用している MCP クライアントは切断され、設定の更新が必要になります。",
+  "@mcpTokenRegenerateConfirmBody": {
+    "description": "Confirmation dialog body explaining the impact of regenerating the MCP token."
+  },
+  "mcpTokenRegenerated": "新しいアクセストークンを生成しました",
+  "@mcpTokenRegenerated": {
+    "description": "SnackBar confirmation after regenerating the MCP token."
+  },
+  "mcpPortTitle": "ポート",
+  "@mcpPortTitle": {
+    "description": "Row title for the MCP HTTP listening port."
+  },
+  "mcpPortDialogTitle": "MCP サーバーポート",
+  "@mcpPortDialogTitle": {
+    "description": "Dialog title for editing the MCP server port."
+  },
+  "mcpPortDialogHint": "1024〜65535 のポート番号を入力してください",
+  "@mcpPortDialogHint": {
+    "description": "Helper text inside the MCP port editing dialog."
+  },
+  "mcpPortInvalid": "ポートは 1024 から 65535 の整数で指定してください",
+  "@mcpPortInvalid": {
+    "description": "Validation error when the entered MCP port is out of range."
+  },
+  "mcpAllowLanTitle": "LAN からのアクセスを許可",
+  "@mcpAllowLanTitle": {
+    "description": "Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1."
+  },
+  "mcpAllowLanSubtitle": "0.0.0.0 で待ち受け、同じ LAN 上の端末からトークン付きで接続できます",
+  "@mcpAllowLanSubtitle": {
+    "description": "Switch subtitle explaining LAN access for the MCP server."
+  },
+  "mcpGroupPermissions": "ツール権限とプライバシー",
+  "@mcpGroupPermissions": {
+    "description": "Settings section title for MCP write/delete/image permissions and privacy."
+  },
+  "mcpAllowWritesTitle": "データの変更を許可",
+  "@mcpAllowWritesTitle": {
+    "description": "Switch title enabling write tools over MCP."
+  },
+  "mcpAllowWritesSubtitle": "日記・タスク・習慣・タグ・ノート・テンプレート・安全な設定の作成や編集を許可します",
+  "@mcpAllowWritesSubtitle": {
+    "description": "Switch subtitle describing write tools exposed over MCP."
+  },
+  "mcpAllowDeletesTitle": "データの削除を許可",
+  "@mcpAllowDeletesTitle": {
+    "description": "Switch title enabling destructive/delete tools over MCP."
+  },
+  "mcpAllowDeletesSubtitle": "日記のゴミ箱移動やタスク・習慣・コメント・タグ・テンプレートの削除を許可します",
+  "@mcpAllowDeletesSubtitle": {
+    "description": "Switch subtitle describing destructive tools exposed over MCP."
+  },
+  "mcpAllowImagesTitle": "写真の閲覧を許可",
+  "@mcpAllowImagesTitle": {
+    "description": "Switch title enabling view_images over MCP."
+  },
+  "mcpAllowImagesSubtitle": "view_images ツールを公開し、閲覧可能な日記内の写真をクライアントから確認できるようにします",
+  "@mcpAllowImagesSubtitle": {
+    "description": "Switch subtitle describing photo viewing over MCP."
+  },
+  "mcpDataScopeTitle": "データ範囲と除外設定",
+  "@mcpDataScopeTitle": {
+    "description": "Navigation row title to open shared AI/MCP data privacy scope settings."
+  },
+  "mcpDataScopeSubtitle": "送信するフィールド、除外するノートやタグ、1 回あたりの文字数上限を設定します",
+  "@mcpDataScopeSubtitle": {
+    "description": "Navigation row subtitle for shared data scope settings."
+  },
+  "mcpPermissionsFooter": "プライベートノート、ゴミ箱、未開封のタイムカプセルは MCP 経由では一切アクセスできません。アクセストークンはこの端末のみに保存され、バックアップや同期には含まれません。",
+  "@mcpPermissionsFooter": {
+    "description": "Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage."
+  },
+  "mcpGroupActivity": "最近の呼び出し",
+  "@mcpGroupActivity": {
+    "description": "Settings section title for the recent MCP tool call history."
+  },
+  "mcpActivityClear": "クリア",
+  "@mcpActivityClear": {
+    "description": "Action button to clear the in-memory MCP call history."
+  },
+  "mcpActivityEmpty": "MCP ツールの呼び出し履歴はまだありません。外部クライアントから呼び出されるとここに表示され、変更操作は元に戻せます。",
+  "@mcpActivityEmpty": {
+    "description": "Empty state copy in the MCP recent calls card."
+  },
+  "mcpActivityUndone": "取り消し済み",
+  "@mcpActivityUndone": {
+    "description": "Badge shown on an MCP call record after the user undoes it."
+  },
+  "mcpActivityOpenPage": "開く",
+  "@mcpActivityOpenPage": {
+    "description": "Action button on an MCP open_page record to open the destination page."
+  },
+  "mcpActivityUndo": "元に戻す",
+  "@mcpActivityUndo": {
+    "description": "Action button on an MCP write/delete record to undo the change."
+  },
+  "mcpClientConfigTitle": "MCP クライアントを接続",
+  "@mcpClientConfigTitle": {
+    "description": "Bottom sheet title for viewing and copying MCP client configuration."
+  },
+  "mcpClientConfigHint": "Cursor、Claude Desktop、Windsurf、Cherry Studio など Streamable HTTP 対応クライアントに貼り付けて利用できます。",
+  "@mcpClientConfigHint": {
+    "description": "Short guidance inside the MCP client configuration sheet."
+  },
+  "mcpClientConfigJsonTab": "JSON 設定",
+  "@mcpClientConfigJsonTab": {
+    "description": "Segment label for standard mcpServers JSON configuration."
+  },
+  "mcpClientConfigCliTab": "Claude Code CLI",
+  "@mcpClientConfigCliTab": {
+    "description": "Segment label for the Claude Code CLI command."
+  },
+  "mcpClientConfigCopied": "設定をコピーしました",
+  "@mcpClientConfigCopied": {
+    "description": "SnackBar confirmation after copying MCP client configuration."
+  },
+  "mcpToolsSheetTitle": "利用可能なツール ({count})",
+  "@mcpToolsSheetTitle": {
+    "description": "Bottom sheet title listing currently exposed MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSheetSubtitle": "Jotsy 内蔵 AI ツールと同一のツール群で、有効な機能と MCP 権限に応じて公開されます。",
+  "@mcpToolsSheetSubtitle": {
+    "description": "Subtitle inside the available MCP tools sheet."
+  },
+  "mcpToolBadgeRead": "読取",
+  "@mcpToolBadgeRead": {
+    "description": "Effect badge for read-only MCP tools."
+  },
+  "mcpToolBadgeWrite": "変更",
+  "@mcpToolBadgeWrite": {
+    "description": "Effect badge for write MCP tools."
+  },
+  "mcpToolBadgeDelete": "削除",
+  "@mcpToolBadgeDelete": {
+    "description": "Effect badge for destructive/delete MCP tools."
+  },
+  "mcpToolBadgeNavigate": "遷移",
+  "@mcpToolBadgeNavigate": {
+    "description": "Effect badge for navigation MCP tools."
+  },
+  "mcpToolGroupApp": "アプリとガイド",
+  "@mcpToolGroupApp": {
+    "description": "Group heading for app context and guide tools in the MCP tools list."
+  },
+  "mcpToolGroupDiaries": "日記とコメント",
+  "@mcpToolGroupDiaries": {
+    "description": "Group heading for diary, link, image, and comment tools in the MCP tools list."
+  },
+  "mcpToolGroupOrganize": "ノートとタグ",
+  "@mcpToolGroupOrganize": {
+    "description": "Group heading for notebook and tag tools in the MCP tools list."
+  },
+  "mcpToolGroupTemplates": "テンプレート",
+  "@mcpToolGroupTemplates": {
+    "description": "Group heading for diary template tools in the MCP tools list."
+  },
+  "mcpToolGroupCalendar": "タスク・習慣・カレンダー",
+  "@mcpToolGroupCalendar": {
+    "description": "Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list."
+  },
+  "mcpToolGroupMemory": "メモリ",
+  "@mcpToolGroupMemory": {
+    "description": "Group heading for AI memory tools in the MCP tools list."
+  },
+  "mcpToolGroupSettings": "設定",
+  "@mcpToolGroupSettings": {
+    "description": "Group heading for app setting tools in the MCP tools list."
+  },
+  "mcpToolGroupNavigation": "ページ移動",
+  "@mcpToolGroupNavigation": {
+    "description": "Group heading for page navigation tools in the MCP tools list."
   }
 }

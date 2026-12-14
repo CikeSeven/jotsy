@@ -29,6 +29,8 @@ Future<SettingsService> pumpExploreHarness(
   int draftCount = 0,
   List<DiaryCommentSummary> comments = const <DiaryCommentSummary>[],
   Size size = const Size(400, 2400),
+  Brightness brightness = Brightness.light,
+  Locale? locale,
 }) async {
   // 同一个测试里第二次调用时先拆掉上一棵树：ProviderScope 原位复用时不会
   // 换用新的 overrides。
@@ -86,7 +88,8 @@ Future<SettingsService> pumpExploreHarness(
         ),
       ],
       child: MaterialApp(
-        theme: expressiveTestTheme(Brightness.light),
+        locale: locale,
+        theme: expressiveTestTheme(brightness),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: home,

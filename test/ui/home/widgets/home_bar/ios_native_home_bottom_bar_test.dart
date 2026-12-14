@@ -18,6 +18,7 @@ import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_bottom_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
@@ -462,6 +463,60 @@ void main() {
   });
 
   _testHome(
+    'native selection follows the configured home tab across reordering',
+    (tester) async {
+      final bridge = _NativeBridge(tester);
+      final settings = await _pumpHome(
+        tester,
+        behavior: const HomeBarBehavior(
+          initialTab: HomeTab.calendar,
+          tabOrder: [
+            HomeTab.todos,
+            HomeTab.calendar,
+            HomeTab.diaries,
+            HomeTab.explore,
+            HomeTab.settings,
+          ],
+        ),
+      );
+      expect(bridge.ids, [
+        'todos',
+        'calendar',
+        'diaries',
+        'explore',
+        'settings',
+      ]);
+      expect(bridge.state['selectedIndex'], 1);
+      expect(bridge.fab.state['interactive'], isFalse);
+      expect(tester.getTopLeft(_nativeFab).dy, greaterThanOrEqualTo(_height));
+
+      await settings.setHomeBarStyleRaw(
+        const HomeBarSettings(
+          behavior: HomeBarBehavior(initialTab: HomeTab.calendar),
+        ).encode(),
+      );
+      await tester.pumpAndSettle();
+      expect(bridge.ids, [
+        'diaries',
+        'todos',
+        'calendar',
+        'explore',
+        'settings',
+      ]);
+      expect(bridge.state['selectedIndex'], 2);
+      expect(bridge.creations, 1);
+      // 排序前发出的点击不能误选现在占据同一位置的日记页。
+      await bridge.tapTab(0, 'todos');
+      await tester.pumpAndSettle();
+      expect(bridge.state['selectedIndex'], 2);
+      await bridge.tapTab(0, 'diaries');
+      await tester.pumpAndSettle();
+      expect(bridge.state['selectedIndex'], 0);
+      expect(bridge.fab.state['interactive'], isTrue);
+    },
+  );
+
+  _testHome(
     'feature and settings changes update native items or remove the last tab bar',
     (tester) async {
       final bridge = _NativeBridge(tester);
@@ -590,7 +645,11 @@ void main() {
     'the native slot aligns FAB and SnackBar and slides offscreen on scroll',
     (tester) async {
       final bridge = _NativeBridge(tester);
-      await _pumpHome(tester, diaryCount: 18, hideOnScroll: true);
+      await _pumpHome(
+        tester,
+        diaryCount: 18,
+        behavior: const HomeBarBehavior(hideOnScroll: true),
+      );
       final bottomBar = tester.widget<HomeBottomBar>(
         find.byType(HomeBottomBar),
       );
@@ -698,7 +757,7 @@ Future<SettingsService> _pumpHome(
   bool available = true,
   bool optedOut = false,
   bool inline = false,
-  bool hideOnScroll = false,
+  HomeBarBehavior behavior = HomeBarBehavior.defaults,
   bool seedTodo = false,
   int diaryCount = 0,
 }) async {
@@ -723,7 +782,7 @@ Future<SettingsService> _pumpHome(
             ? HomeBarFabPlacement.inline
             : HomeBarFabPlacement.above,
       ),
-      behavior: HomeBarBehavior(hideOnScroll: hideOnScroll),
+      behavior: behavior,
     ).encode(),
   });
   final database = AppDatabase.forTesting(NativeDatabase.memory());

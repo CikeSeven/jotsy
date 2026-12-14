@@ -119,7 +119,13 @@ object WidgetRenderSupport {
     val base = snapshot.instanceFor(null, kind)
     val merged = JSONObject(base.content.toString())
     content?.keys()?.forEach { merged.put(it, content.get(it)) }
-    return WidgetInstance(base.kind, base.disabled, WidgetStyle.parse(style), merged)
+    return WidgetInstance(
+      kind = base.kind,
+      disabled = base.disabled,
+      disabledIcon = base.disabledIcon,
+      style = WidgetStyle.parse(style),
+      content = merged,
+    )
   }
 
   fun themed(context: Context, dark: Boolean): Context {

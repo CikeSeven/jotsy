@@ -54,9 +54,22 @@ Map<String, Object?> homeWidgetPluralsOf(
     l10n,
     l10n.homeWidgetStatsStreakHeading,
   ),
+  'statsLongest': homeWidgetPluralForms(l10n, l10n.homeWidgetStatsLongest),
   'recentWeeks': homeWidgetPluralForms(l10n, l10n.homeWidgetStatsRecentWeeks),
-  // 待办：“还剩 N 项”。
+  // 待办：“还剩 N 项”“还有 N 件”。
   'todosRemaining': homeWidgetPluralForms(l10n, l10n.homeWidgetTodosRemaining),
+  'todosMoreLeft': homeWidgetPluralForms(l10n, l10n.homeWidgetTodosMoreLeft),
+  // 打卡：“还差 N 项”“本周 N 次”。
+  'habitsLeft': homeWidgetPluralForms(l10n, l10n.homeWidgetHabitsLeft),
+  'habitsWeekTimes': homeWidgetPluralForms(
+    l10n,
+    l10n.homeWidgetHabitsWeekTimes,
+  ),
+  // 心情年历 2×2：“N 天好心情”。
+  'yearPixelsHappyDays': homeWidgetPluralForms(
+    l10n,
+    l10n.homeWidgetYearPixelsHappyDays,
+  ),
   // 本周：“写了 N 天”。
   'weekWrittenDays': homeWidgetPluralForms(
     l10n,

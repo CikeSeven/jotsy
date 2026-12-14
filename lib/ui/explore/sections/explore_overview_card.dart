@@ -3,6 +3,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../notebooks/viewmodels/notebook_insights_data.dart';
+import '../../widgets/day_boundary_scope.dart';
+import '../models/explore_appearance.dart';
 import '../models/explore_module_config.dart';
 import '../models/explore_module_data.dart';
 import '../models/explore_module_options.dart';
@@ -22,11 +24,15 @@ class ExploreOverviewCard extends StatelessWidget {
     required this.config,
     required this.data,
     required this.period,
+    this.customRange,
+    this.now,
   });
 
   final ExploreModuleConfig config;
   final ExploreMetricValues data;
   final ExplorePeriod period;
+  final ExploreDateRange? customRange;
+  final DateTime? now;
 
   static FaIconData iconOf(ExploreMetric metric) => switch (metric) {
     ExploreMetric.entries => FontAwesomeIcons.bookOpen,
@@ -85,50 +91,59 @@ class ExploreOverviewCard extends StatelessWidget {
           format: formatOf(metric),
         ),
     ];
+    final referenceDay = DiaryDayBoundaryScope.of(
+      context,
+    ).dayOf(now ?? DateTime.now());
+    final rangeLabel = ExploreLabels.periodOrRange(
+      l10n,
+      period,
+      customRange: customRange,
+      now: referenceDay,
+    );
     // 数字递增期间只重绘本卡。
     return RepaintBoundary(
       child: ExploreCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            ExploreCardHeader(
-              icon: FontAwesomeIcons.gaugeHigh,
-              title: l10n.exploreModuleOverview,
-              trailing: ExploreHeaderNote(ExploreLabels.period(l10n, period)),
-            ),
-            LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final columns = _columns(tiles.length, constraints.maxWidth);
-                return Column(
-                  children: <Widget>[
-                    for (
-                      var start = 0;
-                      start < tiles.length;
-                      start += columns
-                    ) ...<Widget>[
-                      if (start > 0) const SizedBox(height: 16),
-                      Row(
-                        children: <Widget>[
-                          for (
-                            var i = start;
-                            i < start + columns;
-                            i++
-                          ) ...<Widget>[
-                            if (i > start) _divider(colorScheme),
-                            Expanded(
-                              child: i < tiles.length
-                                  ? tiles[i]
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ],
-                      ),
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final columns = _columns(tiles.length, constraints.maxWidth);
+            // 跨年自定义日期在窄屏 / 半宽卡片里可能较长：限制右侧注记占比，
+            // 避免压扁左侧标题或触发溢出；隐藏标题时允许占满整行。
+            final noteMaxWidth = look.heading == ExploreHeadingStyle.hidden
+                ? constraints.maxWidth
+                : constraints.maxWidth * 0.6;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ExploreCardHeader(
+                  icon: FontAwesomeIcons.gaugeHigh,
+                  title: l10n.exploreModuleOverview,
+                  trailing: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: noteMaxWidth),
+                    child: ExploreHeaderNote(rangeLabel),
+                  ),
+                ),
+                for (
+                  var start = 0;
+                  start < tiles.length;
+                  start += columns
+                ) ...<Widget>[
+                  if (start > 0) const SizedBox(height: 16),
+                  Row(
+                    children: <Widget>[
+                      for (var i = start; i < start + columns; i++) ...<Widget>[
+                        if (i > start) _divider(colorScheme),
+                        Expanded(
+                          child: i < tiles.length
+                              ? tiles[i]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
                     ],
-                  ],
-                );
-              },
-            ),
-          ],
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

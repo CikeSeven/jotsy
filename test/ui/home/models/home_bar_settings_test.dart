@@ -7,6 +7,7 @@ import 'package:node_diary/ui/home/models/home_bar_style/home_bar_presets.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style_code.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 
 /// 一套与默认不同的样式（默认样式编码为空，测不出读写）。
 const _custom = HomeBarStyle(tintOpacity: 0.35);
@@ -144,6 +145,84 @@ void main() {
       expect(unknown.settingsPlacement, HomeBarSettingsPlacement.bar);
       expect(unknown.hideOnScroll, isTrue);
     });
+
+    test(
+      'custom tab order and initial tab round-trip with fault tolerance',
+      () {
+        const customOrder = <HomeTab>[
+          HomeTab.calendar,
+          HomeTab.diaries,
+          HomeTab.todos,
+          HomeTab.explore,
+          HomeTab.settings,
+        ];
+        const behavior = HomeBarBehavior(
+          tabOrder: customOrder,
+          initialTab: HomeTab.calendar,
+        );
+        expect(behavior.isDefault, isFalse);
+        expect(behavior.isDefaultTabOrder, isFalse);
+        expect(behavior.toJson(), <String, Object>{
+          'tabOrder': <String>[
+            'calendar',
+            'diaries',
+            'todos',
+            'explore',
+            'settings',
+          ],
+          'initialTab': 'calendar',
+        });
+        final wrapped = HomeBarSettings.defaults.withBehavior(behavior);
+        expect(HomeBarSettings.decode(wrapped.encode()), wrapped);
+
+        // 损坏的顺序、重复项、未知枚举与非法的 settings 首页都能容错恢复。
+        final recovered = HomeBarBehavior.fromJson(<String, Object?>{
+          'tabOrder': <Object?>[
+            'explore',
+            123,
+            'unknown',
+            'explore',
+            'calendar',
+          ],
+          'initialTab': 'settings',
+          'hideOnScroll': true,
+        });
+        expect(recovered.tabOrder, <HomeTab>[
+          HomeTab.explore,
+          HomeTab.calendar,
+          HomeTab.diaries,
+          HomeTab.todos,
+          HomeTab.settings,
+        ]);
+        expect(recovered.initialTab, HomeTab.diaries);
+        expect(recovered.hideOnScroll, isTrue);
+
+        // copyWith 也会规整顺序并拒绝把 settings 设为应用首页。
+        final guarded = HomeBarBehavior.defaults.copyWith(
+          tabOrder: const <HomeTab>[HomeTab.todos],
+          initialTab: HomeTab.settings,
+        );
+        expect(guarded.tabOrder, <HomeTab>[
+          HomeTab.todos,
+          HomeTab.diaries,
+          HomeTab.calendar,
+          HomeTab.explore,
+          HomeTab.settings,
+        ]);
+        expect(guarded.initialTab, HomeTab.diaries);
+
+        // 回到默认后稀疏编码为空、整键删除。
+        final backToDefault = behavior.copyWith(
+          tabOrder: allHomeTabsInBarOrder,
+          initialTab: HomeTab.diaries,
+        );
+        expect(backToDefault, HomeBarBehavior.defaults);
+        expect(
+          HomeBarSettings.defaults.withBehavior(backToDefault).encode(),
+          isNull,
+        );
+      },
+    );
 
     test('every library operation keeps the behavior', () {
       final base = HomeBarSettings.defaults.withBehavior(_behavior);

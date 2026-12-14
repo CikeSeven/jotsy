@@ -14406,6 +14406,60 @@ abstract class AppLocalizations {
   /// **'Indicator follows swipes'**
   String get homeBarStyleIndicatorFollows;
 
+  /// Navigation bar style settings: title of the choice for the app's startup home tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Home page'**
+  String get homeBarStyleInitialTab;
+
+  /// Navigation bar style settings: footer explaining the home page option.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens when launching the app, and Back returns here from other tabs.'**
+  String get homeBarStyleInitialTabFooter;
+
+  /// Navigation bar style settings: hint shown when only Diaries is enabled as a selectable home tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable more pages in Features to switch the home page.'**
+  String get homeBarStyleInitialTabOnlyDiaries;
+
+  /// Navigation bar style settings: subtitle marking the current home page in the reorderable tab list.
+  ///
+  /// In en, this message translates to:
+  /// **'Home page'**
+  String get homeBarStyleInitialTabBadge;
+
+  /// Navigation bar style settings: header for the reorderable navigation tabs section.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation order'**
+  String get homeBarStyleTabOrderGroup;
+
+  /// Navigation bar style settings: button that restores the default navigation bar tab order.
+  ///
+  /// In en, this message translates to:
+  /// **'Default order'**
+  String get homeBarStyleTabOrderReset;
+
+  /// Navigation bar style settings: footer explaining how to reorder navigation bar tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the handles to reorder visible tabs. Pages turned off in Features stay hidden.'**
+  String get homeBarStyleTabOrderFooter;
+
+  /// Navigation bar style settings: footer shown when only a single tab is visible on the navigation bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one tab is shown on the bar right now.'**
+  String get homeBarStyleTabOrderSingleFooter;
+
+  /// Navigation bar style settings: screen-reader label of a navigation tab drag handle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move “{name}”'**
+  String homeBarStyleDragHandle(String name);
+
   /// Title of the code block language panel.
   ///
   /// In en, this message translates to:
@@ -16055,6 +16109,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All time'**
   String get explorePeriodAll;
+
+  /// Explore statistics range: user-selected custom date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get explorePeriodCustom;
+
+  /// Explore statistics range bar: button tooltip and date range picker title.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date range'**
+  String get explorePeriodCustomPick;
+
+  /// Explore statistics range bar: button tooltip to clear the custom date range and return to all time.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear custom range'**
+  String get explorePeriodCustomClear;
+
+  /// Explore statistics custom date range label; start and end are formatted dates.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String explorePeriodCustomRange(String start, String end);
+
+  /// Explore statistics custom date range summary shown under the range bar with day count.
+  ///
+  /// In en, this message translates to:
+  /// **'{range} · {days, plural, =1{1 day} other{{days} days}}'**
+  String explorePeriodCustomSummary(String range, int days);
 
   /// Explore card: shown when the selected range has no entries.
   ///
@@ -28307,7 +28391,7 @@ abstract class AppLocalizations {
   /// Widget studio: note under the preview when editing a widget already on the home screen.
   ///
   /// In en, this message translates to:
-  /// **'Changes appear on the home screen right away.'**
+  /// **'Content and style changes appear on your home screen right away. To resize, long-press the widget on your home screen.'**
   String get homeWidgetsInstalledHint;
 
   /// Widgets page: group of all widget kinds.
@@ -28388,6 +28472,30 @@ abstract class AppLocalizations {
   /// **'Long-press an empty spot on your home screen, open Widgets and find Jotsy. The next “{name}” you add within 15 minutes uses the design you made here.'**
   String homeWidgetPinUnsupportedBody(String name);
 
+  /// Snackbar after the launcher silently pins a widget directly to the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to home screen'**
+  String get homeWidgetPinAdded;
+
+  /// Dialog title when the launcher ignores or blocks an in-app pin request.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add directly'**
+  String get homeWidgetPinBlockedTitle;
+
+  /// Dialog body guiding users on launchers that block or silently drop in-app widget pinning.
+  ///
+  /// In en, this message translates to:
+  /// **'Your launcher did not respond to in-app pinning. On some phones, enable “Home screen shortcuts” in app permissions first, or long-press the home screen → Widgets → Jotsy. The next “{name}” you add within 15 minutes will automatically use your setup.'**
+  String homeWidgetPinBlockedBody(String name);
+
+  /// Dialog action that opens Android app details / shortcut permission settings.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings'**
+  String get homeWidgetPinOpenSettings;
+
   /// Widget studio tab: content options.
   ///
   /// In en, this message translates to:
@@ -28405,6 +28513,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview size'**
   String get homeWidgetPreviewSize;
+
+  /// Widget studio: read-only pill showing the actual home screen size of an installed widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen size: {size}'**
+  String homeWidgetCurrentSize(String size);
+
+  /// Widget studio: note under the size buttons when designing a new widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview size only. Long-press the widget on your home screen to resize after adding.'**
+  String get homeWidgetPreviewSizeHint;
 
   /// Widget style: color source.
   ///
@@ -40538,6 +40658,936 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Applies to recurring to-dos that have no show time of their own. One-off to-dos show right away.'**
   String get todoSettingsRepeatLeadHint;
+
+  /// Name of the 1x1/2x1 single-action shortcut home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Single shortcut'**
+  String get homeWidgetKindQuickShortcut;
+
+  /// Description of the single shortcut home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'One frequent action as a compact 1×1 icon or 2×1 status pill. Place as many as you like.'**
+  String get homeWidgetKindQuickShortcutDescription;
+
+  /// Name of the habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get homeWidgetKindHabits;
+
+  /// Description of the habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a ring to log once without opening the app. Show one habit or all due today.'**
+  String get homeWidgetKindHabitsDescription;
+
+  /// Quick capture / shortcut action: open the journal entry list.
+  ///
+  /// In en, this message translates to:
+  /// **'View entries'**
+  String get homeWidgetQuickActionBrowse;
+
+  /// Quick capture / shortcut action: open the habits view.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get homeWidgetQuickActionHabit;
+
+  /// Quick capture / shortcut action: start a focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Start focus'**
+  String get homeWidgetQuickActionFocus;
+
+  /// Quick capture / shortcut action: create a blank mind map entry.
+  ///
+  /// In en, this message translates to:
+  /// **'New mind map'**
+  String get homeWidgetQuickActionMindMap;
+
+  /// Quick capture / shortcut action: open AI assistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask AI'**
+  String get homeWidgetQuickActionAi;
+
+  /// Studio option label for choosing the single shortcut action.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get homeWidgetShortcutPickAction;
+
+  /// Studio toggle for showing a second status line on the 2x1 shortcut pill.
+  ///
+  /// In en, this message translates to:
+  /// **'Show live status'**
+  String get homeWidgetShortcutShowStatus;
+
+  /// 2x1 single shortcut subtitle for View entries.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get homeWidgetShortcutStatusBrowse;
+
+  /// 2x1 single shortcut subtitle for Search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search entries'**
+  String get homeWidgetShortcutStatusSearch;
+
+  /// 2x1 single shortcut subtitle for New mind map.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank canvas'**
+  String get homeWidgetShortcutStatusMindMap;
+
+  /// 2x1 single shortcut subtitle for Ask AI.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get homeWidgetShortcutStatusAi;
+
+  /// 2x1 single shortcut subtitle for Habits showing today's completion progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {done} / {total}'**
+  String homeWidgetShortcutStatusHabit(int done, int total);
+
+  /// 2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min today'**
+  String homeWidgetShortcutStatusFocus(int minutes);
+
+  /// Studio option title for choosing the primary writing stats metric.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary metric'**
+  String get homeWidgetStatsPrimaryMetric;
+
+  /// Studio hint under primary writing stats metric selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown alone on 1×1 to 2×2 sizes'**
+  String get homeWidgetStatsPrimaryMetricHint;
+
+  /// Writing stats primary metric option: current writing streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get homeWidgetStatsMetricStreak;
+
+  /// Writing stats primary metric option: total days with at least one entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Days written'**
+  String get homeWidgetStatsMetricWrittenDays;
+
+  /// Writing stats primary metric option: total entry count.
+  ///
+  /// In en, this message translates to:
+  /// **'Total entries'**
+  String get homeWidgetStatsMetricTotalEntries;
+
+  /// Writing stats primary metric option: total word count.
+  ///
+  /// In en, this message translates to:
+  /// **'Total words'**
+  String get homeWidgetStatsMetricTotalWords;
+
+  /// Writing stats primary metric option: entries written this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries this month'**
+  String get homeWidgetStatsMetricMonthEntries;
+
+  /// Writing stats primary metric option: words written this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Words this month'**
+  String get homeWidgetStatsMetricMonthWords;
+
+  /// Writing stats primary metric option: entries written this year.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries this year'**
+  String get homeWidgetStatsMetricYearEntries;
+
+  /// Short stat column label for total entries on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get homeWidgetStatsTotalEntriesShort;
+
+  /// Short stat column label for total words on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'All words'**
+  String get homeWidgetStatsTotalWordsShort;
+
+  /// Short stat column label for written days on writing stats widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get homeWidgetStatsWrittenDaysShort;
+
+  /// Compact 1x1 unit label for day counts.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get homeWidgetStatsUnitDays;
+
+  /// Compact 1x1 unit label for entry counts.
+  ///
+  /// In en, this message translates to:
+  /// **'entries'**
+  String get homeWidgetStatsUnitEntries;
+
+  /// Compact 1x1 unit label for word counts.
+  ///
+  /// In en, this message translates to:
+  /// **'words'**
+  String get homeWidgetStatsUnitWords;
+
+  /// Subtitle on 2x1 writing stats widget showing the longest streak.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Best 1 day} other{Best {count} days}}'**
+  String homeWidgetStatsLongest(int count);
+
+  /// Subtitle showing the earliest month an entry was written.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}'**
+  String homeWidgetStatsSince(String date);
+
+  /// Subtitle showing this month's added entries or words.
+  ///
+  /// In en, this message translates to:
+  /// **'Month +{value}'**
+  String homeWidgetStatsMonthDelta(String value);
+
+  /// Top-right corner caption on 2x2 writing stats widget.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get homeWidgetStatsMonthLabel;
+
+  /// Fallback subtitle when no entries exist yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet'**
+  String get homeWidgetStatsNoEntriesYet;
+
+  /// Header on 2x2 Year in pixels widget showing the last 13 weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood · 13 weeks'**
+  String get homeWidgetYearPixelsRecent13Weeks;
+
+  /// Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 good day} other{{count} good days}}'**
+  String homeWidgetYearPixelsHappyDays(int count);
+
+  /// Focus widget title while a focus session is actively running.
+  ///
+  /// In en, this message translates to:
+  /// **'Focusing'**
+  String get homeWidgetFocusRunning;
+
+  /// Focus widget title while a break timer is running.
+  ///
+  /// In en, this message translates to:
+  /// **'On a break'**
+  String get homeWidgetFocusBreak;
+
+  /// Focus widget title while the timer is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get homeWidgetFocusPaused;
+
+  /// Focus widget subtitle showing when the active session ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends at {time}'**
+  String homeWidgetFocusEndsAt(String time);
+
+  /// Short label under the end time on the 1x1 active focus widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get homeWidgetFocusEndShort;
+
+  /// Focus widget subtitle showing remaining minutes when paused.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min left'**
+  String homeWidgetFocusRemainingMin(int minutes);
+
+  /// Header title for the Habits home widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s habits'**
+  String get homeWidgetHabitsTitle;
+
+  /// Completion counter on 4x2 Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} done'**
+  String homeWidgetHabitsDoneSummary(int done, int total);
+
+  /// Subtitle on 4x4 Habits widget showing how many habits remain today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 left} other{{count} left}}'**
+  String homeWidgetHabitsLeft(int count);
+
+  /// Subtitle when all habits due today are completed.
+  ///
+  /// In en, this message translates to:
+  /// **'All done today'**
+  String get homeWidgetHabitsAllDone;
+
+  /// Top-right hint on 2x2 single habit widget showing quick-log increment.
+  ///
+  /// In en, this message translates to:
+  /// **'{step} / tap'**
+  String homeWidgetHabitsStep(String step);
+
+  /// Status text for a completed habit tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get homeWidgetHabitsDone;
+
+  /// Status text when a habit has a rest day logged today.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest day'**
+  String get homeWidgetHabitsRestToday;
+
+  /// Status text when a single selected habit is not scheduled for today.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scheduled'**
+  String get homeWidgetHabitsOffToday;
+
+  /// Empty state title on the Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'No habits yet'**
+  String get homeWidgetHabitsEmptyTitle;
+
+  /// Empty state subtitle on the Habits widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Create one in To-dos'**
+  String get homeWidgetHabitsEmptyHint;
+
+  /// Message when active habits exist but none are scheduled today.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due today'**
+  String get homeWidgetHabitsNoDueToday;
+
+  /// Footer label on 4x4 Habits widget for weekly completion rate.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeWidgetHabitsWeekRate;
+
+  /// Secondary progress text on 4x4 Habits widget for weekly frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 time this week} other{{count} times this week}}'**
+  String homeWidgetHabitsWeekTimes(int count);
+
+  /// Accessibility label for tapping a habit ring to log once.
+  ///
+  /// In en, this message translates to:
+  /// **'Log once'**
+  String get homeWidgetHabitsLogAction;
+
+  /// Studio section title for Habits widget display mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get homeWidgetHabitsMode;
+
+  /// Segmented button option for showing a single habit.
+  ///
+  /// In en, this message translates to:
+  /// **'One habit'**
+  String get homeWidgetHabitsModeSingle;
+
+  /// Segmented button option for showing all habits due today.
+  ///
+  /// In en, this message translates to:
+  /// **'All today'**
+  String get homeWidgetHabitsModeToday;
+
+  /// Studio section title for picking a single habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Which habit'**
+  String get homeWidgetHabitsPick;
+
+  /// Studio hint under single habit picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Falls back to all today if deleted later'**
+  String get homeWidgetHabitsPickHint;
+
+  /// Studio option title for choosing tap behavior on habit rings.
+  ///
+  /// In en, this message translates to:
+  /// **'On ring tap'**
+  String get homeWidgetHabitsTapRing;
+
+  /// Habit ring tap option: log one preset increment.
+  ///
+  /// In en, this message translates to:
+  /// **'Log once'**
+  String get homeWidgetHabitsTapLog;
+
+  /// Habit ring tap option: open habit detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open details'**
+  String get homeWidgetHabitsTapOpen;
+
+  /// Studio option for 1x1 and 2x1 Notebook widget tap behavior.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact tap action'**
+  String get homeWidgetNotebookSmallTap;
+
+  /// Compact Notebook widget tap option: write an entry in this notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get homeWidgetNotebookSmallTapWrite;
+
+  /// Compact Notebook widget tap option: open this notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Open notebook'**
+  String get homeWidgetNotebookSmallTapOpen;
+
+  /// Compact 2x1 and 4x1 To-do widget count of remaining open tasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more} other{{count} more}}'**
+  String homeWidgetTodosMoreLeft(int count);
+
+  /// Sample habit name 1 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink water'**
+  String get homeWidgetSampleHabit1;
+
+  /// Sample habit name 2 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get homeWidgetSampleHabit2;
+
+  /// Sample habit name 3 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get homeWidgetSampleHabit3;
+
+  /// Sample habit name 4 for widget previews.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep early'**
+  String get homeWidgetSampleHabit4;
+
+  /// Sample habit unit for Vocabulary habit in previews.
+  ///
+  /// In en, this message translates to:
+  /// **'words'**
+  String get homeWidgetSampleHabitUnit3;
+
+  /// Summary subtitle on the installed widgets entry tile.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 placed · Tap to edit} other{{count} placed · Tap to edit}}'**
+  String homeWidgetsInstalledSummary(int count);
+
+  /// Size filter chip label to show all widget sizes.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get homeWidgetsFilterAll;
+
+  /// Section title for the horizontal 1x1 quick shortcut strip in the widget library.
+  ///
+  /// In en, this message translates to:
+  /// **'Single shortcuts'**
+  String get homeWidgetsQuickShortcutsTitle;
+
+  /// Hint beside the single shortcuts section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to pin directly'**
+  String get homeWidgetsQuickShortcutsHint;
+
+  /// Filtered widget library section header showing which widgets fit the chosen size.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports {size}'**
+  String homeWidgetsSizeMatchTitle(String size);
+
+  /// Count badge beside the filtered widget library section header.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 widget} other{{count} widgets}}'**
+  String homeWidgetsSizeMatchCount(int count);
+
+  /// Small badge next to newly added widget kinds in the widget library.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get homeWidgetsBadgeNew;
+
+  /// Feature toggle title for the local MCP server in Settings -> Features.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get settingsFeaturesMcp;
+
+  /// Feature toggle subtitle for the local MCP server in Settings -> Features.
+  ///
+  /// In en, this message translates to:
+  /// **'Expose built-in AI tools locally to external AI clients'**
+  String get settingsFeaturesMcpSubtitle;
+
+  /// Title of the MCP server settings page and settings home row.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server'**
+  String get mcpSettingsTitle;
+
+  /// Settings home subtitle for MCP server when the server is stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get mcpEntrySubtitleStopped;
+
+  /// Settings home subtitle for MCP server when running on a port.
+  ///
+  /// In en, this message translates to:
+  /// **'Running · Port {port}'**
+  String mcpEntrySubtitleRunning(int port);
+
+  /// Settings home subtitle for MCP server when startup failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to start'**
+  String get mcpEntrySubtitleError;
+
+  /// Status badge label when the MCP server is running.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get mcpStatusRunning;
+
+  /// Status badge label while the MCP server is starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get mcpStatusStarting;
+
+  /// Status badge label when the MCP server is stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get mcpStatusStopped;
+
+  /// Status badge label when the MCP server failed to bind.
+  ///
+  /// In en, this message translates to:
+  /// **'Start failed'**
+  String get mcpStatusError;
+
+  /// Number of tools exposed by the MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tool} other{{count} tools}}'**
+  String mcpStatusToolsCount(int count);
+
+  /// Number of active MCP client sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active session} other{{count} active sessions}}'**
+  String mcpStatusSessionsCount(int count);
+
+  /// Master switch to start or stop the local MCP HTTP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Run MCP server'**
+  String get mcpEnableSwitch;
+
+  /// Subtitle explaining that the MCP server runs while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen locally while Jotsy is running'**
+  String get mcpEnableSwitchSubtitle;
+
+  /// Label for the local MCP Streamable HTTP URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint'**
+  String get mcpEndpointLabel;
+
+  /// Label for LAN URLs shown when LAN access is enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN addresses'**
+  String get mcpLanEndpointsLabel;
+
+  /// Action tooltip to copy the MCP endpoint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get mcpCopyEndpoint;
+
+  /// SnackBar confirmation after copying the MCP endpoint URL.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint URL copied'**
+  String get mcpEndpointCopied;
+
+  /// Button to open the MCP client configuration sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Client config'**
+  String get mcpCopyClientConfig;
+
+  /// Button to view the list of available MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools ({count})'**
+  String mcpViewTools(int count);
+
+  /// Button to retry starting the MCP server after an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get mcpRetryStart;
+
+  /// Settings section title for MCP token, port, and LAN binding.
+  ///
+  /// In en, this message translates to:
+  /// **'Access & network'**
+  String get mcpGroupAccess;
+
+  /// Row title for the local MCP bearer token.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token'**
+  String get mcpTokenTitle;
+
+  /// Tooltip for revealing the full MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Show token'**
+  String get mcpTokenShow;
+
+  /// Tooltip for masking the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide token'**
+  String get mcpTokenHide;
+
+  /// Tooltip for copying the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get mcpTokenCopy;
+
+  /// SnackBar confirmation after copying the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token copied'**
+  String get mcpTokenCopied;
+
+  /// Tooltip and button label to rotate the MCP access token.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate token'**
+  String get mcpTokenRegenerate;
+
+  /// Confirmation dialog title before regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate access token?'**
+  String get mcpTokenRegenerateConfirmTitle;
+
+  /// Confirmation dialog body explaining the impact of regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing MCP clients using the old token will be disconnected until you update their configuration.'**
+  String get mcpTokenRegenerateConfirmBody;
+
+  /// SnackBar confirmation after regenerating the MCP token.
+  ///
+  /// In en, this message translates to:
+  /// **'New access token generated'**
+  String get mcpTokenRegenerated;
+
+  /// Row title for the MCP HTTP listening port.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get mcpPortTitle;
+
+  /// Dialog title for editing the MCP server port.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server port'**
+  String get mcpPortDialogTitle;
+
+  /// Helper text inside the MCP port editing dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a port between 1024 and 65535'**
+  String get mcpPortDialogHint;
+
+  /// Validation error when the entered MCP port is out of range.
+  ///
+  /// In en, this message translates to:
+  /// **'Port must be an integer from 1024 to 65535'**
+  String get mcpPortInvalid;
+
+  /// Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow LAN access'**
+  String get mcpAllowLanTitle;
+
+  /// Switch subtitle explaining LAN access for the MCP server.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen on 0.0.0.0 so devices on the same Wi-Fi can connect with your token'**
+  String get mcpAllowLanSubtitle;
+
+  /// Settings section title for MCP write/delete/image permissions and privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool permissions & privacy'**
+  String get mcpGroupPermissions;
+
+  /// Switch title enabling write tools over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow modifying data'**
+  String get mcpAllowWritesTitle;
+
+  /// Switch subtitle describing write tools exposed over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Create or edit diaries, to-dos, habits, tags, notebooks, templates, and safe settings'**
+  String get mcpAllowWritesSubtitle;
+
+  /// Switch title enabling destructive/delete tools over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow deleting data'**
+  String get mcpAllowDeletesTitle;
+
+  /// Switch subtitle describing destructive tools exposed over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Move entries to the recycle bin, or delete to-dos, habits, comments, tags, and templates'**
+  String get mcpAllowDeletesSubtitle;
+
+  /// Switch title enabling view_images over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow viewing photos'**
+  String get mcpAllowImagesTitle;
+
+  /// Switch subtitle describing photo viewing over MCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Expose view_images so MCP clients can inspect photos inside accessible diaries'**
+  String get mcpAllowImagesSubtitle;
+
+  /// Navigation row title to open shared AI/MCP data privacy scope settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Data scope & exclusions'**
+  String get mcpDataScopeTitle;
+
+  /// Navigation row subtitle for shared data scope settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which diary fields, notebooks, tags, and word limits apply to MCP and AI'**
+  String get mcpDataScopeSubtitle;
+
+  /// Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Private notebooks, the recycle bin, and sealed time capsules are never accessible over MCP. Your access token stays on this device only and is excluded from backups and sync.'**
+  String get mcpPermissionsFooter;
+
+  /// Settings section title for the recent MCP tool call history.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent calls'**
+  String get mcpGroupActivity;
+
+  /// Action button to clear the in-memory MCP call history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get mcpActivityClear;
+
+  /// Empty state copy in the MCP recent calls card.
+  ///
+  /// In en, this message translates to:
+  /// **'No MCP tool calls yet. Once an external client connects, each call appears here and data changes can be undone.'**
+  String get mcpActivityEmpty;
+
+  /// Badge shown on an MCP call record after the user undoes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get mcpActivityUndone;
+
+  /// Action button on an MCP open_page record to open the destination page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mcpActivityOpenPage;
+
+  /// Action button on an MCP write/delete record to undo the change.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get mcpActivityUndo;
+
+  /// Bottom sheet title for viewing and copying MCP client configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an MCP client'**
+  String get mcpClientConfigTitle;
+
+  /// Short guidance inside the MCP client configuration sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste this into Cursor, Claude Desktop, Windsurf, Cherry Studio, or any client supporting Streamable HTTP MCP.'**
+  String get mcpClientConfigHint;
+
+  /// Segment label for standard mcpServers JSON configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON config'**
+  String get mcpClientConfigJsonTab;
+
+  /// Segment label for the Claude Code CLI command.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code CLI'**
+  String get mcpClientConfigCliTab;
+
+  /// SnackBar confirmation after copying MCP client configuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration copied'**
+  String get mcpClientConfigCopied;
+
+  /// Bottom sheet title listing currently exposed MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Available MCP tools ({count})'**
+  String mcpToolsSheetTitle(int count);
+
+  /// Subtitle inside the available MCP tools sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Same built-in tool set as Jotsy AI, filtered by your enabled features and MCP permissions.'**
+  String get mcpToolsSheetSubtitle;
+
+  /// Effect badge for read-only MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get mcpToolBadgeRead;
+
+  /// Effect badge for write MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get mcpToolBadgeWrite;
+
+  /// Effect badge for destructive/delete MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get mcpToolBadgeDelete;
+
+  /// Effect badge for navigation MCP tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mcpToolBadgeNavigate;
+
+  /// Group heading for app context and guide tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'App & guide'**
+  String get mcpToolGroupApp;
+
+  /// Group heading for diary, link, image, and comment tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Diaries & comments'**
+  String get mcpToolGroupDiaries;
+
+  /// Group heading for notebook and tag tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebooks & tags'**
+  String get mcpToolGroupOrganize;
+
+  /// Group heading for diary template tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get mcpToolGroupTemplates;
+
+  /// Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos, habits & calendar'**
+  String get mcpToolGroupCalendar;
+
+  /// Group heading for AI memory tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get mcpToolGroupMemory;
+
+  /// Group heading for app setting tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get mcpToolGroupSettings;
+
+  /// Group heading for page navigation tools in the MCP tools list.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get mcpToolGroupNavigation;
 }
 
 class _AppLocalizationsDelegate

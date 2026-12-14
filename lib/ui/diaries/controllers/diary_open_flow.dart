@@ -32,7 +32,9 @@ import 'diary_preview_edit_flow.dart';
 /// 入口给出 [initialDetail] 时直接用它判断（同步推入，不多等一帧）；否则先按
 /// id 查一次本地库（要看是不是导图日记），查询期间入口页面被卸载则什么都
 /// 不打开。查到的数据交给编辑页或预览页首帧渲染，入口抓取的 [coverHero]
-/// 交给编辑页头图作共享元素落点；编辑页不左右翻页，[sequence] 只交给预览页。
+/// 交给编辑页头图作共享元素落点。[sequence] 交给预览页左右翻页；直接编辑时
+/// 交给编辑页（[openDiaryEditorInSequence]），正文末尾可点“上一篇 / 下一篇”
+/// 换篇（#539，编辑页不左右滑动）。导图日记没有正文末尾，单独打开。
 /// 宽窗口日记页的右栏是页面内的阅读区，选中一篇不算“打开”，不经过这里
 /// （Enter 与右栏的“编辑”照常进入编辑页）；导图日记不在右栏阅读，点按卡片
 /// 照样经过这里进编辑页。
@@ -64,6 +66,19 @@ Future<DiaryPreviewResult?> openDiaryPage(
       ref.read(diaryPreviewBehaviorProvider).openInEditor ||
       isMindMapDiary(detail);
   if (skipPreview && canOpenDiaryInEditor(detail, now: DateTime.now())) {
+    if (sequence != null && sequence.canPage && !isMindMapDiary(detail)) {
+      final deletedId = await openDiaryEditorInSequence(
+        context,
+        ref,
+        diaryId,
+        sequence: sequence,
+        initialDetail: detail,
+        coverHero: coverHero,
+        origin: origin,
+        find: findQuery,
+      );
+      return deletedId == null ? null : DiaryPreviewResult.deleted(deletedId);
+    }
     final deleted = await openDiaryEditorFromPreview(
       context,
       ref,
@@ -96,22 +111,32 @@ Future<DiaryPreviewResult?> openDiaryPage(
   );
 }
 
-/// 能否跳过预览直接编辑 [detail]：日记存在，且不是未解封的时间胶囊。
-bool canOpenDiaryInEditor(DiaryWithTags? detail, {required DateTime now}) {
-  if (detail == null) {
+/// 能否跳过预览直接编辑 [detail]：日记存在、未移入回收站，且不是未解封的时间胶囊。
+bool canOpenDiaryInEditor(DiaryWithTags? detail, {required DateTime now}) =>
+    canOpenDiaryRowInEditor(detail?.diary, now: now);
+
+/// 能否直接编辑日记行 [diary]：存在、未移入回收站，且不是未解封的时间胶囊。
+///
+/// 已移入回收站的日记必须拒绝进入编辑器：否则第一次 `updateDiary` 会清掉
+/// `isDeleted`，把日记意外移出回收站。
+bool canOpenDiaryRowInEditor(Diary? diary, {required DateTime now}) {
+  if (diary == null || diary.isDeleted) {
     return false;
   }
   return !TimeCapsuleState.fromFields(
-    lockedAt: detail.diary.capsuleLockedAt,
-    unlockAt: detail.diary.capsuleUnlockAt,
+    lockedAt: diary.capsuleLockedAt,
+    unlockAt: diary.capsuleUnlockAt,
     now: now,
   ).isLocked;
 }
 
 /// [detail] 是否为导图日记（正文就是一张导图）：导图日记没有预览页，点开
 /// 直接进编辑页。宽窗口日记页点按卡片时据此跳过右栏阅读。
-bool isMindMapDiary(DiaryWithTags? detail) =>
-    detail != null && storedDiaryMindMapPage(detail.diary.content) != null;
+bool isMindMapDiary(DiaryWithTags? detail) => isMindMapDiaryRow(detail?.diary);
+
+/// 日记行 [diary] 是否为导图日记。
+bool isMindMapDiaryRow(Diary? diary) =>
+    diary != null && storedDiaryMindMapPage(diary.content) != null;
 
 /// 入口没有现成数据时按 id 读一次；读取失败按“不存在”处理，回落到预览页。
 Future<DiaryWithTags?> _loadDetail(WidgetRef ref, String diaryId) async {

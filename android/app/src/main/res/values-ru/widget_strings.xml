@@ -32,4 +32,8 @@
     <string name="widget_notebook_description">Обложка блокнота на главном экране, прогресс цели и быстрая запись.</string>
     <string name="widget_time_progress_name">Ход времени</string>
     <string name="widget_time_progress_description">Сколько прошло от дня, недели, месяца и года на волнистых шкалах.</string>
+    <string name="widget_quick_shortcut_name">Быстрая кнопка</string>
+    <string name="widget_quick_shortcut_description">Одно частое действие в виде значка 1×1 или капсулы 2×1.</string>
+    <string name="widget_habits_name">Привычки</string>
+    <string name="widget_habits_description">Отмечайте привычки одним нажатием прямо с рабочего стола.</string>
 </resources>

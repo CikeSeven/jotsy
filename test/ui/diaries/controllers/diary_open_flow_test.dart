@@ -355,9 +355,31 @@ void main() {
   });
 
   test(
-    'only existing diaries outside a sealed capsule can skip the preview',
+    'only existing non-deleted diaries outside a sealed capsule can skip the '
+    'preview',
     () {
       expect(canOpenDiaryInEditor(null, now: DateTime(2026, 10, 27)), isFalse);
     },
   );
+
+  testWidgets('a soft-deleted diary is rejected by canOpenDiaryInEditor and '
+      'does not open directly in the editor', (tester) async {
+    final h = await DiaryDraftsHarness.create(tester);
+    await setOpenInEditor(h);
+    final diaryId = await seedDiary(h);
+    await tester.runAsync(
+      () => h.database.softDeleteDiary(diaryId, touchUpdatedAt: false),
+    );
+    final stored = (await tester.runAsync(
+      () => h.database.getDiaryWithTagsByDiaryId(diaryId),
+    ))!;
+
+    expect(canOpenDiaryInEditor(stored, now: DateTime.now()), isFalse);
+    await pumpOpener(h, diaryId);
+    await tapOpen(tester, h);
+
+    expect(find.byType(EditDiaryPage), findsNothing);
+    expect(find.byType(DiaryPreviewPage), findsOneWidget);
+    await h.unmount();
+  });
 }

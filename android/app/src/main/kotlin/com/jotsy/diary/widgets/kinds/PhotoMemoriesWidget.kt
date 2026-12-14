@@ -35,29 +35,32 @@ import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 /**
- * 照片回忆（Expressive 重设计，见 `PhotoMemories.dc.html`）：
- * - 默认满幅：照片铺满整个圆角矩形（不压暗遮罩），左下角实色胶囊放标题/日期，右上角 34dp 实色换一张圆钮；
- * - 可选标志形状外观（四叶草、十二瓣饼干、九瓣饼干）与 1×1（默认九瓣饼干）：无底框，照片本身裁成
- *   形状作小组件轮廓，非 1×1 时右下角放换一张圆钮。
+ * 照片回忆（支持 1×1 / 2×1 / 2×2 / 4×2 / 4×4）：
+ * - 1×1：默认九瓣饼干，无底框，照片本身裁成形状作小组件轮廓；
+ * - 2×1：全圆角照片胶囊，满幅铺图 + 左侧实色日期胶囊（不压暗遮罩）；
+ * - 2×2 / 4×2 / 4×4 默认满幅：照片铺满圆角矩形，左下角实色胶囊放标题/日期，右上角 34dp 实色换一张圆钮；
+ * - 可选标志形状外观（四叶草、十二瓣饼干、九瓣饼干，2×2+ 生效）：无底框裁切，右下角放换一张圆钮。
  */
 class PhotoMemoriesWidget :
-  JotsyGlanceWidget(KIND, setOf(TINY, SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+  JotsyGlanceWidget(KIND, setOf(TINY, ROW, SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
   override val featureIconKey: String = "photo"
 
   @Composable
   override fun Content(scope: WidgetScope) {
-    val tiny = scope.size.width < SQUARE.width || scope.size.height < SQUARE.height
+    val tiny = scope.size.width < SQUARE.width && scope.size.height < SQUARE.height
+    val row = scope.size.height < SQUARE.height && !tiny
     if (scope.snapshot.redacted) {
       WidgetLocked(scope, titleKey = "photoTitle")
       return
     }
     val pool = pool(scope)
-    val radius = scope.metrics.radius
+    val radius = if (row) scope.metrics.frameRadius(scope.size) else scope.metrics.radius
     val offset = scope.appWidgetId?.let { WidgetState.photoOffset(scope.context, it) } ?: 0
     val shapeName = scope.content.optString("shape", "full")
     val shape =
       when {
         tiny -> WidgetShape.COOKIE9
+        row -> null
         shapeName == "clover4" -> WidgetShape.CLOVER4
         shapeName == "cookie12" -> WidgetShape.COOKIE12
         shapeName == "cookie9" -> WidgetShape.COOKIE9
@@ -84,7 +87,7 @@ class PhotoMemoriesWidget :
           scope,
           "photo",
           scope.snapshot.string("photoEmpty"),
-          ctaLabel = if (tiny) null else scope.snapshot.string("writeOne"),
+          ctaLabel = if (tiny || row) null else scope.snapshot.string("writeOne"),
           onCtaClick = write,
         )
       }
@@ -115,14 +118,20 @@ class PhotoMemoriesWidget :
         WidgetPhoto(bitmap, radius, GlanceModifier.fillMaxSize())
         if (scope.content.optBoolean("date", true)) {
           val caption =
-            if (wide) {
-              listOfNotNull(entry.title.ifEmpty { null }, entry.label ?: entry.date).joinToString(" · ")
-            } else {
-              entry.shortLabel ?: entry.monthDay.ifEmpty { entry.date }
+            when {
+              row -> entry.monthDay.ifEmpty { entry.shortLabel ?: entry.date }
+              wide -> listOfNotNull(entry.title.ifEmpty { null }, entry.label ?: entry.date).joinToString(" · ")
+              else -> entry.shortLabel ?: entry.monthDay.ifEmpty { entry.date }
             }
           Box(
-            modifier = GlanceModifier.fillMaxSize().padding(10.dp),
-            contentAlignment = Alignment.BottomStart,
+            modifier =
+              GlanceModifier.fillMaxSize().padding(
+                start = if (row) 14.dp else 10.dp,
+                end = 10.dp,
+                top = 10.dp,
+                bottom = 10.dp,
+              ),
+            contentAlignment = if (row) Alignment.CenterStart else Alignment.BottomStart,
           ) {
             Box(
               modifier =
@@ -135,7 +144,7 @@ class PhotoMemoriesWidget :
             }
           }
         }
-        if (pool.size > 1) {
+        if (!row && pool.size > 1) {
           Box(
             modifier = GlanceModifier.fillMaxSize().padding(10.dp),
             contentAlignment = Alignment.TopEnd,
@@ -150,6 +159,7 @@ class PhotoMemoriesWidget :
   companion object {
     const val KIND = "photo_memories"
     val TINY = DpSize(40.dp, 40.dp)
+    val ROW = DpSize(110.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)

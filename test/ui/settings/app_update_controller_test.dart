@@ -242,7 +242,7 @@ void main() {
       await setUpContainer(
         prefs: <String, Object>{
           'app.update.preferences': AppUpdatePreferences(
-            lastCheckedAt: now.subtract(const Duration(hours: 1)),
+            lastCheckedAt: now.subtract(const Duration(minutes: 15)),
           ).encode(),
         },
       );
@@ -260,6 +260,135 @@ void main() {
       );
     });
 
+    test(
+      'cold start checks even within the interval, but honours autoCheck off',
+      () async {
+        await setUpContainer(
+          prefs: <String, Object>{
+            'app.update.preferences': AppUpdatePreferences(
+              lastCheckedAt: now.subtract(const Duration(minutes: 5)),
+            ).encode(),
+          },
+        );
+        service.outcome = AppUpdateCheckOutcome(
+          fakeRelease(),
+          AppUpdateSource.direct,
+        );
+
+        final first = await controller().autoCheck(
+          languageCode: 'zh',
+          coldStart: true,
+        );
+        expect(first?.version, AppVersion.tryParse('0.6.1+18'));
+        expect(service.fetchCount, 1);
+        expect(state().hasPendingAutoPrompt, isTrue);
+
+        // 本进程已成功检查过一次：再次带 coldStart 仍遵循冷却间隔，不重复请求。
+        controller().markPrompted(first!);
+        expect(state().hasPendingAutoPrompt, isFalse);
+        now = now.add(const Duration(minutes: 5));
+        expect(
+          await controller().autoCheck(languageCode: 'zh', coldStart: true),
+          isNull,
+        );
+        expect(service.fetchCount, 1);
+
+        // 关闭自动检查时，即便冷启动也绝不请求。
+        await controller().setAutoCheck(false);
+        container.invalidate(appUpdateControllerProvider);
+        expect(
+          await controller().autoCheck(languageCode: 'zh', coldStart: true),
+          isNull,
+        );
+        expect(service.fetchCount, 1);
+      },
+    );
+
+    test(
+      'rechecks sooner when the previous release was still uploading',
+      () async {
+        await setUpContainer();
+        service.outcome = const AppUpdateCheckOutcome(
+          null,
+          AppUpdateSource.direct,
+        );
+        expect(
+          await controller().autoCheck(languageCode: 'zh', coldStart: true),
+          isNull,
+        );
+        expect(service.fetchCount, 1);
+
+        // 5 分钟后未满 uploadingRecheckInterval，不请求。
+        now = now.add(const Duration(minutes: 5));
+        expect(await controller().autoCheck(languageCode: 'zh'), isNull);
+        expect(service.fetchCount, 1);
+
+        // 10 分钟后安装包传完了：不必等满常规间隔就能拿到新版本。
+        now = now.add(const Duration(minutes: 5));
+        service.outcome = AppUpdateCheckOutcome(
+          fakeRelease(),
+          AppUpdateSource.direct,
+        );
+        final found = await controller().autoCheck(languageCode: 'zh');
+        expect(found?.version, AppVersion.tryParse('0.6.1+18'));
+        expect(service.fetchCount, 2);
+      },
+    );
+
+    test(
+      'manual check takes over an in-flight silent check without re-prompting',
+      () async {
+        await setUpContainer();
+        service
+          ..outcome = AppUpdateCheckOutcome(
+            fakeRelease(),
+            AppUpdateSource.direct,
+          )
+          ..fetchGate = Completer<void>();
+
+        final silent = controller().autoCheck(
+          languageCode: 'zh',
+          coldStart: true,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(service.fetchCount, 1);
+
+        // 释放第二次（手动）请求的 gate，让手动检查直接接管挂起的静默检查。
+        service.fetchGate = null;
+        await controller().check(languageCode: 'zh');
+        await silent;
+
+        expect(service.fetchCount, 2);
+        expect(state().phase, AppUpdatePhase.available);
+        expect(state().hasPendingAutoPrompt, isFalse);
+      },
+    );
+
+    test(
+      'cancelSilentCheck cancels silent checks and reports cancelled outcome',
+      () async {
+        await setUpContainer();
+        service
+          ..outcome = AppUpdateCheckOutcome(
+            fakeRelease(),
+            AppUpdateSource.direct,
+          )
+          ..fetchGate = Completer<void>();
+
+        final pending = controller().autoCheck(
+          languageCode: 'zh',
+          coldStart: true,
+        );
+        await Future<void>.delayed(Duration.zero);
+        controller().cancelSilentCheck();
+        expect(await pending, isNull);
+        expect(
+          controller().lastAutoCheckOutcome,
+          AppUpdateAutoCheckOutcome.cancelled,
+        );
+      },
+    );
+
     test('stays silent for a skipped version or when turned off', () async {
       await setUpContainer(
         prefs: <String, Object>{
@@ -275,6 +404,7 @@ void main() {
       expect(await controller().autoCheck(languageCode: 'zh'), isNull);
       expect(service.fetchCount, 1);
       expect(state().hasUpdate, isTrue, reason: 'entries still show a badge');
+      expect(state().hasPendingAutoPrompt, isFalse);
 
       await controller().setAutoCheck(false);
       now = now.add(const Duration(days: 2));
@@ -284,7 +414,7 @@ void main() {
     });
 
     test(
-      'checks again every two hours without re-prompting the same version',
+      'checks again after the interval without re-prompting the same version',
       () async {
         await setUpContainer();
         service.outcome = AppUpdateCheckOutcome(
@@ -294,11 +424,11 @@ void main() {
         final first = await controller().autoCheck(languageCode: 'zh');
         controller().markPrompted(first!);
 
-        now = now.add(const Duration(minutes: 90));
+        now = now.add(const Duration(minutes: 20));
         expect(await controller().autoCheck(languageCode: 'zh'), isNull);
         expect(service.fetchCount, 1, reason: 'not due yet');
 
-        now = now.add(const Duration(minutes: 40));
+        now = now.add(const Duration(minutes: 15));
         expect(await controller().autoCheck(languageCode: 'zh'), isNull);
         expect(service.fetchCount, 2, reason: 'due, but already prompted');
 
@@ -306,9 +436,10 @@ void main() {
           fakeRelease(version: '0.6.2+19'),
           AppUpdateSource.direct,
         );
-        now = now.add(const Duration(hours: 2));
+        now = now.add(const Duration(minutes: 30));
         final newer = await controller().autoCheck(languageCode: 'zh');
         expect(newer?.version, AppVersion.tryParse('0.6.2+19'));
+        expect(state().hasPendingAutoPrompt, isTrue);
       },
     );
 
@@ -464,8 +595,9 @@ void main() {
       final release = await controller().autoCheck(languageCode: 'zh');
       expect(release?.version, fakeRelease().version);
       expect(service.fetchCount, 1);
+      controller().markPrompted(release!);
 
-      now = now.add(const Duration(minutes: 30));
+      now = now.add(const Duration(minutes: 15));
       expect(await controller().autoCheck(languageCode: 'zh'), isNull);
       expect(service.fetchCount, 1);
     });

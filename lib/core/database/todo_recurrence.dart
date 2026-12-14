@@ -60,7 +60,10 @@ abstract final class TodoRecurrence {
   ///   的那天”之后排定的第一次。逾期了几周才完成时直接跳到今天之后，不必
   ///   把错过的几次一次次勾掉；提前完成时跳到当前这次之后的那一次。
   /// - 按完成日（[TodoRepeatBasis.completion]）：从完成当天起加一个间隔；
-  ///   每周重复不看选定的星期几，法定工作日取完成之后的第一个工作日。
+  ///   每周重复不看选定的星期几，法定工作日取完成之后的第一个工作日。提前
+  ///   一个间隔完成（如每天重复、凌晨在跨日分界前完成）时，加一个间隔正好落
+  ///   回当前这一次，改从当前这一次起算：否则这串停在原地，这一次的副本 id
+  ///   （原 id + 截止日）会被下一次完成覆盖。
   ///
   /// [doneCount] 是包括这一次在内已经完成的次数。
   static DateTime? nextDueAfterCompletion(
@@ -77,7 +80,11 @@ abstract final class TodoRecurrence {
         final from = completedOn.isAfter(currentDue) ? completedOn : currentDue;
         next = nextAfter(rule, from);
       case TodoRepeatBasis.completion:
-        next = _stepFromCompletion(rule, _utcDay(completedOn));
+        final current = _utcDay(currentDue);
+        final stepped = _stepFromCompletion(rule, _utcDay(completedOn));
+        next = stepped != null && _utcDay(stepped) == current
+            ? _stepFromCompletion(rule, current)
+            : stepped;
     }
     if (next == null) return null;
     final until = rule.until;

@@ -355,15 +355,17 @@ void main() {
       expect(cleared.autoCheck, isFalse);
     });
 
-    test('auto-checks at most once every two hours', () {
+    test('auto-checks at most once per interval', () {
       final now = DateTime(2026, 10, 17, 12);
       expect(const AppUpdatePreferences().shouldAutoCheck(now), isTrue);
       final recent = AppUpdatePreferences(
-        lastCheckedAt: now.subtract(const Duration(minutes: 90)),
+        lastCheckedAt: now.subtract(
+          AppUpdatePreferences.autoCheckInterval - const Duration(minutes: 5),
+        ),
       );
       expect(recent.shouldAutoCheck(now), isFalse);
       final due = AppUpdatePreferences(
-        lastCheckedAt: now.subtract(const Duration(hours: 2)),
+        lastCheckedAt: now.subtract(AppUpdatePreferences.autoCheckInterval),
       );
       expect(due.shouldAutoCheck(now), isTrue);
       expect(

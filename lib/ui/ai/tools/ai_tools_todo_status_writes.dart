@@ -57,6 +57,7 @@ class CompleteTodosTool extends AiTool {
     final completions = await context.database.completeTodos(
       ids,
       now: context.now,
+      boundary: context.todoBoundary,
     );
     return AiToolOutcome(
       data: <String, Object?>{'ok': true, 'completed': completions.length},

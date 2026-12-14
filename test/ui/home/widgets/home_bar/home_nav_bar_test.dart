@@ -570,4 +570,21 @@ void main() {
       tester.widget<Text>(find.text('Calendar')).style!.fontWeight,
     );
   });
+
+  testWidgets('reordering items snaps the indicator straight to the new slot', (
+    tester,
+  ) async {
+    await _pump(tester, items: _items, selected: 0);
+    expect(_indicatorAt(tester), closeTo(0, 0.01));
+
+    // 同等项数但顺序改变：选中项从 0 移到 2，指示器直接到位而不滑过无关项。
+    final reordered = <BottomNavItem>[
+      _items[1],
+      _items[2],
+      _items[0],
+      _items[3],
+    ];
+    await _pump(tester, items: reordered, selected: 2);
+    expect(_indicatorAt(tester), closeTo(2, 0.01));
+  });
 }

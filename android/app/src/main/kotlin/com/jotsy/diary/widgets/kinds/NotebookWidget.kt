@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -44,13 +45,15 @@ import java.time.temporal.ChronoUnit
 import org.json.JSONObject
 
 /**
- * 日记本小组件（新增，见 `Notebook.dc.html`）：
+ * 日记本小组件（支持 1×1 / 2×1 / 2×2 / 4×2）：
  * 只选普通、非私密、未合上的日记本；开启应用锁时显示锁定占位。
- * - 4×2：左侧 102dp 竖版书本封面（书脊 + 花朵装饰或封面图）+ 右侧名称、简介、写作目标波浪条、
- *   篇数/更新日期与“写一篇”强调色胶囊；
- * - 2×2：上方横版封面 + 右下角浮动强调色 + 圆钮 + 下方名称与写作目标或最近更新日期。
+ * - 1×1：76dp 圆角书本封面（有封面图直接铺图，否则书脊 + 花朵水印 + 图标）+ 写一篇角标（可选）；
+ * - 2×1：胶囊，左侧 44×56dp 竖版封面 + 右侧名称与本周目标/篇数；点按动作可切写一篇或打开日记本；
+ * - 2×2：上方横版封面 + 右下角浮动强调色 + 圆钮 + 下方名称与写作目标或最近更新日期；
+ * - 4×2：左侧 100dp 竖版书本封面 + 右侧名称、简介、写作目标波浪条与“写一篇”强调色胶囊。
  */
-class NotebookWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL)) {
+class NotebookWidget :
+  JotsyGlanceWidget(KIND, setOf(TINY, ROW, SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL)) {
   override val featureIconKey: String = "book"
 
   @Composable
@@ -71,12 +74,20 @@ class NotebookWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE,
     val nb = NotebookItem.parse(scope, node)
     val showGoal = scope.content.optBoolean("goal", true)
     val showDesc = scope.content.optBoolean("desc", true)
+    val smallTap = scope.content.optString("smallTap", "write")
     val open = WidgetLaunch.action(scope.context, "notebook", mapOf("id" to nb.id))
     val write = WidgetLaunch.action(scope.context, "write", mapOf("notebook" to nb.id))
-    if (scope.size.width >= WIDE.width) {
-      WideNotebookLayout(scope, nb, showGoal, showDesc, open, write)
-    } else {
-      SquareNotebookLayout(scope, nb, showGoal, open, write)
+    val smallAction = if (smallTap == "open") open else write
+
+    when {
+      scope.size.width < SQUARE.width && scope.size.height < SQUARE.height ->
+        TinyNotebookLayout(scope, nb, showPlusBadge = smallTap != "open", smallAction)
+      scope.size.height < SQUARE.height ->
+        RowNotebookLayout(scope, nb, showGoal, smallAction)
+      scope.size.width >= WIDE.width ->
+        WideNotebookLayout(scope, nb, showGoal, showDesc, open, write)
+      else ->
+        SquareNotebookLayout(scope, nb, showGoal, open, write)
     }
   }
 
@@ -93,6 +104,8 @@ class NotebookWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE,
 
   companion object {
     const val KIND = "notebook"
+    val TINY = DpSize(40.dp, 40.dp)
+    val ROW = DpSize(110.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
     val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
     val WIDE = DpSize(250.dp, 110.dp)
@@ -196,6 +209,130 @@ private class NotebookItem(
         lastDateText = lastDateText,
         goal = goal,
       )
+    }
+  }
+}
+
+@Composable
+private fun TinyNotebookLayout(
+  scope: WidgetScope,
+  nb: NotebookItem,
+  showPlusBadge: Boolean,
+  tapAction: Action,
+) {
+  val colors = scope.colors
+  val side = minOf(scope.size.width, scope.size.height).coerceIn(52.dp, 76.dp)
+  val radius = if (side >= 68.dp) 22.dp else 18.dp
+  val photo = nb.coverPath?.let { WidgetPhotos.load(scope.context, it, side.value, side.value, radius.value) }
+
+  Box(
+    modifier =
+      GlanceModifier.fillMaxSize()
+        .appWidgetBackground()
+        .clickable(tapAction)
+        .semantics { contentDescription = nb.name },
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(modifier = GlanceModifier.size(side)) {
+      if (photo != null) {
+        WidgetPhoto(photo, radius, GlanceModifier.fillMaxSize())
+        Box(
+          modifier =
+            GlanceModifier.width(7.dp)
+              .fillMaxHeight()
+              .roundedBackground(ColorProvider(Color(0x40FFFFFF)), 3.5.dp),
+        ) {}
+      } else {
+        Box(modifier = GlanceModifier.fillMaxSize().roundedBackground(nb.coverBg, radius)) {
+          Box(
+            modifier = GlanceModifier.width(8.dp).fillMaxHeight().roundedBackground(nb.spineColor, 4.dp),
+          ) {}
+          Box(modifier = GlanceModifier.fillMaxSize().padding(2.dp), contentAlignment = Alignment.TopEnd) {
+            WidgetShapeBox(scope, WidgetShape.FLOWER, 44.dp, nb.watermarkColor)
+          }
+          Box(
+            modifier = GlanceModifier.fillMaxSize().padding(start = 6.dp, bottom = 4.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            WidgetIcon(scope, nb.icon, 20.dp, nb.coverFg)
+          }
+        }
+      }
+      if (showPlusBadge) {
+        Box(
+          modifier = GlanceModifier.fillMaxSize().padding(end = 4.dp, bottom = 4.dp),
+          contentAlignment = Alignment.BottomEnd,
+        ) {
+          Box(
+            modifier =
+              GlanceModifier.size(28.dp)
+                .roundedBackground(if (photo != null) colors.chipSurface else nb.coverBg, 14.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Box(
+              modifier = GlanceModifier.size(24.dp).roundedBackground(colors.accent, 12.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              WidgetIcon(scope, "plus", 10.dp, colors.onAccent)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun RowNotebookLayout(
+  scope: WidgetScope,
+  nb: NotebookItem,
+  showGoal: Boolean,
+  tapAction: Action,
+) {
+  val colors = scope.colors
+  val coverW = 44.dp
+  val coverH = 56.dp
+  val photo = nb.coverPath?.let { WidgetPhotos.load(scope.context, it, coverW.value, coverH.value, 12f) }
+  val sub =
+    if (showGoal && nb.goal != null && nb.goal.shortLabel.isNotEmpty()) {
+      nb.goal.shortLabel
+    } else {
+      nb.countLabel
+    }
+
+  WidgetFrame(scope, tapAction, padding = 10.dp) {
+    Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+      Box(modifier = GlanceModifier.width(coverW).height(coverH)) {
+        if (photo != null) {
+          WidgetPhoto(photo, 12.dp, GlanceModifier.fillMaxSize())
+          Box(
+            modifier =
+              GlanceModifier.width(5.dp)
+                .fillMaxHeight()
+                .roundedBackground(ColorProvider(Color(0x40FFFFFF)), 2.5.dp),
+          ) {}
+        } else {
+          Box(modifier = GlanceModifier.fillMaxSize().roundedBackground(nb.coverBg, 12.dp)) {
+            Box(
+              modifier = GlanceModifier.width(6.dp).fillMaxHeight().roundedBackground(nb.spineColor, 3.dp),
+            ) {}
+            Box(
+              modifier = GlanceModifier.fillMaxSize().padding(start = 4.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              WidgetIcon(scope, nb.icon, 14.dp, nb.coverFg)
+            }
+          }
+        }
+      }
+      Spacer(GlanceModifier.width(10.dp))
+      Column(modifier = GlanceModifier.defaultWeight()) {
+        WidgetText(scope, nb.name, 14f, colors.content, FontWeight.Bold)
+        if (sub.isNotEmpty()) {
+          Spacer(GlanceModifier.height(2.dp))
+          WidgetText(scope, sub, 11f, colors.contentVariant)
+        }
+      }
     }
   }
 }

@@ -81,14 +81,20 @@ class HomeWidgetPendingPin {
   const HomeWidgetPendingPin({
     required this.instance,
     required this.requestedAt,
+    this.existingIds = const <int>{},
   });
 
   final HomeWidgetInstance instance;
   final DateTime requestedAt;
 
+  /// 发起固定请求前桌面上已存在的同类实例 id：对账时排除它们，避免旧的未自定义
+  /// 实例抢先领走本次新配置（同时保留手动添加新实例的待领取流程）。
+  final Set<int> existingIds;
+
   Map<String, Object?> toJson() => <String, Object?>{
     ...instance.toJson(),
     'at': requestedAt.millisecondsSinceEpoch,
+    if (existingIds.isNotEmpty) 'existing': (existingIds.toList()..sort()),
   };
 
   static HomeWidgetPendingPin? fromJson(Object? json) {
@@ -96,9 +102,16 @@ class HomeWidgetPendingPin {
     final instance = HomeWidgetInstance.fromJson(json);
     final at = json['at'];
     if (instance == null || at is! int) return null;
+    final rawExisting = json['existing'];
+    final existing = <int>{
+      if (rawExisting is List)
+        for (final item in rawExisting)
+          if (item is int) item,
+    };
     return HomeWidgetPendingPin(
       instance: instance,
       requestedAt: DateTime.fromMillisecondsSinceEpoch(at),
+      existingIds: Set<int>.unmodifiable(existing),
     );
   }
 }
@@ -145,18 +158,25 @@ class HomeWidgetSettings {
         savedStyles: savedStyles,
       );
 
-  HomeWidgetSettings withPending(HomeWidgetInstance instance, DateTime now) =>
-      HomeWidgetSettings(
-        instances: instances,
-        pending: <HomeWidgetPendingPin>[
-          // 同一种类只留最新的一份：用户在确认框点了取消又重新设计时，
-          // 新设计生效。
-          for (final pin in pending)
-            if (pin.instance.kind != instance.kind) pin,
-          HomeWidgetPendingPin(instance: instance, requestedAt: now),
-        ],
-        savedStyles: savedStyles,
-      );
+  HomeWidgetSettings withPending(
+    HomeWidgetInstance instance,
+    DateTime now, {
+    Set<int> existingIds = const <int>{},
+  }) => HomeWidgetSettings(
+    instances: instances,
+    pending: <HomeWidgetPendingPin>[
+      // 同一种类只留最新的一份：用户在确认框点了取消又重新设计时，
+      // 新设计生效。
+      for (final pin in pending)
+        if (pin.instance.kind != instance.kind) pin,
+      HomeWidgetPendingPin(
+        instance: instance,
+        requestedAt: now,
+        existingIds: Set<int>.unmodifiable(existingIds),
+      ),
+    ],
+    savedStyles: savedStyles,
+  );
 
   /// 按桌面上现有的实例对账：已经不在桌面上的实例删掉配置；没有配置的
   /// 新实例领走同类的暂存配置；过期的暂存丢掉。返回 null 表示无需改动。
@@ -184,7 +204,10 @@ class HomeWidgetSettings {
     for (final widgetId in unclaimed) {
       if (nextInstances.containsKey(widgetId)) continue;
       final kind = installed[widgetId]!;
-      final index = nextPending.indexWhere((pin) => pin.instance.kind == kind);
+      final index = nextPending.indexWhere(
+        (pin) =>
+            pin.instance.kind == kind && !pin.existingIds.contains(widgetId),
+      );
       if (index < 0) continue;
       nextInstances[widgetId] = nextPending.removeAt(index).instance;
       changed = true;

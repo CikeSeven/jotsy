@@ -67,15 +67,18 @@ class DiaryPreviewPaging {
 }
 
 /// 正文末尾的“上一篇 / 下一篇”：两张等宽的小卡片，只有一侧时另一侧留空，
-/// 位置与翻页方向一致。底色是正文色的淡淡一层，任何纸色上都看得清。
+/// 位置与翻页方向一致。底色是正文色的淡淡一层，任何纸色上都看得清。预览页
+/// 翻页与直接编辑时的阅读式编辑页（#539）共用。
 class DiaryPreviewNeighborCards extends StatelessWidget {
   const DiaryPreviewNeighborCards({
     super.key,
-    required this.paging,
+    this.previous,
+    this.next,
     this.textColor,
   });
 
-  final DiaryPreviewPaging paging;
+  final DiaryPreviewNeighbor? previous;
+  final DiaryPreviewNeighbor? next;
 
   /// 正文颜色；null 时取主题正文色。
   final Color? textColor;
@@ -84,8 +87,8 @@ class DiaryPreviewNeighborCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final textColor = this.textColor ?? Theme.of(context).colorScheme.onSurface;
-    final previous = paging.previous;
-    final next = paging.next;
+    final previous = this.previous;
+    final next = this.next;
     // 两张卡片等高（标题一行一张两行时不参差）；子树很小，固有高度的
     // 额外布局可以接受。
     return IntrinsicHeight(

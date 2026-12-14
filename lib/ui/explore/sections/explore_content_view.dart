@@ -41,18 +41,21 @@ class ExploreContentView extends StatefulWidget {
     required this.features,
     required this.moodOptions,
     required this.firstWeekday,
+    this.customRange,
     this.orderedTagIds = const <int>[],
     this.dayMoods,
     this.photoCounts,
     this.draftCount = 0,
     this.now,
     this.onPeriodChanged,
+    this.onPickCustomRange,
     this.sliver = false,
   });
 
   final List<ExploreDiaryOverview> diaries;
   final ExploreLayout layout;
   final ExplorePeriod period;
+  final ExploreDateRange? customRange;
   final AppFeatures features;
   final List<String> moodOptions;
   final int firstWeekday;
@@ -64,6 +67,7 @@ class ExploreContentView extends StatefulWidget {
   /// 测试与预览注入的“现在”；null 时取当前时间。
   final DateTime? now;
   final ValueChanged<ExplorePeriod>? onPeriodChanged;
+  final VoidCallback? onPickCustomRange;
 
   /// 首页直接接入外层视口，卡片按需构建；设置页的有限预览保留盒布局。
   final bool sliver;
@@ -120,6 +124,7 @@ class _ExploreContentViewState extends State<ExploreContentView> {
         layout: layout,
         modules: {for (final config in shown) config.id},
         period: widget.period,
+        customRange: widget.customRange,
         now: now,
         firstWeekday: widget.firstWeekday,
         moodOptions: widget.moodOptions,
@@ -139,6 +144,7 @@ class _ExploreContentViewState extends State<ExploreContentView> {
           data: data,
           now: now,
           period: widget.period,
+          customRange: widget.customRange,
           moodOptions: widget.moodOptions,
         );
         if (card == null) continue;
@@ -160,7 +166,10 @@ class _ExploreContentViewState extends State<ExploreContentView> {
                   padding: EdgeInsets.only(bottom: look.cardGap),
                   child: ExplorePeriodBar(
                     period: widget.period,
+                    customRange: widget.customRange,
                     onChanged: widget.onPeriodChanged,
+                    onPickCustomRange: widget.onPickCustomRange,
+                    now: now,
                   ),
                 )
               : null;

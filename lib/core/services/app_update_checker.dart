@@ -39,7 +39,7 @@ class AppUpdateCheckOutcome {
 class AppUpdateChecker {
   AppUpdateChecker({
     AppUpdateHttp? http,
-    this.requestTimeout = const Duration(seconds: 8),
+    this.requestTimeout = const Duration(seconds: 12),
     Uri? latestManifest,
     Uri? latestReleaseApi,
     Uri? latestReleasePage,

@@ -193,6 +193,24 @@ void main() {
       );
     });
 
+    test('completion basis done one interval early moves past this one', () {
+      final rule = TodoRepeatRule(
+        frequency: TodoRepeatFrequency.daily,
+        basis: TodoRepeatBasis.completion,
+        anchor: d(2026, 11, 3),
+      );
+      // 完成日加一天正好是当前这一次，改从这一次起算，不停在原地。
+      expect(
+        TodoRecurrence.nextDueAfterCompletion(
+          rule,
+          currentDue: d(2026, 11, 3),
+          completedOn: d(2026, 11, 2),
+          doneCount: 1,
+        ),
+        d(2026, 11, 4),
+      );
+    });
+
     test('count ends the series after the last completion', () {
       final rule = TodoRepeatRule(
         frequency: TodoRepeatFrequency.daily,

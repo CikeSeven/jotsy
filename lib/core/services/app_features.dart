@@ -26,6 +26,7 @@ class AppFeatures {
     this.swipeArchive = true,
     this.comments = false,
     this.ai = false,
+    this.mcp = false,
     this.mindMaps = true,
     this.todoFocus = true,
   });
@@ -70,6 +71,11 @@ class AppFeatures {
   /// AI 记录与服务商配置都保留。
   final bool ai;
 
+  /// 本地 MCP 服务：通过本地 Streamable HTTP 接口对外暴露与内置 AI 相同的全套
+  /// 工具，独立于内置 AI 服务商配置。默认关闭；关闭后停服并隐藏设置入口，
+  /// 本机令牌与权限配置保留。
+  final bool mcp;
+
   /// 思维导图：新建空白日记时的“思维导图”按钮、正文 `/` 菜单的插入导图，
   /// 以及新建智能规则里的“有思维导图”。默认开启；关闭只隐藏这些创建入口，
   /// 已有的导图日记与正文里的导图照常显示、照常编辑（它们就是日记内容）。
@@ -97,6 +103,7 @@ class AppFeatures {
   static const _keySwipeArchive = 'swipeArchive';
   static const _keyComments = 'comments';
   static const _keyAi = 'ai';
+  static const _keyMcp = 'mcp';
   static const _keyMindMaps = 'mindMaps';
   static const _keyTodoFocus = 'todoFocus';
 
@@ -129,6 +136,7 @@ class AppFeatures {
       swipeArchive: read(_keySwipeArchive, defaults.swipeArchive),
       comments: read(_keyComments, defaults.comments),
       ai: read(_keyAi, defaults.ai),
+      mcp: read(_keyMcp, defaults.mcp),
       mindMaps: read(_keyMindMaps, defaults.mindMaps),
       todoFocus: read(_keyTodoFocus, defaults.todoFocus),
     );
@@ -148,6 +156,7 @@ class AppFeatures {
       _keySwipeArchive: swipeArchive,
       _keyComments: comments,
       _keyAi: ai,
+      _keyMcp: mcp,
       _keyMindMaps: mindMaps,
       _keyTodoFocus: todoFocus,
     });
@@ -164,6 +173,7 @@ class AppFeatures {
     bool? swipeArchive,
     bool? comments,
     bool? ai,
+    bool? mcp,
     bool? mindMaps,
     bool? todoFocus,
   }) {
@@ -178,6 +188,7 @@ class AppFeatures {
       swipeArchive: swipeArchive ?? this.swipeArchive,
       comments: comments ?? this.comments,
       ai: ai ?? this.ai,
+      mcp: mcp ?? this.mcp,
       mindMaps: mindMaps ?? this.mindMaps,
       todoFocus: todoFocus ?? this.todoFocus,
     );
@@ -196,6 +207,7 @@ class AppFeatures {
       other.swipeArchive == swipeArchive &&
       other.comments == comments &&
       other.ai == ai &&
+      other.mcp == mcp &&
       other.mindMaps == mindMaps &&
       other.todoFocus == todoFocus;
 
@@ -211,6 +223,7 @@ class AppFeatures {
     swipeArchive,
     comments,
     ai,
+    mcp,
     mindMaps,
     todoFocus,
   );
@@ -220,6 +233,6 @@ class AppFeatures {
       'AppFeatures(calendar: $calendar, todos: $todos, explore: $explore, '
       'notebooks: $notebooks, anniversaries: $anniversaries, '
       'templates: $templates, timeCapsules: $timeCapsules, '
-      'swipeArchive: $swipeArchive, comments: $comments, ai: $ai, '
+      'swipeArchive: $swipeArchive, comments: $comments, ai: $ai, mcp: $mcp, '
       'mindMaps: $mindMaps, todoFocus: $todoFocus)';
 }

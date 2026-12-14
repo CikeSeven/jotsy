@@ -11443,6 +11443,47 @@
   "@homeBarStyleIndicatorFollows": {
     "description": "导航栏样式设置：指示器跟随滑动的开关。"
   },
+  "homeBarStyleInitialTab": "应用首页",
+  "@homeBarStyleInitialTab": {
+    "description": "导航栏样式设置：选择应用启动首页的标题。"
+  },
+  "homeBarStyleInitialTabFooter": "打开应用时默认进入此页面，在其他页面按返回键也会先回到这里。",
+  "@homeBarStyleInitialTabFooter": {
+    "description": "导航栏样式设置：应用首页分组的附注说明。"
+  },
+  "homeBarStyleInitialTabOnlyDiaries": "在功能管理中开启更多页面后可切换。",
+  "@homeBarStyleInitialTabOnlyDiaries": {
+    "description": "导航栏样式设置：仅开启日记页时显示的提示。"
+  },
+  "homeBarStyleInitialTabBadge": "当前首页",
+  "@homeBarStyleInitialTabBadge": {
+    "description": "导航栏样式设置：排序列表中标记当前应用首页的副标题。"
+  },
+  "homeBarStyleTabOrderGroup": "导航栏顺序",
+  "@homeBarStyleTabOrderGroup": {
+    "description": "导航栏样式设置：自定义导航栏顺序区块的标题。"
+  },
+  "homeBarStyleTabOrderReset": "恢复默认",
+  "@homeBarStyleTabOrderReset": {
+    "description": "导航栏样式设置：恢复导航栏默认顺序的按钮。"
+  },
+  "homeBarStyleTabOrderFooter": "拖动右侧手柄调整导航栏显示顺序，功能管理中关闭的页面不显示。",
+  "@homeBarStyleTabOrderFooter": {
+    "description": "导航栏样式设置：导航栏顺序区块的附注说明。"
+  },
+  "homeBarStyleTabOrderSingleFooter": "当前导航栏仅有一个页面，无需调整顺序。",
+  "@homeBarStyleTabOrderSingleFooter": {
+    "description": "导航栏样式设置：导航栏仅剩一个页面时的附注说明。"
+  },
+  "homeBarStyleDragHandle": "拖动调整「{name}」的位置",
+  "@homeBarStyleDragHandle": {
+    "description": "导航栏样式设置：导航项拖动手柄的读屏文字。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "codeBlockPanelTitle": "代码块",
   "@codeBlockPanelTitle": {
     "description": "代码块语言面板的标题。"
@@ -12663,6 +12704,42 @@
   "explorePeriodAll": "全部",
   "@explorePeriodAll": {
     "description": "探索页统计范围：全部日记。"
+  },
+  "explorePeriodCustom": "自定义",
+  "@explorePeriodCustom": {
+    "description": "探索页统计范围：用户手动选择的日期范围。"
+  },
+  "explorePeriodCustomPick": "选择时间范围",
+  "@explorePeriodCustomPick": {
+    "description": "探索页统计范围条：手动选择时间范围按钮提示与选择器标题。"
+  },
+  "explorePeriodCustomClear": "清除自定义范围",
+  "@explorePeriodCustomClear": {
+    "description": "探索页统计范围条：清除自定义日期范围并回到“全部”的按钮提示。"
+  },
+  "explorePeriodCustomRange": "{start} – {end}",
+  "@explorePeriodCustomRange": {
+    "description": "探索页自定义统计范围的起止日期写法。",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "explorePeriodCustomSummary": "{range} · {days} 天",
+  "@explorePeriodCustomSummary": {
+    "description": "探索页统计范围条下方显示的自定义日期范围摘要（含天数）。",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
   },
   "explorePeriodEmpty": "这段时间还没有日记",
   "@explorePeriodEmpty": {
@@ -23242,7 +23319,7 @@
   "@homeWidgetsInstalledEmpty": {
     "description": "小组件页：桌面上没有小组件时的提示。"
   },
-  "homeWidgetsInstalledHint": "修改会立即同步到桌面。",
+  "homeWidgetsInstalledHint": "内容与样式修改会立即同步到桌面；调整大小请在桌面上长按小组件拖动边框。",
   "@homeWidgetsInstalledHint": {
     "description": "小组件工作室：编辑桌面上已有的小组件时预览下方的说明。"
   },
@@ -23303,6 +23380,27 @@
       }
     }
   },
+  "homeWidgetPinAdded": "已添加到桌面",
+  "@homeWidgetPinAdded": {
+    "description": "桌面无弹窗直接静默添加小组件成功后的提示。"
+  },
+  "homeWidgetPinBlockedTitle": "未能直接添加到桌面",
+  "@homeWidgetPinBlockedTitle": {
+    "description": "国产系统桌面权限受限或静默拦截一键添加时的对话框标题。"
+  },
+  "homeWidgetPinBlockedBody": "当前手机桌面未响应应用内一键添加。部分系统需先在应用权限中开启「桌面快捷方式」，或长按桌面空白处 → 添加小组件 → 找到 Jotsy。15 分钟内手动添加的下一个「{name}」会自动套用你刚才的配置。",
+  "@homeWidgetPinBlockedBody": {
+    "description": "桌面拦截或未响应一键添加时的权限与手动添加指引。",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPinOpenSettings": "前往应用设置",
+  "@homeWidgetPinOpenSettings": {
+    "description": "引导用户前往系统应用权限设置以开启桌面快捷方式权限的按钮文案。"
+  },
   "homeWidgetTabContent": "内容",
   "@homeWidgetTabContent": {
     "description": "小组件工作室标签页：内容。"
@@ -23314,6 +23412,19 @@
   "homeWidgetPreviewSize": "预览尺寸",
   "@homeWidgetPreviewSize": {
     "description": "小组件工作室：预览尺寸按钮组的说明。"
+  },
+  "homeWidgetCurrentSize": "当前桌面尺寸 {size}",
+  "@homeWidgetCurrentSize": {
+    "description": "小组件工作室：编辑桌面上已有小组件时显示的当前桌面尺寸只读胶囊。",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPreviewSizeHint": "仅切换预览尺寸，添加到桌面后可长按拖动调整大小。",
+  "@homeWidgetPreviewSizeHint": {
+    "description": "小组件工作室：设计新小组件时在尺寸按钮下方说明仅用于预览。"
   },
   "homeWidgetStylePalette": "配色",
   "@homeWidgetStylePalette": {
@@ -33155,5 +33266,736 @@
   "todoSettingsRepeatLeadHint": "用于没单独设置显示时机的重复待办；一次性待办总是立即显示。",
   "@todoSettingsRepeatLeadHint": {
     "description": "Hint in the recurring to-do show-time sheet."
+  },
+  "homeWidgetKindQuickShortcut": "单键快捷",
+  "@homeWidgetKindQuickShortcut": {
+    "description": "Name of the 1x1/2x1 single-action shortcut home widget."
+  },
+  "homeWidgetKindQuickShortcutDescription": "把单个常用动作放上桌面：1×1 纯图标或 2×1 状态胶囊，可独立放多枚。",
+  "@homeWidgetKindQuickShortcutDescription": {
+    "description": "Description of the single shortcut home widget."
+  },
+  "homeWidgetKindHabits": "打卡",
+  "@homeWidgetKindHabits": {
+    "description": "Name of the habits home widget."
+  },
+  "homeWidgetKindHabitsDescription": "点圆环直接记一次，不用打开应用。可只放一项或放今天的全部。",
+  "@homeWidgetKindHabitsDescription": {
+    "description": "Description of the habits home widget."
+  },
+  "homeWidgetQuickActionBrowse": "浏览日记",
+  "@homeWidgetQuickActionBrowse": {
+    "description": "Quick capture / shortcut action: open the journal entry list."
+  },
+  "homeWidgetQuickActionHabit": "打卡",
+  "@homeWidgetQuickActionHabit": {
+    "description": "Quick capture / shortcut action: open the habits view."
+  },
+  "homeWidgetQuickActionFocus": "开始专注",
+  "@homeWidgetQuickActionFocus": {
+    "description": "Quick capture / shortcut action: start a focus session."
+  },
+  "homeWidgetQuickActionMindMap": "新思维导图",
+  "@homeWidgetQuickActionMindMap": {
+    "description": "Quick capture / shortcut action: create a blank mind map entry."
+  },
+  "homeWidgetQuickActionAi": "问 AI",
+  "@homeWidgetQuickActionAi": {
+    "description": "Quick capture / shortcut action: open AI assistant."
+  },
+  "homeWidgetShortcutPickAction": "动作",
+  "@homeWidgetShortcutPickAction": {
+    "description": "Studio option label for choosing the single shortcut action."
+  },
+  "homeWidgetShortcutShowStatus": "显示当前状态",
+  "@homeWidgetShortcutShowStatus": {
+    "description": "Studio toggle for showing a second status line on the 2x1 shortcut pill."
+  },
+  "homeWidgetShortcutStatusBrowse": "全部日记",
+  "@homeWidgetShortcutStatusBrowse": {
+    "description": "2x1 single shortcut subtitle for View entries."
+  },
+  "homeWidgetShortcutStatusSearch": "搜索日记",
+  "@homeWidgetShortcutStatusSearch": {
+    "description": "2x1 single shortcut subtitle for Search."
+  },
+  "homeWidgetShortcutStatusMindMap": "新建导图",
+  "@homeWidgetShortcutStatusMindMap": {
+    "description": "2x1 single shortcut subtitle for New mind map."
+  },
+  "homeWidgetShortcutStatusAi": "开始对话",
+  "@homeWidgetShortcutStatusAi": {
+    "description": "2x1 single shortcut subtitle for Ask AI."
+  },
+  "homeWidgetShortcutStatusHabit": "今天 {done} / {total}",
+  "@homeWidgetShortcutStatusHabit": {
+    "description": "2x1 single shortcut subtitle for Habits showing today's completion progress.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetShortcutStatusFocus": "今天 {minutes} 分钟",
+  "@homeWidgetShortcutStatusFocus": {
+    "description": "2x1 single shortcut and 2x1 focus subtitle showing today's focused minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsPrimaryMetric": "主数字",
+  "@homeWidgetStatsPrimaryMetric": {
+    "description": "Studio option title for choosing the primary writing stats metric."
+  },
+  "homeWidgetStatsPrimaryMetricHint": "1×1 到 2×2 只放这一项",
+  "@homeWidgetStatsPrimaryMetricHint": {
+    "description": "Studio hint under primary writing stats metric selector."
+  },
+  "homeWidgetStatsMetricStreak": "连续天数",
+  "@homeWidgetStatsMetricStreak": {
+    "description": "Writing stats primary metric option: current writing streak."
+  },
+  "homeWidgetStatsMetricWrittenDays": "写过的天数",
+  "@homeWidgetStatsMetricWrittenDays": {
+    "description": "Writing stats primary metric option: total days with at least one entry."
+  },
+  "homeWidgetStatsMetricTotalEntries": "累计篇数",
+  "@homeWidgetStatsMetricTotalEntries": {
+    "description": "Writing stats primary metric option: total entry count."
+  },
+  "homeWidgetStatsMetricTotalWords": "累计字数",
+  "@homeWidgetStatsMetricTotalWords": {
+    "description": "Writing stats primary metric option: total word count."
+  },
+  "homeWidgetStatsMetricMonthEntries": "本月篇数",
+  "@homeWidgetStatsMetricMonthEntries": {
+    "description": "Writing stats primary metric option: entries written this month."
+  },
+  "homeWidgetStatsMetricMonthWords": "本月字数",
+  "@homeWidgetStatsMetricMonthWords": {
+    "description": "Writing stats primary metric option: words written this month."
+  },
+  "homeWidgetStatsMetricYearEntries": "今年篇数",
+  "@homeWidgetStatsMetricYearEntries": {
+    "description": "Writing stats primary metric option: entries written this year."
+  },
+  "homeWidgetStatsTotalEntriesShort": "累计篇",
+  "@homeWidgetStatsTotalEntriesShort": {
+    "description": "Short stat column label for total entries on writing stats widgets."
+  },
+  "homeWidgetStatsTotalWordsShort": "累计字",
+  "@homeWidgetStatsTotalWordsShort": {
+    "description": "Short stat column label for total words on writing stats widgets."
+  },
+  "homeWidgetStatsWrittenDaysShort": "写过天",
+  "@homeWidgetStatsWrittenDaysShort": {
+    "description": "Short stat column label for written days on writing stats widgets."
+  },
+  "homeWidgetStatsUnitDays": "天",
+  "@homeWidgetStatsUnitDays": {
+    "description": "Compact 1x1 unit label for day counts."
+  },
+  "homeWidgetStatsUnitEntries": "篇",
+  "@homeWidgetStatsUnitEntries": {
+    "description": "Compact 1x1 unit label for entry counts."
+  },
+  "homeWidgetStatsUnitWords": "字",
+  "@homeWidgetStatsUnitWords": {
+    "description": "Compact 1x1 unit label for word counts."
+  },
+  "homeWidgetStatsLongest": "最长 {count} 天",
+  "@homeWidgetStatsLongest": {
+    "description": "Subtitle on 2x1 writing stats widget showing the longest streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsSince": "始于 {date}",
+  "@homeWidgetStatsSince": {
+    "description": "Subtitle showing the earliest month an entry was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthDelta": "本月 +{value}",
+  "@homeWidgetStatsMonthDelta": {
+    "description": "Subtitle showing this month's added entries or words.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetStatsMonthLabel": "本月",
+  "@homeWidgetStatsMonthLabel": {
+    "description": "Top-right corner caption on 2x2 writing stats widget."
+  },
+  "homeWidgetStatsNoEntriesYet": "还没有日记",
+  "@homeWidgetStatsNoEntriesYet": {
+    "description": "Fallback subtitle when no entries exist yet."
+  },
+  "homeWidgetYearPixelsRecent13Weeks": "心情 · 近 13 周",
+  "@homeWidgetYearPixelsRecent13Weeks": {
+    "description": "Header on 2x2 Year in pixels widget showing the last 13 weeks."
+  },
+  "homeWidgetYearPixelsHappyDays": "{count} 天好心情",
+  "@homeWidgetYearPixelsHappyDays": {
+    "description": "Summary on 2x2 Year in pixels widget showing happy days in the last 13 weeks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRunning": "专注中",
+  "@homeWidgetFocusRunning": {
+    "description": "Focus widget title while a focus session is actively running."
+  },
+  "homeWidgetFocusBreak": "休息中",
+  "@homeWidgetFocusBreak": {
+    "description": "Focus widget title while a break timer is running."
+  },
+  "homeWidgetFocusPaused": "已暂停",
+  "@homeWidgetFocusPaused": {
+    "description": "Focus widget title while the timer is paused."
+  },
+  "homeWidgetFocusEndsAt": "{time} 结束",
+  "@homeWidgetFocusEndsAt": {
+    "description": "Focus widget subtitle showing when the active session ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetFocusEndShort": "结束",
+  "@homeWidgetFocusEndShort": {
+    "description": "Short label under the end time on the 1x1 active focus widget."
+  },
+  "homeWidgetFocusRemainingMin": "剩 {minutes} 分钟",
+  "@homeWidgetFocusRemainingMin": {
+    "description": "Focus widget subtitle showing remaining minutes when paused.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsTitle": "今日打卡",
+  "@homeWidgetHabitsTitle": {
+    "description": "Header title for the Habits home widget."
+  },
+  "homeWidgetHabitsDoneSummary": "{done} / {total} 完成",
+  "@homeWidgetHabitsDoneSummary": {
+    "description": "Completion counter on 4x2 Habits widget.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLeft": "还差 {count} 项",
+  "@homeWidgetHabitsLeft": {
+    "description": "Subtitle on 4x4 Habits widget showing how many habits remain today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsAllDone": "今天全部达成",
+  "@homeWidgetHabitsAllDone": {
+    "description": "Subtitle when all habits due today are completed."
+  },
+  "homeWidgetHabitsStep": "每次 {step}",
+  "@homeWidgetHabitsStep": {
+    "description": "Top-right hint on 2x2 single habit widget showing quick-log increment.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetHabitsDone": "已完成",
+  "@homeWidgetHabitsDone": {
+    "description": "Status text for a completed habit tile."
+  },
+  "homeWidgetHabitsRestToday": "今天休息",
+  "@homeWidgetHabitsRestToday": {
+    "description": "Status text when a habit has a rest day logged today."
+  },
+  "homeWidgetHabitsOffToday": "今天不用打",
+  "@homeWidgetHabitsOffToday": {
+    "description": "Status text when a single selected habit is not scheduled for today."
+  },
+  "homeWidgetHabitsEmptyTitle": "还没有打卡项",
+  "@homeWidgetHabitsEmptyTitle": {
+    "description": "Empty state title on the Habits widget."
+  },
+  "homeWidgetHabitsEmptyHint": "在待办里新建一项",
+  "@homeWidgetHabitsEmptyHint": {
+    "description": "Empty state subtitle on the Habits widget."
+  },
+  "homeWidgetHabitsNoDueToday": "今天没有要打的卡",
+  "@homeWidgetHabitsNoDueToday": {
+    "description": "Message when active habits exist but none are scheduled today."
+  },
+  "homeWidgetHabitsWeekRate": "本周完成率",
+  "@homeWidgetHabitsWeekRate": {
+    "description": "Footer label on 4x4 Habits widget for weekly completion rate."
+  },
+  "homeWidgetHabitsWeekTimes": "本周 {count} 次",
+  "@homeWidgetHabitsWeekTimes": {
+    "description": "Secondary progress text on 4x4 Habits widget for weekly frequency.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetHabitsLogAction": "记一次",
+  "@homeWidgetHabitsLogAction": {
+    "description": "Accessibility label for tapping a habit ring to log once."
+  },
+  "homeWidgetHabitsMode": "显示",
+  "@homeWidgetHabitsMode": {
+    "description": "Studio section title for Habits widget display mode."
+  },
+  "homeWidgetHabitsModeSingle": "一项",
+  "@homeWidgetHabitsModeSingle": {
+    "description": "Segmented button option for showing a single habit."
+  },
+  "homeWidgetHabitsModeToday": "今天全部",
+  "@homeWidgetHabitsModeToday": {
+    "description": "Segmented button option for showing all habits due today."
+  },
+  "homeWidgetHabitsPick": "哪一项",
+  "@homeWidgetHabitsPick": {
+    "description": "Studio section title for picking a single habit."
+  },
+  "homeWidgetHabitsPickHint": "之后删掉的项退回今天全部",
+  "@homeWidgetHabitsPickHint": {
+    "description": "Studio hint under single habit picker."
+  },
+  "homeWidgetHabitsTapRing": "点圆环时",
+  "@homeWidgetHabitsTapRing": {
+    "description": "Studio option title for choosing tap behavior on habit rings."
+  },
+  "homeWidgetHabitsTapLog": "记一次",
+  "@homeWidgetHabitsTapLog": {
+    "description": "Habit ring tap option: log one preset increment."
+  },
+  "homeWidgetHabitsTapOpen": "打开详情",
+  "@homeWidgetHabitsTapOpen": {
+    "description": "Habit ring tap option: open habit detail sheet."
+  },
+  "homeWidgetNotebookSmallTap": "小尺寸点按时",
+  "@homeWidgetNotebookSmallTap": {
+    "description": "Studio option for 1x1 and 2x1 Notebook widget tap behavior."
+  },
+  "homeWidgetNotebookSmallTapWrite": "写一篇",
+  "@homeWidgetNotebookSmallTapWrite": {
+    "description": "Compact Notebook widget tap option: write an entry in this notebook."
+  },
+  "homeWidgetNotebookSmallTapOpen": "打开日记本",
+  "@homeWidgetNotebookSmallTapOpen": {
+    "description": "Compact Notebook widget tap option: open this notebook."
+  },
+  "homeWidgetTodosMoreLeft": "还有 {count} 件",
+  "@homeWidgetTodosMoreLeft": {
+    "description": "Compact 2x1 and 4x1 To-do widget count of remaining open tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleHabit1": "喝水",
+  "@homeWidgetSampleHabit1": {
+    "description": "Sample habit name 1 for widget previews."
+  },
+  "homeWidgetSampleHabit2": "跑步",
+  "@homeWidgetSampleHabit2": {
+    "description": "Sample habit name 2 for widget previews."
+  },
+  "homeWidgetSampleHabit3": "背单词",
+  "@homeWidgetSampleHabit3": {
+    "description": "Sample habit name 3 for widget previews."
+  },
+  "homeWidgetSampleHabit4": "早睡",
+  "@homeWidgetSampleHabit4": {
+    "description": "Sample habit name 4 for widget previews."
+  },
+  "homeWidgetSampleHabitUnit3": "个",
+  "@homeWidgetSampleHabitUnit3": {
+    "description": "Sample habit unit for Vocabulary habit in previews."
+  },
+  "homeWidgetsInstalledSummary": "已放 {count} 个 · 点按修改",
+  "@homeWidgetsInstalledSummary": {
+    "description": "Summary subtitle on the installed widgets entry tile.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsFilterAll": "全部",
+  "@homeWidgetsFilterAll": {
+    "description": "Size filter chip label to show all widget sizes."
+  },
+  "homeWidgetsQuickShortcutsTitle": "单键快捷",
+  "@homeWidgetsQuickShortcutsTitle": {
+    "description": "Section title for the horizontal 1x1 quick shortcut strip in the widget library."
+  },
+  "homeWidgetsQuickShortcutsHint": "点一下就放到桌面",
+  "@homeWidgetsQuickShortcutsHint": {
+    "description": "Hint beside the single shortcuts section title."
+  },
+  "homeWidgetsSizeMatchTitle": "能放成 {size} 的",
+  "@homeWidgetsSizeMatchTitle": {
+    "description": "Filtered widget library section header showing which widgets fit the chosen size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetsSizeMatchCount": "{count} 种",
+  "@homeWidgetsSizeMatchCount": {
+    "description": "Count badge beside the filtered widget library section header.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetsBadgeNew": "新",
+  "@homeWidgetsBadgeNew": {
+    "description": "Small badge next to newly added widget kinds in the widget library."
+  },
+  "settingsFeaturesMcp": "MCP 服务",
+  "@settingsFeaturesMcp": {
+    "description": "Feature toggle title for the local MCP server in Settings -> Features."
+  },
+  "settingsFeaturesMcpSubtitle": "将内置 AI 工具经本地接口开放给外部 AI 客户端",
+  "@settingsFeaturesMcpSubtitle": {
+    "description": "Feature toggle subtitle for the local MCP server in Settings -> Features."
+  },
+  "mcpSettingsTitle": "MCP 服务",
+  "@mcpSettingsTitle": {
+    "description": "Title of the MCP server settings page and settings home row."
+  },
+  "mcpEntrySubtitleStopped": "未启动",
+  "@mcpEntrySubtitleStopped": {
+    "description": "Settings home subtitle for MCP server when the server is stopped."
+  },
+  "mcpEntrySubtitleRunning": "运行中 · 端口 {port}",
+  "@mcpEntrySubtitleRunning": {
+    "description": "Settings home subtitle for MCP server when running on a port.",
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEntrySubtitleError": "启动失败",
+  "@mcpEntrySubtitleError": {
+    "description": "Settings home subtitle for MCP server when startup failed."
+  },
+  "mcpStatusRunning": "运行中",
+  "@mcpStatusRunning": {
+    "description": "Status badge label when the MCP server is running."
+  },
+  "mcpStatusStarting": "正在启动…",
+  "@mcpStatusStarting": {
+    "description": "Status badge label while the MCP server is starting."
+  },
+  "mcpStatusStopped": "未启动",
+  "@mcpStatusStopped": {
+    "description": "Status badge label when the MCP server is stopped."
+  },
+  "mcpStatusError": "启动失败",
+  "@mcpStatusError": {
+    "description": "Status badge label when the MCP server failed to bind."
+  },
+  "mcpStatusToolsCount": "{count} 个工具",
+  "@mcpStatusToolsCount": {
+    "description": "Number of tools exposed by the MCP server.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpStatusSessionsCount": "{count} 个活跃会话",
+  "@mcpStatusSessionsCount": {
+    "description": "Number of active MCP client sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpEnableSwitch": "启用 MCP 服务",
+  "@mcpEnableSwitch": {
+    "description": "Master switch to start or stop the local MCP HTTP server."
+  },
+  "mcpEnableSwitchSubtitle": "在 Jotsy 运行期间监听本地连接",
+  "@mcpEnableSwitchSubtitle": {
+    "description": "Subtitle explaining that the MCP server runs while the app is open."
+  },
+  "mcpEndpointLabel": "服务地址",
+  "@mcpEndpointLabel": {
+    "description": "Label for the local MCP Streamable HTTP URL."
+  },
+  "mcpLanEndpointsLabel": "局域网地址",
+  "@mcpLanEndpointsLabel": {
+    "description": "Label for LAN URLs shown when LAN access is enabled."
+  },
+  "mcpCopyEndpoint": "复制地址",
+  "@mcpCopyEndpoint": {
+    "description": "Action tooltip to copy the MCP endpoint URL."
+  },
+  "mcpEndpointCopied": "已复制服务地址",
+  "@mcpEndpointCopied": {
+    "description": "SnackBar confirmation after copying the MCP endpoint URL."
+  },
+  "mcpCopyClientConfig": "客户端配置",
+  "@mcpCopyClientConfig": {
+    "description": "Button to open the MCP client configuration sheet."
+  },
+  "mcpViewTools": "可用工具（{count}）",
+  "@mcpViewTools": {
+    "description": "Button to view the list of available MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpRetryStart": "重试",
+  "@mcpRetryStart": {
+    "description": "Button to retry starting the MCP server after an error."
+  },
+  "mcpGroupAccess": "访问与网络",
+  "@mcpGroupAccess": {
+    "description": "Settings section title for MCP token, port, and LAN binding."
+  },
+  "mcpTokenTitle": "访问令牌",
+  "@mcpTokenTitle": {
+    "description": "Row title for the local MCP bearer token."
+  },
+  "mcpTokenShow": "显示令牌",
+  "@mcpTokenShow": {
+    "description": "Tooltip for revealing the full MCP access token."
+  },
+  "mcpTokenHide": "隐藏令牌",
+  "@mcpTokenHide": {
+    "description": "Tooltip for masking the MCP access token."
+  },
+  "mcpTokenCopy": "复制令牌",
+  "@mcpTokenCopy": {
+    "description": "Tooltip for copying the MCP access token."
+  },
+  "mcpTokenCopied": "已复制访问令牌",
+  "@mcpTokenCopied": {
+    "description": "SnackBar confirmation after copying the MCP access token."
+  },
+  "mcpTokenRegenerate": "重新生成令牌",
+  "@mcpTokenRegenerate": {
+    "description": "Tooltip and button label to rotate the MCP access token."
+  },
+  "mcpTokenRegenerateConfirmTitle": "重新生成访问令牌？",
+  "@mcpTokenRegenerateConfirmTitle": {
+    "description": "Confirmation dialog title before regenerating the MCP token."
+  },
+  "mcpTokenRegenerateConfirmBody": "使用旧令牌的外部 MCP 客户端将立即断开，需要更新客户端配置后才能重新连接。",
+  "@mcpTokenRegenerateConfirmBody": {
+    "description": "Confirmation dialog body explaining the impact of regenerating the MCP token."
+  },
+  "mcpTokenRegenerated": "已重新生成访问令牌",
+  "@mcpTokenRegenerated": {
+    "description": "SnackBar confirmation after regenerating the MCP token."
+  },
+  "mcpPortTitle": "监听端口",
+  "@mcpPortTitle": {
+    "description": "Row title for the MCP HTTP listening port."
+  },
+  "mcpPortDialogTitle": "修改监听端口",
+  "@mcpPortDialogTitle": {
+    "description": "Dialog title for editing the MCP server port."
+  },
+  "mcpPortDialogHint": "请输入 1024–65535 之间的端口号",
+  "@mcpPortDialogHint": {
+    "description": "Helper text inside the MCP port editing dialog."
+  },
+  "mcpPortInvalid": "端口须为 1024 到 65535 之间的整数",
+  "@mcpPortInvalid": {
+    "description": "Validation error when the entered MCP port is out of range."
+  },
+  "mcpAllowLanTitle": "允许局域网访问",
+  "@mcpAllowLanTitle": {
+    "description": "Switch title to bind the MCP server to 0.0.0.0 instead of 127.0.0.1."
+  },
+  "mcpAllowLanSubtitle": "监听 0.0.0.0，允许同一局域网设备凭令牌连接（默认仅本机）",
+  "@mcpAllowLanSubtitle": {
+    "description": "Switch subtitle explaining LAN access for the MCP server."
+  },
+  "mcpGroupPermissions": "工具权限与隐私",
+  "@mcpGroupPermissions": {
+    "description": "Settings section title for MCP write/delete/image permissions and privacy."
+  },
+  "mcpAllowWritesTitle": "允许修改数据",
+  "@mcpAllowWritesTitle": {
+    "description": "Switch title enabling write tools over MCP."
+  },
+  "mcpAllowWritesSubtitle": "允许新建与编辑日记、待办、打卡、标签、日记本、模板及常用设置",
+  "@mcpAllowWritesSubtitle": {
+    "description": "Switch subtitle describing write tools exposed over MCP."
+  },
+  "mcpAllowDeletesTitle": "允许删除数据",
+  "@mcpAllowDeletesTitle": {
+    "description": "Switch title enabling destructive/delete tools over MCP."
+  },
+  "mcpAllowDeletesSubtitle": "允许将日记移入回收站，或删除待办、打卡、留言、标签、模板等",
+  "@mcpAllowDeletesSubtitle": {
+    "description": "Switch subtitle describing destructive tools exposed over MCP."
+  },
+  "mcpAllowImagesTitle": "允许查看图片",
+  "@mcpAllowImagesTitle": {
+    "description": "Switch title enabling view_images over MCP."
+  },
+  "mcpAllowImagesSubtitle": "开放 view_images 工具，让外部客户端查看可见日记中的图片",
+  "@mcpAllowImagesSubtitle": {
+    "description": "Switch subtitle describing photo viewing over MCP."
+  },
+  "mcpDataScopeTitle": "数据范围与排除项",
+  "@mcpDataScopeTitle": {
+    "description": "Navigation row title to open shared AI/MCP data privacy scope settings."
+  },
+  "mcpDataScopeSubtitle": "选择允许发送的日记字段、排除的日记本与标签以及单次字数上限",
+  "@mcpDataScopeSubtitle": {
+    "description": "Navigation row subtitle for shared data scope settings."
+  },
+  "mcpPermissionsFooter": "私密日记本、回收站与未解封的时间胶囊永远不会通过 MCP 暴露。访问令牌仅存在本机，不随备份导出，也不参与局域网同步。",
+  "@mcpPermissionsFooter": {
+    "description": "Footer note under MCP permissions explaining hard privacy boundaries and local-only token storage."
+  },
+  "mcpGroupActivity": "最近调用记录",
+  "@mcpGroupActivity": {
+    "description": "Settings section title for the recent MCP tool call history."
+  },
+  "mcpActivityClear": "清空",
+  "@mcpActivityClear": {
+    "description": "Action button to clear the in-memory MCP call history."
+  },
+  "mcpActivityEmpty": "还没有外部 MCP 调用记录。外部客户端连接后，每次工具调用都会显示在这里，写入或删除操作可直接撤销。",
+  "@mcpActivityEmpty": {
+    "description": "Empty state copy in the MCP recent calls card."
+  },
+  "mcpActivityUndone": "已撤销",
+  "@mcpActivityUndone": {
+    "description": "Badge shown on an MCP call record after the user undoes it."
+  },
+  "mcpActivityOpenPage": "前往",
+  "@mcpActivityOpenPage": {
+    "description": "Action button on an MCP open_page record to open the destination page."
+  },
+  "mcpActivityUndo": "撤销",
+  "@mcpActivityUndo": {
+    "description": "Action button on an MCP write/delete record to undo the change."
+  },
+  "mcpClientConfigTitle": "连接外部 MCP 客户端",
+  "@mcpClientConfigTitle": {
+    "description": "Bottom sheet title for viewing and copying MCP client configuration."
+  },
+  "mcpClientConfigHint": "将以下配置粘贴到 Cursor、Claude Desktop、Windsurf、Cherry Studio 等支持 Streamable HTTP 的客户端即可使用。",
+  "@mcpClientConfigHint": {
+    "description": "Short guidance inside the MCP client configuration sheet."
+  },
+  "mcpClientConfigJsonTab": "标准 JSON",
+  "@mcpClientConfigJsonTab": {
+    "description": "Segment label for standard mcpServers JSON configuration."
+  },
+  "mcpClientConfigCliTab": "Claude Code 命令",
+  "@mcpClientConfigCliTab": {
+    "description": "Segment label for the Claude Code CLI command."
+  },
+  "mcpClientConfigCopied": "已复制客户端配置",
+  "@mcpClientConfigCopied": {
+    "description": "SnackBar confirmation after copying MCP client configuration."
+  },
+  "mcpToolsSheetTitle": "当前可用工具（{count}）",
+  "@mcpToolsSheetTitle": {
+    "description": "Bottom sheet title listing currently exposed MCP tools.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpToolsSheetSubtitle": "与 Jotsy 内置 AI 工具完全同源，按当前开启的功能开关与 MCP 权限动态开放。",
+  "@mcpToolsSheetSubtitle": {
+    "description": "Subtitle inside the available MCP tools sheet."
+  },
+  "mcpToolBadgeRead": "只读",
+  "@mcpToolBadgeRead": {
+    "description": "Effect badge for read-only MCP tools."
+  },
+  "mcpToolBadgeWrite": "修改",
+  "@mcpToolBadgeWrite": {
+    "description": "Effect badge for write MCP tools."
+  },
+  "mcpToolBadgeDelete": "删除",
+  "@mcpToolBadgeDelete": {
+    "description": "Effect badge for destructive/delete MCP tools."
+  },
+  "mcpToolBadgeNavigate": "前往",
+  "@mcpToolBadgeNavigate": {
+    "description": "Effect badge for navigation MCP tools."
+  },
+  "mcpToolGroupApp": "应用与指南",
+  "@mcpToolGroupApp": {
+    "description": "Group heading for app context and guide tools in the MCP tools list."
+  },
+  "mcpToolGroupDiaries": "日记与留言",
+  "@mcpToolGroupDiaries": {
+    "description": "Group heading for diary, link, image, and comment tools in the MCP tools list."
+  },
+  "mcpToolGroupOrganize": "日记本与标签",
+  "@mcpToolGroupOrganize": {
+    "description": "Group heading for notebook and tag tools in the MCP tools list."
+  },
+  "mcpToolGroupTemplates": "日记模板",
+  "@mcpToolGroupTemplates": {
+    "description": "Group heading for diary template tools in the MCP tools list."
+  },
+  "mcpToolGroupCalendar": "待办、打卡与日历",
+  "@mcpToolGroupCalendar": {
+    "description": "Group heading for to-do, habit, focus, anniversary, and calendar tools in the MCP tools list."
+  },
+  "mcpToolGroupMemory": "AI 记忆",
+  "@mcpToolGroupMemory": {
+    "description": "Group heading for AI memory tools in the MCP tools list."
+  },
+  "mcpToolGroupSettings": "应用设置",
+  "@mcpToolGroupSettings": {
+    "description": "Group heading for app setting tools in the MCP tools list."
+  },
+  "mcpToolGroupNavigation": "打开页面",
+  "@mcpToolGroupNavigation": {
+    "description": "Group heading for page navigation tools in the MCP tools list."
   }
 }

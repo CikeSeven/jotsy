@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations.dart';
 String homeWidgetKindName(AppLocalizations l10n, HomeWidgetKind kind) =>
     switch (kind) {
       HomeWidgetKind.quickCapture => l10n.homeWidgetKindQuickCapture,
+      HomeWidgetKind.quickShortcut => l10n.homeWidgetKindQuickShortcut,
       HomeWidgetKind.notebook => l10n.homeWidgetKindNotebook,
       HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDay,
       HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiaries,
@@ -18,6 +19,7 @@ String homeWidgetKindName(AppLocalizations l10n, HomeWidgetKind kind) =>
       HomeWidgetKind.timeProgress => l10n.homeWidgetKindTimeProgress,
       HomeWidgetKind.anniversary => l10n.homeWidgetKindAnniversary,
       HomeWidgetKind.moodCalendar => l10n.homeWidgetKindMoodCalendar,
+      HomeWidgetKind.habits => l10n.homeWidgetKindHabits,
       HomeWidgetKind.todos => l10n.homeWidgetKindTodos,
       HomeWidgetKind.focus => l10n.homeWidgetKindFocus,
       HomeWidgetKind.writingStats => l10n.homeWidgetKindWritingStats,
@@ -30,6 +32,7 @@ String homeWidgetKindDescription(
   HomeWidgetKind kind,
 ) => switch (kind) {
   HomeWidgetKind.quickCapture => l10n.homeWidgetKindQuickCaptureDescription,
+  HomeWidgetKind.quickShortcut => l10n.homeWidgetKindQuickShortcutDescription,
   HomeWidgetKind.notebook => l10n.homeWidgetKindNotebookDescription,
   HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDayDescription,
   HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiariesDescription,
@@ -39,6 +42,7 @@ String homeWidgetKindDescription(
   HomeWidgetKind.timeProgress => l10n.homeWidgetKindTimeProgressDescription,
   HomeWidgetKind.anniversary => l10n.homeWidgetKindAnniversaryDescription,
   HomeWidgetKind.moodCalendar => l10n.homeWidgetKindMoodCalendarDescription,
+  HomeWidgetKind.habits => l10n.homeWidgetKindHabitsDescription,
   HomeWidgetKind.todos => l10n.homeWidgetKindTodosDescription,
   HomeWidgetKind.focus => l10n.homeWidgetKindFocusDescription,
   HomeWidgetKind.writingStats => l10n.homeWidgetKindWritingStatsDescription,
@@ -48,6 +52,7 @@ String homeWidgetKindDescription(
 
 FaIconData homeWidgetKindIcon(HomeWidgetKind kind) => switch (kind) {
   HomeWidgetKind.quickCapture => FontAwesomeIcons.penNib,
+  HomeWidgetKind.quickShortcut => FontAwesomeIcons.bolt,
   HomeWidgetKind.notebook => FontAwesomeIcons.book,
   HomeWidgetKind.onThisDay => FontAwesomeIcons.clockRotateLeft,
   HomeWidgetKind.recentDiaries => FontAwesomeIcons.bookOpen,
@@ -57,6 +62,7 @@ FaIconData homeWidgetKindIcon(HomeWidgetKind kind) => switch (kind) {
   HomeWidgetKind.timeProgress => FontAwesomeIcons.hourglassHalf,
   HomeWidgetKind.anniversary => FontAwesomeIcons.heart,
   HomeWidgetKind.moodCalendar => FontAwesomeIcons.faceSmile,
+  HomeWidgetKind.habits => FontAwesomeIcons.solidCalendarCheck,
   HomeWidgetKind.todos => FontAwesomeIcons.solidSquareCheck,
   HomeWidgetKind.focus => FontAwesomeIcons.stopwatch,
   HomeWidgetKind.writingStats => FontAwesomeIcons.chartSimple,
@@ -82,6 +88,11 @@ String quickCaptureActionName(
   QuickCaptureAction.todo => l10n.homeWidgetQuickActionTodo,
   QuickCaptureAction.calendar => l10n.homeWidgetQuickActionCalendar,
   QuickCaptureAction.search => l10n.homeWidgetQuickActionSearch,
+  QuickCaptureAction.browse => l10n.homeWidgetQuickActionBrowse,
+  QuickCaptureAction.habit => l10n.homeWidgetQuickActionHabit,
+  QuickCaptureAction.focus => l10n.homeWidgetQuickActionFocus,
+  QuickCaptureAction.mindMap => l10n.homeWidgetQuickActionMindMap,
+  QuickCaptureAction.ai => l10n.homeWidgetQuickActionAi,
 };
 
 FaIconData quickCaptureActionIcon(QuickCaptureAction action) =>
@@ -92,4 +103,9 @@ FaIconData quickCaptureActionIcon(QuickCaptureAction action) =>
       QuickCaptureAction.todo => FontAwesomeIcons.solidSquareCheck,
       QuickCaptureAction.calendar => FontAwesomeIcons.solidCalendar,
       QuickCaptureAction.search => FontAwesomeIcons.magnifyingGlass,
+      QuickCaptureAction.browse => FontAwesomeIcons.solidRectangleList,
+      QuickCaptureAction.habit => FontAwesomeIcons.solidCalendarCheck,
+      QuickCaptureAction.focus => FontAwesomeIcons.play,
+      QuickCaptureAction.mindMap => FontAwesomeIcons.sitemap,
+      QuickCaptureAction.ai => FontAwesomeIcons.wandMagicSparkles,
     };

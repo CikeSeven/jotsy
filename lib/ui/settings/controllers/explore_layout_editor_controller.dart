@@ -49,6 +49,8 @@ class ExploreLayoutEditorController
 
   ExplorePeriod get period => settings.behavior.period;
 
+  ExploreDateRange? get customRange => settings.behavior.customRange;
+
   /// 当前布局正好是哪套内置布局；都不是时为 null。
   ExplorePreset? get matchingPreset => ExplorePreset.matching(style);
 
@@ -93,5 +95,8 @@ class ExploreLayoutEditorController
       preview(style.copyWith(appearance: appearance));
 
   Future<void> setPeriod(ExplorePeriod value) =>
-      save(settings.withBehavior(settings.behavior.copyWith(period: value)));
+      save(settings.withBehavior(settings.behavior.withPeriod(value)));
+
+  Future<void> setCustomRange(ExploreDateRange range) =>
+      save(settings.withBehavior(settings.behavior.withCustomRange(range)));
 }

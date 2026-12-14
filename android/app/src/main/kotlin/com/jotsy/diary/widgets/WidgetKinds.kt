@@ -7,6 +7,8 @@ import com.jotsy.diary.widgets.kinds.FocusWidget
 import com.jotsy.diary.widgets.kinds.FocusWidgetReceiver
 import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.GlanceWidgetReceiver
+import com.jotsy.diary.widgets.kinds.HabitsWidget
+import com.jotsy.diary.widgets.kinds.HabitsWidgetReceiver
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidgetReceiver
 import com.jotsy.diary.widgets.kinds.NotebookWidget
@@ -17,6 +19,8 @@ import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidgetReceiver
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidgetReceiver
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidget
+import com.jotsy.diary.widgets.kinds.QuickShortcutWidgetReceiver
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TimeProgressWidget
@@ -41,6 +45,7 @@ object WidgetKinds {
   val receiverClasses: Map<String, KClass<out GlanceAppWidgetReceiver>> =
     linkedMapOf(
       QuickCaptureWidget.KIND to QuickCaptureWidgetReceiver::class,
+      QuickShortcutWidget.KIND to QuickShortcutWidgetReceiver::class,
       NotebookWidget.KIND to NotebookWidgetReceiver::class,
       OnThisDayWidget.KIND to OnThisDayWidgetReceiver::class,
       RecentDiariesWidget.KIND to RecentDiariesWidgetReceiver::class,
@@ -50,6 +55,7 @@ object WidgetKinds {
       TimeProgressWidget.KIND to TimeProgressWidgetReceiver::class,
       AnniversaryWidget.KIND to AnniversaryWidgetReceiver::class,
       MoodCalendarWidget.KIND to MoodCalendarWidgetReceiver::class,
+      HabitsWidget.KIND to HabitsWidgetReceiver::class,
       TodosWidget.KIND to TodosWidgetReceiver::class,
       FocusWidget.KIND to FocusWidgetReceiver::class,
       WritingStatsWidget.KIND to WritingStatsWidgetReceiver::class,
@@ -63,6 +69,7 @@ object WidgetKinds {
   fun create(kind: String): JotsyGlanceWidget? =
     when (kind) {
       QuickCaptureWidget.KIND -> QuickCaptureWidget()
+      QuickShortcutWidget.KIND -> QuickShortcutWidget()
       NotebookWidget.KIND -> NotebookWidget()
       OnThisDayWidget.KIND -> OnThisDayWidget()
       RecentDiariesWidget.KIND -> RecentDiariesWidget()
@@ -72,6 +79,7 @@ object WidgetKinds {
       TimeProgressWidget.KIND -> TimeProgressWidget()
       AnniversaryWidget.KIND -> AnniversaryWidget()
       MoodCalendarWidget.KIND -> MoodCalendarWidget()
+      HabitsWidget.KIND -> HabitsWidget()
       TodosWidget.KIND -> TodosWidget()
       FocusWidget.KIND -> FocusWidget()
       WritingStatsWidget.KIND -> WritingStatsWidget()

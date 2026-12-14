@@ -219,6 +219,13 @@ class AppFeaturesPage extends ConsumerWidget {
                         value: features.ai,
                         onChanged: writer((v) => features.copyWith(ai: v)),
                       ),
+                      if (AppPlatform.supportsMcp)
+                        SettingsSwitchTile(
+                          title: l10n.settingsFeaturesMcp,
+                          subtitle: l10n.settingsFeaturesMcpSubtitle,
+                          value: features.mcp,
+                          onChanged: writer((v) => features.copyWith(mcp: v)),
+                        ),
                       if (!AppPlatform.isDesktop)
                         SettingsSwitchTile(
                           title: l10n.settingsFeaturesSwipeArchive,

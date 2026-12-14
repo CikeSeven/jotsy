@@ -16,7 +16,7 @@ import '../../controllers/diary_editor_controller.dart';
 /// 只接手同时满足这些条件的输入，交给 [DiaryEditorClipboard.pasteInputText]
 /// （与菜单粘贴同一转换与插入路径，一步撤销）：
 /// - 含换行且不止一个字符：单独的回车（以及上游当作回车的“空格 + 回车”）
-///   仍走回车规则；打字、语音转写的一次上屏不带换行；
+///   仍走回车规则；语音转写最终整理为多行时也要按实际替换范围切段；
 /// - 不在组字中：组字区间非空时是输入法还没确认的文字；
 /// - 由 `pasteInputText` 判断要不要切段：像 Markdown 的按 Markdown 转换；
 ///   普通文字只在换行出现在末尾之前时每行一段（只有末尾一个换行时多半是
@@ -35,27 +35,60 @@ class DiaryMultilineInputInterceptor
     TextEditingDeltaInsertion insertion,
     af.EditorState editorState,
     List<af.CharacterShortcutEvent> characterShortcutEvents,
-  ) => _paste(editorState, insertion.textInserted, insertion.composing);
+  ) => _paste(
+    editorState,
+    insertion.textInserted,
+    insertion,
+    TextRange.collapsed(insertion.insertionOffset),
+  );
 
   @override
   Future<bool> interceptReplace(
     TextEditingDeltaReplacement replacement,
     af.EditorState editorState,
     List<af.CharacterShortcutEvent> characterShortcutEvents,
-  ) => _paste(editorState, replacement.replacementText, replacement.composing);
+  ) => _paste(
+    editorState,
+    replacement.replacementText,
+    replacement,
+    replacement.replacedRange,
+  );
 
   Future<bool> _paste(
     af.EditorState editorState,
     String text,
-    TextRange composing,
+    TextEditingDelta delta,
+    TextRange range,
   ) async {
+    final composing = delta.composing;
+    final selection = editorState.selection;
     if (editorState != controller.state ||
         text.length < 2 ||
         !text.contains('\n') ||
         (composing.isValid && !composing.isCollapsed) ||
-        editorState.selection == null) {
+        selection == null) {
       return false;
     }
-    return DiaryEditorClipboard.pasteInputText(controller, text);
+
+    // 语音整理会回改已经上屏的句子，编辑器光标仍停在原句末尾。只在同一
+    // 文字块里换算平台偏移，跨块选区和嵌入块沿用粘贴原有的结构处理。
+    af.Selection? target;
+    if (selection.isSingle &&
+        editorState.getNodeAtPath(selection.start.path)?.delta?.toPlainText() ==
+            delta.oldText &&
+        range.isValid &&
+        range.isNormalized &&
+        range.end <= delta.oldText.length) {
+      target = af.Selection.single(
+        path: selection.start.path,
+        startOffset: range.start,
+        endOffset: range.end,
+      );
+    }
+    return DiaryEditorClipboard.pasteInputText(
+      controller,
+      text,
+      target: target,
+    );
   }
 }

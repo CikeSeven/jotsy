@@ -3,15 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_presets.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
+import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 import 'package:node_diary/ui/settings/pages/home_bar_style_page.dart';
 import 'package:node_diary/ui/settings/sections/settings_home_bar_style_tile.dart';
 import 'package:node_diary/ui/settings/widgets/settings_option_tiles.dart';
 import 'package:node_diary/ui/widgets/expressive_button_group.dart';
+import 'package:node_diary/ui/widgets/reorder_handle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/home_bar_style_page_harness.dart';
@@ -383,6 +386,154 @@ void main() {
       storedHomeBarSettings(settings).behavior.indicatorFollowsSwipe,
       isTrue,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'changing the home page persists and moves the preview highlight',
+    (tester) async {
+      final (settings, l10n) = await pumpHomeBarStylePage(
+        tester,
+        appFeaturesRaw: '{"todos":true}',
+      );
+      await openHomeBarStyleTab(tester, l10n.homeBarStyleTabBehavior);
+
+      Finder initialChoice(String label) => find.descendant(
+        of: find.byType(ExpressiveButtonGroup<HomeTab>),
+        matching: find.text(label),
+      );
+      // 设置不会出现在应用首页候选里。
+      expect(initialChoice(l10n.navSettings), findsNothing);
+      expect(initialChoice(l10n.navTodos), findsOneWidget);
+
+      await tapHomeBarOption(tester, initialChoice(l10n.navCalendar));
+      expect(
+        storedHomeBarSettings(settings).behavior.initialTab,
+        HomeTab.calendar,
+      );
+      expect(storedHomeBarSettings(settings).current, HomeBarStyle.defaults);
+      final bar = tester.widget<HomeFloatingBar>(find.byType(HomeFloatingBar));
+      expect(bar.items[bar.selectedIndex].label, l10n.navCalendar);
+
+      // 切回日记即回到默认：整键移除。
+      await tapHomeBarOption(tester, initialChoice(l10n.navDiaries));
+      expect(settings.homeBarStyleRaw, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'only diaries left shows single-tab hints without a choice group',
+    (tester) async {
+      final (_, l10n) = await pumpHomeBarStylePage(
+        tester,
+        appFeaturesRaw: '{"calendar":false,"explore":false}',
+        initial: const HomeBarSettings(
+          behavior: HomeBarBehavior(
+            settingsPlacement: HomeBarSettingsPlacement.moreMenu,
+          ),
+        ),
+      );
+      await openHomeBarStyleTab(tester, l10n.homeBarStyleTabBehavior);
+      expect(find.byType(ExpressiveButtonGroup<HomeTab>), findsNothing);
+      expect(
+        inHomeBarOptions(l10n.homeBarStyleInitialTabOnlyDiaries),
+        findsOneWidget,
+      );
+      await scrollToHomeBarOption(
+        tester,
+        inHomeBarOptions(l10n.homeBarStyleTabOrderSingleFooter),
+      );
+      expect(
+        inHomeBarOptions(l10n.homeBarStyleTabOrderSingleFooter),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('dragging tabs reorders the preview live and resets to default', (
+    tester,
+  ) async {
+    final (settings, l10n) = await pumpHomeBarStylePage(tester);
+    List<String> previewLabels() => tester
+        .widget<HomeFloatingBar>(find.byType(HomeFloatingBar))
+        .items
+        .map((item) => item.label)
+        .toList();
+
+    expect(previewLabels(), <String>[
+      l10n.navDiaries,
+      l10n.navCalendar,
+      l10n.navExplore,
+      l10n.navSettings,
+    ]);
+
+    await openHomeBarStyleTab(tester, l10n.homeBarStyleTabBehavior);
+    final reorderable = tester.widget<SliverReorderableList>(
+      find.byType(SliverReorderableList),
+    );
+    expect(reorderable.itemCount, 4);
+    expect(find.byType(ReorderHandle), findsWidgets);
+
+    // 默认顺序时“恢复默认”按钮禁用。
+    final resetFinder = find.widgetWithText(
+      TextButton,
+      l10n.homeBarStyleTabOrderReset,
+    );
+    await scrollToHomeBarOption(tester, resetFinder);
+    expect(tester.widget<TextButton>(resetFinder).onPressed, isNull);
+
+    // 把日历（可见下标 1）拖到日记（可见下标 0）之前。
+    reorderable.onReorderItem!(1, 0);
+    await tester.pumpAndSettle();
+
+    expect(storedHomeBarSettings(settings).behavior.tabOrder, <HomeTab>[
+      HomeTab.calendar,
+      HomeTab.todos,
+      HomeTab.diaries,
+      HomeTab.explore,
+      HomeTab.settings,
+    ]);
+    expect(previewLabels(), <String>[
+      l10n.navCalendar,
+      l10n.navDiaries,
+      l10n.navExplore,
+      l10n.navSettings,
+    ]);
+    // 预览高亮仍跟着日记（现在在下标 1）。
+    final barAfterDrag = tester.widget<HomeFloatingBar>(
+      find.byType(HomeFloatingBar),
+    );
+    expect(
+      barAfterDrag.items[barAfterDrag.selectedIndex].label,
+      l10n.navDiaries,
+    );
+
+    // 点“恢复默认”回到默认顺序并移除冗余键。
+    await tapHomeBarOption(tester, resetFinder);
+    expect(settings.homeBarStyleRaw, isNull);
+    expect(previewLabels(), <String>[
+      l10n.navDiaries,
+      l10n.navCalendar,
+      l10n.navExplore,
+      l10n.navSettings,
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dark theme behavior tab with all five tabs fits 320dp', (
+    tester,
+  ) async {
+    final (_, l10n) = await pumpHomeBarStylePage(
+      tester,
+      brightness: Brightness.dark,
+      size: const Size(320, 640),
+      appFeaturesRaw: '{"todos":true}',
+    );
+    await openHomeBarStyleTab(tester, l10n.homeBarStyleTabBehavior);
+    await tester.drag(find.byType(TabBarView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

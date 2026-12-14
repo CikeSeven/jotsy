@@ -14,31 +14,33 @@ import '../viewmodels/home_widget_today_section.dart'
     show kHomeWidgetDayHorizon;
 
 /// 各种类读快照里的哪些数据节（与原生各小组件的读法一致）。
-const Map<HomeWidgetKind, Set<String>> _sectionsOf =
-    <HomeWidgetKind, Set<String>>{
-      HomeWidgetKind.quickCapture: <String>{'today'},
-      HomeWidgetKind.notebook: <String>{'notebooks'},
-      HomeWidgetKind.onThisDay: <String>{'onThisDay', 'diaries'},
-      HomeWidgetKind.recentDiaries: <String>{'recent', 'diaries'},
-      HomeWidgetKind.glance: <String>{
-        'today',
-        'stats',
-        'todos',
-        'anniversaries',
-        'onThisDay',
-        'diaries',
-      },
-      HomeWidgetKind.today: <String>{'today'},
-      HomeWidgetKind.week: <String>{'today', 'calendar'},
-      HomeWidgetKind.timeProgress: <String>{'today'},
-      HomeWidgetKind.anniversary: <String>{'anniversaries'},
-      HomeWidgetKind.moodCalendar: <String>{'calendar'},
-      HomeWidgetKind.todos: <String>{'todos'},
-      HomeWidgetKind.focus: <String>{'focus'},
-      HomeWidgetKind.writingStats: <String>{'stats'},
-      HomeWidgetKind.yearPixels: <String>{'yearMoods'},
-      HomeWidgetKind.photoMemories: <String>{'photos', 'onThisDay', 'diaries'},
-    };
+const Map<HomeWidgetKind, Set<String>>
+_sectionsOf = <HomeWidgetKind, Set<String>>{
+  HomeWidgetKind.quickCapture: <String>{'today', 'todos', 'habits', 'focus'},
+  HomeWidgetKind.quickShortcut: <String>{'today', 'todos', 'habits', 'focus'},
+  HomeWidgetKind.notebook: <String>{'notebooks'},
+  HomeWidgetKind.onThisDay: <String>{'onThisDay', 'diaries'},
+  HomeWidgetKind.recentDiaries: <String>{'recent', 'diaries'},
+  HomeWidgetKind.glance: <String>{
+    'today',
+    'stats',
+    'todos',
+    'anniversaries',
+    'onThisDay',
+    'diaries',
+  },
+  HomeWidgetKind.today: <String>{'today'},
+  HomeWidgetKind.week: <String>{'today', 'calendar'},
+  HomeWidgetKind.timeProgress: <String>{'today'},
+  HomeWidgetKind.anniversary: <String>{'anniversaries'},
+  HomeWidgetKind.moodCalendar: <String>{'calendar'},
+  HomeWidgetKind.habits: <String>{'habits'},
+  HomeWidgetKind.todos: <String>{'todos'},
+  HomeWidgetKind.focus: <String>{'focus'},
+  HomeWidgetKind.writingStats: <String>{'stats'},
+  HomeWidgetKind.yearPixels: <String>{'yearMoods'},
+  HomeWidgetKind.photoMemories: <String>{'photos', 'onThisDay', 'diaries'},
+};
 
 /// 只属于某些种类的数据节；其余顶层字段都算公共部分。
 final Set<String> _dataSections = <String>{
@@ -83,11 +85,15 @@ List<DateTime> homeWidgetRedrawTimes(
   DateTime now, {
   DayBoundary diaryBoundary = DayBoundary.midnight,
   DayBoundary todoBoundary = DayBoundary.midnight,
+  DateTime? activeFocusEndsAt,
 }) {
   final rolloverHours = switch (kind) {
+    HomeWidgetKind.habits ||
     HomeWidgetKind.todos ||
     HomeWidgetKind.focus => <int>{todoBoundary.startHour},
-    HomeWidgetKind.glance => <int>{
+    HomeWidgetKind.glance ||
+    HomeWidgetKind.quickCapture ||
+    HomeWidgetKind.quickShortcut => <int>{
       diaryBoundary.startHour,
       todoBoundary.startHour,
     },
@@ -101,7 +107,8 @@ List<DateTime> homeWidgetRedrawTimes(
       if (time.isAfter(now)) unique.add(time);
     }
   }
-  if (kind == HomeWidgetKind.quickCapture) {
+  if (kind == HomeWidgetKind.quickCapture ||
+      kind == HomeWidgetKind.quickShortcut) {
     for (var day = 0; day < kHomeWidgetDayHorizon; day++) {
       for (final hour in _greetingHours) {
         final time = DateTime(now.year, now.month, now.day + day, hour, 0, 5);
@@ -113,6 +120,13 @@ List<DateTime> homeWidgetRedrawTimes(
     for (var h = 1; h <= 24; h++) {
       unique.add(DateTime(now.year, now.month, now.day, now.hour + h, 0, 5));
     }
+  }
+  if (activeFocusEndsAt != null &&
+      (kind == HomeWidgetKind.focus ||
+          kind == HomeWidgetKind.quickCapture ||
+          kind == HomeWidgetKind.quickShortcut)) {
+    final wake = activeFocusEndsAt.add(const Duration(seconds: 3));
+    if (wake.isAfter(now)) unique.add(wake);
   }
   final times = unique.toList()..sort();
   return times;

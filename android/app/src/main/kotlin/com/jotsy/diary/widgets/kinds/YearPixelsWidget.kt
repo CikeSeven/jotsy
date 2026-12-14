@@ -20,6 +20,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
+import com.jotsy.diary.widgets.DisplayText
 import com.jotsy.diary.widgets.JotsyGlanceWidget
 import com.jotsy.diary.widgets.WidgetDates
 import com.jotsy.diary.widgets.WidgetFrame
@@ -29,16 +30,20 @@ import com.jotsy.diary.widgets.WidgetScope
 import com.jotsy.diary.widgets.WidgetText
 import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
+import java.time.LocalDate
 import java.time.Year
+import java.time.temporal.ChronoUnit
 
 /**
- * 心情年历（新增，见 `YearPixels.dc.html`）：
+ * 心情年历（支持 2×2 / 4×2 / 4×4）：
  * 采用五档发散色阶（`yearMoodColors`：警示色 → 第三容器 → 中性灰 → 主容器 → 强调色），
  * 没记的日子是轨道色、未来的日子更淡。
+ * - 2×2：近 13 周像素阵（13 列 × 7 行，跨年无缝衔接）+ 底部近 13 周好心情天数；
  * - 4×2：12 行 × 31 列的年度像素阵；
  * - 4×4：4 列 × 3 行共十二个小月历 + 底部“记了 N 天 · 开心的日子占 M%”统计。
  */
-class YearPixelsWidget : JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+class YearPixelsWidget :
+  JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
   override val featureIconKey: String = "calendar"
 
   @Composable
@@ -61,14 +66,21 @@ class YearPixelsWidget : JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, L
         bands[idx] = if (overlaid != null && overlaid in 0..4) overlaid + 1 else 0
       }
     }
+    val openCalendar =
+      WidgetLaunch.action(scope.context, "calendar", mapOf("day" to WidgetDates.key(scope.today)))
+
+    if (scope.size.width < WIDE.width) {
+      val recentBands = readRecentBands(scope, section, year, firstWeekday, bands)
+      SquareLayout(scope, recentBands, openCalendar)
+      return
+    }
+
     val labelsArray = section?.optJSONArray("monthLabels")
     val monthLabels =
       (0 until 12).map { i -> labelsArray?.optString(i)?.ifEmpty { null } ?: "${i + 1}月" }
 
     val showLegend = scope.content.optBoolean("legend", true)
     val showSummary = scope.content.optBoolean("summary", true)
-    val openCalendar =
-      WidgetLaunch.action(scope.context, "calendar", mapOf("day" to WidgetDates.key(scope.today)))
     val large = scope.size.height >= LARGE.height
 
     WidgetFrame(scope, openCalendar, padding = if (large) 14.dp else 12.dp) {
@@ -125,8 +137,58 @@ class YearPixelsWidget : JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, L
     }
   }
 
+  private fun readRecentBands(
+    scope: WidgetScope,
+    section: org.json.JSONObject?,
+    year: Int,
+    firstWeekday: Int,
+    yearBands: IntArray,
+  ): IntArray {
+    val today = scope.today
+    val offset = (today.dayOfWeek.value - firstWeekday + 7) % 7
+    val expectedStart = today.minusDays(offset.toLong() + 12L * 7L)
+    val expectedCount = (ChronoUnit.DAYS.between(expectedStart, today).toInt() + 1).coerceIn(1, 91)
+    val rawRecent = section?.optString("recentDays").orEmpty()
+    val storedStart = runCatching { LocalDate.parse(section?.optString("recentStart").orEmpty()) }.getOrNull()
+
+    val result =
+      if (rawRecent.isNotEmpty() && storedStart != null) {
+        IntArray(expectedCount) { i ->
+          val date = expectedStart.plusDays(i.toLong())
+          val storedIdx = ChronoUnit.DAYS.between(storedStart, date).toInt()
+          if (storedIdx in rawRecent.indices) {
+            rawRecent[storedIdx].digitToIntOrNull()?.coerceIn(0, 5) ?: 0
+          } else {
+            0
+          }
+        }
+      } else {
+        // 旧快照兜底：从当年数组切片补齐近 13 周。
+        IntArray(expectedCount) { i ->
+          val date = expectedStart.plusDays(i.toLong())
+          if (date.year == year) {
+            val doy = date.dayOfYear - 1
+            if (doy in yearBands.indices) yearBands[doy] else 0
+          } else {
+            0
+          }
+        }
+      }
+
+    // 同步今天的乐观心情更新。
+    if (result.isNotEmpty()) {
+      val lastIdx = result.lastIndex
+      val currentStored = (result[lastIdx] - 1).takeIf { it in 0..4 }
+      val overlaid = WidgetOverlay.moodBand(scope.overlay, scope.snapshot, WidgetDates.key(today), currentStored)
+      result[lastIdx] = if (overlaid != null && overlaid in 0..4) overlaid + 1 else 0
+    }
+    return result
+  }
+
   companion object {
     const val KIND = "year_pixels"
+    val SQUARE = DpSize(110.dp, 110.dp)
+    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
     val LARGE = DpSize(250.dp, 250.dp)
@@ -136,6 +198,72 @@ class YearPixelsWidget : JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, L
 
 class YearPixelsWidgetReceiver : HomeWidgetGlanceWidgetReceiver<YearPixelsWidget>() {
   override val glanceAppWidget = YearPixelsWidget()
+}
+
+@Composable
+private fun SquareLayout(
+  scope: WidgetScope,
+  recentBands: IntArray,
+  openCalendar: androidx.glance.action.Action,
+) {
+  val colors = scope.colors
+  val happyCount = recentBands.count { it >= 4 }
+  val gridW = (scope.size.width.value - 28f).coerceAtLeast(80f)
+  val gridH = (scope.size.height.value - 74f).coerceAtLeast(48f)
+
+  val fullLabel = scope.snapshot.plural("yearPixelsHappyDays", happyCount.toLong())
+  val token = happyCount.toString()
+  val idx = fullLabel.indexOf(token)
+  val prefix = if (idx > 0) fullLabel.substring(0, idx).trim() else ""
+  val suffix = if (idx >= 0) fullLabel.substring(idx + token.length).trim() else fullLabel
+
+  WidgetFrame(scope, openCalendar, padding = 14.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      WidgetText(scope, scope.snapshot.string("yearPixelsRecent13Weeks"), 12f, colors.accent, FontWeight.Medium)
+      Spacer(GlanceModifier.height(8.dp))
+      Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+        Recent13WeeksLayers(scope, recentBands, gridW, gridH)
+      }
+      Spacer(GlanceModifier.height(6.dp))
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        if (prefix.isNotEmpty()) {
+          WidgetText(scope, prefix, 11.5f, colors.contentVariant)
+          Spacer(GlanceModifier.width(5.dp))
+        }
+        DisplayText(scope, token, 22f, colors.content, 54.dp)
+        if (suffix.isNotEmpty()) {
+          Spacer(GlanceModifier.width(5.dp))
+          WidgetText(scope, suffix, 11.5f, colors.contentVariant, modifier = GlanceModifier.defaultWeight())
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Recent13WeeksLayers(scope: WidgetScope, recentBands: IntArray, w: Float, h: Float) {
+  val colors = scope.colors
+  val layers =
+    listOf(
+      0 to colors.track,
+      1 to colors.yearMoodColors[0],
+      2 to colors.yearMoodColors[1],
+      3 to colors.yearMoodColors[2],
+      4 to colors.yearMoodColors[3],
+      5 to colors.yearMoodColors[4],
+    )
+  Box(modifier = GlanceModifier.fillMaxSize()) {
+    layers.forEach { (layer, tint) ->
+      val bmp = YearPixelsBitmaps.recent13WeeksLayer(scope.context, recentBands, w, h, layer) ?: return@forEach
+      Image(
+        provider = ImageProvider(bmp),
+        contentDescription = null,
+        modifier = GlanceModifier.fillMaxSize(),
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(tint),
+      )
+    }
+  }
 }
 
 @Composable

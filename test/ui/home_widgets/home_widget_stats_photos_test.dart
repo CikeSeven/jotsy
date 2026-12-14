@@ -76,6 +76,10 @@ void main() {
       final stats = _map(snapshot['stats']);
       expect(stats['streak'], 3);
       expect(stats['streakEnd'], '2026-11-14');
+      expect(stats['writtenDays'], '6');
+      expect(stats['totalEntries'], '7');
+      expect(stats['totalWords'], '4,350');
+      expect(stats['firstWrittenLabel'], isNotEmpty);
       expect(stats['month'], '2026-11');
       expect(stats['monthEntries'], '5');
       expect(stats['monthWords'], '4,150');

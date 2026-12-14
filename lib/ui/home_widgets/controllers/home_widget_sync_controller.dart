@@ -40,8 +40,11 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations_gen.dart';
+import '../../ai/providers/ai_providers.dart';
 import '../../calendar/models/calendar_display_options.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../todos/controllers/todo_focus_controller.dart';
+import '../../todos/models/todo_focus_run.dart';
 import '../providers/home_widget_providers.dart';
 import '../viewmodels/home_widget_data_source.dart';
 import '../viewmodels/home_widget_snapshot_builder.dart';
@@ -66,15 +69,23 @@ final homeWidgetSyncControllerProvider = Provider<HomeWidgetSyncController?>((
     database: database,
     builder: HomeWidgetSnapshotBuilder(DatabaseHomeWidgetDataSource(database)),
     readFeatures: () => ref.read(appFeaturesProvider),
+    readAiHubAvailable: () => ref.read(aiHubAvailableProvider),
     readSettings: () => ref.read(homeWidgetSettingsProvider),
     previewing: () => ref.read(homeWidgetPreviewDemandProvider) > 0,
     previewContents: () => <HomeWidgetContent>[
       ?ref.read(homeWidgetPreviewContentProvider),
     ],
+    readActiveFocusRun: () => ref.read(todoFocusProvider).run,
     onInstalledChanged: () => ref.invalidate(installedHomeWidgetsProvider),
   );
   ref.onDispose(controller.dispose);
   ref.listen<AppFeatures>(appFeaturesProvider, (_, _) => controller.schedule());
+  ref.listen<bool>(aiHubAvailableProvider, (_, _) => controller.schedule());
+  // 专注计时状态存在本机键不走库表，开始 / 暂停 / 恢复 / 结束时立即同步桌面。
+  ref.listen<TodoFocusRun?>(
+    todoFocusProvider.select((TodoFocusState state) => state.run),
+    (_, _) => controller.syncNow(),
+  );
   // 小组件工作室本身已做 350ms 防抖与滑杆松手提交；设置落盘后立刻同步到桌面，
   // 避免用户刚改完就滑回桌面时还在等 800ms 计时器。
   ref.listen<HomeWidgetSettings>(
@@ -100,26 +111,34 @@ class HomeWidgetSyncController {
     required this.database,
     required this.builder,
     required this.readFeatures,
+    this.readAiHubAvailable = _aiUnavailable,
     required this.readSettings,
     required this.previewing,
     required this.onInstalledChanged,
     this.previewContents = _noContents,
+    this.readActiveFocusRun = _noFocusRun,
     this.now = DateTime.now,
   });
 
   static List<HomeWidgetContent> _noContents() => const <HomeWidgetContent>[];
+  static TodoFocusRun? _noFocusRun() => null;
+  static bool _aiUnavailable() => false;
 
   final HomeWidgetGateway gateway;
   final SettingsService settingsService;
   final AppDatabase database;
   final HomeWidgetSnapshotBuilder builder;
   final AppFeatures Function() readFeatures;
+  final bool Function() readAiHubAvailable;
   final HomeWidgetSettings Function() readSettings;
   final bool Function() previewing;
   final VoidCallback onInstalledChanged;
 
   /// 工作室草稿的内容（见 `homeWidgetPreviewContentProvider`）。
   final List<HomeWidgetContent> Function() previewContents;
+
+  /// 当前正在进行的专注计时（仅本机状态）。
+  final TodoFocusRun? Function() readActiveFocusRun;
 
   /// 只供测试注入的时钟。
   final DateTime Function() now;
@@ -160,6 +179,7 @@ class HomeWidgetSyncController {
             database.dayMoods,
             database.todoLists,
             database.todos,
+            database.todoCheckins,
             database.todoFocusSessions,
           ]),
         )
@@ -173,9 +193,16 @@ class HomeWidgetSyncController {
     );
     // 桌面上的操作（点心情脸等）：应用在运行时由后台引擎转回这里，用这条连接
     // 写库；回调本身每次启动都登记一遍（home_widget 只记下句柄，开销很小）。
-    _actions = HomeWidgetActionPort(
-      (HomeWidgetAction action) => applyHomeWidgetAction(database, action),
-    )..open();
+    _actions = HomeWidgetActionPort((HomeWidgetAction action) async {
+      final dayStart = DayStartSettings.decode(
+        settingsService.dayStartSettingsRaw,
+      );
+      await applyHomeWidgetAction(
+        database,
+        action,
+        todoBoundary: dayStart.todoBoundary,
+      );
+    })..open();
     unawaited(
       gateway
           .registerBackgroundCallback(homeWidgetBackgroundCallback)
@@ -263,12 +290,14 @@ class HomeWidgetSyncController {
     final kinds = preview
         ? HomeWidgetKind.values.toSet()
         : <HomeWidgetKind>{for (final widget in installed) widget.kind};
+    final activeFocusRun = readActiveFocusRun();
     final snapshot = await builder.build(
       HomeWidgetSnapshotInput(
         now: current,
         l10n: l10n,
         appSeed: appSeed,
         features: readFeatures(),
+        aiHubAvailable: readAiHubAvailable(),
         appLocked: settingsService.isAppLockEnabled,
         settings: settings,
         installed: installed,
@@ -280,6 +309,7 @@ class HomeWidgetSyncController {
             : const <HomeWidgetContent>[],
         diaryDayBoundary: dayStart.diaryBoundary,
         todoDayBoundary: dayStart.todoBoundary,
+        activeFocusRun: activeFocusRun,
       ),
     );
     if (_disposed) return;
@@ -305,11 +335,18 @@ class HomeWidgetSyncController {
       // 全部重画成功后再记下本次快照；中途抛异常时下次同步会重试重画。
       _lastParts = parts;
     }
+    final activeEndsAt =
+        activeFocusRun != null &&
+            !activeFocusRun.paused &&
+            !activeFocusRun.finished(current)
+        ? activeFocusRun.endsAt
+        : null;
     await _scheduleRedraws(
       current,
       installedKinds,
       diaryBoundary: dayStart.diaryBoundary,
       todoBoundary: dayStart.todoBoundary,
+      activeFocusEndsAt: activeEndsAt,
     );
   }
 
@@ -318,11 +355,13 @@ class HomeWidgetSyncController {
     Set<HomeWidgetKind> kinds, {
     required DayBoundary diaryBoundary,
     required DayBoundary todoBoundary,
+    DateTime? activeFocusEndsAt,
   }) async {
     final names = kinds.map((kind) => kind.id).toList()..sort();
     final key =
         '${homeWidgetDayKey(diaryBoundary.dayOf(current))}|'
         '${diaryBoundary.startHour}|${todoBoundary.startHour}|'
+        '${activeFocusEndsAt?.millisecondsSinceEpoch ?? 0}|'
         '${names.join(',')}';
     if (key == _scheduledFor) return;
     _scheduledFor = key;
@@ -334,6 +373,7 @@ class HomeWidgetSyncController {
           current,
           diaryBoundary: diaryBoundary,
           todoBoundary: todoBoundary,
+          activeFocusEndsAt: activeFocusEndsAt,
         ),
       );
     }

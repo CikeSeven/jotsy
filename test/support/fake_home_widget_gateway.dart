@@ -17,6 +17,9 @@ class FakeHomeWidgetGateway implements HomeWidgetGateway {
       <HomeWidgetKind, List<DateTime>>{};
   final List<HomeWidgetKind> pinRequests = <HomeWidgetKind>[];
   bool pinSupported = true;
+  HomeWidgetPinCallOutcome pinOutcome = HomeWidgetPinCallOutcome.requested;
+  Duration observeWindow = Duration.zero;
+  int openPinSettingsCalls = 0;
   Uri? launchUri;
   final StreamController<Uri> _launches = StreamController<Uri>.broadcast();
 
@@ -48,7 +51,19 @@ class FakeHomeWidgetGateway implements HomeWidgetGateway {
   Future<bool> canRequestPin() async => pinSupported;
 
   @override
-  Future<void> requestPin(HomeWidgetKind kind) async => pinRequests.add(kind);
+  Duration get pinObserveWindow => observeWindow;
+
+  @override
+  Future<HomeWidgetPinCallOutcome> requestPin(HomeWidgetKind kind) async {
+    pinRequests.add(kind);
+    return pinOutcome;
+  }
+
+  @override
+  Future<bool> openPinSettings() async {
+    openPinSettingsCalls++;
+    return true;
+  }
 
   @override
   Future<Uri?> initialLaunch() async {

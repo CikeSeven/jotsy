@@ -38,14 +38,15 @@ import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 /**
- * 那年今日（Expressive 重设计，见 `OnThisDay.dc.html`）：
- * - 4×2 带照片：左侧 134dp 四叶草裁切照片 + 右侧主容器年份胶囊、标题、两行摘要、拉长圆点页码与翻页圆钮；
+ * 那年今日（支持 2×1 / 2×2 / 4×2 / 4×4）：
+ * - 2×1：胶囊，左侧 50×58dp 拱形照片（无图时四瓣饼干引号）+ 右侧“几年前”眉标与标题；
  * - 2×2 带照片：顶部拱形照片配左下角实色胶囊（“1 年前”）+ 下方标题与日期；
+ * - 4×2 带照片：左侧 134dp 四叶草裁切照片 + 右侧主容器年份胶囊、标题、两行摘要、拉长圆点页码与翻页圆钮；
  * - 只有文字：四瓣饼干第三容器引号徽章起头，正文放大至三行；
  * - 4×4：大图 + 年份胶囊 + 标题、摘要与翻页。
  */
 class OnThisDayWidget :
-  JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+  JotsyGlanceWidget(KIND, setOf(ROW, SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
   override val featureIconKey: String = "memory"
 
   @Composable
@@ -78,6 +79,7 @@ class OnThisDayWidget :
     val showExcerpt = scope.content.optBoolean("excerpt", true)
 
     when {
+      scope.size.height < SQUARE.height -> RowLayout(scope, entry, open, wantPhoto)
       scope.size.height >= LARGE.height -> LargeLayout(scope, entry, page, open, wantPhoto, showExcerpt)
       scope.size.width >= WIDE.width -> WideLayout(scope, entry, page, open, wantPhoto, showExcerpt)
       else -> SquareLayout(scope, entry, open, wantPhoto, showExcerpt)
@@ -86,6 +88,7 @@ class OnThisDayWidget :
 
   companion object {
     const val KIND = "on_this_day"
+    val ROW = DpSize(110.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
@@ -97,6 +100,45 @@ class OnThisDayWidget :
 
 class OnThisDayWidgetReceiver : HomeWidgetGlanceWidgetReceiver<OnThisDayWidget>() {
   override val glanceAppWidget = OnThisDayWidget()
+}
+
+@Composable
+private fun RowLayout(
+  scope: WidgetScope,
+  entry: DiaryEntry,
+  open: Action,
+  wantPhoto: Boolean,
+) {
+  val colors = scope.colors
+  val archPhoto =
+    if (wantPhoto) {
+      entry.photo?.let { WidgetPhotos.loadArch(scope.context, it, 50f, 58f, 12f) }
+    } else {
+      null
+    }
+  WidgetFrame(scope, open, padding = 10.dp) {
+    Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+      if (archPhoto != null) {
+        WidgetShapedPhoto(archPhoto, GlanceModifier.width(50.dp).height(58.dp))
+      } else {
+        WidgetShapeBox(scope, WidgetShape.COOKIE4, 48.dp, colors.tertiaryTile) {
+          WidgetIcon(scope, "quoteLeft", 16.dp, colors.onTertiaryTile)
+        }
+      }
+      Spacer(GlanceModifier.width(10.dp))
+      Column(modifier = GlanceModifier.defaultWeight()) {
+        WidgetText(
+          scope,
+          entry.label ?: scope.snapshot.string("onThisDayTitle"),
+          11f,
+          colors.accent,
+          FontWeight.Medium,
+        )
+        Spacer(GlanceModifier.height(2.dp))
+        WidgetText(scope, entry.headline(scope.snapshot), 14f, colors.content, FontWeight.Bold)
+      }
+    }
+  }
 }
 
 @Composable

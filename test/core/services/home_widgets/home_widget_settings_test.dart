@@ -382,14 +382,93 @@ void main() {
                 'notebook': 'nb-travel',
                 'goal': false,
                 'desc': false,
+                'smallTap': 'open',
               })
               as NotebookWidgetContent;
       expect(notebook.notebookId, 'nb-travel');
       expect(notebook.showGoal, isFalse);
       expect(notebook.showDescription, isFalse);
+      expect(notebook.smallTapAction, NotebookSmallTapAction.open);
       expect(
         HomeWidgetContent.fromJson(HomeWidgetKind.notebook, notebook.toJson()),
         notebook,
+      );
+
+      final shortcut =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.quickShortcut,
+                <String, Object?>{
+                  'action': 'mindMap',
+                  'notebook': 'nb-travel',
+                  'chapter': 'ch-1',
+                  'status': false,
+                },
+              )
+              as QuickShortcutContent;
+      expect(shortcut.action, QuickCaptureAction.mindMap);
+      expect(shortcut.notebookId, 'nb-travel');
+      expect(shortcut.chapterId, 'ch-1');
+      expect(shortcut.showStatus, isFalse);
+      expect(
+        HomeWidgetContent.fromJson(
+          HomeWidgetKind.quickShortcut,
+          shortcut.toJson(),
+        ),
+        shortcut,
+      );
+      final brokenShortcut =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.quickShortcut,
+                <String, Object?>{'action': 'warp', 'chapter': 'ch-1'},
+              )
+              as QuickShortcutContent;
+      expect(brokenShortcut.action, QuickShortcutContent.defaults.action);
+      expect(brokenShortcut.chapterId, isNull);
+
+      final habits =
+          HomeWidgetContent.fromJson(HomeWidgetKind.habits, <String, Object?>{
+                'mode': 'single',
+                'habit': 'h-water',
+                'tap': 'open',
+              })
+              as HabitsWidgetContent;
+      expect(habits.mode, HabitsWidgetMode.single);
+      expect(habits.habitId, 'h-water');
+      expect(habits.tapAction, HabitsTapAction.open);
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.habits, habits.toJson()),
+        habits,
+      );
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.habits, <String, Object?>{
+          'mode': 'all',
+          'tap': 'jump',
+        }),
+        HabitsWidgetContent.defaults,
+      );
+
+      final metricStats =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.writingStats,
+                <String, Object?>{'metric': 'totalWords'},
+              )
+              as WritingStatsContent;
+      expect(metricStats.primaryMetric, WritingStatsMetric.totalWords);
+      expect(
+        HomeWidgetContent.fromJson(
+          HomeWidgetKind.writingStats,
+          metricStats.toJson(),
+        ),
+        metricStats,
+      );
+      expect(
+        (HomeWidgetContent.fromJson(
+                  HomeWidgetKind.writingStats,
+                  <String, Object?>{'metric': 'unknownMetric'},
+                )
+                as WritingStatsContent)
+            .primaryMetric,
+        WritingStatsMetric.streak,
       );
 
       final timeProgress =
@@ -505,14 +584,38 @@ void main() {
       expect(orphanChapter.chapterId, isNull);
     });
 
-    test('write can start with the camera or a recording', () {
+    test('write can start with the camera, recording or mind map', () {
       HomeWidgetCapture? capture(String query) =>
           (HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/write?$query'))!
                   as HomeWidgetWriteLaunch)
               .capture;
       expect(capture('with=camera'), HomeWidgetCapture.camera);
       expect(capture('with=voice&notebook=nb'), HomeWidgetCapture.voice);
+      expect(capture('with=mind_map&notebook=nb'), HomeWidgetCapture.mindMap);
       expect(capture('with=video'), isNull);
+    });
+
+    test('browse, habits, habit detail and ai parse their targets', () {
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/browse')),
+        isA<HomeWidgetBrowseDiariesLaunch>(),
+      );
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/habits')),
+        isA<HomeWidgetHabitsLaunch>(),
+      );
+      final habit =
+          HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/habit?id=h-1'))!
+              as HomeWidgetHabitDetailLaunch;
+      expect(habit.todoId, 'h-1');
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/habit')),
+        isA<HomeWidgetHabitsLaunch>(),
+      );
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/ai')),
+        isA<HomeWidgetAiLaunch>(),
+      );
     });
 
     test('explore opens the explore tab', () {
@@ -605,6 +708,42 @@ void main() {
     }
     expect(HomeWidgetKind.byAndroidClassName('com.other.Widget'), isNull);
   });
+
+  test(
+    'pending pin excludes pre-existing uncustomized instances on reconcile',
+    () {
+      final now = DateTime(2026, 11, 15, 10);
+      const voice = HomeWidgetInstance(
+        kind: HomeWidgetKind.quickShortcut,
+        content: QuickShortcutContent(action: QuickCaptureAction.voice),
+      );
+      final staged = HomeWidgetSettings.empty.withPending(
+        voice,
+        now,
+        existingIds: const <int>{10},
+      );
+      // 持久化往返保留 existingIds。
+      final roundTrip = HomeWidgetSettings.decode(staged.encode());
+      expect(roundTrip.pending.single.existingIds, const <int>{10});
+
+      // 请求前已存在的 #10 不得抢先领走待领取配置。
+      expect(
+        roundTrip.reconcile(const <int, HomeWidgetKind>{
+          10: HomeWidgetKind.quickShortcut,
+        }, now.add(const Duration(seconds: 5))),
+        isNull,
+      );
+
+      // 手动或系统新添加的 #11 正常领走，#10 保持默认。
+      final claimed = roundTrip.reconcile(const <int, HomeWidgetKind>{
+        10: HomeWidgetKind.quickShortcut,
+        11: HomeWidgetKind.quickShortcut,
+      }, now.add(const Duration(seconds: 10)))!;
+      expect(claimed.instances.containsKey(10), isFalse);
+      expect(claimed.instances[11], voice);
+      expect(claimed.pending, isEmpty);
+    },
+  );
 
   test('every kind qualifiedAndroidName matches AndroidManifest receivers', () {
     final manifest = File(

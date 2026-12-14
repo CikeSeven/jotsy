@@ -9,15 +9,16 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../settings/widgets/style_editor/style_editor_common.dart';
 import '../../settings/widgets/style_editor/style_editor_scaffold.dart';
-import '../../widgets/app_modal/app_dialog.dart';
 import '../controllers/home_widget_studio_controller.dart';
 import '../controllers/home_widget_style_library_controller.dart';
+import '../controllers/home_widget_sync_controller.dart';
+import '../models/home_widget_cell_size.dart';
 import '../providers/home_widget_providers.dart';
 import '../sections/home_widget_content_tab.dart';
 import '../sections/home_widget_library_tab.dart';
+import '../sections/home_widget_pin_flow.dart';
 import '../sections/home_widget_studio_preview.dart';
 import '../sections/home_widget_style_tab.dart';
 import '../widgets/home_widget_kind_labels.dart';
@@ -36,6 +37,8 @@ class HomeWidgetStudioPage extends ConsumerStatefulWidget {
     required this.settingsService,
     required this.kind,
     this.widgetId,
+    this.initialSize,
+    this.initialInstance,
   });
 
   final SettingsService settingsService;
@@ -43,6 +46,12 @@ class HomeWidgetStudioPage extends ConsumerStatefulWidget {
 
   /// 桌面上的实例；为 null 时是在组件库里设计一个新的。
   final int? widgetId;
+
+  /// 进入工作室时默认预览的尺寸（例如从组件库按 1×1 筛选进入）。
+  final HomeWidgetCellSize? initialSize;
+
+  /// 设计新小组件时的预设草稿（例如长按“单键快捷”中的某个动作进入工作室）。
+  final HomeWidgetInstance? initialInstance;
 
   @override
   ConsumerState<HomeWidgetStudioPage> createState() =>
@@ -58,12 +67,16 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     super.initState();
     final widgetId = widget.widgetId;
     final settings = ref.read(homeWidgetSettingsProvider);
+    final initialSize =
+        widget.initialSize ?? _cachedInstalledSize(widgetId, widget.kind);
     _controller = HomeWidgetStudioController(
       settingsService: widget.settingsService,
       readSettings: () => ref.read(homeWidgetSettingsProvider),
       widgetId: widgetId,
+      initialSize: initialSize,
       initial: widgetId == null
-          ? HomeWidgetInstance.defaultsFor(widget.kind)
+          ? (widget.initialInstance ??
+                HomeWidgetInstance.defaultsFor(widget.kind))
           : settings.instanceFor(widgetId, widget.kind),
     );
     _library = HomeWidgetStyleLibraryController(
@@ -74,8 +87,55 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     // 理由同 HomeWidgetPreviewDemandMixin。
     _previewContent = ref.read(homeWidgetPreviewContentProvider.notifier);
     _controller.addListener(_showPreviewContent);
-    _lifecycle = AppLifecycleListener(onInactive: _controller.flushNow);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showPreviewContent());
+    _lifecycle = AppLifecycleListener(
+      onInactive: _controller.flushNow,
+      onResume: _refreshDesktopSize,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showPreviewContent();
+      unawaited(_refreshDesktopSize());
+    });
+  }
+
+  HomeWidgetCellSize? _cachedInstalledSize(int? widgetId, HomeWidgetKind kind) {
+    if (widgetId == null) return null;
+    final installed = ref.read(installedHomeWidgetsProvider).value;
+    if (installed == null) return null;
+    for (final item in installed) {
+      if (item.widgetId == widgetId) {
+        return HomeWidgetCellSize.fromActualDp(
+          kind,
+          item.widthDp,
+          item.heightDp,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// 编辑桌面上已有实例时，向系统重新读取该实例当前占格尺寸（用户在桌面拉宽后切回即可同步预览）。
+  Future<void> _refreshDesktopSize() async {
+    final widgetId = widget.widgetId;
+    if (widgetId == null || !mounted) return;
+    final gateway = ref.read(homeWidgetGatewayProvider);
+    if (gateway == null) return;
+    try {
+      final installed = await gateway.installed();
+      if (!mounted) return;
+      for (final item in installed) {
+        if (item.widgetId == widgetId) {
+          final actual = HomeWidgetCellSize.fromActualDp(
+            widget.kind,
+            item.widthDp,
+            item.heightDp,
+          );
+          if (actual != null) _controller.size = actual;
+          break;
+        }
+      }
+    } catch (_) {
+      // 读取失败时保留当前尺寸，不打断编辑。
+    }
   }
 
   late final HomeWidgetStyleLibraryController _library;
@@ -113,36 +173,29 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     );
   }
 
+  bool _pinning = false;
+
   Future<void> _addToHome() async {
+    if (_pinning) return;
     final gateway = ref.read(homeWidgetGatewayProvider);
     if (gateway == null) return;
-    final l10n = context.l10n;
-    final result = await _controller.requestPin(gateway);
-    if (!mounted) return;
-    switch (result) {
-      case HomeWidgetPinResult.requested:
-        HomeHintVisibilityScope.showTrackedSnackBar(
-          context: context,
-          snackBar: SnackBar(content: Text(l10n.homeWidgetPinRequested)),
-        );
-      case HomeWidgetPinResult.unsupported || HomeWidgetPinResult.failed:
-        await showAppDialog<void>(
-          context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: Text(l10n.homeWidgetPinUnsupportedTitle),
-            content: Text(
-              l10n.homeWidgetPinUnsupportedBody(
-                homeWidgetKindName(l10n, widget.kind),
-              ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(l10n.commonConfirm),
-              ),
-            ],
-          ),
-        );
+    _pinning = true;
+    try {
+      final result = await _controller.requestPin(gateway);
+      if (!mounted) return;
+      if (result == HomeWidgetPinResult.pinned &&
+          ref.exists(homeWidgetSyncControllerProvider)) {
+        await ref.read(homeWidgetSyncControllerProvider)?.syncNow();
+      }
+      if (!mounted) return;
+      await presentHomeWidgetPinResult(
+        context,
+        kind: widget.kind,
+        result: result,
+        gateway: gateway,
+      );
+    } finally {
+      _pinning = false;
     }
   }
 

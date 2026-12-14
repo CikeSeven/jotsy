@@ -48,7 +48,8 @@ final homeBarStyleProvider = Provider<HomeBarStyle>((Ref ref) {
   return ref.watch(homeBarSettingsProvider.select((value) => value.current));
 });
 
-/// 首页栏的行为（滚动隐藏底栏、指示器跟随滑动）。
+/// 首页栏的行为（设置入口、导航栏顺序、应用首页、滚动隐藏底栏、指示器跟随
+/// 滑动）。
 final homeBarBehaviorProvider = Provider<HomeBarBehavior>((Ref ref) {
   return ref.watch(homeBarSettingsProvider.select((value) => value.behavior));
 });

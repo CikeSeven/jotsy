@@ -119,6 +119,212 @@ List<String> _texts(DiaryEditorController controller) => [
 ];
 
 void main() {
+  // 用平台传来的完整编辑值模拟语音逐次改稿。AppFlowy 在段首放一个占位
+  // 空格，平台偏移也算上它；只有框架主动回写才会改变 editingState。
+  group('IME revisions', () {
+    Future<DiaryEditorController> start(WidgetTester tester) async {
+      final controller = _document([_block('paragraph', '日记')]);
+      await _focus(
+        tester,
+        controller,
+        af.Selection.single(path: [0], startOffset: 2),
+      );
+      return controller;
+    }
+
+    Future<void> update(
+      WidgetTester tester,
+      String text, {
+      int? composingStart,
+      int? caret,
+    }) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: ' $text',
+          selection: TextSelection.collapsed(
+            offset: 1 + (caret ?? text.length),
+          ),
+          composing: composingStart == null
+              ? TextRange.empty
+              : TextRange(start: 1 + composingStart, end: 1 + text.length),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 30));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'a revised transcript replaces its old tail and can be undone',
+      (tester) async {
+        final controller = await start(tester);
+        await update(tester, '日记今天晴天明天下雨', composingStart: 2);
+        await update(tester, '日记今天晴天。\n明天下雨。');
+        expect(_texts(controller), ['日记今天晴天。', '明天下雨。']);
+        controller.undo();
+        await tester.pumpAndSettle();
+        expect(_texts(controller), ['日记今天晴天明天下雨']);
+      },
+    );
+
+    for (final last in ['明天下雨', '明']) {
+      testWidgets('backspace after a split targets the end of "$last"', (
+        tester,
+      ) async {
+        final controller = await start(tester);
+        await update(tester, '日记今天晴天\n$last');
+        final value = TextEditingValue.fromJSON(
+          tester.testTextInput.editingState!,
+        );
+        expect(value.text, ' $last');
+        expect(value.selection.extentOffset, value.text.length);
+        final shorter = value.text.substring(
+          1,
+          value.selection.extentOffset - 1,
+        );
+        await update(tester, shorter);
+        expect(_texts(controller), [
+          '日记今天晴天',
+          last.substring(0, last.length - 1),
+        ]);
+      });
+    }
+
+    Future<DiaryEditorController> twoParagraphs(
+      WidgetTester tester,
+      String second,
+    ) async {
+      final controller = _document([
+        _block('paragraph', '日记'),
+        _block('paragraph', second),
+      ]);
+      await _focus(
+        tester,
+        controller,
+        af.Selection.single(path: [0], startOffset: 2),
+      );
+      return controller;
+    }
+
+    for (final (operation, second, stale, fresh) in [
+      ('deletion', '晴天', '日', '晴'),
+      ('deletion', '日记', '日', '日'),
+      ('insertion', '晴天', '日记，', '晴天，'),
+      ('insertion', '日记', '日记，', '日记，'),
+      ('replacement', '日记', '日常', '日常'),
+    ]) {
+      testWidgets(
+        'a stale $operation cannot edit another paragraph "$second"',
+        (tester) async {
+          final controller = await twoParagraphs(tester, second);
+          // 光标已移到下一段，输入法还连着上一段。两段文字和光标可能完全相同。
+          final caret = af.Selection.single(path: [1], startOffset: 2);
+          controller.holdingKeyboard(() => controller.select(caret));
+          expect(tester.testTextInput.editingState!['text'], ' 日记');
+          tester.testTextInput.log.clear();
+          await update(tester, stale);
+          expect(_texts(controller), ['日记', second]);
+          expect(controller.selection, caret);
+          expect(
+            tester.testTextInput.log.map((e) => e.method),
+            contains('TextInput.setEditingState'),
+          );
+          expect(tester.testTextInput.editingState!['text'], ' $second');
+          // 输入法重新同步后，即使按同一个键也应立即生效。
+          await update(tester, fresh);
+          expect(_texts(controller), ['日记', fresh]);
+        },
+      );
+    }
+
+    testWidgets(
+      'a stale insertion cannot edit a paragraph changed without moving the caret',
+      (tester) async {
+        final controller = await start(tester);
+        final state = controller.state;
+        final node = state.getNodeAtPath([0])!;
+        await state.apply(
+          state.transaction..replaceText(node, 0, 2, '晴天'),
+          withUpdateSelection: false,
+        );
+        await update(tester, '日记，');
+        expect(_texts(controller), ['晴天']);
+        expect(tester.testTextInput.editingState!['text'], ' 晴天');
+        await update(tester, '晴天，');
+        expect(_texts(controller), ['晴天，']);
+      },
+    );
+
+    testWidgets(
+      'normal caret movement between identical paragraphs keeps the first input',
+      (tester) async {
+        final controller = await twoParagraphs(tester, '日记');
+        tester.testTextInput.log.clear();
+        controller.select(af.Selection.single(path: [1], startOffset: 2));
+        await tester.pump();
+        // 即使文字和偏移都没变，也要让输入法丢掉上段尚在排队的编辑。
+        expect(
+          tester.testTextInput.log.map((e) => e.method),
+          contains('TextInput.setEditingState'),
+        );
+        await update(tester, '日记，');
+        expect(_texts(controller), ['日记', '日记，']);
+      },
+    );
+
+    testWidgets('voice punctuation lands inside the composing text', (
+      tester,
+    ) async {
+      final controller = await start(tester);
+      await update(tester, '日记今天晴天', composingStart: 2);
+      await update(tester, '日记今天，晴天', composingStart: 2, caret: 5);
+      expect(controller.plainText, '日记今天，晴天');
+      expect(controller.selection!.end.offset, 5);
+    });
+
+    testWidgets('the platform can advance composition without a stale echo', (
+      tester,
+    ) async {
+      final controller = await start(tester);
+      await update(tester, '日记今天', composingStart: 2);
+      tester.testTextInput.log.clear();
+      await update(tester, '日记今天晴天', composingStart: 4);
+      expect(controller.plainText, '日记今天晴天');
+      expect(
+        tester.testTextInput.log.map((event) => event.method),
+        isNot(contains('TextInput.setEditingState')),
+      );
+    });
+
+    testWidgets('a composition-only commit restores consecutive backspaces', (
+      tester,
+    ) async {
+      final controller = await start(tester);
+      await update(tester, '日记今天', composingStart: 2);
+      // Linux 测试宿主收到组字结束时会额外通知选区，Android 不会。
+      // 先确认在任何额外通知之前，快捷键就已经恢复。
+      final probe = _CommitProbe();
+      controller.state.service.keyboardService!.registerInterceptor(probe);
+      await update(tester, '日记今天');
+      expect(probe.shortcutsEnabled, isTrue);
+      for (final text in ['日记今', '日记', '日']) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pumpAndSettle();
+        expect(controller.plainText, text);
+      }
+    });
+
+    testWidgets('a repeated commit preserves intentional repetitions', (
+      tester,
+    ) async {
+      final controller = await start(tester);
+      await update(tester, '日记哈哈哈', composingStart: 2);
+      await update(tester, '日记哈哈哈');
+      await update(tester, '日记哈哈哈');
+      expect(controller.plainText, '日记哈哈哈');
+      await update(tester, '日记哈哈');
+      expect(controller.plainText, '日记哈哈');
+    });
+  });
   testWidgets('a multi-line markdown commit converts like a paste', (
     tester,
   ) async {
@@ -278,6 +484,22 @@ void main() {
     expect(handled, isFalse);
     expect(controller.plainText, isEmpty);
   });
+}
+
+class _CommitProbe extends af.AppFlowyKeyboardServiceInterceptor {
+  bool? shortcutsEnabled;
+
+  @override
+  Future<bool> interceptNonTextUpdate(
+    TextEditingDeltaNonTextUpdate nonTextUpdate,
+    af.EditorState editorState,
+    List<af.CharacterShortcutEvent> characterShortcutEvents,
+  ) async {
+    final keyboard =
+        editorState.service.keyboardService as af.KeyboardServiceWidgetState;
+    shortcutsEnabled = keyboard.enableIMEShortcuts;
+    return false;
+  }
 }
 
 class _CodeStyle extends DiaryCodeBlockStyleNotifier {

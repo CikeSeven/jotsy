@@ -7921,6 +7921,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleIndicatorFollows => '指示器跟随滑动';
 
   @override
+  String get homeBarStyleInitialTab => '应用首页';
+
+  @override
+  String get homeBarStyleInitialTabFooter => '打开应用时默认进入此页面，在其他页面按返回键也会先回到这里。';
+
+  @override
+  String get homeBarStyleInitialTabOnlyDiaries => '在功能管理中开启更多页面后可切换。';
+
+  @override
+  String get homeBarStyleInitialTabBadge => '当前首页';
+
+  @override
+  String get homeBarStyleTabOrderGroup => '导航栏顺序';
+
+  @override
+  String get homeBarStyleTabOrderReset => '恢复默认';
+
+  @override
+  String get homeBarStyleTabOrderFooter => '拖动右侧手柄调整导航栏显示顺序，功能管理中关闭的页面不显示。';
+
+  @override
+  String get homeBarStyleTabOrderSingleFooter => '当前导航栏仅有一个页面，无需调整顺序。';
+
+  @override
+  String homeBarStyleDragHandle(String name) {
+    return '拖动调整「$name」的位置';
+  }
+
+  @override
   String get codeBlockPanelTitle => '代码块';
 
   @override
@@ -8790,6 +8819,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get explorePeriodAll => '全部';
+
+  @override
+  String get explorePeriodCustom => '自定义';
+
+  @override
+  String get explorePeriodCustomPick => '选择时间范围';
+
+  @override
+  String get explorePeriodCustomClear => '清除自定义范围';
+
+  @override
+  String explorePeriodCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String explorePeriodCustomSummary(String range, int days) {
+    return '$range · $days 天';
+  }
 
   @override
   String get explorePeriodEmpty => '这段时间还没有日记';
@@ -15981,7 +16029,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetsInstalledEmpty => '桌面上还没有小组件，从下面的组件库挑一个吧。';
 
   @override
-  String get homeWidgetsInstalledHint => '修改会立即同步到桌面。';
+  String get homeWidgetsInstalledHint => '内容与样式修改会立即同步到桌面；调整大小请在桌面上长按小组件拖动边框。';
 
   @override
   String get homeWidgetsGalleryGroup => '组件库';
@@ -16025,6 +16073,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get homeWidgetPinAdded => '已添加到桌面';
+
+  @override
+  String get homeWidgetPinBlockedTitle => '未能直接添加到桌面';
+
+  @override
+  String homeWidgetPinBlockedBody(String name) {
+    return '当前手机桌面未响应应用内一键添加。部分系统需先在应用权限中开启「桌面快捷方式」，或长按桌面空白处 → 添加小组件 → 找到 Jotsy。15 分钟内手动添加的下一个「$name」会自动套用你刚才的配置。';
+  }
+
+  @override
+  String get homeWidgetPinOpenSettings => '前往应用设置';
+
+  @override
   String get homeWidgetTabContent => '内容';
 
   @override
@@ -16032,6 +16094,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetPreviewSize => '预览尺寸';
+
+  @override
+  String homeWidgetCurrentSize(String size) {
+    return '当前桌面尺寸 $size';
+  }
+
+  @override
+  String get homeWidgetPreviewSizeHint => '仅切换预览尺寸，添加到桌面后可长按拖动调整大小。';
 
   @override
   String get homeWidgetStylePalette => '配色';
@@ -22811,4 +22881,517 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoSettingsRepeatLeadHint => '用于没单独设置显示时机的重复待办；一次性待办总是立即显示。';
+
+  @override
+  String get homeWidgetKindQuickShortcut => '单键快捷';
+
+  @override
+  String get homeWidgetKindQuickShortcutDescription =>
+      '把单个常用动作放上桌面：1×1 纯图标或 2×1 状态胶囊，可独立放多枚。';
+
+  @override
+  String get homeWidgetKindHabits => '打卡';
+
+  @override
+  String get homeWidgetKindHabitsDescription => '点圆环直接记一次，不用打开应用。可只放一项或放今天的全部。';
+
+  @override
+  String get homeWidgetQuickActionBrowse => '浏览日记';
+
+  @override
+  String get homeWidgetQuickActionHabit => '打卡';
+
+  @override
+  String get homeWidgetQuickActionFocus => '开始专注';
+
+  @override
+  String get homeWidgetQuickActionMindMap => '新思维导图';
+
+  @override
+  String get homeWidgetQuickActionAi => '问 AI';
+
+  @override
+  String get homeWidgetShortcutPickAction => '动作';
+
+  @override
+  String get homeWidgetShortcutShowStatus => '显示当前状态';
+
+  @override
+  String get homeWidgetShortcutStatusBrowse => '全部日记';
+
+  @override
+  String get homeWidgetShortcutStatusSearch => '搜索日记';
+
+  @override
+  String get homeWidgetShortcutStatusMindMap => '新建导图';
+
+  @override
+  String get homeWidgetShortcutStatusAi => '开始对话';
+
+  @override
+  String homeWidgetShortcutStatusHabit(int done, int total) {
+    return '今天 $done / $total';
+  }
+
+  @override
+  String homeWidgetShortcutStatusFocus(int minutes) {
+    return '今天 $minutes 分钟';
+  }
+
+  @override
+  String get homeWidgetStatsPrimaryMetric => '主数字';
+
+  @override
+  String get homeWidgetStatsPrimaryMetricHint => '1×1 到 2×2 只放这一项';
+
+  @override
+  String get homeWidgetStatsMetricStreak => '连续天数';
+
+  @override
+  String get homeWidgetStatsMetricWrittenDays => '写过的天数';
+
+  @override
+  String get homeWidgetStatsMetricTotalEntries => '累计篇数';
+
+  @override
+  String get homeWidgetStatsMetricTotalWords => '累计字数';
+
+  @override
+  String get homeWidgetStatsMetricMonthEntries => '本月篇数';
+
+  @override
+  String get homeWidgetStatsMetricMonthWords => '本月字数';
+
+  @override
+  String get homeWidgetStatsMetricYearEntries => '今年篇数';
+
+  @override
+  String get homeWidgetStatsTotalEntriesShort => '累计篇';
+
+  @override
+  String get homeWidgetStatsTotalWordsShort => '累计字';
+
+  @override
+  String get homeWidgetStatsWrittenDaysShort => '写过天';
+
+  @override
+  String get homeWidgetStatsUnitDays => '天';
+
+  @override
+  String get homeWidgetStatsUnitEntries => '篇';
+
+  @override
+  String get homeWidgetStatsUnitWords => '字';
+
+  @override
+  String homeWidgetStatsLongest(int count) {
+    return '最长 $count 天';
+  }
+
+  @override
+  String homeWidgetStatsSince(String date) {
+    return '始于 $date';
+  }
+
+  @override
+  String homeWidgetStatsMonthDelta(String value) {
+    return '本月 +$value';
+  }
+
+  @override
+  String get homeWidgetStatsMonthLabel => '本月';
+
+  @override
+  String get homeWidgetStatsNoEntriesYet => '还没有日记';
+
+  @override
+  String get homeWidgetYearPixelsRecent13Weeks => '心情 · 近 13 周';
+
+  @override
+  String homeWidgetYearPixelsHappyDays(int count) {
+    return '$count 天好心情';
+  }
+
+  @override
+  String get homeWidgetFocusRunning => '专注中';
+
+  @override
+  String get homeWidgetFocusBreak => '休息中';
+
+  @override
+  String get homeWidgetFocusPaused => '已暂停';
+
+  @override
+  String homeWidgetFocusEndsAt(String time) {
+    return '$time 结束';
+  }
+
+  @override
+  String get homeWidgetFocusEndShort => '结束';
+
+  @override
+  String homeWidgetFocusRemainingMin(int minutes) {
+    return '剩 $minutes 分钟';
+  }
+
+  @override
+  String get homeWidgetHabitsTitle => '今日打卡';
+
+  @override
+  String homeWidgetHabitsDoneSummary(int done, int total) {
+    return '$done / $total 完成';
+  }
+
+  @override
+  String homeWidgetHabitsLeft(int count) {
+    return '还差 $count 项';
+  }
+
+  @override
+  String get homeWidgetHabitsAllDone => '今天全部达成';
+
+  @override
+  String homeWidgetHabitsStep(String step) {
+    return '每次 $step';
+  }
+
+  @override
+  String get homeWidgetHabitsDone => '已完成';
+
+  @override
+  String get homeWidgetHabitsRestToday => '今天休息';
+
+  @override
+  String get homeWidgetHabitsOffToday => '今天不用打';
+
+  @override
+  String get homeWidgetHabitsEmptyTitle => '还没有打卡项';
+
+  @override
+  String get homeWidgetHabitsEmptyHint => '在待办里新建一项';
+
+  @override
+  String get homeWidgetHabitsNoDueToday => '今天没有要打的卡';
+
+  @override
+  String get homeWidgetHabitsWeekRate => '本周完成率';
+
+  @override
+  String homeWidgetHabitsWeekTimes(int count) {
+    return '本周 $count 次';
+  }
+
+  @override
+  String get homeWidgetHabitsLogAction => '记一次';
+
+  @override
+  String get homeWidgetHabitsMode => '显示';
+
+  @override
+  String get homeWidgetHabitsModeSingle => '一项';
+
+  @override
+  String get homeWidgetHabitsModeToday => '今天全部';
+
+  @override
+  String get homeWidgetHabitsPick => '哪一项';
+
+  @override
+  String get homeWidgetHabitsPickHint => '之后删掉的项退回今天全部';
+
+  @override
+  String get homeWidgetHabitsTapRing => '点圆环时';
+
+  @override
+  String get homeWidgetHabitsTapLog => '记一次';
+
+  @override
+  String get homeWidgetHabitsTapOpen => '打开详情';
+
+  @override
+  String get homeWidgetNotebookSmallTap => '小尺寸点按时';
+
+  @override
+  String get homeWidgetNotebookSmallTapWrite => '写一篇';
+
+  @override
+  String get homeWidgetNotebookSmallTapOpen => '打开日记本';
+
+  @override
+  String homeWidgetTodosMoreLeft(int count) {
+    return '还有 $count 件';
+  }
+
+  @override
+  String get homeWidgetSampleHabit1 => '喝水';
+
+  @override
+  String get homeWidgetSampleHabit2 => '跑步';
+
+  @override
+  String get homeWidgetSampleHabit3 => '背单词';
+
+  @override
+  String get homeWidgetSampleHabit4 => '早睡';
+
+  @override
+  String get homeWidgetSampleHabitUnit3 => '个';
+
+  @override
+  String homeWidgetsInstalledSummary(int count) {
+    return '已放 $count 个 · 点按修改';
+  }
+
+  @override
+  String get homeWidgetsFilterAll => '全部';
+
+  @override
+  String get homeWidgetsQuickShortcutsTitle => '单键快捷';
+
+  @override
+  String get homeWidgetsQuickShortcutsHint => '点一下就放到桌面';
+
+  @override
+  String homeWidgetsSizeMatchTitle(String size) {
+    return '能放成 $size 的';
+  }
+
+  @override
+  String homeWidgetsSizeMatchCount(int count) {
+    return '$count 种';
+  }
+
+  @override
+  String get homeWidgetsBadgeNew => '新';
+
+  @override
+  String get settingsFeaturesMcp => 'MCP 服务';
+
+  @override
+  String get settingsFeaturesMcpSubtitle => '将内置 AI 工具经本地接口开放给外部 AI 客户端';
+
+  @override
+  String get mcpSettingsTitle => 'MCP 服务';
+
+  @override
+  String get mcpEntrySubtitleStopped => '未启动';
+
+  @override
+  String mcpEntrySubtitleRunning(int port) {
+    return '运行中 · 端口 $port';
+  }
+
+  @override
+  String get mcpEntrySubtitleError => '启动失败';
+
+  @override
+  String get mcpStatusRunning => '运行中';
+
+  @override
+  String get mcpStatusStarting => '正在启动…';
+
+  @override
+  String get mcpStatusStopped => '未启动';
+
+  @override
+  String get mcpStatusError => '启动失败';
+
+  @override
+  String mcpStatusToolsCount(int count) {
+    return '$count 个工具';
+  }
+
+  @override
+  String mcpStatusSessionsCount(int count) {
+    return '$count 个活跃会话';
+  }
+
+  @override
+  String get mcpEnableSwitch => '启用 MCP 服务';
+
+  @override
+  String get mcpEnableSwitchSubtitle => '在 Jotsy 运行期间监听本地连接';
+
+  @override
+  String get mcpEndpointLabel => '服务地址';
+
+  @override
+  String get mcpLanEndpointsLabel => '局域网地址';
+
+  @override
+  String get mcpCopyEndpoint => '复制地址';
+
+  @override
+  String get mcpEndpointCopied => '已复制服务地址';
+
+  @override
+  String get mcpCopyClientConfig => '客户端配置';
+
+  @override
+  String mcpViewTools(int count) {
+    return '可用工具（$count）';
+  }
+
+  @override
+  String get mcpRetryStart => '重试';
+
+  @override
+  String get mcpGroupAccess => '访问与网络';
+
+  @override
+  String get mcpTokenTitle => '访问令牌';
+
+  @override
+  String get mcpTokenShow => '显示令牌';
+
+  @override
+  String get mcpTokenHide => '隐藏令牌';
+
+  @override
+  String get mcpTokenCopy => '复制令牌';
+
+  @override
+  String get mcpTokenCopied => '已复制访问令牌';
+
+  @override
+  String get mcpTokenRegenerate => '重新生成令牌';
+
+  @override
+  String get mcpTokenRegenerateConfirmTitle => '重新生成访问令牌？';
+
+  @override
+  String get mcpTokenRegenerateConfirmBody =>
+      '使用旧令牌的外部 MCP 客户端将立即断开，需要更新客户端配置后才能重新连接。';
+
+  @override
+  String get mcpTokenRegenerated => '已重新生成访问令牌';
+
+  @override
+  String get mcpPortTitle => '监听端口';
+
+  @override
+  String get mcpPortDialogTitle => '修改监听端口';
+
+  @override
+  String get mcpPortDialogHint => '请输入 1024–65535 之间的端口号';
+
+  @override
+  String get mcpPortInvalid => '端口须为 1024 到 65535 之间的整数';
+
+  @override
+  String get mcpAllowLanTitle => '允许局域网访问';
+
+  @override
+  String get mcpAllowLanSubtitle => '监听 0.0.0.0，允许同一局域网设备凭令牌连接（默认仅本机）';
+
+  @override
+  String get mcpGroupPermissions => '工具权限与隐私';
+
+  @override
+  String get mcpAllowWritesTitle => '允许修改数据';
+
+  @override
+  String get mcpAllowWritesSubtitle => '允许新建与编辑日记、待办、打卡、标签、日记本、模板及常用设置';
+
+  @override
+  String get mcpAllowDeletesTitle => '允许删除数据';
+
+  @override
+  String get mcpAllowDeletesSubtitle => '允许将日记移入回收站，或删除待办、打卡、留言、标签、模板等';
+
+  @override
+  String get mcpAllowImagesTitle => '允许查看图片';
+
+  @override
+  String get mcpAllowImagesSubtitle => '开放 view_images 工具，让外部客户端查看可见日记中的图片';
+
+  @override
+  String get mcpDataScopeTitle => '数据范围与排除项';
+
+  @override
+  String get mcpDataScopeSubtitle => '选择允许发送的日记字段、排除的日记本与标签以及单次字数上限';
+
+  @override
+  String get mcpPermissionsFooter =>
+      '私密日记本、回收站与未解封的时间胶囊永远不会通过 MCP 暴露。访问令牌仅存在本机，不随备份导出，也不参与局域网同步。';
+
+  @override
+  String get mcpGroupActivity => '最近调用记录';
+
+  @override
+  String get mcpActivityClear => '清空';
+
+  @override
+  String get mcpActivityEmpty =>
+      '还没有外部 MCP 调用记录。外部客户端连接后，每次工具调用都会显示在这里，写入或删除操作可直接撤销。';
+
+  @override
+  String get mcpActivityUndone => '已撤销';
+
+  @override
+  String get mcpActivityOpenPage => '前往';
+
+  @override
+  String get mcpActivityUndo => '撤销';
+
+  @override
+  String get mcpClientConfigTitle => '连接外部 MCP 客户端';
+
+  @override
+  String get mcpClientConfigHint =>
+      '将以下配置粘贴到 Cursor、Claude Desktop、Windsurf、Cherry Studio 等支持 Streamable HTTP 的客户端即可使用。';
+
+  @override
+  String get mcpClientConfigJsonTab => '标准 JSON';
+
+  @override
+  String get mcpClientConfigCliTab => 'Claude Code 命令';
+
+  @override
+  String get mcpClientConfigCopied => '已复制客户端配置';
+
+  @override
+  String mcpToolsSheetTitle(int count) {
+    return '当前可用工具（$count）';
+  }
+
+  @override
+  String get mcpToolsSheetSubtitle =>
+      '与 Jotsy 内置 AI 工具完全同源，按当前开启的功能开关与 MCP 权限动态开放。';
+
+  @override
+  String get mcpToolBadgeRead => '只读';
+
+  @override
+  String get mcpToolBadgeWrite => '修改';
+
+  @override
+  String get mcpToolBadgeDelete => '删除';
+
+  @override
+  String get mcpToolBadgeNavigate => '前往';
+
+  @override
+  String get mcpToolGroupApp => '应用与指南';
+
+  @override
+  String get mcpToolGroupDiaries => '日记与留言';
+
+  @override
+  String get mcpToolGroupOrganize => '日记本与标签';
+
+  @override
+  String get mcpToolGroupTemplates => '日记模板';
+
+  @override
+  String get mcpToolGroupCalendar => '待办、打卡与日历';
+
+  @override
+  String get mcpToolGroupMemory => 'AI 记忆';
+
+  @override
+  String get mcpToolGroupSettings => '应用设置';
+
+  @override
+  String get mcpToolGroupNavigation => '打开页面';
 }

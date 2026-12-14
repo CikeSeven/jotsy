@@ -14,6 +14,7 @@ import 'package:node_diary/ui/explore/viewmodels/explore_entry.dart';
 ExploreComputationInput input(
   int count, {
   ExplorePeriod period = ExplorePeriod.all,
+  ExploreDateRange? customRange,
   ExploreLayout? layout,
   List<ExploreDiaryOverview>? diaries,
 }) {
@@ -36,6 +37,7 @@ ExploreComputationInput input(
     layout: layout ?? ExploreLayout.defaults,
     modules: ExploreModuleId.values.toSet(),
     period: period,
+    customRange: customRange,
     now: now,
     firstWeekday: DateTime.monday,
     moodOptions: const [],
@@ -80,6 +82,79 @@ void main() {
         controller.resolve(input(0, diaries: request.diaries, layout: changed)),
         isNot(same(data)),
       );
+    },
+  );
+
+  test(
+    'changing customRange recomputes while appearance tweaks still reuse cache',
+    () {
+      final controller = ExploreComputationController();
+      addTearDown(controller.dispose);
+      final diaries = <ExploreDiaryOverview>[
+        ExploreDiaryOverview(
+          diaryId: 'd1',
+          title: 't1',
+          contentText: 'alpha',
+          metadata: '{}',
+          createdAt: DateTime(2026, 10, 5, 9),
+          updatedAt: DateTime(2026, 10, 5, 9),
+          tags: const [],
+        ),
+        ExploreDiaryOverview(
+          diaryId: 'd2',
+          title: 't2',
+          contentText: 'beta',
+          metadata: '{}',
+          createdAt: DateTime(2026, 10, 20, 9),
+          updatedAt: DateTime(2026, 10, 20, 9),
+          tags: const [],
+        ),
+      ];
+      final rangeA = ExploreDateRange.inclusive(
+        DateTime(2026, 10, 1),
+        DateTime(2026, 10, 10),
+      );
+      final rangeB = ExploreDateRange.inclusive(
+        DateTime(2026, 10, 1),
+        DateTime(2026, 10, 25),
+      );
+      final first = controller.resolve(
+        input(
+          0,
+          diaries: diaries,
+          period: ExplorePeriod.custom,
+          customRange: rangeA,
+        ),
+      )!;
+      expect(first.overview?[ExploreMetric.entries], 1);
+
+      final restyledLayout = ExploreLayout.defaults.copyWith(
+        appearance: ExploreLayout.defaults.appearance.copyWith(radius: 12),
+      );
+      expect(
+        controller.resolve(
+          input(
+            0,
+            diaries: diaries,
+            layout: restyledLayout,
+            period: ExplorePeriod.custom,
+            customRange: rangeA,
+          ),
+        ),
+        same(first),
+      );
+
+      final second = controller.resolve(
+        input(
+          0,
+          diaries: diaries,
+          layout: restyledLayout,
+          period: ExplorePeriod.custom,
+          customRange: rangeB,
+        ),
+      )!;
+      expect(second, isNot(same(first)));
+      expect(second.overview?[ExploreMetric.entries], 2);
     },
   );
 

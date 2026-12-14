@@ -109,7 +109,14 @@ void main() {
         );
         expect(storedHomeBarSettings(settings), expected);
         await openHomeBarStyleTab(tester, l10n.homeBarStyleTabBehavior);
+        expect(find.text(l10n.homeBarStyleInitialTab), findsOneWidget);
+        expect(find.byType(SliverReorderableList), findsOneWidget);
+        await scrollToHomeBarOption(
+          tester,
+          find.text(l10n.homeBarStyleHideOnScroll),
+        );
         expect(find.text(l10n.homeBarStyleIndicatorFollows), findsNothing);
+        expect(find.text(l10n.homeBarStyleBehaviorFooter), findsNothing);
         expect(find.text(l10n.homeBarStyleSettingsEntry), findsOneWidget);
         expect(find.text(l10n.homeBarStyleHideOnScroll), findsOneWidget);
         await openHomeBarStyleTab(tester, l10n.homeBarStyleTabAppearance);

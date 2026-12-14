@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_launch.dart';
+import 'package:node_diary/ui/diaries/models/diary_create_initial_action.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/home/models/home_tab.dart';
@@ -13,7 +14,9 @@ import 'package:node_diary/ui/home_widgets/controllers/home_widget_launch_router
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
+import 'package:node_diary/ui/todos/models/todo_view.dart';
 import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
+import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 
 import '../../support/diary_drafts_harness.dart';
 
@@ -149,6 +152,26 @@ void main() {
       await h.settle();
       await dispatch(const HomeWidgetFocusLaunch(start: false));
       expect(find.byType(TodoFocusPage), findsNothing);
+
+      // 浏览日记切回日记标签；打卡切到待办标签的打卡视图。
+      switched.clear();
+      await dispatch(const HomeWidgetBrowseDiariesLaunch());
+      expect(switched, <HomeTab>[HomeTab.diaries]);
+
+      switched.clear();
+      await dispatch(const HomeWidgetHabitsLaunch());
+      expect(switched, <HomeTab>[HomeTab.todos]);
+      expect(
+        ref.read(todoViewRequestProvider),
+        const TodoView.smart(TodoSmartView.habits),
+      );
+
+      // 关闭待办后打卡链接不切标签。
+      switched.clear();
+      await h.settings.setAppFeaturesRaw('{"todos":false}');
+      await h.settle();
+      await dispatch(const HomeWidgetHabitsLaunch());
+      expect(switched, isEmpty);
       await h.unmount();
     },
   );
@@ -209,6 +232,16 @@ void main() {
       );
       expect(valid.createNotebookId, notebookId);
       expect(valid.createNotebookChapterId, chapter.id);
+
+      // 新思维导图快捷动作带入 mindMap 初始动作。
+      final mindMap = await openWrite(
+        HomeWidgetWriteLaunch(
+          notebookId: notebookId,
+          capture: HomeWidgetCapture.mindMap,
+        ),
+      );
+      expect(mindMap.createInitialAction, DiaryCreateInitialAction.mindMap);
+      expect(mindMap.createNotebookId, notebookId);
 
       // 章节不存在时保留日记本、章节回落为未分章。
       final staleChapter = await openWrite(

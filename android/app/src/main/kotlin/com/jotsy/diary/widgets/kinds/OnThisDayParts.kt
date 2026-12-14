@@ -1,6 +1,7 @@
 package com.jotsy.diary.widgets.kinds
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.Action
@@ -77,15 +78,16 @@ internal fun MemoryCirclePagerButton(
   icon: String,
   action: Action,
   labelKey: String,
+  size: Dp = 30.dp,
 ) {
   Box(
     modifier =
-      GlanceModifier.size(30.dp)
-        .roundedBackground(scope.colors.neutralTile, 15.dp)
+      GlanceModifier.size(size)
+        .roundedBackground(scope.colors.neutralTile, size / 2)
         .clickable(action)
         .semantics { contentDescription = scope.snapshot.string(labelKey) },
     contentAlignment = Alignment.Center,
   ) {
-    WidgetIcon(scope, icon, 12.dp, scope.colors.onNeutralTile)
+    WidgetIcon(scope, icon, if (size >= 30.dp) 12.dp else 10.dp, scope.colors.onNeutralTile)
   }
 }

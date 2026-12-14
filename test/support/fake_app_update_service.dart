@@ -56,7 +56,15 @@ class FakeAppUpdateService implements AppUpdateService {
   }) async {
     fetchCount++;
     lastSources = sources;
-    await fetchGate?.future;
+    cancelToken?.throwIfCancelled();
+    final gate = fetchGate;
+    if (gate != null) {
+      await Future.any<void>(<Future<void>>[
+        gate.future,
+        ?cancelToken?.whenCancelled,
+      ]);
+      cancelToken?.throwIfCancelled();
+    }
     final result = outcome;
     if (result == null) {
       throw AppUpdateException(checkFailure);

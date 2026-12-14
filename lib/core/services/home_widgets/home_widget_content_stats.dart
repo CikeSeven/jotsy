@@ -5,11 +5,23 @@ part of 'home_widget_content.dart';
 /// 写作统计热力图的着色依据（与探索页热力图的“篇数 / 字数”一致）。
 enum WritingHeatBasis { entries, words }
 
+/// 写作统计在 1×1 / 2×1 / 2×2 / 4×1 聚焦展示的主数字（4×2 / 4×4 也会在底部三项里带出）。
+enum WritingStatsMetric {
+  streak,
+  writtenDays,
+  totalEntries,
+  totalWords,
+  monthEntries,
+  monthWords,
+  yearEntries,
+}
+
 class WritingStatsContent extends HomeWidgetContent {
   const WritingStatsContent({
     this.basis = WritingHeatBasis.entries,
     this.showHeatmap = true,
     this.monthlyGoal = defaultMonthlyGoal,
+    this.primaryMetric = WritingStatsMetric.streak,
   });
 
   static const int defaultMonthlyGoal = 20;
@@ -25,14 +37,19 @@ class WritingStatsContent extends HomeWidgetContent {
   /// 4×4 尺寸显示的本月篇数目标（波浪进度条）；0 表示关闭。
   final int monthlyGoal;
 
+  /// 1×1 到 2×2 展示的主数字；默认连续天数。
+  final WritingStatsMetric primaryMetric;
+
   WritingStatsContent copyWith({
     WritingHeatBasis? basis,
     bool? showHeatmap,
     int? monthlyGoal,
+    WritingStatsMetric? primaryMetric,
   }) => WritingStatsContent(
     basis: basis ?? this.basis,
     showHeatmap: showHeatmap ?? this.showHeatmap,
     monthlyGoal: (monthlyGoal ?? this.monthlyGoal).clamp(0, maxMonthlyGoal),
+    primaryMetric: primaryMetric ?? this.primaryMetric,
   );
 
   @override
@@ -40,6 +57,7 @@ class WritingStatsContent extends HomeWidgetContent {
     'basis': basis.name,
     'heatmap': showHeatmap,
     'goal': monthlyGoal,
+    'metric': primaryMetric.name,
   };
 
   static WritingStatsContent _fromJson(Map<Object?, Object?> json) =>
@@ -52,6 +70,11 @@ class WritingStatsContent extends HomeWidgetContent {
           0,
           maxMonthlyGoal,
         ),
+        primaryMetric: _pick(
+          WritingStatsMetric.values,
+          json['metric'],
+          defaults.primaryMetric,
+        ),
       );
 
   @override
@@ -59,10 +82,12 @@ class WritingStatsContent extends HomeWidgetContent {
       other is WritingStatsContent &&
       other.basis == basis &&
       other.showHeatmap == showHeatmap &&
-      other.monthlyGoal == monthlyGoal;
+      other.monthlyGoal == monthlyGoal &&
+      other.primaryMetric == primaryMetric;
 
   @override
-  int get hashCode => Object.hash(basis, showHeatmap, monthlyGoal);
+  int get hashCode =>
+      Object.hash(basis, showHeatmap, monthlyGoal, primaryMetric);
 }
 
 /// 照片回忆从哪些日记里取照片。

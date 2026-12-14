@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.action.Action
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -30,18 +32,20 @@ import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 
 /**
- * 今日小组件（Expressive 重设计，见 `Today.dc.html`）：
- * - 4×2：左侧 128dp 九瓣饼干日期徽章，右侧月份/周次眉标、农历、写作状态与五张心情按钮组；
+ * 今日小组件（支持 1×1 / 2×1 / 4×1 / 2×2 / 4×2）：
+ * - 1×1：76dp 九瓣饼干即组件，内放短星期 + 大号日期；
+ * - 2×1 / 4×1：一行全圆角胶囊，左侧 54dp 九瓣饼干，右侧日期与当日字数胶囊；
  * - 2×2：上方 74dp 九瓣饼干 + 月份星期，下方农历/今年进度百分比 + 10dp 波浪进度条；
- * - 4×1 / 2×1：一行全圆角胶囊，左侧 54dp 九瓣饼干，右侧日期与当日字数胶囊。
+ * - 4×2：左侧 128dp 九瓣饼干日期徽章，右侧月份/周次眉标、农历、写作状态与五张心情按钮组。
  */
 class TodayWidget :
-  JotsyGlanceWidget(KIND, setOf(ROW, ROW_WIDE, SQUARE, SQUARE_ROOMY, TALL, WIDE, WIDE_TALL)) {
+  JotsyGlanceWidget(KIND, setOf(TINY, ROW, ROW_WIDE, SQUARE, SQUARE_ROOMY, TALL, WIDE, WIDE_TALL)) {
   @Composable
   override fun Content(scope: WidgetScope) {
     val day = TodayDay.of(scope)
     val tap = tapAction(scope)
     when {
+      scope.size.width < SQUARE.width && scope.size.height < SQUARE.height -> TinyLayout(scope, day, tap)
       scope.size.height < SQUARE.height -> RowLayout(scope, day, tap, scope.size.width >= ROW_WIDE.width)
       scope.size.width >= WIDE.width -> WideLayout(scope, day, tap)
       else -> SquareLayout(scope, day, tap)
@@ -57,6 +61,7 @@ class TodayWidget :
 
   companion object {
     const val KIND = "today"
+    val TINY = DpSize(40.dp, 40.dp)
     val ROW = DpSize(110.dp, 40.dp)
     val ROW_WIDE = DpSize(250.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
@@ -69,6 +74,28 @@ class TodayWidget :
 
 class TodayWidgetReceiver : HomeWidgetGlanceWidgetReceiver<TodayWidget>() {
   override val glanceAppWidget = TodayWidget()
+}
+
+@Composable
+private fun TinyLayout(scope: WidgetScope, day: TodayDay, tap: Action) {
+  val side = minOf(scope.size.width, scope.size.height).coerceIn(52.dp, 76.dp)
+  Box(
+    modifier = GlanceModifier.fillMaxSize().appWidgetBackground().clickable(tap),
+    contentAlignment = Alignment.Center,
+  ) {
+    WidgetShapeBox(scope, WidgetShape.COOKIE9, side, scope.colors.primaryTile) {
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        WidgetText(scope, day.weekdayShort, 11f, scope.colors.onPrimaryTile, FontWeight.Medium)
+        DisplayText(
+          scope,
+          day.dayOfMonth,
+          if (side >= 68.dp) 30f else 24f,
+          scope.colors.onPrimaryTile,
+          side - 14.dp,
+        )
+      }
+    }
+  }
 }
 
 @Composable

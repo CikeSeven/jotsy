@@ -26,7 +26,7 @@
 ## iOS 原生液态玻璃
 - 必须：仅在 `AppPlatform.supportsIosLiquidGlass` 成立时，在「设置 → 外观」顶部提供默认开启的总开关。所有液态玻璃组件共用 `iosLiquidGlassEnabledProvider`，关闭后即时恢复相应的 Flutter 组件与自定义入口。
 - 必须：开关是本机外观偏好，单独存于 `app.settings.ios_liquid_glass`，禁止随备份、局域网同步、预设或样式码迁移。切换时须保留当前样式、行为和「我的样式」。
-- 必须：原生模式下，导航栏样式页可直接关闭总开关。仅展示顶栏色调、不透明度与分隔线、底栏文字模式与新建按钮位置、下滑收起与设置入口。隐藏 Flutter 底栏预览、整套预设与重置、由系统控制的尺寸和指示器选项。
+- 必须：原生模式下，导航栏样式页可直接关闭总开关。仅展示顶栏色调、不透明度与分隔线、底栏文字模式与新建按钮位置、应用首页、导航栏顺序、下滑收起与设置入口。隐藏 Flutter 底栏预览、整套预设与重置、由系统控制的尺寸和指示器选项。
 
 ## 导航栏
 - 禁止：再引入贴底实色底栏、材质开关、SDK `NavigationBar` 或实色顶栏选项。
@@ -43,7 +43,7 @@
 - 必须：iOS 15+ 首页各 Tab 的渐隐模糊始终使用单层 UIKit 原生材质，独立于液态玻璃的系统能力与用户开关。渐隐范围跟随顶栏可见高度，保留应用明暗和用户色调，禁止拦截手势或遮挡前景。导航栏样式预览仍由 Flutter 绘制。
 - 禁止：用 `ShaderMask` / `Opacity` 或叠多层模糊做顶栏渐变（只经 `GlassSurface.fadeToBottom`），或借它做颜色过渡。
 - 必须：新增首页 Tab 经 `HomeChromeScope` 取样式、`HomeTopBarSurface` 画顶栏，末尾补底部安全区。
-- 必须：设置入口的位置只存 `HomeBarBehavior.settingsPlacement`（默认导航栏）：在导航栏时日记页“更多”菜单不列设置，在菜单时导航栏没有设置 Tab，两处禁止同时出现；Tab 集合只经 `visibleHomeTabs` 推出。
+- 必须：设置入口的位置只存 `HomeBarBehavior.settingsPlacement`（默认导航栏）：在导航栏时日记页“更多”菜单不列设置，在菜单时导航栏没有设置 Tab，两处禁止同时出现；导航栏顺序只存 `HomeBarBehavior.tabOrder`（完整 5 项规整排列，隐藏项保留槽位），应用首页只存 `HomeBarBehavior.initialTab`（仅限内容 Tab，排除设置，关闭时运行时回退日记并保留原值）；三者均随 `app.settings.home_bar_style` 持久化且不随预设、样式码与外观重置覆盖；可见 Tab 集合与顺序只经 `visibleHomeTabs` 推出，生效首页只经 `resolveInitialHomeTab` 解析。
 
 ## 浮岛顶栏
 - 必须：预览、阅读式编辑、新建、导图、封存、出错页与 AI 对话页的顶栏只经 `FloatingTopBarHost`（`lib/ui/widgets/floating_top_bar/`）画浮岛；禁止给这些页的 Scaffold 设 `appBar` 或另拼浮岛。

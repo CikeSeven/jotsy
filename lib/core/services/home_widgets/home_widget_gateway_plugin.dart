@@ -34,15 +34,62 @@ class PluginHomeWidgetGateway implements HomeWidgetGateway {
   Future<List<InstalledHomeWidget>> installed() async {
     if (!_available) return const <InstalledHomeWidget>[];
     final infos = await HomeWidget.getInstalledWidgets();
-    return <InstalledHomeWidget>[
+    final matched = <({int id, HomeWidgetKind kind})>[
       for (final info in infos)
         if (info.androidWidgetId != null &&
             HomeWidgetKind.byAndroidClassName(info.androidClassName) != null)
-          InstalledHomeWidget(
-            widgetId: info.androidWidgetId!,
+          (
+            id: info.androidWidgetId!,
             kind: HomeWidgetKind.byAndroidClassName(info.androidClassName)!,
           ),
     ];
+    if (matched.isEmpty) return const <InstalledHomeWidget>[];
+    final sizes = await _readInstalledSizes(<int>[
+      for (final item in matched) item.id,
+    ]);
+    return <InstalledHomeWidget>[
+      for (final item in matched)
+        InstalledHomeWidget(
+          widgetId: item.id,
+          kind: item.kind,
+          widthDp: sizes[item.id]?.$1,
+          heightDp: sizes[item.id]?.$2,
+        ),
+    ];
+  }
+
+  Future<Map<int, (double, double)>> _readInstalledSizes(
+    List<int> widgetIds,
+  ) async {
+    try {
+      final raw = await _previewChannel.invokeMapMethod<Object?, Object?>(
+        'installedSizes',
+        <String, Object?>{'widgetIds': widgetIds},
+      );
+      if (raw == null || raw.isEmpty) return const <int, (double, double)>{};
+      final result = <int, (double, double)>{};
+      for (final entry in raw.entries) {
+        final id = switch (entry.key) {
+          final int v => v,
+          final num v => v.toInt(),
+          final String s => int.tryParse(s),
+          _ => null,
+        };
+        final value = entry.value;
+        if (id == null || value is! List || value.length < 2) continue;
+        final w = (value[0] as num?)?.toDouble();
+        final h = (value[1] as num?)?.toDouble();
+        if (w != null && h != null && w > 0 && h > 0) {
+          result[id] = (w, h);
+        }
+      }
+      return result;
+    } on MissingPluginException {
+      return const <int, (double, double)>{};
+    } catch (error) {
+      debugPrint('home widgets: reading installed sizes failed: $error');
+      return const <int, (double, double)>{};
+    }
   }
 
   @override
@@ -83,11 +130,46 @@ class PluginHomeWidgetGateway implements HomeWidgetGateway {
   }
 
   @override
-  Future<void> requestPin(HomeWidgetKind kind) async {
-    if (!_available) return;
-    await HomeWidget.requestPinWidget(
-      qualifiedAndroidName: kind.qualifiedAndroidName,
-    );
+  Duration get pinObserveWindow => const Duration(milliseconds: 1100);
+
+  @override
+  Future<HomeWidgetPinCallOutcome> requestPin(HomeWidgetKind kind) async {
+    if (!_available) return HomeWidgetPinCallOutcome.unsupported;
+    try {
+      final outcome = await _previewChannel.invokeMethod<String>(
+        'requestPin',
+        <String, Object?>{'qualifiedAndroidName': kind.qualifiedAndroidName},
+      );
+      return switch (outcome) {
+        'requested' => HomeWidgetPinCallOutcome.requested,
+        'permission_denied' => HomeWidgetPinCallOutcome.permissionDenied,
+        'unsupported' => HomeWidgetPinCallOutcome.unsupported,
+        _ => HomeWidgetPinCallOutcome.failed,
+      };
+    } on MissingPluginException {
+      // 兜底：原生通道未就绪时退回插件调用。
+      await HomeWidget.requestPinWidget(
+        qualifiedAndroidName: kind.qualifiedAndroidName,
+      );
+      return HomeWidgetPinCallOutcome.requested;
+    } catch (error) {
+      debugPrint('home widgets: requestPin failed: $error');
+      return HomeWidgetPinCallOutcome.failed;
+    }
+  }
+
+  @override
+  Future<bool> openPinSettings() async {
+    if (!_available) return false;
+    try {
+      return await _previewChannel.invokeMethod<bool>(
+            'openPinPermissionSettings',
+          ) ??
+          false;
+    } catch (error) {
+      debugPrint('home widgets: openPinSettings failed: $error');
+      return false;
+    }
   }
 
   @override

@@ -32,4 +32,8 @@
     <string name="widget_notebook_description">よく書くノートをホーム画面に。目標の進捗とすぐ書くボタン付き。</string>
     <string name="widget_time_progress_name">時間の進み</string>
     <string name="widget_time_progress_description">今日・今週・今月・今年がどれくらい過ぎたかを波線バーで表示。</string>
+    <string name="widget_quick_shortcut_name">シングルショートカット</string>
+    <string name="widget_quick_shortcut_description">よく使う1つの操作を1×1アイコンや2×1カプセルで配置します。</string>
+    <string name="widget_habits_name">習慣</string>
+    <string name="widget_habits_description">ホーム画面からリングをタップして習慣をすぐ記録できます。</string>
 </resources>

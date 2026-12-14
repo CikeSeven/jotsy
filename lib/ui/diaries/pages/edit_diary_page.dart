@@ -499,7 +499,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // 打开时读入，设置中途切换（“更多 → 编辑器设置”）随之生效。
   bool _manualSave = false;
   // 手动保存成功后“保存”按钮短暂显示对勾（[_flashEditSaved]）。
-  bool _editSavedFlash = false;
+  final _editSavedFlash = ValueNotifier<bool>(false);
   Timer? _editSavedFlashTimer;
   // 新建模式对应的草稿（草稿表业务 id）：续写时取入口传入的 id，新建空白在
   // 第一次有内容写入时由数据库生成。草稿写入与发布后的删除都按它进行。
@@ -703,6 +703,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     // 发布后草稿自动保存已关闭，这里不会把刚删除的草稿写回去。
     if (_isCreateEntry) unawaited(_controller.flushCreateDraft());
     _editSavedFlashTimer?.cancel();
+    _editSavedFlash.dispose();
     _aiTitleToken?.cancel();
     for (final token in _aiImageTokens.values) {
       token.cancel();
@@ -794,9 +795,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   /// 计时只决定对勾停留多久，切换动画本身取 ExpressiveMotion。
   void _flashEditSaved() {
     _editSavedFlashTimer?.cancel();
-    setState(() => _editSavedFlash = true);
+    _editSavedFlash.value = true;
     _editSavedFlashTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) setState(() => _editSavedFlash = false);
+      _editSavedFlash.value = false;
     });
   }
 
@@ -2219,6 +2220,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         child: body,
       );
 
+  FloatingIslandButton _buildPublishButton({required bool busy}) =>
+      FloatingIslandButton(
+        id: 'publish',
+        tooltip: context.l10n.autoT0136,
+        onPressed: busy ? null : _controller.openPublishPage,
+        icon: const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
+      );
+
   /// 把正文放到浮岛顶栏下面：阅读式版式见 [_wrapReadingIslands]；新建页
   /// （表单式）为返回岛 + [切换 · 发布 · 更多]（“更多”在最右侧），常驻、不随
   /// 滚动隐藏，没有标题胶囊（页头就是标题输入框）。
@@ -2252,16 +2261,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       contentMaxWidth: AppContentWidth.editor,
       statusBarColor: AppPageBackdrop.solidBarColorOf(context),
       leading: FloatingBackIsland(onPressed: _controller.attemptExit),
-      trailing: FloatingActionIsland(
-        children: <Widget>[
+      trailing: FloatingActionIsland.buttons(
+        buttons: <FloatingIslandButton>[
           _buildSourceModeToggleButton(),
           if (widget.entryMode == EditDiaryEntryMode.create)
-            IconButton(
-              tooltip: l10n.autoT0136,
-              onPressed: busy ? null : _controller.openPublishPage,
-              icon: const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
-            ),
-          ExpressiveMenuButton(
+            _buildPublishButton(busy: busy),
+          FloatingIslandButton.menu(
+            id: 'editorMore',
             tooltip: l10n.diaryEditorMoreActions,
             icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16),
             items: _createMoreItems(

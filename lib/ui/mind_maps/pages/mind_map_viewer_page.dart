@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../widgets/floating_top_bar/floating_action_island.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../sections/mind_map_export_sheet.dart';
 import '../widgets/mind_map_page_scaffold.dart';
@@ -41,8 +42,9 @@ class _MindMapViewerPageState extends State<MindMapViewerPage> {
     return MindMapPageScaffold(
       controller: _controller,
       onBack: () => Navigator.of(context).maybePop(),
-      actions: <Widget>[
-        IconButton(
+      actionsBuilder: (_) => <FloatingIslandButton>[
+        FloatingIslandButton(
+          id: 'export',
           tooltip: l10n.mindMapExport,
           onPressed: () => showMindMapExportSheet(
             context,
@@ -51,13 +53,15 @@ class _MindMapViewerPageState extends State<MindMapViewerPage> {
           ),
           icon: const FaIcon(FontAwesomeIcons.fileExport, size: 16),
         ),
-        IconButton(
+        FloatingIslandButton(
+          id: 'fitToScreen',
           tooltip: l10n.mindMapFit,
           onPressed: () => _workspace.currentState?.fitToScreen(),
           icon: const FaIcon(FontAwesomeIcons.expand, size: 16),
         ),
         if (onEdit != null)
-          IconButton(
+          FloatingIslandButton(
+            id: 'edit',
             tooltip: l10n.mindMapEditMap,
             onPressed: () {
               Navigator.of(context).pop();

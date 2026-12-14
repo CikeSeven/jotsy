@@ -4,7 +4,6 @@ import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../../widgets/floating_top_bar/floating_action_island.dart';
 import '../../../widgets/floating_top_bar/floating_island.dart';
 import '../../../widgets/floating_top_bar/floating_top_bar.dart';
@@ -142,41 +141,36 @@ class DiaryPreviewActionsIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionIsland(
-      children: <Widget>[
-        IconButton(
+    return FloatingActionIsland.buttons(
+      buttons: <FloatingIslandButton>[
+        FloatingIslandButton(
+          id: 'share',
           tooltip: context.l10n.previewShare,
           onPressed: actions.onShare,
           icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
         ),
-        IconButton(
+        FloatingIslandButton(
+          id: 'edit',
           tooltip: context.l10n.commonEdit,
           onPressed: actions.onEdit,
           icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 16),
         ),
-        DiaryMoreMenuIslandButton(items: actions.moreItems),
+        diaryMoreMenuIslandButton(context, actions.moreItems),
       ],
     );
   }
 }
 
-/// 动作胶囊里的“更多”：弹出菜单从这颗按钮的圆长出。条目为空时（设置页
-/// 预览）照常画出、点了没反应。
-class DiaryMoreMenuIslandButton extends StatelessWidget {
-  const DiaryMoreMenuIslandButton({super.key, required this.items});
-
-  final List<Widget> items;
-
-  @override
-  Widget build(BuildContext context) {
-    const icon = FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16);
-    final tooltip = context.l10n.autoT0125;
-    if (items.isEmpty) {
-      return IconButton(tooltip: tooltip, onPressed: () {}, icon: icon);
-    }
-    return ExpressiveMenuButton(tooltip: tooltip, icon: icon, items: items);
-  }
-}
+/// 预览与阅读式编辑共用“更多”；设置页预览传空列表，保留图标但不弹菜单。
+FloatingIslandButton diaryMoreMenuIslandButton(
+  BuildContext context,
+  List<Widget> items,
+) => FloatingIslandButton.menu(
+  id: 'diaryMore',
+  tooltip: context.l10n.autoT0125,
+  icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16),
+  items: items,
+);
 
 /// 一篇预览画浮岛要用的全部东西：要显示的标题与动作，以及整页样式、
 /// 状态栏底色与这一篇的滚动控制器（点标题胶囊回到顶部）。翻页时由各篇

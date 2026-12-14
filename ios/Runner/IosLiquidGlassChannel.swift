@@ -26,6 +26,11 @@ enum IosLiquidGlassChannel {
         IosNativeCreateFabFactory(messenger: registrar.messenger()),
         withId: IosNativeCreateFabFactory.viewType
       )
+      registrar.register(IosLiquidGlassIslandFactory(), withId: IosLiquidGlassIslandFactory.viewType)
+      registrar.register(
+        IosLiquidGlassButtonsFactory(messenger: registrar.messenger()),
+        withId: IosLiquidGlassButtonsFactory.viewType
+      )
     }
     #endif
   }
@@ -37,6 +42,48 @@ enum IosLiquidGlassChannel {
     return false
   }
 }
+
+#if compiler(>=6.2)
+/// 每颗浮岛独立取样，不跨过岛间空白。明暗切换由 Flutter 只重建背景层。
+@available(iOS 26.0, *)
+private final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
+  static let viewType = "jotsy/ios_liquid_glass_island"
+
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    FlutterStandardMessageCodec.sharedInstance()
+  }
+
+  func create(
+    withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?
+  ) -> FlutterPlatformView {
+    let dark = (args as? [String: Any])?["dark"] as? Bool
+    return IosLiquidGlassIslandView(frame: frame, dark: dark)
+  }
+}
+
+@available(iOS 26.0, *)
+private final class IosLiquidGlassIslandView: NSObject, FlutterPlatformView {
+  private let glass: UIVisualEffectView
+
+  init(frame: CGRect, dark: Bool?) {
+    let effect = UIGlassEffect(style: .regular)
+    effect.isInteractive = false
+    glass = UIVisualEffectView(effect: effect)
+    super.init()
+    glass.frame = frame
+    glass.cornerConfiguration = .capsule()
+    if let dark {
+      glass.overrideUserInterfaceStyle = dark ? .dark : .light
+    }
+    // 按钮、菜单和读屏焦点都归 Flutter，不在材质层另建操作控件。
+    glass.isUserInteractionEnabled = false
+    glass.isAccessibilityElement = false
+    glass.accessibilityElementsHidden = true
+  }
+
+  func view() -> UIView { glass }
+}
+#endif
 
 extension UIColor {
   convenience init(jotsyARGB argb: UInt32) {

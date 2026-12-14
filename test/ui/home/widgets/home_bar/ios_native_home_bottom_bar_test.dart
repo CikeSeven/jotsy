@@ -15,6 +15,7 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
@@ -30,6 +31,8 @@ import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 import 'package:node_diary/ui/widgets/snack_bar_clearance.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/ios_liquid_glass_harness.dart';
 
 const _viewType = 'com.jotsy.diary/ios_native_tab_bar';
 const _fabViewType = 'com.jotsy.diary/ios_native_create_fab';
@@ -727,9 +730,44 @@ void main() {
       final editor = find.byType(EditDiaryPage);
       expect(editor, findsOneWidget);
       await tester.pumpAndSettle();
+      final islands = find.descendant(
+        of: editor,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is UiKitView && widget.viewType == glassButtonsType,
+        ),
+      );
+      expect(islands, findsNWidgets(2));
+      expect(bridge.buttonGroups, hasLength(2));
+      final back = bridge.buttonGroups.singleWhere(
+        (v) => v.state['back'] == true,
+      );
+      final actions = bridge.buttonGroups.singleWhere(
+        (v) => v.state['back'] == false,
+      );
+      expect(back.items.single['label'], l10n.commonBack);
+      expect(actions.items.map((item) => item['label']), [
+        l10n.diaryEditorSourceMode,
+        l10n.autoT0136,
+        l10n.diaryEditorMoreActions,
+      ]);
+      final menu = (actions.items.last['menu'] as List).cast<Map>();
+      final findAction = menu.singleWhere(
+        (item) => item['label'] == l10n.diaryFindReplace,
+      );
+      expect(findAction['enabled'], isTrue);
       expect(fab.state['interactive'], false);
-      Navigator.of(tester.element(editor)).pop();
+      await actions.send('onMenuAction', findAction['id']);
       await tester.pumpAndSettle();
+      expect(find.byType(DiaryFindBar), findsOneWidget);
+      // 走编辑页的退出流程：第一次返回只能关闭查找，第二次才离开页面。
+      await back.send('onAction', 'back');
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryFindBar), findsNothing);
+      expect(editor, findsOneWidget);
+      await back.send('onAction', 'back');
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
       expect(fab.state['interactive'], true);
 
       await bridge.tapTab(1, 'todos');
@@ -959,8 +997,13 @@ class _NativeBridge {
       if (call.method == 'create') {
         final arguments = call.arguments as Map;
         final type = arguments['viewType'];
+        if (type == glassIslandType) return null;
+        if (type == glassButtonsType) {
+          buttonGroups.add(TestIosPlatformView(messenger, arguments));
+          return null;
+        }
         expect(type, anyOf(_viewType, _fabViewType, _blurViewType));
-        final view = _NativeInstance(messenger, arguments);
+        final view = TestIosPlatformView(messenger, arguments);
         if (type == _blurViewType) {
           blur = view;
         } else if (type == _fabViewType) {
@@ -975,9 +1018,10 @@ class _NativeBridge {
   }
 
   final TestDefaultBinaryMessenger messenger;
-  late _NativeInstance bar;
-  late _NativeInstance fab;
-  late _NativeInstance blur;
+  final buttonGroups = <TestIosPlatformView>[];
+  late TestIosPlatformView bar;
+  late TestIosPlatformView fab;
+  late TestIosPlatformView blur;
   Map<String, Object?> get initial => bar.initial;
   Map<String, Object?> get state => bar.state;
   List<Map<String, Object?>> get updates => bar.updates;
@@ -993,40 +1037,4 @@ class _NativeBridge {
 
   Future<void> send(String method, [Object? arguments]) =>
       bar.send(method, arguments);
-}
-
-class _NativeInstance {
-  _NativeInstance(this.messenger, Map arguments)
-    : channel = MethodChannel("${arguments['viewType']}_${arguments['id']}") {
-    initial =
-        (const StandardMessageCodec().decodeMessage(
-                  ByteData.sublistView(arguments['params'] as Uint8List),
-                )
-                as Map)
-            .cast<String, Object?>();
-    state = Map.of(initial);
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'updateState');
-      final patch = (call.arguments as Map).cast<String, Object?>();
-      updates.add(patch);
-      state.addAll(patch);
-      return null;
-    });
-  }
-
-  final TestDefaultBinaryMessenger messenger;
-  final MethodChannel channel;
-  late final Map<String, Object?> initial;
-  late final Map<String, Object?> state;
-  final updates = <Map<String, Object?>>[];
-
-  Future<void> send(String method, [Object? arguments]) async {
-    await messenger.handlePlatformMessage(
-      channel.name,
-      const StandardMethodCodec().encodeMethodCall(
-        MethodCall(method, arguments),
-      ),
-      null,
-    );
-  }
 }

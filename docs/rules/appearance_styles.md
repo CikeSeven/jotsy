@@ -47,11 +47,14 @@
 
 ## 浮岛顶栏
 - 必须：预览、阅读式编辑、新建、导图、封存、出错页与 AI 对话页的顶栏只经 `FloatingTopBarHost`（`lib/ui/widgets/floating_top_bar/`）画浮岛；禁止给这些页的 Scaffold 设 `appBar` 或另拼浮岛。
+- 必须：仅在支持液态玻璃的 iOS 26+、总开关开启且非高对比度时使用原生浮岛。返回圆钮和右侧单颗操作胶囊的按钮、图标、触摸反馈与读屏交给 UIKit；禁止在原生按钮上再叠 Flutter 按钮或重复语义节点。标题、导图视图切换等自定义岛只替换外壳，保留 Flutter 前景与交互。禁止叠加原版底色、边框、阴影或模糊；不改变状态栏渐隐带和首页顶栏。
+- 例外：仅原生操作胶囊的“更多”按钮、展开菜单与子菜单由 UIKit 呈现。页面须经 `FloatingIslandButton.menu` 复用统一的 `ExpressiveMenuItem`、`ExpressiveSubmenuItem` 与分隔线，禁止另写一套菜单或同时弹出 Flutter 菜单。遇到无法无损表达的自定义条目时须整组回退，不得丢弃条目。回退时按钮和菜单须完整恢复 Flutter 原版，菜单仍经 `ExpressiveMenuButton` / `ExpressiveMenuAnchor`。
+- 必须：原生动作与菜单保留本地化标签、图标、顺序、禁用、勾选、危险标记、说明和选后关闭策略；一次选择只执行一次当前有效的动作。按钮按稳定标识、菜单项按带版本的标识分派；禁止仅凭下标或文案分派，禁止响应隐藏、禁用、已移除或过期的动作及已卸载视图的回调。
 - 必须：浮岛随滚动显隐只经 `ScrollChromeHider`（与首页底栏共用），禁止另写判定。
 - 必须：状态栏渐隐带只经 `FloatingTopBarStatusStrip`（`GlassSurface.fadeToBottom`，`fadeFraction: 1`）画、浮岛叠在它之上；禁止恢复上半截不透明实体或只垫状态栏的硬边（高对比度除外）。
 - 必须：渐隐带从最顶端（含状态栏）即保持半透明（经典 0.75、玻璃随 `glass.fill`）、底边收在状态栏下 36dp、不做背景模糊；压在上面的玻璃浮岛照常模糊，同一区域只有这一层模糊。
 - 必须：翻页时浮岛只经 `DiaryPreviewChromeBoard` 画在所有页之上；禁止放回各页里（会随页面滑走）。
-- 必须：动作胶囊里随状态出现 / 消失的按钮包 `FloatingIslandSlot`；禁止整套按钮交叉淡化替换（同一按钮会同时出现两份）。
+- 必须：动作胶囊统一经 `FloatingActionIsland.buttons` 描述动作，动态按钮须有稳定标识并声明显隐，Flutter 路径使用 `FloatingIslandSlot`；禁止整套按钮交叉淡化替换（同一按钮会同时出现两份）。
 - 禁止：浮岛顶栏的页面恢复整条顶栏底色或“日记”二字标题。
 
 ## 切换 Tab

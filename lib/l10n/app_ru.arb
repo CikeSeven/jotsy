@@ -11214,9 +11214,9 @@
   "@settingsIosLiquidGlass": {
     "description": "Device appearance switch for native iOS Liquid Glass components."
   },
-  "settingsIosLiquidGlassHint": "Панель вкладок и кнопка создания на главном экране используют стиль iOS. Отключите, чтобы вернуть все настройки панели.",
+  "settingsIosLiquidGlassHint": "Панель вкладок, кнопка создания и плавающие кнопки вверху страниц, например в редакторе дневника, оформлены в стиле iOS. Отключите эту опцию, чтобы вернуть все настройки панели вкладок.",
   "@settingsIosLiquidGlassHint": {
-    "description": "Explains which home controls use the iOS system appearance and how to restore customization."
+    "description": "Explains which home controls and floating top buttons use the iOS system style and how to restore all tab bar customization options."
   },
   "settingsIosLiquidGlassSaveFailed": "Не удалось сохранить настройку Liquid Glass. Попробуйте ещё раз.",
   "@settingsIosLiquidGlassSaveFailed": {

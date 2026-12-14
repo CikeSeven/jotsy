@@ -9006,7 +9006,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsIosLiquidGlassHint =>
-      'Панель вкладок и кнопка создания на главном экране используют стиль iOS. Отключите, чтобы вернуть все настройки панели.';
+      'Панель вкладок, кнопка создания и плавающие кнопки вверху страниц, например в редакторе дневника, оформлены в стиле iOS. Отключите эту опцию, чтобы вернуть все настройки панели вкладок.';
 
   @override
   String get settingsIosLiquidGlassSaveFailed =>

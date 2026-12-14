@@ -14070,10 +14070,10 @@ abstract class AppLocalizations {
   /// **'iOS Liquid Glass'**
   String get settingsIosLiquidGlass;
 
-  /// Explains which home controls use the iOS system appearance and how to restore customization.
+  /// Explains which home controls and floating top buttons use the iOS system style and how to restore all tab bar customization options.
   ///
   /// In en, this message translates to:
-  /// **'Use the iOS style for the tab bar and create button. Turn this off to customize the entire bar.'**
+  /// **'Use the iOS style for the tab bar, the create button, and floating buttons at the top of pages like the diary editor. Turn this off to restore all tab bar customization options.'**
   String get settingsIosLiquidGlassHint;
 
   /// Shown if the device could not save the Liquid Glass preference.

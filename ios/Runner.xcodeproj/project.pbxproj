@@ -17,6 +17,8 @@
 		7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000200000002 /* LocalBackupFolder.swift */; };
 		7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */; };
 		7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */; };
+		7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */; };
+		7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */; };
 		7E5A7B122F11000500000001 /* IosNativeTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */; };
 		7E5A7B122F11000600000001 /* IosNativeCreateFabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */; };
 		7E5A7B122F11000700000001 /* IosTopBarBlurView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000700000002 /* IosTopBarBlurView.swift */; };
@@ -65,6 +67,8 @@
 		7E5A7B122F11000200000002 /* LocalBackupFolder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocalBackupFolder.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SystemCalendarBridge.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassChannel.swift; sourceTree = "<group>"; };
+		7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassButtons.swift; sourceTree = "<group>"; };
+		7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassMenu.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosNativeTabBarView.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosNativeCreateFabView.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000700000002 /* IosTopBarBlurView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosTopBarBlurView.swift; sourceTree = "<group>"; };
@@ -177,6 +181,8 @@
 				7E5A7B122F11000200000002 /* LocalBackupFolder.swift */,
 				7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */,
 				7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */,
+				7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */,
+				7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */,
 				7E5A7B122F11000500000002 /* IosNativeTabBarView.swift */,
 				7E5A7B122F11000600000002 /* IosNativeCreateFabView.swift */,
 				7E5A7B122F11000700000002 /* IosTopBarBlurView.swift */,
@@ -427,6 +433,8 @@
 				7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */,
 				7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */,
 				7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */,
+				7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */,
+				7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */,
 				7E5A7B122F11000500000001 /* IosNativeTabBarView.swift in Sources */,
 				7E5A7B122F11000600000001 /* IosNativeCreateFabView.swift in Sources */,
 				7E5A7B122F11000700000001 /* IosTopBarBlurView.swift in Sources */,

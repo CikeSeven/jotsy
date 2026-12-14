@@ -60,7 +60,6 @@ class FloatingTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.viewPaddingOf(context).top;
-    final glass = AppGlass.of(context).isGlass(AppGlassComponent.topBars);
     final row = WidthLayoutBuilder(
       builder: (BuildContext context, double width) {
         final inset = edgeInset(width, contentMaxWidth);
@@ -96,9 +95,7 @@ class FloatingTopBar extends StatelessWidget {
             excluding: hidden,
             child: Transform.translate(
               offset: Offset(0, -(top + extent) * (1 - value)),
-              child: glass
-                  ? GlassReveal(progress: opacity, child: child!)
-                  : Opacity(opacity: opacity, child: child),
+              child: FloatingIslandReveal(progress: opacity, child: child!),
             ),
           ),
         );

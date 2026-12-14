@@ -9,7 +9,7 @@
 //   - 始终共用同一颗 [FloatingIsland] 外壳并由内部 [AnimatedSize] 伸缩，菜单触发
 //     器位于玻璃表面之内，避免把玻璃表面放进 `FadeTransition`。
 // - 右侧动作胶囊（[AiChatActionsIsland]）：
-//   - [FloatingActionIsland] 配合 [FloatingIslandSlot] 原地横向展开 / 收起按钮：
+//   - [FloatingActionIsland] 根据动作的 visible 状态原地展开 / 收起按钮：
 //     对话态展开“新对话”；窄屏常驻“历史记录”，宽窗口常驻历史栏时空白态显示“设置”。
 
 import 'dart:async';
@@ -132,30 +132,29 @@ class AiChatActionsIsland extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return FloatingActionIsland(
-      children: <Widget>[
-        FloatingIslandSlot(
+    return FloatingActionIsland.buttons(
+      buttons: <FloatingIslandButton>[
+        FloatingIslandButton(
+          id: 'newChat',
           visible: !blank,
-          child: IconButton(
-            tooltip: l10n.aiChatNewChat,
-            onPressed: onNewChat,
-            icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 16),
-          ),
+          tooltip: l10n.aiChatNewChat,
+          onPressed: onNewChat,
+          icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 16),
         ),
         if (!docked)
-          IconButton(
+          FloatingIslandButton(
+            id: 'history',
             tooltip: l10n.aiChatHistory,
             onPressed: onHistory,
             icon: const FaIcon(FontAwesomeIcons.clockRotateLeft, size: 16),
           )
         else
-          FloatingIslandSlot(
+          FloatingIslandButton(
+            id: 'settings',
             visible: blank,
-            child: IconButton(
-              tooltip: l10n.aiChatOpenSettings,
-              onPressed: onSettings,
-              icon: const FaIcon(FontAwesomeIcons.gear, size: 16),
-            ),
+            tooltip: l10n.aiChatOpenSettings,
+            onPressed: onSettings,
+            icon: const FaIcon(FontAwesomeIcons.gear, size: 16),
           ),
       ],
     );

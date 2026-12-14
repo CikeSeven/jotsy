@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/expressive_motion.dart';
-import '../../app_surface/widgets/app_glass_scope.dart';
 import '../glass/glass_reveal.dart';
 import 'floating_island.dart';
+import 'floating_island_button.dart';
+
+export 'floating_island_button.dart' show FloatingIslandButton;
 
 /// 右侧的动作胶囊：一排图标按钮。
 ///
@@ -12,14 +14,39 @@ import 'floating_island.dart';
 /// 是同一颗岛原地长成新的样子，而不是换了一颗（例如设置项动态切换按钮
 /// 显隐时）。
 class FloatingActionIsland extends StatelessWidget {
-  const FloatingActionIsland({super.key, required this.children});
+  const FloatingActionIsland({super.key, required this.children})
+    : buttons = null;
+
+  const FloatingActionIsland.buttons({
+    super.key,
+    required List<FloatingIslandButton> this.buttons,
+  }) : children = const [];
+
+  final List<FloatingIslandButton>? buttons;
 
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
+    final actions = buttons;
     return FloatingIsland(
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      buttons: actions,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: actions == null
+            ? children
+            : [
+                for (final action in actions)
+                  if (action.visible case final visible?)
+                    FloatingIslandSlot(
+                      key: ValueKey(action.id),
+                      visible: visible,
+                      child: action.flutterButton(),
+                    )
+                  else
+                    action.flutterButton(),
+              ],
+      ),
     );
   }
 }
@@ -170,7 +197,6 @@ class FloatingTitleChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final glass = AppGlass.of(context).isGlass(AppGlassComponent.topBars);
     final chip = FloatingIsland(
       child: InkWell(
         onTap: onTap,
@@ -204,9 +230,7 @@ class FloatingTitleChip extends StatelessWidget {
         if (value == 0) {
           return const SizedBox.shrink();
         }
-        final faded = glass
-            ? GlassReveal(progress: value, child: child!)
-            : Opacity(opacity: value, child: child);
+        final faded = FloatingIslandReveal(progress: value, child: child!);
         return IgnorePointer(
           ignoring: !visible,
           child: Transform.scale(scale: 0.92 + 0.08 * value, child: faded),

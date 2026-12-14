@@ -39,6 +39,7 @@ import '../../notebooks/controllers/notebook_lock_flow.dart';
 import '../../notebooks/controllers/notebook_membership_ops.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
 import '../../notebooks/providers/home_notebook_scope_provider.dart';
+import '../../notebooks/providers/home_notebook_scope_restore.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../notebooks/sections/notebook_action_flows.dart';
 import '../../notebooks/pages/notebook_add_diaries_page.dart';
@@ -100,6 +101,7 @@ import 'package:node_diary/ui/widgets/container_transform/container_transform_so
 import 'package:node_diary/ui/widgets/container_transform/morph_landing.dart';
 import 'package:node_diary/ui/widgets/list_make_room.dart';
 import '../controllers/diary_create_morph.dart';
+import 'package:node_diary/ui/widgets/glass/glass_reveal.dart';
 import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import '../../ai/controllers/ai_chat_return_flow.dart';
 import '../../ai/providers/ai_chat_return_provider.dart';
@@ -475,9 +477,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     final pageBgColor =
         widget.pageBackgroundColor ?? AppPageBackdrop.pageColorOf(context);
     final solidBarColor = AppPageBackdrop.solidBarColorOf(context);
-    final diaryCardTagLimit =
-        ref.watch(diaryCardTagLimitProvider).asData?.value ??
-        SettingsService.defaultDiaryCardTagLimit;
+    final diaryCardTagLimit = ref.watch(diaryCardTagLimitProvider);
     // 标签与日记列表分别独立监听，避免相互阻塞。
     final settingsAsync = ref.watch(settingsServiceProvider);
     final filterState = ref.watch(diaryFilterProvider);
@@ -997,6 +997,12 @@ class _DiariesPage extends ConsumerState<DiariesPage>
               onCreateChild: () => unawaited(_scopeController.createChild()),
             ),
           );
+          final pinnedGlass = AppCardSurface.isGlass(context);
+          final pinnedStripContent = TimelinePinnedStrip(
+            diaries: displayedPinnedDiaries,
+            onOpenDiary: (DiaryWithTags item) =>
+                _controller.openDiary(item, null, null),
+          );
           final pinnedStripSliver = SliverPadding(
             padding: EdgeInsets.symmetric(
               horizontal: contentInset + kTimelineHorizontalPadding,
@@ -1005,12 +1011,19 @@ class _DiariesPage extends ConsumerState<DiariesPage>
               child: DiaryListSwitchReveal(
                 motion: _listSwitchMotion,
                 index: 0,
-                glass: AppCardSurface.isGlass(context),
-                child: TimelinePinnedStrip(
-                  diaries: displayedPinnedDiaries,
-                  onOpenDiary: (DiaryWithTags item) =>
-                      _controller.openDiary(item, null, null),
-                ),
+                glass: pinnedGlass,
+                child: pinnedGlass
+                    ? LaunchReveal.builder(
+                        slot: LaunchRevealSlot.content(0),
+                        builder:
+                            (BuildContext context, double opacity, Widget? c) =>
+                                GlassReveal(progress: opacity, child: c!),
+                        child: pinnedStripContent,
+                      )
+                    : LaunchReveal(
+                        slot: LaunchRevealSlot.content(0),
+                        child: pinnedStripContent,
+                      ),
               ),
             ),
           );

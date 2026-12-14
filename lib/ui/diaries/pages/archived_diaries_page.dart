@@ -15,7 +15,6 @@ import 'package:node_diary/ui/widgets/empty_hint.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/services/settings_service.dart';
 import '../../notebooks/controllers/diary_notebook_pick_flow.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/app_modal/app_dialog.dart';
@@ -143,9 +142,7 @@ class _ArchivedDiariesPageState extends ConsumerState<ArchivedDiariesPage> {
     final swipeArchiveEnabled = ref.watch(
       appFeaturesProvider.select((features) => features.swipeArchive),
     );
-    final diaryCardTagLimit =
-        ref.watch(diaryCardTagLimitProvider).asData?.value ??
-        SettingsService.defaultDiaryCardTagLimit;
+    final diaryCardTagLimit = ref.watch(diaryCardTagLimitProvider);
 
     // 返回键优先退出选择模式，避免误退出页面。
     return PopScope(

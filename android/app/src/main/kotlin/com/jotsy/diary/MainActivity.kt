@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -58,13 +60,16 @@ class MainActivity : FlutterFragmentActivity() {
   private val launchBrandMarkArg = "--launch-brand-mark"
   // Must match launchSplashThemeArgPrefix in lib/app/launch_splash_theme.dart.
   private val launchSplashThemeArg = "--launch-splash-theme="
+  private var restoredFromSavedState = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    restoredFromSavedState = savedInstanceState != null
     handOffSplashScreenToFlutter()
     // Registered before super.onCreate so it sits below FlutterFragment's callback; see
     // [leaveToHomeScreen].
     onBackPressedDispatcher.addCallback(leaveToHomeScreen)
     super.onCreate(savedInstanceState)
+    alignWindowWithLaunchSplash()
   }
 
   /**
@@ -109,6 +114,7 @@ class MainActivity : FlutterFragmentActivity() {
    *   Dart has set is applied again afterwards.
    */
   @SuppressLint("NewApi")
+  @Suppress("DEPRECATION")
   private fun handOffSplashScreenToFlutter() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
       return
@@ -116,6 +122,7 @@ class MainActivity : FlutterFragmentActivity() {
     window.setDecorFitsSystemWindows(false)
     splashScreen.setOnExitAnimationListener { splashScreenView ->
       splashScreenView.remove()
+      window.setDecorFitsSystemWindows(false)
       supportFragmentManager.fragments
         .filterIsInstance<FlutterFragment>()
         .firstOrNull()
@@ -124,12 +131,39 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   /**
+   * Aligns the Activity window behind `FlutterSurfaceView` with the launch splash after
+   * `super.onCreate`: `FlutterFragmentActivity` switches to `NormalTheme` and applies a legacy
+   * `0x40000000` status bar scrim plus `DEFAULT_SYSTEM_UI` flags; matching the active splash
+   * background colour and restoring edge-to-edge transparency prevents white/black/scrim flashes
+   * during OEM app-open window animations.
+   */
+  @Suppress("DEPRECATION")
+  private fun alignWindowWithLaunchSplash() {
+    window.setBackgroundDrawable(
+      ColorDrawable(LaunchSplashThemeChannel.resolveBackgroundColor(this)),
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      window.isNavigationBarContrastEnforced = false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      window.setDecorFitsSystemWindows(false)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+      }
+    }
+  }
+
+  /**
    * Tells Dart what the native launch screen shows, so its first frame continues the same picture:
-   * the brand mark on Android 12+, and on 13+ also the theme-colour slot the splash was drawn with
-   * when it is not the default one (see [LaunchSplashThemeChannel]).
+   * the brand mark on Android 12+ cold starts, and on 13+ also the theme-colour slot the splash
+   * was drawn with when it is not the default one (see [LaunchSplashThemeChannel]).
+   *
+   * Skips the brand mark when recreating from saved instance state: Android does not display a
+   * cold-start splash screen there, so painting the mark would flash it out of nowhere.
    */
   private fun launchEntrypointArgs(): List<String> {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || restoredFromSavedState) {
       return emptyList()
     }
     val slot = LaunchSplashThemeChannel.recordedSlot(this) ?: return listOf(launchBrandMarkArg)

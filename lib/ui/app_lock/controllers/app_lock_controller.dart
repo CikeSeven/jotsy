@@ -120,6 +120,10 @@ class AppLockController extends ChangeNotifier {
   /// 正在判断验证方式或正在进行系统验证：系统验证方式的遮罩显示加载指示。
   bool get unlocking => _unlocking;
 
+  /// 冷启动首次检查尚未执行、但应用锁已启用：在帧后回调触发 [start] 之前即
+  /// 视为已盖上遮罩，避免首页在首帧无锁露出一瞬后再被遮罩盖住。
+  bool get pendingStartLock => !_started && _enabled;
+
   AppLockOptions get options => _options;
 
   set options(AppLockOptions next) {

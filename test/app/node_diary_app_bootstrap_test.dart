@@ -14,8 +14,10 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
+import 'package:node_diary/ui/diaries/widgets/diaries_empty_state.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/notebooks/models/home_notebook_scope_memory.dart';
+import 'package:node_diary/ui/notebooks/widgets/notebook_switcher_chip.dart';
 import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -388,6 +390,193 @@ void main() {
       expect(find.text('Elsewhere'), findsNothing);
     }
     expect(sawHome, isTrue);
+    await _unmount(tester);
+  });
+
+  testWidgets('MaterialApp stays mounted when settings finish loading', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+      'app.settings.theme_mode': 'dark',
+    });
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = await SettingsService.create();
+    final settingsCompleter = Completer<SettingsService>();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith(
+            (ref) => settingsCompleter.future,
+          ),
+        ],
+        child: const NodeDiaryApp(launchBrandMark: true),
+      ),
+    );
+
+    // 首帧设置仍在加载：记下此时挂载的 MaterialApp Element。
+    final shellElementBefore = tester.element(find.byType(MaterialApp));
+
+    settingsCompleter.complete(settings);
+    await _pumpUntilHome(tester);
+
+    // 设置加载完成后仍然是同一个 MaterialApp 实例，没有整棵卸载重挂。
+    final shellElementAfter = tester.element(find.byType(MaterialApp));
+    expect(identical(shellElementBefore, shellElementAfter), isTrue);
+    await tester.pumpAndSettle();
+    expect(
+      identical(shellElementBefore, tester.element(find.byType(MaterialApp))),
+      isTrue,
+    );
+    await _unmount(tester);
+  });
+
+  testWidgets('first home frame renders notebook switcher with zero tags', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = await SettingsService.create();
+    // 0 个标签 + 1 个日记本（复现 #569 截图状态）：首帧就应直接画出
+    // “全部日记”切换胶囊，不再先画空白占位或 36→0→36dp 跳变。
+    await tester.runAsync(
+      () => database.createNotebook(
+        name: 'Work',
+        kind: NotebookKind.manual,
+        visibility: NotebookVisibility.normal,
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((ref) async => settings),
+        ],
+        child: const NodeDiaryApp(launchBrandMark: true),
+      ),
+    );
+    await _pumpUntilHome(tester);
+
+    expect(find.byType(NotebookSwitcherChip), findsOneWidget);
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+  });
+
+  testWidgets('remembered tag filters are applied on the first home frame', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = await SettingsService.create();
+    late int focusTagId;
+    await tester.runAsync(() async {
+      focusTagId = await database.createTag(name: 'Focus', color: 0xFF336699);
+      await database.createDiary(
+        title: 'Tagged diary',
+        contentDocJson: '[{"insert":"body\\n"}]',
+        contentText: 'body',
+        metadataJson: '{}',
+        tagIds: <int>[focusTagId],
+      );
+      await database.createDiary(
+        title: 'Untagged diary',
+        contentDocJson: '[{"insert":"body\\n"}]',
+        contentText: 'body',
+        metadataJson: '{}',
+      );
+    });
+    await settings.setTagFilterMemoryEnabled(true);
+    await settings.setRememberedTagFilterIdsRaw('$focusTagId');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((ref) async => settings),
+        ],
+        child: const NodeDiaryApp(),
+      ),
+    );
+    await _pumpUntilHome(tester);
+
+    // 首页出现的第一帧就已经按记住的标签筛选好，不先闪出全部日记。
+    expect(find.text('Tagged diary'), findsOneWidget);
+    expect(find.text('Untagged diary'), findsNothing);
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+  });
+
+  testWidgets('timeline layout participates in launch reveal on cold start', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = await SettingsService.create();
+    await settings.setDiaryLayoutModeRaw('timeline');
+    await tester.runAsync(
+      () => database.createDiary(
+        title: 'Timeline entry',
+        contentDocJson: '[{"insert":"body\\n"}]',
+        contentText: 'body',
+        metadataJson: '{}',
+      ),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((ref) async => settings),
+        ],
+        child: const NodeDiaryApp(launchBrandMark: true),
+      ),
+    );
+    await _pumpUntilHome(tester);
+
+    // 时间线卡片与日期锚点均纳入 LaunchReveal：首帧不透明度和其余槽位同为 0。
+    expect(find.text('Timeline entry'), findsOneWidget);
+    expect(_revealOpacities(tester), everyElement(0));
+
+    // 时间线今日锚点带持续呼吸动画，不能用 pumpAndSettle；先推一帧让帧后回调
+    // 启动揭幕动画，再推进过揭幕总时长即可。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(_revealOpacities(tester), everyElement(1));
+    await _unmount(tester);
+  });
+
+  testWidgets('empty diary list participates in launch reveal on cold start', (
+    tester,
+  ) async {
+    await _pumpApp(tester, launchBrandMark: true);
+    await _pumpUntilHome(tester);
+
+    final emptyReveal = find.ancestor(
+      of: find.byType(DiariesEmptyState),
+      matching: find.byType(LaunchReveal),
+    );
+    expect(emptyReveal, findsOneWidget);
+    expect(_revealOpacities(tester), everyElement(0));
+
+    await tester.pumpAndSettle();
+    expect(_revealOpacities(tester), everyElement(1));
     await _unmount(tester);
   });
 }

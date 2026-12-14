@@ -136,8 +136,19 @@ class HomeNotebookScopeNotifier extends Notifier<HomeNotebookScope> {
         filter.setTags(const <int>[]);
       },
     );
-    return ref.read(homeNotebookScopeRestoreProvider).value?.state ??
+    final initial =
+        ref.read(homeNotebookScopeRestoreProvider).value?.state ??
         HomeNotebookScope.all;
+    if (!initial.isAll) {
+      final settings = ref.read(settingsServiceProvider).asData?.value;
+      if (settings != null) {
+        final remembered = startupRememberedTagIds(settings);
+        if (remembered.isNotEmpty) {
+          _allScopeTagIds = remembered.toSet();
+        }
+      }
+    }
+    return initial;
   }
 
   /// 启动时按“记住标签筛选”恢复的全部日记标签：停在全部日记时直接作为

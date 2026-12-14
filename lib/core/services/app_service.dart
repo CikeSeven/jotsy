@@ -163,25 +163,34 @@ final moodOptionsProvider = StreamProvider<List<String>>((Ref ref) async* {
 
 /// 日记卡片展示的标签数量上限 provider。
 ///
-/// 将 SettingsService 的 ValueNotifier 桥接为 Riverpod StreamProvider，确保设置
-/// 变更后所有日记列表能即时刷新。
-final diaryCardTagLimitProvider = StreamProvider<int>((Ref ref) async* {
-  final settings = await ref.watch(settingsServiceProvider.future);
-  final initialValue = settings.diaryCardTagLimit;
-  final controller = StreamController<int>();
-  void listener() {
-    controller.add(settings.diaryCardTagLimit);
+/// 同步 Notifier 而不是 `async*` StreamProvider：设置服务在启动门控里就已加载，
+/// 这里首帧即同步返回真实上限，卡片不会先按默认值 2 排版一帧再跳变高度。设置
+/// 变化时同步更新 state，监听随销毁移除。
+final diaryCardTagLimitProvider =
+    NotifierProvider<DiaryCardTagLimitNotifier, int>(
+      DiaryCardTagLimitNotifier.new,
+    );
+
+class DiaryCardTagLimitNotifier extends Notifier<int> {
+  @override
+  int build() {
+    final settings = ref.watch(settingsServiceProvider).asData?.value;
+    if (settings == null) {
+      return SettingsService.defaultDiaryCardTagLimit;
+    }
+    final notifier = settings.diaryCardTagLimitNotifier;
+    void listener() {
+      final next = notifier.value;
+      if (next != state) {
+        state = next;
+      }
+    }
+
+    notifier.addListener(listener);
+    ref.onDispose(() => notifier.removeListener(listener));
+    return notifier.value;
   }
-
-  settings.diaryCardTagLimitNotifier.addListener(listener);
-  ref.onDispose(() {
-    settings.diaryCardTagLimitNotifier.removeListener(listener);
-    unawaited(controller.close());
-  });
-
-  yield initialValue;
-  yield* controller.stream;
-});
+}
 
 /// 网盘备份位置的配置服务 provider。
 ///

@@ -84,7 +84,6 @@ Future<SettingsService> pumpCalendarPage(
         moodOptionsProvider.overrideWith(
           (ref) => Stream.value(SettingsService.defaultMoodOptions),
         ),
-        diaryCardTagLimitProvider.overrideWith((ref) => Stream.value(2)),
         tagListProvider.overrideWith((ref) => Stream.value(tags)),
         anniversaryListProvider.overrideWith(
           (ref) => Stream.value(anniversaries),

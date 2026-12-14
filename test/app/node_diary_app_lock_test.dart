@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/ui/app_lock/widgets/app_lock_overlay.dart';
 import 'package:node_diary/ui/app_lock/widgets/app_lock_surface.dart';
 import 'package:node_diary/ui/app_lock/widgets/passcode_dots.dart';
 import 'package:node_diary/ui/app_lock/widgets/passcode_keypad.dart';
@@ -178,4 +181,62 @@ void main() {
     expect(settings!.isAppLockEnabled, isTrue);
     await _unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+    'app lock covers the very first settings-ready frame without flashing home',
+    (tester) async {
+      final auth = FakeBiometricAuth(hasBiometrics: false);
+      final prefs = await presetPin('2580', appLock: true);
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+        ...prefs,
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      final settingsCompleter = Completer<SettingsService>();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            ...appLockOverrides(auth: auth, clock: TestClock()),
+            settingsServiceProvider.overrideWith(
+              (ref) => settingsCompleter.future,
+            ),
+          ],
+          child: const NodeDiaryApp(),
+        ),
+      );
+
+      // 首帧设置未就绪，不应出现首页。
+      expect(find.byType(HomePage), findsNothing);
+
+      // 设置落地后的每一帧都必须已被 AppLockOverlay 盖住，绝不在 start()
+      // 触发前露出一帧未锁定的首页。
+      settingsCompleter.complete(settings);
+      var sawOverlay = false;
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        final hasOverlay = find.byType(AppLockOverlay).evaluate().isNotEmpty;
+        final hasHome = find.byType(HomePage).evaluate().isNotEmpty;
+        if (hasOverlay) {
+          sawOverlay = true;
+        }
+        if (hasHome) {
+          expect(
+            hasOverlay,
+            isTrue,
+            reason: 'HomePage rendered uncovered on frame $frame',
+          );
+        }
+      }
+      expect(sawOverlay, isTrue);
+      await _unmount(tester);
+    },
+  );
 }

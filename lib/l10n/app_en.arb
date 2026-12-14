@@ -33977,5 +33977,53 @@
   "mcpToolGroupNavigation": "Navigation",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "logRecordingTitle": "Diagnostic logs",
+  "@logRecordingTitle": {
+    "description": "Diagnostic log recording in Settings > About. Diagnostic logs"
+  },
+  "logRecordingInfo": "Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.",
+  "@logRecordingInfo": {
+    "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
+  },
+  "logRecordingPrivacy": "Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically.",
+  "@logRecordingPrivacy": {
+    "description": "Diagnostic log recording in Settings > About. Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically."
+  },
+  "logRecordingStart": "Start recording",
+  "@logRecordingStart": {
+    "description": "Diagnostic log recording in Settings > About. Start recording"
+  },
+  "logRecordingActive": "Recording logs",
+  "@logRecordingActive": {
+    "description": "Diagnostic log recording in Settings > About. Recording logs"
+  },
+  "logRecordingStop": "Stop and save",
+  "@logRecordingStop": {
+    "description": "Diagnostic log recording in Settings > About. Stop and save"
+  },
+  "logRecordingFailed": "Could not record the log. Check available storage and try again.",
+  "@logRecordingFailed": {
+    "description": "Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again."
+  },
+  "logRecordingHistory": "Saved on this device",
+  "@logRecordingHistory": {
+    "description": "Diagnostic log recording in Settings > About. Saved on this device"
+  },
+  "logRecordingEmpty": "No saved logs yet",
+  "@logRecordingEmpty": {
+    "description": "Diagnostic log recording in Settings > About. No saved logs yet"
+  },
+  "logRecordingDelete": "Delete this log from this device?",
+  "@logRecordingDelete": {
+    "description": "Diagnostic log recording in Settings > About. Delete this log from this device?"
+  },
+  "logRecordingExported": "Log exported",
+  "@logRecordingExported": {
+    "description": "Diagnostic log recording in Settings > About. Log exported"
+  },
+  "logRecordingFileError": "Could not access the log file. Please try again.",
+  "@logRecordingFileError": {
+    "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
   }
 }

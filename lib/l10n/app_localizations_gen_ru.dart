@@ -27661,4 +27661,44 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => 'Навигация';
+
+  @override
+  String get logRecordingTitle => 'Запись журналов';
+
+  @override
+  String get logRecordingInfo =>
+      'Начните запись и воспроизведите проблему. С этой страницы можно уйти. Через 30 минут запись остановится и сохранится на устройстве.';
+
+  @override
+  String get logRecordingPrivacy =>
+      'Журнал содержит события приложения, типы ошибок и правок, позиции курсора. Текст дневника не записывается. Автоматической отправки нет.';
+
+  @override
+  String get logRecordingStart => 'Начать запись';
+
+  @override
+  String get logRecordingActive => 'Идёт запись журнала';
+
+  @override
+  String get logRecordingStop => 'Остановить и сохранить';
+
+  @override
+  String get logRecordingFailed =>
+      'Не удалось записать журнал. Проверьте свободное место и повторите попытку.';
+
+  @override
+  String get logRecordingHistory => 'Сохранено на устройстве';
+
+  @override
+  String get logRecordingEmpty => 'Сохранённых журналов пока нет';
+
+  @override
+  String get logRecordingDelete => 'Удалить этот журнал с устройства?';
+
+  @override
+  String get logRecordingExported => 'Журнал экспортирован';
+
+  @override
+  String get logRecordingFileError =>
+      'Нет доступа к файлу журнала. Повторите попытку.';
 }

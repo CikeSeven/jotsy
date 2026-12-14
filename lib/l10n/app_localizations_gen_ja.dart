@@ -23646,4 +23646,42 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => 'ページ移動';
+
+  @override
+  String get logRecordingTitle => 'ログの記録';
+
+  @override
+  String get logRecordingInfo =>
+      '記録を開始し、この画面を離れて問題を再現してください。30 分後に自動で停止し、端末に保存します。';
+
+  @override
+  String get logRecordingPrivacy =>
+      'アプリの動作、エラーの種類、編集操作の種類、カーソル位置を記録します。日記の本文は記録せず、自動送信もしません。';
+
+  @override
+  String get logRecordingStart => '記録を開始';
+
+  @override
+  String get logRecordingActive => 'ログを記録中';
+
+  @override
+  String get logRecordingStop => '停止して保存';
+
+  @override
+  String get logRecordingFailed => '記録できませんでした。空き容量を確認して再試行してください。';
+
+  @override
+  String get logRecordingHistory => '端末に保存済み';
+
+  @override
+  String get logRecordingEmpty => '保存済みのログはありません';
+
+  @override
+  String get logRecordingDelete => 'この端末からログを削除しますか？';
+
+  @override
+  String get logRecordingExported => 'ログを書き出しました';
+
+  @override
+  String get logRecordingFileError => 'ログファイルにアクセスできません。もう一度お試しください。';
 }

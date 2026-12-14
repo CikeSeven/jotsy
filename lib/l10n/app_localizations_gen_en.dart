@@ -26644,4 +26644,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => 'Navigation';
+
+  @override
+  String get logRecordingTitle => 'Diagnostic logs';
+
+  @override
+  String get logRecordingInfo =>
+      'Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.';
+
+  @override
+  String get logRecordingPrivacy =>
+      'Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically.';
+
+  @override
+  String get logRecordingStart => 'Start recording';
+
+  @override
+  String get logRecordingActive => 'Recording logs';
+
+  @override
+  String get logRecordingStop => 'Stop and save';
+
+  @override
+  String get logRecordingFailed =>
+      'Could not record the log. Check available storage and try again.';
+
+  @override
+  String get logRecordingHistory => 'Saved on this device';
+
+  @override
+  String get logRecordingEmpty => 'No saved logs yet';
+
+  @override
+  String get logRecordingDelete => 'Delete this log from this device?';
+
+  @override
+  String get logRecordingExported => 'Log exported';
+
+  @override
+  String get logRecordingFileError =>
+      'Could not access the log file. Please try again.';
 }

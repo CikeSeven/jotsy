@@ -33977,5 +33977,53 @@
   "mcpToolGroupNavigation": "打开页面",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "logRecordingTitle": "日志录制",
+  "@logRecordingTitle": {
+    "description": "Diagnostic log recording in Settings > About. Diagnostic logs"
+  },
+  "logRecordingInfo": "开始录制后，离开此页去复现问题。录制满 30 分钟会自动停止并保存到本机。",
+  "@logRecordingInfo": {
+    "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
+  },
+  "logRecordingPrivacy": "记录应用事件、错误类型、编辑操作类型和光标位置。不会记录日记正文，也不会自动上传。",
+  "@logRecordingPrivacy": {
+    "description": "Diagnostic log recording in Settings > About. Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically."
+  },
+  "logRecordingStart": "开始录制",
+  "@logRecordingStart": {
+    "description": "Diagnostic log recording in Settings > About. Start recording"
+  },
+  "logRecordingActive": "正在录制日志",
+  "@logRecordingActive": {
+    "description": "Diagnostic log recording in Settings > About. Recording logs"
+  },
+  "logRecordingStop": "停止并保存",
+  "@logRecordingStop": {
+    "description": "Diagnostic log recording in Settings > About. Stop and save"
+  },
+  "logRecordingFailed": "日志录制失败，请检查存储空间后重试。",
+  "@logRecordingFailed": {
+    "description": "Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again."
+  },
+  "logRecordingHistory": "已保存在本机",
+  "@logRecordingHistory": {
+    "description": "Diagnostic log recording in Settings > About. Saved on this device"
+  },
+  "logRecordingEmpty": "暂无已保存的日志",
+  "@logRecordingEmpty": {
+    "description": "Diagnostic log recording in Settings > About. No saved logs yet"
+  },
+  "logRecordingDelete": "删除本机上的这份日志？",
+  "@logRecordingDelete": {
+    "description": "Diagnostic log recording in Settings > About. Delete this log from this device?"
+  },
+  "logRecordingExported": "日志已导出",
+  "@logRecordingExported": {
+    "description": "Diagnostic log recording in Settings > About. Log exported"
+  },
+  "logRecordingFileError": "无法读写日志文件，请重试。",
+  "@logRecordingFileError": {
+    "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
   }
 }

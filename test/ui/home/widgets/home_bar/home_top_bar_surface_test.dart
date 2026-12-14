@@ -16,6 +16,7 @@ Future<void> _pump(
   WidgetTester tester, {
   HomeBarResolvedStyle? style,
   bool upper = false,
+  bool preview = false,
   double glassAbove = 0,
   HomeTopBarStackLink? link,
   Widget child = _content,
@@ -28,6 +29,7 @@ Future<void> _pump(
         )
       : HomeTopBarSurface(
           solidColor: _solid,
+          preview: preview,
           glassAbove: glassAbove,
           link: link,
           child: child,
@@ -106,6 +108,20 @@ void main() {
     expect(surface.blurSigma, style.blurSigma);
     expect(surface.saturation, style.saturation);
   });
+
+  testWidgets('iOS style previews still paint the Flutter tint and edge', (
+    tester,
+  ) async {
+    for (final hairline in [false, true]) {
+      final style = _glass(hairline: hairline);
+      await _pump(tester, style: style, preview: true);
+      expect(_below(UiKitView), findsNothing);
+      final painter = _painter(tester)!;
+      expect(painter.fill, style.tint);
+      expect(painter.fade, !hairline);
+      expect(_hairline(tester), hairline ? style.hairlineColor : null);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('high contrast keeps glass top bars opaque and unblurred', (
     tester,

@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _viewType = 'com.jotsy.diary/ios_native_tab_bar';
 const _fabViewType = 'com.jotsy.diary/ios_native_create_fab';
 const _blurViewType = 'com.jotsy.diary/ios_top_bar_blur';
+const _useUIKitBlur = bool.fromEnvironment('JOTSY_IOS_NATIVE_TOP_BAR_BLUR');
 const _height = 860.0;
 const _inset = 24.0;
 final _native = find.byWidgetPredicate(
@@ -45,6 +46,15 @@ final _nativeFab = find.byWidgetPredicate(
 final _topBlur = find.byWidgetPredicate(
   (widget) => widget is UiKitView && widget.viewType == _blurViewType,
 );
+final _topGlass = find.descendant(
+  of: find.byType(HomeTopBarSurface),
+  matching: find.byType(GlassSurface),
+);
+final _flutterTopBlur = find.descendant(
+  of: _topGlass,
+  matching: find.byType(BackdropFilter),
+);
+final _iosTopBackdrop = _useUIKitBlur ? _topBlur : _flutterTopBlur;
 final _diaryList = find
     .descendant(of: find.byType(DiariesPage), matching: find.byType(Scrollable))
     .first;
@@ -63,18 +73,57 @@ void main() {
       expect(find.byType(HomeFloatingBar), findsOneWidget);
       expect(_native, findsNothing);
       expect(bridge.creations, 0);
-      expect(
-        _topBlur,
-        platform == TargetPlatform.iOS ? findsOneWidget : findsNothing,
-      );
+      final nativeBlur = _useUIKitBlur && platform == TargetPlatform.iOS;
+      expect(_topBlur, nativeBlur ? findsOneWidget : findsNothing);
+      expect(_flutterTopBlur, nativeBlur ? findsNothing : findsOneWidget);
       expect(_nativeFab, findsNothing);
       expect(find.byType(FloatingActionButton), findsOneWidget);
     }, platform: platform);
   }
 
+  for (final optedOut in [false, true]) {
+    _testHome(
+      'late native capability updates the mounted bar without ignoring opt-out ($optedOut)',
+      (tester) async {
+        const channel = MethodChannel('com.jotsy.diary/ios_liquid_glass');
+        final reply = Completer<bool>();
+        final calls = <String>[];
+        final bridge = _NativeBridge(tester);
+        bridge.messenger.setMockMethodCallHandler(channel, (call) {
+          calls.add(call.method);
+          // 补查也没拿到有效结果时，首次调用迟到的回复仍应生效。
+          if (calls.length > 1) return Future<Object?>.value();
+          return reply.future;
+        });
+        addTearDown(IosLiquidGlassPlatform.debugReset);
+        final startup = IosLiquidGlassPlatform.initialize();
+        await tester.pump(const Duration(milliseconds: 201));
+        await startup;
+        await tester.pump(const Duration(milliseconds: 301));
+        expect(calls, ['isAvailable', 'isAvailable']);
+        await _pumpHome(tester, available: null, optedOut: optedOut);
+        expect(find.byType(HomeFloatingBar), findsOneWidget);
+        expect(_native, findsNothing);
+        final blur = tester.element(_iosTopBackdrop);
+
+        reply.complete(true);
+        await tester.pumpAndSettle();
+        expect(IosLiquidGlassPlatform.isAvailable, isTrue);
+        expect(tester.element(_iosTopBackdrop), same(blur));
+        expect(bridge.creations, optedOut ? 0 : 1);
+        expect(_native, optedOut ? findsNothing : findsOneWidget);
+        expect(_nativeFab, optedOut ? findsNothing : findsOneWidget);
+        expect(
+          find.byType(HomeFloatingBar),
+          optedOut ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
   for (final inline in [false, true]) {
     _testHome(
-      'opting out switches the bottom controls but keeps native top blur (inline: $inline)',
+      'opting out switches the bottom controls but keeps the top backdrop (inline: $inline)',
       (tester) async {
         final bridge = _NativeBridge(tester);
         final settings = await _pumpHome(
@@ -83,7 +132,7 @@ void main() {
           optedOut: true,
         );
         final original = settings.homeBarStyleRaw;
-        final diaryBlur = tester.state(_topBlur);
+        final diaryBlur = tester.element(_iosTopBackdrop);
         expect(bridge.creations, 0);
         expect(_nativeFab, findsNothing);
         final create = find.byType(
@@ -102,17 +151,17 @@ void main() {
 
         await settings.setIosLiquidGlassEnabled(true);
         await tester.pumpAndSettle();
-        expect(tester.state(_topBlur), same(diaryBlur));
+        expect(tester.element(_iosTopBackdrop), same(diaryBlur));
         expect(bridge.creations, 1);
         expect(bar, findsNothing);
         expect(_nativeFab, inline ? findsNothing : findsOneWidget);
         expect(bridge.action?['visible'], inline ? isTrue : isNull);
         await bridge.tapTab(1, 'todos');
         await tester.pumpAndSettle();
-        final todoBlur = tester.state(_topBlur);
+        final todoBlur = tester.element(_iosTopBackdrop);
         await settings.setIosLiquidGlassEnabled(false);
         await tester.pumpAndSettle();
-        expect(tester.state(_topBlur), same(todoBlur));
+        expect(tester.element(_iosTopBackdrop), same(todoBlur));
         expect(_native, findsNothing);
         expect(_nativeFab, findsNothing);
         expect(tester.widget<HomeFloatingBar>(bar).selectedIndex, 1);
@@ -127,7 +176,7 @@ void main() {
   }
 
   _testHome(
-    'native blur follows the visible masthead and never captures taps',
+    'the iOS top blur follows the masthead and theme without intercepting taps',
     (tester) async {
       final bridge = _NativeBridge(tester);
       final settings = await _pumpHome(
@@ -136,64 +185,99 @@ void main() {
         diaryCount: 16,
       );
       final top = find.ancestor(
-        of: _topBlur,
+        of: _iosTopBackdrop,
         matching: find.byType(HomeTopBarSurface),
       );
-      final surface = find.ancestor(
-        of: _topBlur,
-        matching: find.byType(GlassSurface),
-      );
-      final blur = bridge.blur;
-      expect(blur.initial, {
-        'brightness': 'light',
-        'fill': tester.widget<GlassSurface>(surface).fill.toARGB32(),
-        'fadeFraction': 0.5,
-      });
-      expect(
-        find.descendant(of: top, matching: find.byType(BackdropFilter)),
-        findsNothing,
-      );
+      final surface = tester.widget<GlassSurface>(_topGlass);
+      expect(surface.fadeToBottom, isTrue);
+      expect(surface.fill.a, closeTo(0.5, 0.001));
+      expect(_topBlur, _useUIKitBlur ? findsOneWidget : findsNothing);
+      expect(_flutterTopBlur, _useUIKitBlur ? findsNothing : findsOneWidget);
+      final blur = _useUIKitBlur ? bridge.blur : null;
+      if (blur != null) {
+        expect(blur.initial, {
+          'brightness': 'light',
+          'fill': surface.fill.toARGB32(),
+          'fadeFraction': 0.5,
+        });
+      } else {
+        expect(tester.widget<BackdropFilter>(_flutterTopBlur).enabled, isTrue);
+      }
       expect(
         tester
-            .hitTestOnBinding(tester.getCenter(_topBlur))
+            .hitTestOnBinding(tester.getCenter(_iosTopBackdrop))
             .path
             .any((entry) => entry.target is RenderUiKitView),
         isFalse,
       );
-      final expanded = tester.getBottomLeft(_topBlur).dy;
-      expect(tester.getTopLeft(_topBlur).dy, closeTo(0, 0.01));
+      final expanded = tester.getBottomLeft(_iosTopBackdrop).dy;
+      // Flutter 向上多铺一截并裁切，UIKit 则将视图压到可见高度。
+      final topEdge = _useUIKitBlur ? closeTo(0, 0.01) : lessThanOrEqualTo(0);
+      expect(tester.getTopLeft(_iosTopBackdrop).dy, topEdge);
       await tester.drag(_diaryList, const Offset(0, -300));
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(_topBlur).dy, closeTo(0, 0.01));
-      expect(tester.getBottomLeft(_topBlur).dy, lessThan(expanded));
+      expect(tester.getTopLeft(_iosTopBackdrop).dy, topEdge);
+      expect(tester.getBottomLeft(_iosTopBackdrop).dy, lessThan(expanded));
       expect(
-        tester.getBottomLeft(_topBlur).dy,
+        tester.getBottomLeft(_iosTopBackdrop).dy,
         closeTo(tester.getBottomLeft(top).dy, 0.01),
       );
-      expect(bridge.blur, same(blur));
-      expect(blur.updates, isEmpty);
+      if (blur != null) {
+        expect(bridge.blur, same(blur));
+        expect(blur.updates, isEmpty);
+      }
 
       await settings.setThemeMode(ThemeMode.dark);
       await tester.pumpAndSettle();
-      expect(bridge.blur, same(blur));
-      expect(blur.state['brightness'], 'dark');
-      expect(
-        blur.state['fill'],
-        tester.widget<GlassSurface>(surface).fill.toARGB32(),
-      );
+      final dark = tester.widget<GlassSurface>(_topGlass);
+      expect(dark.fill, isNot(surface.fill));
+      expect(dark.fadeToBottom, isTrue);
+      if (blur != null) {
+        expect(bridge.blur, same(blur));
+        expect(blur.state['brightness'], 'dark');
+        expect(blur.state['fill'], dark.fill.toARGB32());
+      } else {
+        expect(_topBlur, findsNothing);
+        expect(tester.widget<BackdropFilter>(_flutterTopBlur).enabled, isTrue);
+      }
+    },
+  );
 
+  _testHome(
+    'iOS respects the saved tint, hairline and high contrast fallback',
+    (tester) async {
+      _NativeBridge(tester);
+      final settings = await _pumpHome(tester, available: false);
       await settings.setHomeBarStyleRaw(
         const HomeBarSettings(
-          current: HomeBarStyle(topBarHairline: true),
+          current: HomeBarStyle(
+            tint: HomeBarTint.theme,
+            tintOpacity: 0.8,
+            topBarHairline: true,
+          ),
         ).encode(),
       );
       await tester.pumpAndSettle();
       expect(_topBlur, findsNothing);
+      final surface = tester.widget<GlassSurface>(_topGlass);
+      final style = tester
+          .widget<HomeFloatingBar>(find.byType(HomeFloatingBar))
+          .style;
+      expect(style.tinted, isTrue);
+      expect(style.tint.a, closeTo(0.8, 0.001));
+      expect(style.topBarHairline, isTrue);
+      expect(surface.fill, style.tint);
+      expect(surface.fadeToBottom, isFalse);
+      expect(surface.bottomHairline, style.hairlineColor);
+      expect(surface.shadowColor, isNull);
+      expect(tester.widget<BackdropFilter>(_flutterTopBlur).enabled, isTrue);
+
       await settings.setHomeBarStyleRaw(null);
       await tester.pumpAndSettle();
-      expect(_topBlur, findsOneWidget);
-      expect(bridge.blur, isNot(same(blur)));
-
+      expect(_iosTopBackdrop, findsOneWidget);
+      final defaults = tester
+          .widget<HomeFloatingBar>(find.byType(HomeFloatingBar))
+          .style;
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
@@ -201,11 +285,10 @@ void main() {
           const FakeAccessibilityFeatures(highContrast: true);
       await tester.pumpAndSettle();
       expect(_topBlur, findsNothing);
-      final header = find.descendant(
-        of: find.byType(HomeTopBarSurface),
-        matching: find.byType(GlassSurface),
-      );
-      expect(tester.widget<GlassSurface>(header).blur, isFalse);
+      final fallback = tester.widget<GlassSurface>(_topGlass);
+      expect(fallback.blur, isFalse);
+      expect(fallback.fill, defaults.solidFill);
+      expect(fallback.fadeToBottom, isFalse);
     },
   );
 
@@ -221,7 +304,7 @@ void main() {
     tester.view.physicalSize = const Size(600, _height);
     await tester.pumpAndSettle();
     expect(find.byType(HomeNavRail), findsOneWidget);
-    expect(_topBlur, findsOneWidget);
+    expect(_iosTopBackdrop, findsOneWidget);
     expect(_native, findsNothing);
     expect(_nativeFab, findsNothing);
 
@@ -344,6 +427,55 @@ void main() {
     },
   );
 
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    _testHome(
+      'the $mode todo sheet covers the held native plus down to the screen edge',
+      (tester) async {
+        final bridge = _NativeBridge(tester);
+        final settings = await _pumpHome(tester, inline: true);
+        await settings.setThemeMode(mode);
+        await bridge.tapTab(1, 'todos');
+        await tester.pumpAndSettle();
+        final l10n = tester.element(_native).l10n;
+        final layout = (bridge.state['layout']! as List).cast<double>();
+        final frame = tester.getRect(_native);
+        final plus = Rect.fromLTWH(
+          frame.left + layout[4],
+          frame.top + layout[1],
+          layout[3],
+          layout[3],
+        );
+        expect(plus.bottom, _height - _inset - 4);
+        expect(frame.bottom, _height);
+        // 额外绘制空间不能吃掉安全区内的手势。
+        expect(
+          tester
+              .hitTestOnBinding(plus.bottomCenter + const Offset(0, 8))
+              .path
+              .any((entry) => entry.target is RenderUiKitView),
+          isFalse,
+        );
+
+        final press = await tester.startGesture(plus.center);
+        await bridge.send('onInlineCreateLongPress');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.todoViewSheetTitle), findsOneWidget);
+        expect(tester.getRect(find.byType(BottomSheet)).bottom, _height);
+        expect(tester.getRect(_native), frame);
+        expect(bridge.state['layout'], layout);
+        expect(bridge.action!['interactive'], isFalse);
+        await press.up();
+        await bridge.send('onInlineCreateTap');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.todoQuickAddHint), findsNothing);
+        Navigator.of(tester.element(find.text(l10n.todoViewSheetTitle))).pop();
+        await tester.pumpAndSettle();
+        expect(bridge.action!['interactive'], isTrue);
+        expect(bridge.creations, 1);
+      },
+    );
+  }
+
   _testHome(
     'narrow inline layout expands and centers the tab as the action hides',
     (tester) async {
@@ -408,55 +540,6 @@ void main() {
       expect(bridge.creations, 1);
     },
   );
-
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    _testHome(
-      'the $mode todo sheet covers the held native plus down to the screen edge',
-      (tester) async {
-        final bridge = _NativeBridge(tester);
-        final settings = await _pumpHome(tester, inline: true);
-        await settings.setThemeMode(mode);
-        await bridge.tapTab(1, 'todos');
-        await tester.pumpAndSettle();
-        final l10n = tester.element(_native).l10n;
-        final layout = (bridge.state['layout']! as List).cast<double>();
-        final frame = tester.getRect(_native);
-        final plus = Rect.fromLTWH(
-          frame.left + layout[4],
-          frame.top + layout[1],
-          layout[3],
-          layout[3],
-        );
-        expect(plus.bottom, _height - _inset - 4);
-        expect(frame.bottom, _height);
-        // 额外绘制空间不能吃掉安全区内的手势。
-        expect(
-          tester
-              .hitTestOnBinding(plus.bottomCenter + const Offset(0, 8))
-              .path
-              .any((entry) => entry.target is RenderUiKitView),
-          isFalse,
-        );
-
-        final press = await tester.startGesture(plus.center);
-        await bridge.send('onInlineCreateLongPress');
-        await tester.pumpAndSettle();
-        expect(find.text(l10n.todoViewSheetTitle), findsOneWidget);
-        expect(tester.getRect(find.byType(BottomSheet)).bottom, _height);
-        expect(tester.getRect(_native), frame);
-        expect(bridge.state['layout'], layout);
-        expect(bridge.action!['interactive'], isFalse);
-        await press.up();
-        await bridge.send('onInlineCreateTap');
-        await tester.pumpAndSettle();
-        expect(find.text(l10n.todoQuickAddHint), findsNothing);
-        Navigator.of(tester.element(find.text(l10n.todoViewSheetTitle))).pop();
-        await tester.pumpAndSettle();
-        expect(bridge.action!['interactive'], isTrue);
-        expect(bridge.creations, 1);
-      },
-    );
-  }
 
   _testHome(
     'retargeting the native bar mid-transition restores the inline action once',
@@ -803,7 +886,7 @@ void _testHome(
 
 Future<SettingsService> _pumpHome(
   WidgetTester tester, {
-  bool available = true,
+  bool? available = true,
   bool optedOut = false,
   bool inline = false,
   HomeBarBehavior behavior = HomeBarBehavior.defaults,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -14,7 +15,43 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/home_bar_style_page_harness.dart';
 
 void main() {
-  tearDown(() => IosLiquidGlassPlatform.debugAvailableOverride = null);
+  tearDown(IosLiquidGlassPlatform.debugReset);
+
+  for (final supported in [true, false]) {
+    testWidgets(
+      'appearance reacts to a late channel registration but not an unsupported SDK ($supported)',
+      (tester) async {
+        const channel = MethodChannel('com.jotsy.diary/ios_liquid_glass');
+        var calls = 0;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            if (++calls == 1 && supported) throw MissingPluginException();
+            return supported;
+          },
+        );
+        SharedPreferences.setMockInitialValues({});
+        final settings = await SettingsService.create();
+        final startup = IosLiquidGlassPlatform.initialize();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 201));
+        await startup;
+        await tester.pumpWidget(
+          homeBarStyleApp(settings, const AppearancePage()),
+        );
+        await tester.pump();
+        expect(find.byType(SettingsIosLiquidGlassTile), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(calls, supported ? 2 : 1);
+        expect(
+          find.byType(SettingsIosLiquidGlassTile),
+          supported ? findsOneWidget : findsNothing,
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
 
   for (final platform in TargetPlatform.values) {
     testWidgets('unsupported devices omit the Liquid Glass preference', (

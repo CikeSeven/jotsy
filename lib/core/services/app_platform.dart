@@ -30,7 +30,14 @@ abstract final class AppPlatform {
   static bool get supportsIosLiquidGlass =>
       isIOS && IosLiquidGlassPlatform.isAvailable;
 
+  static Listenable get iosLiquidGlassAvailabilityChanges =>
+      IosLiquidGlassPlatform.availabilityChanges;
+
   static bool get supportsIosLiquidGlassTabBar => supportsIosLiquidGlass;
+
+  /// UIKit 材质会改变页面底色。默认沿用 Flutter 顶栏，独立于底栏液态玻璃。
+  static bool get useIosNativeTopBarBlur =>
+      const bool.fromEnvironment('JOTSY_IOS_NATIVE_TOP_BAR_BLUR') && isIOS;
 
   /// 系统身份验证（应用锁、上锁日记本）：local_auth 没有 Linux 实现。
   static bool get supportsDeviceAuth =>

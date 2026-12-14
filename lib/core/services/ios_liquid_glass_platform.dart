@@ -1,36 +1,51 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 冷启动时向主引擎查询一次原生底栏支持情况，供首帧同步决定使用哪种底栏。
+/// 主引擎的液态玻璃能力。启动只等一小段时间，原生回复可以晚于首页挂载。
 abstract final class IosLiquidGlassPlatform {
   static const _channel = MethodChannel('com.jotsy.diary/ios_liquid_glass');
   static Future<void>? _initialization;
-  static bool _available = false;
+  static final _available = ValueNotifier<bool?>(null);
 
   @visibleForTesting
   static bool? debugAvailableOverride;
 
-  static bool get isAvailable => debugAvailableOverride ?? _available;
+  static bool get isAvailable =>
+      debugAvailableOverride ?? _available.value ?? false;
+  static Listenable get availabilityChanges => _available;
 
-  static Future<void> initialize() => _initialization ??=
-      !kIsWeb && Platform.isIOS ? _probe() : Future<void>.value();
+  /// 由 main 经 AppPlatform.isIOS 门控。超时只放行首帧，不能丢弃实际探测结果。
+  static Future<void> initialize() => _initialization ??= _initialize();
+
+  static Future<void> _initialize() async {
+    await _probe().timeout(const Duration(milliseconds: 200), onTimeout: () {});
+    if (_available.value != null) return;
+    // Scene 启动时通道可能尚未注册，甚至没有回包。只补查一次，不阻塞 runApp。
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 300), () async {
+        if (_available.value == null) await _probe();
+      }),
+    );
+  }
 
   static Future<void> _probe() async {
     try {
-      _available =
-          await _channel
-              .invokeMethod<Object?>('isAvailable')
-              .timeout(const Duration(milliseconds: 200)) ==
-          true;
-    } on TimeoutException {
-      // 通道尚未就绪时仍按 Flutter 底栏启动，迟到的结果不切换首帧布局。
+      final result = await _channel.invokeMethod<Object?>('isAvailable');
+      // 同一引擎的 SDK 和系统能力不变，明确回复后无需再切换布局。
+      if (result is bool) _available.value ??= result;
     } on MissingPluginException {
-      // 未注册通道的旧 Runner。
+      // 旧 Runner 未注册通道，保持 Flutter 底栏。
     } on PlatformException {
-      // 原生探测失败时继续启动。
+      // 通道异常不等于系统明确回复不支持。
     }
+  }
+
+  @visibleForTesting
+  static void debugReset() {
+    _initialization = null;
+    _available.value = null;
+    debugAvailableOverride = null;
   }
 }

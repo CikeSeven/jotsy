@@ -28,7 +28,7 @@ class HomeTopBarStackLink extends ValueNotifier<double> {
 }
 
 /// 首页 Tab 顶栏的底：在首页之下（有 [HomeChromeScope]）恒为直角、贴边的
-/// [GlassSurface]。iOS 的渐隐模糊由 UIKit 绘制，独立于底栏的液态玻璃偏好。
+/// [GlassSurface]。默认由 Flutter 绘制，iOS 可在编译时切换为 UIKit 渐隐模糊。
 ///
 /// 没有 [HomeChromeScope]（独立使用、单页测试）时只有一个 [ColoredBox]，
 /// 不多包任何会改变布局或绘制的节点，画的就是页面原来的那块颜色。高对比度
@@ -133,7 +133,7 @@ class HomeTopBarSurface extends StatelessWidget {
       // 不渐变时传 false 而不是 null：渐变用的节点一直在，打开分隔线或系统
       // 切换高对比度时栏里的内容不会被重新挂载。
       fadeToBottom: style.topBarFades,
-      fadingBackdropBuilder: AppPlatform.isIOS && !preview
+      fadingBackdropBuilder: AppPlatform.useIosNativeTopBarBlur && !preview
           ? (fill, fraction) => IosHomeTopBarBlur(
               fill: fill,
               fadeFraction: fraction,

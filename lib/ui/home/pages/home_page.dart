@@ -634,8 +634,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       baseTheme.colorScheme,
       useNativeBottomBar:
           !_wide &&
-          AppPlatform.supportsIosLiquidGlassTabBar &&
-          ref.watch(iosLiquidGlassEnabledProvider),
+          ref.watch(iosLiquidGlassEnabledProvider) &&
+          AppPlatform.supportsIosLiquidGlassTabBar,
       highContrast: MediaQuery.highContrastOf(context),
     );
     // 关闭“滚动时隐藏”时直接复位隐藏态（正在 build，随后的组装读的就是

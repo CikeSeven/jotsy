@@ -10,11 +10,11 @@ import 'package:node_diary/ui/settings/sections/settings_home_bar_style_tile.dar
 import 'package:node_diary/ui/settings/sections/settings_theme_section.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
 
-import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../providers/app_features_provider.dart';
+import '../providers/ios_liquid_glass_provider.dart';
 import '../sections/settings_ios_liquid_glass_tile.dart';
 import '../widgets/settings_card_group.dart';
 import '../../widgets/form_width.dart';
@@ -31,6 +31,7 @@ class AppearancePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final supportsGlass = ref.watch(iosLiquidGlassSupportedProvider);
     final settingsAsync = ref.watch(settingsServiceProvider);
     final settings = settingsAsync.asData?.value;
 
@@ -56,8 +57,7 @@ class AppearancePage extends ConsumerWidget {
               return ListView(
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
-                  if (AppPlatform.supportsIosLiquidGlass &&
-                      settings != null) ...[
+                  if (supportsGlass && settings != null) ...[
                     SettingsIosLiquidGlassTile(settings: settings),
                     const SizedBox(height: 16),
                   ],

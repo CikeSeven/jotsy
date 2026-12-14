@@ -52,6 +52,7 @@ class IosNativeInlineActionSpec {
 class IosNativeHomeBottomBar extends StatelessWidget {
   const IosNativeHomeBottomBar({
     super.key,
+    required this.slotExtent,
     required this.items,
     required this.selectedIndex,
     required this.onTap,
@@ -66,6 +67,8 @@ class IosNativeHomeBottomBar extends StatelessWidget {
   /// 投影与系统选中透镜需要向上扩展的空间，计入 Scaffold 留给底栏的槽位。
   static const double viewHeight = nativeBarHeight + _topBleed;
 
+  /// 整个原生视图包含底部安全区，几何仍从顶部开始计算。
+  final double slotExtent;
   final List<BottomNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onTap;
@@ -111,7 +114,7 @@ class IosNativeHomeBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: IosNativeHomeBottomBar.viewHeight,
+      height: slotExtent,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final rtl = Directionality.of(context) == TextDirection.rtl;

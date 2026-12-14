@@ -409,6 +409,55 @@ void main() {
     },
   );
 
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    _testHome(
+      'the $mode todo sheet covers the held native plus down to the screen edge',
+      (tester) async {
+        final bridge = _NativeBridge(tester);
+        final settings = await _pumpHome(tester, inline: true);
+        await settings.setThemeMode(mode);
+        await bridge.tapTab(1, 'todos');
+        await tester.pumpAndSettle();
+        final l10n = tester.element(_native).l10n;
+        final layout = (bridge.state['layout']! as List).cast<double>();
+        final frame = tester.getRect(_native);
+        final plus = Rect.fromLTWH(
+          frame.left + layout[4],
+          frame.top + layout[1],
+          layout[3],
+          layout[3],
+        );
+        expect(plus.bottom, _height - _inset - 4);
+        expect(frame.bottom, _height);
+        // 额外绘制空间不能吃掉安全区内的手势。
+        expect(
+          tester
+              .hitTestOnBinding(plus.bottomCenter + const Offset(0, 8))
+              .path
+              .any((entry) => entry.target is RenderUiKitView),
+          isFalse,
+        );
+
+        final press = await tester.startGesture(plus.center);
+        await bridge.send('onInlineCreateLongPress');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.todoViewSheetTitle), findsOneWidget);
+        expect(tester.getRect(find.byType(BottomSheet)).bottom, _height);
+        expect(tester.getRect(_native), frame);
+        expect(bridge.state['layout'], layout);
+        expect(bridge.action!['interactive'], isFalse);
+        await press.up();
+        await bridge.send('onInlineCreateTap');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.todoQuickAddHint), findsNothing);
+        Navigator.of(tester.element(find.text(l10n.todoViewSheetTitle))).pop();
+        await tester.pumpAndSettle();
+        expect(bridge.action!['interactive'], isTrue);
+        expect(bridge.creations, 1);
+      },
+    );
+  }
+
   _testHome(
     'retargeting the native bar mid-transition restores the inline action once',
     (tester) async {

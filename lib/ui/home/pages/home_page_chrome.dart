@@ -49,7 +49,10 @@ extension _HomePageChrome on _HomePageState {
                   for (final tab in _tabs)
                     if (showsCreate(tab)) tab.name,
                 ],
-                interactive: _canUseGlobalCreateFab,
+                // 和独立 FAB 一样，面板盖住首页后即停止按压，避免松手再触发新建。
+                interactive:
+                    _canUseGlobalCreateFab &&
+                    (ModalRoute.isCurrentOf(context) ?? true),
                 label: _createLabel(context, ref, fab: true),
                 onPressed: () => unawaited(_openCreateFromGlobalFab()),
                 onLongPress: isTodos

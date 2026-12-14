@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:image/image.dart' as img;
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
@@ -94,6 +97,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  late Directory tempDir;
+  late String samplePhotoPath;
+
+  setUpAll(() {
+    tempDir = Directory.systemTemp.createTempSync('calendar_cell_head_test_');
+    final sample = img.Image(width: 24, height: 24);
+    img.fill(sample, color: img.ColorRgb8(120, 140, 160));
+    final file = File('${tempDir.path}/sample.png')
+      ..writeAsBytesSync(img.encodePng(sample));
+    samplePhotoPath = file.path;
+  });
+
+  tearDownAll(() {
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  setUp(CalendarPhotoLuminanceCache.clear);
+
   /// 填充形态的底色：外层 AnimatedContainer，14dp 圆角。
   RRect fillShape(WidgetTester tester) => RRect.fromRectAndRadius(
     tester.getRect(find.byType(AnimatedContainer).first),
@@ -103,8 +126,8 @@ void main() {
   group('CalendarCellHead in day cells', () {
     testWidgets('a weather badge on a narrow phone cell stays inside the '
         'rounded fill and beside the number', (tester) async {
-      // 窄屏手机（约 360dp）显示农历时的一格：默认挂法会把天气图标挂到
-      // 左上圆角之外（#312）。
+      // 窄屏手机（约 360dp）显示农历时的一格：角标收在 14dp 圆角底色之内，
+      // 紧贴数字左侧且不压住数字（#312）。
       final day = DateTime(2026, 11, 5);
       await pumpCell(
         tester,
@@ -116,13 +139,16 @@ void main() {
       final badge = tester.getRect(find.byType(QWeatherIcon));
       final number = tester.getRect(find.text('5'));
       expect(_inside(fillShape(tester), badge), isTrue);
-      // 往下挪而不缩小，仍贴着数字左侧、不压住数字。
-      expect(badge.width, moreOrLessEquals(9, epsilon: 0.01));
+      // 紧贴数字左侧、不压住数字；Ahem 15sp 方块字形较宽时允许温和等比缩小。
+      expect(
+        badge.width,
+        inInclusiveRange(9 * CalendarCellHead.minBadgeScale - 0.01, 9.01),
+      );
       expect(
         badge.right,
         moreOrLessEquals(number.left - CalendarCellHead.badgeGap),
       );
-      expect(badge.top, greaterThan(number.top - CalendarCellHead.leadingRise));
+      expect(badge.top, greaterThanOrEqualTo(number.top - 0.01));
       expect(badge.center.dy, lessThanOrEqualTo(number.center.dy + 0.01));
     });
 
@@ -153,7 +179,7 @@ void main() {
     testWidgets('a badge on a narrow mood tile stays inside the mood colour', (
       tester,
     ) async {
-      // 心情格的数字贴顶，纪念日心形默认挂在格子上沿之外。
+      // 心情格数字固定在格顶 8dp，纪念日心形收进 10.5dp 心情底色圆角之内。
       await pumpCell(
         tester,
         day: DateTime(2026, 11, 5),
@@ -174,14 +200,26 @@ void main() {
       expect(heart.overlaps(number), isFalse);
     });
 
+    Future<void> waitForPhoto(WidgetTester tester, String path) async {
+      for (var i = 0; i < 40; i++) {
+        if (CalendarPhotoLuminanceCache.get(path) != null) {
+          break;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
     for (final brightness in Brightness.values) {
       testWidgets(
-        'a narrow photo cell keeps its top header flush and badges inside '
+        'a narrow photo cell overlays head directly at 8dp with badges inside '
         '(${brightness.name})',
         (tester) async {
-          // 360dp 手机开周数列时一格约 44.3×56dp（测试用 Ahem 等宽方块字体，
-          // 单位数字 12dp 与真实字体两位数同宽、单位篇数 9dp 与真实 9+ 同宽）：
-          // 信息带紧贴照片顶边，两侧角标全部收在照片圆角之内。
+          // 360dp 手机开周数列时一格约 44.3×56dp：照片铺满整格，数字组直接叠在
+          // 照片上（距外格顶 8dp），两侧角标全部收在 10.5dp 照片圆角之内。
           final day = DateTime(2026, 11, 5);
           const photoOptions = CalendarDisplayOptions(
             cellStyle: CalendarCellStyle.photo,
@@ -194,25 +232,23 @@ void main() {
             size: const Size(44.3, 56),
             cellOptions: photoOptions,
             summary: weatherSummary(day, entries: 8),
-            image: '/does/not/exist.jpg',
+            image: samplePhotoPath,
             isSelected: false,
             brightness: brightness,
           );
+          await waitForPhoto(tester, samplePhotoPath);
 
+          final cellRect = tester.getRect(find.byType(CalendarDayCell));
           final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
           final tileShape = RRect.fromRectAndRadius(
             tileRect,
             const Radius.circular(CalendarDayCell.innerRadius),
           );
-          final headerRect = tester.getRect(
-            find.byType(CalendarCellPhotoHeader),
-          );
           final weather = tester.getRect(find.byType(QWeatherIcon));
           final count = tester.getRect(find.byType(CalendarCellCountMark));
           final number = tester.getRect(find.text('5'));
 
-          expect(headerRect.top, moreOrLessEquals(tileRect.top, epsilon: 0.01));
-          expect(headerRect.bottom, lessThan(tileRect.bottom - 12));
+          expect(number.top - cellRect.top, moreOrLessEquals(8, epsilon: 0.1));
           expect(_inside(tileShape, weather), isTrue);
           // 篇数上标字框顶部有 20% 留白，按实际墨迹矩形检查是否落在圆角内。
           final countInk = Rect.fromLTRB(
@@ -225,37 +261,38 @@ void main() {
           expect(weather.overlaps(number), isFalse);
           expect(count.overlaps(number), isFalse);
 
-          // 选中态：顶部信息带切到 primary，数字与篇数取 onPrimary。
+          // 选中态：照片仍全幅铺满、数字与篇数保持白色（字重切到 w700），
+          // 外圈切到 2dp primary 描边。
           await pumpCell(
             tester,
             day: day,
             size: const Size(44.3, 56),
             cellOptions: photoOptions,
             summary: weatherSummary(day, entries: 8),
-            image: '/does/not/exist.jpg',
+            image: samplePhotoPath,
             isSelected: true,
             brightness: brightness,
           );
           final colorScheme = Theme.of(
             tester.element(find.byType(CalendarDayCell)),
           ).colorScheme;
-          final headerBox = tester.widget<AnimatedContainer>(
-            find.descendant(
-              of: find.byType(CalendarCellPhotoHeader),
-              matching: find.byType(AnimatedContainer),
-            ),
+          final outer = tester.widget<AnimatedContainer>(
+            find.byType(AnimatedContainer).first,
           );
-          expect(
-            (headerBox.decoration! as BoxDecoration).color,
-            colorScheme.primary,
-          );
+          final outerBorder =
+              (outer.decoration! as BoxDecoration).border! as Border;
+          expect(outerBorder.top.color, colorScheme.primary);
           expect(
             tester.widget<Text>(find.text('5')).style?.color,
-            colorScheme.onPrimary,
+            Colors.white,
+          );
+          expect(
+            tester.widget<Text>(find.text('5')).style?.fontWeight,
+            FontWeight.w700,
           );
           expect(
             tester.widget<Text>(find.text('8')).style?.color,
-            colorScheme.onPrimary,
+            Colors.white,
           );
         },
       );
@@ -274,11 +311,11 @@ void main() {
         size: const Size(44.3, 56),
         cellOptions: photoOptions,
         summary: weatherSummary(day, entries: 3),
-        image: '/does/not/exist.jpg',
+        image: samplePhotoPath,
         isSelected: false,
       );
+      await waitForPhoto(tester, samplePhotoPath);
       final normalNumber = tester.getRect(find.text('20'));
-      final normalHeader = tester.getRect(find.byType(CalendarCellPhotoHeader));
 
       await pumpCell(
         tester,
@@ -286,14 +323,11 @@ void main() {
         size: const Size(44.3, 56),
         cellOptions: photoOptions,
         summary: weatherSummary(day, entries: 3),
-        image: '/does/not/exist.jpg',
+        image: samplePhotoPath,
         anniversary: '奶奶生日',
         isSelected: false,
       );
       final anniversaryNumber = tester.getRect(find.text('20'));
-      final anniversaryHeader = tester.getRect(
-        find.byType(CalendarCellPhotoHeader),
-      );
       final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
       final labelRect = tester.getRect(find.text('奶奶生日'));
 
@@ -305,16 +339,12 @@ void main() {
         anniversaryNumber.height,
         moreOrLessEquals(normalNumber.height, epsilon: 0.01),
       );
-      expect(
-        anniversaryHeader.height,
-        moreOrLessEquals(normalHeader.height, epsilon: 0.01),
-      );
       expect(labelRect.left, greaterThan(tileRect.left));
       expect(labelRect.right, lessThan(tileRect.right));
     });
 
-    testWidgets('large standalone text on a photo cell stays bounded and keeps '
-        'photo area visible', (tester) async {
+    testWidgets('large standalone text on a photo cell stays bounded inside '
+        'the tile without overflow', (tester) async {
       final day = DateTime(2026, 11, 27);
       await pumpCell(
         tester,
@@ -326,18 +356,15 @@ void main() {
           showCountBadge: true,
         ),
         summary: weatherSummary(day, entries: 8),
-        image: '/does/not/exist.jpg',
+        image: samplePhotoPath,
         isSelected: false,
         textScale: 2,
       );
+      await waitForPhoto(tester, samplePhotoPath);
 
       final tileRect = tester.getRect(find.byType(CalendarCellPhotoTile));
-      final headerRect = tester.getRect(find.byType(CalendarCellPhotoHeader));
-      expect(
-        headerRect.height,
-        lessThanOrEqualTo(tileRect.height * 0.68 + 0.5),
-      );
-      expect(headerRect.bottom, lessThan(tileRect.bottom));
+      final headRect = tester.getRect(find.byType(CalendarCellHead));
+      expect(headRect.bottom, lessThanOrEqualTo(tileRect.bottom));
       expect(tester.takeException(), isNull);
     });
   });

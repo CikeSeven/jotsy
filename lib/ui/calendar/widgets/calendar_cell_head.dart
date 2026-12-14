@@ -17,10 +17,17 @@ class CalendarCellBounds {
   final double radius;
 
   /// 下边再往外延 [extra]：数字组之下另有区域（如底部指示物带）时用。
-  CalendarCellBounds extendBottom(double extra) => CalendarCellBounds(
-    outset: outset.copyWith(bottom: outset.bottom + extra),
-    radius: radius,
-  );
+  CalendarCellBounds extendBottom(double extra) => insetBy(bottom: extra);
+
+  /// 头部相对可见形状向内缩 [top] / [bottom]（等价于可见形状相对头部向外延）。
+  CalendarCellBounds insetBy({double top = 0, double bottom = 0}) =>
+      CalendarCellBounds(
+        outset: outset.copyWith(
+          top: outset.top + top,
+          bottom: outset.bottom + bottom,
+        ),
+        radius: radius,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -44,19 +51,18 @@ enum CalendarCellHeadSlot { number, subtitle, leadingBadge, trailingBadge }
 /// 格子可见形状相对本组件的位置 [bounds]；输出这一组的布局与绘制，无副作用。
 ///
 /// 数字与小字的排版等同于 `FittedBox(fit: BoxFit.scaleDown)` 包着与本组件
-/// 同宽的 `Column`：两者在本组件宽度内水平居中、上下相距 1dp，整组在本组件
-/// 高度内垂直居中；整组高过可用高度（系统大字号）时以本组件水平中线为轴
-/// 等比缩小，角标随之缩小。高度不是定值时（心情格只给上限）本组件与缩放后
-/// 的整组同高。
+/// 同宽的 `Column`：两者在本组件宽度内水平居中、上下相距 1dp，整组贴本组件
+/// 顶边对齐（由调用方把顶边定在距格子顶边 8dp，使全行所有样式落在同一水平
+/// 线上）；整组高过可用高度（系统大字号）时以本组件水平中线为轴等比缩小，
+/// 角标随之缩小。高度不是定值时（心情格只给上限）本组件与缩放后的整组同高。
 ///
-/// 角标挂在数字外侧、不参与居中：左上角标右缘距数字 1.5dp、顶边高出数字
-/// 5dp，右上角标左缘距数字 1.5dp、顶边高出 2dp，槽宽 13dp。手机上的日期格
-/// 只有约 37–42dp 宽、四角是 14dp 圆角，数字一宽（两位数、系统字号放大）、
-/// 整组一高（显示农历时的三层排版），挂在外侧的角标就落到圆角外甚至格子外，
-/// 选中、今天、周末着色这些有底色的格子上图标露出半截。所以把可见形状略微
-/// 内缩作为安全区（见 [leadingSafeMargin]），按 [placeBadge] 的顺序处理：
-/// 默认位置在安全区内就不动（宽窗口与较宽的手机格子）；否则先保持大小往下
-/// 挪，再不够才等比缩小。
+/// 角标挂在数字外侧、不参与居中：左上角标右缘距数字 1.5dp、右上角标左缘
+/// 距数字 1.5dp，两者默认与 18dp 行高的数字框顶对齐（因 15sp 字形上方自带
+/// 行距留白，视觉上自然处于数字左上 / 右上角标位），槽宽 13dp。手机上的
+/// 日期格较窄、四角带圆角，数字一宽（两位数、系统字号放大），挂在外侧的
+/// 角标可能碰到圆角外沿，所以把可见形状略微内缩作为安全区（见
+/// [leadingSafeMargin]），按 [placeBadge] 的顺序处理：默认位置在安全区内
+/// 就不动；否则先保持大小往下挪，再不够才等比缩小。
 /// 角标始终与数字留 1.5dp，不压住数字（DESIGN.md §5.7）；位置只取决于几何，
 /// 选中、今天等状态切换不会让角标跳动。
 class CalendarCellHead
@@ -92,9 +98,11 @@ class CalendarCellHead
   /// 角标与数字的水平间隙。
   static const double badgeGap = 1.5;
 
-  /// 左上、右上角标的顶边高出数字顶边多少。
-  static const double leadingRise = 5;
-  static const double trailingRise = 2;
+  /// 左上、右上角标默认相对数字框顶边的上移量：数字框为 15sp / 18dp 均分行
+  /// 高，顶对齐（0dp）即让 8–9dp 角标自然处于数字字形左上 / 右上角标位，且在
+  /// 填充与描边两种形态下保持同一水平高度。
+  static const double leadingRise = 0;
+  static const double trailingRise = 0;
 
   /// 安全区相对可见形状的内缩。左上是图标（天气、锁、心形等），图形几乎
   /// 铺满外接框，内缩 1dp 才看得出“在色块里”；右上是篇数数字（或小圆点），
@@ -397,9 +405,9 @@ class RenderCalendarCellHead extends RenderBox
     final scale = _groupScale(groupHeight, constraints);
     size = _sizeFor(constraints, number.size, subtitle?.size);
 
-    // 整组以水平中线为轴缩放，在本组件高度内垂直居中。
+    // 整组以水平中线为轴缩放、顶边紧贴本组件顶边（由调用方对齐到格子顶下 8dp）。
     final centerX = size.width / 2;
-    final top = (size.height - groupHeight * scale) / 2;
+    const top = 0.0;
     final numberRect = Rect.fromLTWH(
       centerX - number.size.width * scale / 2,
       top,

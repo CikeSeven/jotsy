@@ -80,7 +80,8 @@ void main() {
       final mark = tester.getRect(find.text('休'));
       final number = tester.getRect(find.text('1'));
       expect(number.left - mark.right, inInclusiveRange(0, 3));
-      expect(mark.top, lessThan(number.top));
+      expect(mark.top, greaterThanOrEqualTo(number.top - 0.01));
+      expect(mark.center.dy, lessThanOrEqualTo(number.center.dy + 0.01));
       expect(mark.overlaps(number), isFalse);
       expect(
         tester.widget<Text>(find.text('休')).style?.color,

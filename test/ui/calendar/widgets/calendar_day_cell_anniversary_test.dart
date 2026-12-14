@@ -71,7 +71,7 @@ void main() {
     expect(heart, findsNothing);
     final style = tester.widget<Text>(find.text('在一起')).style!;
     expect(style.color, colorScheme.tertiary);
-    expect(style.fontWeight, FontWeight.w600);
+    expect(style.fontWeight, FontWeight.w700);
 
     await pumpCell(tester, anniversary: '在一起', isSelected: true);
     expect(

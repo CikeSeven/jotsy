@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +23,7 @@ class QWeatherIcon extends StatelessWidget {
     this.size = 16,
     this.fallbackIcon = FontAwesomeIcons.cloudSun,
     this.fallbackColor,
+    this.shadows,
     this.semanticLabel = '天气图标',
   });
 
@@ -33,6 +36,9 @@ class QWeatherIcon extends StatelessWidget {
 
   /// 图标颜色：SVG 的 currentColor 与兜底图标共用，默认 onSurfaceVariant。
   final Color? fallbackColor;
+
+  /// 可选投影（用于照片日期格上的白色天气角标）；为 null 时不额外包层。
+  final List<Shadow>? shadows;
   final String semanticLabel;
 
   static final RegExp _nightPattern = RegExp(
@@ -341,6 +347,7 @@ class QWeatherIcon extends StatelessWidget {
           fallbackIcon,
           size: size * 0.86,
           color: fallbackIconColor,
+          shadows: shadows,
         ),
       );
     }
@@ -349,18 +356,55 @@ class QWeatherIcon extends StatelessWidget {
       return SizedBox(width: size, height: size, child: buildFallbackIcon());
     }
 
+    final foreground = SvgPicture.asset(
+      assetPath,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      theme: SvgTheme(currentColor: fallbackIconColor),
+      semanticsLabel: semanticLabel,
+      placeholderBuilder: (_) => buildFallbackIcon(),
+      errorBuilder: (_, __, ___) => buildFallbackIcon(),
+    );
+
+    final activeShadows = shadows;
+    if (activeShadows == null || activeShadows.isEmpty) {
+      return SizedBox(width: size, height: size, child: foreground);
+    }
+
     return SizedBox(
       width: size,
       height: size,
-      child: SvgPicture.asset(
-        assetPath,
-        width: size,
-        height: size,
-        fit: BoxFit.contain,
-        theme: SvgTheme(currentColor: fallbackIconColor),
-        semanticsLabel: semanticLabel,
-        placeholderBuilder: (_) => buildFallbackIcon(),
-        errorBuilder: (_, __, ___) => buildFallbackIcon(),
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: <Widget>[
+          for (final shadow in activeShadows)
+            Transform.translate(
+              offset: shadow.offset,
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: Shadow.convertRadiusToSigma(shadow.blurRadius),
+                  sigmaY: Shadow.convertRadiusToSigma(shadow.blurRadius),
+                ),
+                child: ExcludeSemantics(
+                  child: SvgPicture.asset(
+                    assetPath,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.contain,
+                    colorFilter: ColorFilter.mode(
+                      shadow.color,
+                      BlendMode.srcIn,
+                    ),
+                    placeholderBuilder: (_) => const SizedBox.shrink(),
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+          foreground,
+        ],
       ),
     );
   }

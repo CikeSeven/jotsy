@@ -177,7 +177,7 @@ class GalleryDayCell extends StatelessWidget {
               const SizedBox(height: 1),
               CalendarCellLunarLabel(
                 text: lunar.cellLabel,
-                emphasized: CalendarCellLunarLabel.isEmphasized(lunar.kind),
+                fontWeight: CalendarCellLunarLabel.fontWeightFor(lunar.kind),
                 color: CalendarCellLunarLabel.colorFor(colors, lunar.kind),
               ),
             ],

@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../../utils/text_truncate.dart';
+import '../app_diagnostics.dart';
 import '../http_cancel_token.dart';
 import 'ai_failure.dart';
 
@@ -50,6 +51,7 @@ class AiHttp {
       client.findProxy = (_) => 'PROXY $proxyAddress';
     }
     cancelToken?.attach(client);
+    final trace = AppDiagnostics.active?.http(HttpService.ai, method);
     try {
       final request = await client.openUrl(method, uri).timeout(connectTimeout);
       request.followRedirects = true;
@@ -72,8 +74,10 @@ class AiHttp {
         request.add(bytes);
       }
       final response = await request.close().timeout(firstByteTimeout);
+      trace?.finish(status: response.statusCode);
       return AiHttpResponse._(client, response, cancelToken);
     } catch (error) {
+      trace?.finish(error: error);
       cancelToken?.detach(client);
       client.close(force: true);
       throw mapAiTransportError(error, cancelToken);

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'app_diagnostics.dart';
 import 'journal_import_cloud_cookie_jar.dart';
 
 /// 云端读取失败的原因，界面据此给出具体提示。
@@ -102,17 +103,25 @@ class IoCloudNoteHttp implements CloudNoteHttp {
     List<int>? body,
     bool withCookies = true,
   }) async {
-    final request = await _client.openUrl(method, url);
-    request.followRedirects = false;
-    request.persistentConnection = true;
-    headers.forEach(request.headers.set);
-    final cookie = withCookies ? jar.header(url) : null;
-    if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
-    if (body != null) {
-      request.contentLength = body.length;
-      request.add(body);
-    }
-    final response = await request.close().timeout(const Duration(seconds: 35));
+    final response = await AppDiagnostics.request(
+      HttpService.cloudNotes,
+      method,
+      () async {
+        final request = await _client.openUrl(method, url);
+        request.followRedirects = false;
+        request.persistentConnection = true;
+        headers.forEach(request.headers.set);
+        final cookie = withCookies ? jar.header(url) : null;
+        if (cookie != null) {
+          request.headers.set(HttpHeaders.cookieHeader, cookie);
+        }
+        if (body != null) {
+          request.contentLength = body.length;
+          request.add(body);
+        }
+        return request.close().timeout(const Duration(seconds: 35));
+      },
+    );
     if (withCookies) {
       jar.absorb(
         url,

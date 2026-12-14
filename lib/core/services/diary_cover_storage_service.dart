@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+
 import 'app_data_directory.dart';
+import 'app_diagnostics.dart';
 import 'heif_image_converter.dart';
 import 'storage/managed_media_dedup.dart';
 
@@ -21,25 +23,26 @@ class DiaryCoverStorageService {
 
   static const String _coversDirectoryName = 'diary_covers';
 
-  static Future<String> importCover(String sourcePath) async {
-    final sourceFile = File(sourcePath);
-    if (!await sourceFile.exists()) {
-      throw const FileSystemException('封面源文件不存在');
-    }
+  static Future<String> importCover(String sourcePath) =>
+      AppDiagnostics.run(DiagnosticOperation.coverImport, () async {
+        final sourceFile = File(sourcePath);
+        if (!await sourceFile.exists()) {
+          throw const FileSystemException('封面源文件不存在');
+        }
 
-    final coversDirectory = await _ensureCoversDirectory();
-    final extension = p.extension(sourcePath);
-    final targetName =
-        'cover_${DateTime.now().microsecondsSinceEpoch}'
-        '${extension.isEmpty ? '.jpg' : extension}';
-    final targetPath = p.join(coversDirectory.path, targetName);
+        final coversDirectory = await _ensureCoversDirectory();
+        final extension = p.extension(sourcePath);
+        final targetName =
+            'cover_${DateTime.now().microsecondsSinceEpoch}'
+            '${extension.isEmpty ? '.jpg' : extension}';
+        final targetPath = p.join(coversDirectory.path, targetName);
 
-    await sourceFile.copy(targetPath);
-    final stored = await HeifImageConverter.convertImported(targetPath);
-    // 先登记再找同内容文件，顺序见 DiaryMediaStorageService.importFile。
-    FreshManagedFiles.claim(stored);
-    return ManagedMediaDedup.adopt(stored, cover: true);
-  }
+        await sourceFile.copy(targetPath);
+        final stored = await HeifImageConverter.convertImported(targetPath);
+        // 先登记再找同内容文件，顺序见 DiaryMediaStorageService.importFile。
+        FreshManagedFiles.claim(stored);
+        return ManagedMediaDedup.adopt(stored, cover: true);
+      });
 
   /// 删除本次刚导入、还没交给日记的封面（导入完成时页面已经关闭）。复用的
   /// 已有文件与以前的封面不动，交给按引用的媒体回收。

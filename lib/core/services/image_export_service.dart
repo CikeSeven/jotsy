@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app_diagnostics.dart';
 import 'desktop_save_service.dart';
 
 /// 图片导出失败的语义分类。
@@ -311,8 +312,14 @@ class ImageExportService {
     IOSink? sink;
     try {
       final uri = Uri.parse(url);
-      final request = await client.getUrl(uri).timeout(_downloadTimeout);
-      final response = await request.close().timeout(_downloadTimeout);
+      final response = await AppDiagnostics.request(
+        HttpService.image,
+        'GET',
+        () async {
+          final request = await client.getUrl(uri).timeout(_downloadTimeout);
+          return request.close().timeout(_downloadTimeout);
+        },
+      );
       if (response.statusCode != HttpStatus.ok) {
         throw ImageExportException(
           type: ImageExportErrorType.downloadFailed,

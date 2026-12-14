@@ -26654,7 +26654,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logRecordingPrivacy =>
-      'Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically.';
+      'Logs include app actions, database and network timings, error types and cursor positions. They exclude diary text, passwords and keys and are never uploaded automatically.';
 
   @override
   String get logRecordingStart => 'Start recording';

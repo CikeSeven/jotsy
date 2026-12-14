@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'app_diagnostics.dart';
 import 'cloud_backup_models.dart';
 
 /// 网盘客户端共用的 HTTP 层（基于 dart:io HttpClient）。
@@ -38,7 +39,7 @@ class CloudBackupHttp {
     List<int>? body,
     bool followRedirects = true,
   }) {
-    return _guard(() async {
+    return _guard(method, () async {
       final request = await _open(method, uri, headers, followRedirects);
       if (body != null) {
         request.contentLength = body.length;
@@ -94,7 +95,7 @@ class CloudBackupHttp {
     required int length,
     Map<String, String> headers = const <String, String>{},
   }) {
-    return _guard(() async {
+    return _guard(method, () async {
       final request = await _open(method, uri, headers, true);
       request.contentLength = length;
       await request.addStream(body.timeout(idleTimeout));
@@ -114,7 +115,7 @@ class CloudBackupHttp {
     CloudBackupProgress? onProgress,
     bool followRedirects = true,
   }) {
-    return _guard(() async {
+    return _guard(method, () async {
       final request = await _open(method, uri, headers, followRedirects);
       if (body != null) {
         request.contentLength = body.length;
@@ -178,9 +179,18 @@ class CloudBackupHttp {
     return CloudHttpResponse(response.statusCode, response.headers, bytes);
   }
 
-  static Future<T> _guard<T>(Future<T> Function() action) async {
+  static Future<CloudHttpResponse> _guard(
+    String method,
+    Future<CloudHttpResponse> Function() action,
+  ) async {
     try {
-      return await action();
+      final trace = AppDiagnostics.active?.http(
+        HttpService.cloudBackup,
+        method,
+      );
+      return await (trace == null
+          ? action()
+          : trace.run(action, status: (r) => r.statusCode));
     } on CloudBackupException {
       rethrow;
     } on SocketException catch (error) {

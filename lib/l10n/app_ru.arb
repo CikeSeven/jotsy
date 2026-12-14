@@ -33986,9 +33986,9 @@
   "@logRecordingInfo": {
     "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
   },
-  "logRecordingPrivacy": "Журнал содержит события приложения, типы ошибок и правок, позиции курсора. Текст дневника не записывается. Автоматической отправки нет.",
+  "logRecordingPrivacy": "В журнале сохраняются действия в приложении, время запросов к базе данных и сети, типы ошибок и позиции курсора. Текст дневника, пароли и ключи не записываются. Журнал не отправляется автоматически.",
   "@logRecordingPrivacy": {
-    "description": "Diagnostic log recording in Settings > About. Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically."
+    "description": "Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage."
   },
   "logRecordingStart": "Начать запись",
   "@logRecordingStart": {

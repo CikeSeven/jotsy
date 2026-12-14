@@ -28,7 +28,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } on CloudBackupException catch (error) {
       throw LocalBackupException.fromCloud(error);
     }
-  });
+  }, operation: DiagnosticOperation.localIncrementalBackup);
 
   /// 手动生成完整 ZIP 备份并原子写入目标文件夹；按选项自动清理超出保留份数的
   /// 旧 Jotsy 备份 ZIP（绝不触碰用户放进目录的其他文件）。
@@ -94,7 +94,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } finally {
       if (await zipFile.exists()) await zipFile.delete();
     }
-  });
+  }, operation: DiagnosticOperation.localFullBackup);
 
   /// 定时自动备份单个位置（按位置策略运行增量备份或完整 ZIP 备份）：
   /// - 未到间隔或未开启自动备份时返回 null；
@@ -108,7 +108,7 @@ extension LocalBackupServiceOps on LocalBackupService {
           LocalBackupMode.incremental => _runAutoIncremental(target),
           LocalBackupMode.fullZip => _runAutoFullZip(target),
         };
-      });
+      }, operation: DiagnosticOperation.localAutoBackup);
 
   Future<CloudAutoBackupStatus?> _runAutoIncremental(
     LocalBackupTarget target,
@@ -435,7 +435,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } on CloudBackupException catch (error) {
       throw LocalBackupException.fromCloud(error);
     }
-  });
+  }, operation: DiagnosticOperation.localRestore);
 
   Future<void> deleteIncrementalSnapshot(
     LocalBackupTarget target,
@@ -494,7 +494,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } finally {
       if (await scratch.exists()) await scratch.delete(recursive: true);
     }
-  });
+  }, operation: DiagnosticOperation.localVerify);
 
   /// 校验增量快照完整性（索引、载荷 SHA-256、所有引用媒体包及内部每份媒体 SHA-256）。
   Future<LocalBackupVerificationResult> verifyIncrementalSnapshot(
@@ -531,7 +531,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } finally {
       if (await scratch.exists()) await scratch.delete(recursive: true);
     }
-  });
+  }, operation: DiagnosticOperation.localVerify);
 
   /// 将任意历史增量快照重建为标准独立 ZIP 文件（返回临时 ZIP，调用方负责保存后删除）。
   Future<File> exportIncrementalSnapshotAsZip(
@@ -566,7 +566,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     } on CloudBackupException catch (error) {
       throw LocalBackupException.fromCloud(error);
     }
-  });
+  }, operation: DiagnosticOperation.localExport);
 
   /// 手动清理冗余文件：过期临时 `.part`、孤儿增量快照、按保留份数剪枝旧增量包与旧 ZIP。
   Future<LocalBackupCleanResult> cleanStaleFiles(LocalBackupTarget target) =>

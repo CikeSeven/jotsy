@@ -115,6 +115,9 @@ extension _HomePagePager on _HomePageState {
         : _pageOrder.barIndexOfDisplay(
             page.round().clamp(0, _tabs.length - 1).toInt(),
           );
+    if (_currentIndex != settledIndex) {
+      AppDiagnostics.active?.tab(_tabs[settledIndex]);
+    }
     _setPagerState(() {
       _currentIndex = settledIndex;
       _targetIndex = settledIndex;
@@ -201,6 +204,7 @@ extension _HomePagePager on _HomePageState {
       return false;
     }
     _barScrollHider.reset();
+    AppDiagnostics.active?.tab(_tabs[index]);
     _setPagerState(() {
       _currentIndex = index;
       if (!_isTabSwitching) {

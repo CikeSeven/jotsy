@@ -23656,7 +23656,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get logRecordingPrivacy =>
-      'アプリの動作、エラーの種類、編集操作の種類、カーソル位置を記録します。日記の本文は記録せず、自動送信もしません。';
+      'アプリの操作、データベース処理や通信の所要時間、エラーの種類、カーソル位置を記録します。日記の本文、パスワード、鍵は記録せず、ログの自動送信もしません。';
 
   @override
   String get logRecordingStart => '記録を開始';

@@ -42,6 +42,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../app_diagnostics.dart';
 import 'lan_sync_channel.dart';
 import 'lan_sync_crypto.dart';
 import 'lan_sync_failure.dart';
@@ -145,6 +146,7 @@ class LanSyncSession {
 
   final ValueNotifier<LanSyncProgress> _progress =
       ValueNotifier<LanSyncProgress>(const LanSyncProgress());
+  DiagnosticSpan? _trace;
   Future<LanSyncSessionResult>? _run;
   bool _automatic;
   bool _cancelled = false;
@@ -198,6 +200,10 @@ class LanSyncSession {
   }
 
   Future<LanSyncSessionResult> _execute() async {
+    _trace = AppDiagnostics.active?.begin(
+      DiagnosticOperation.lanSync,
+      kind: role,
+    );
     final startedAt = _context.clock();
     LanSyncFailure? failure;
     try {
@@ -225,6 +231,7 @@ class LanSyncSession {
       await _channel.close();
       _inbox.dispose();
     }
+    _trace?.finish(failure: failure, bytes: _bytesDone);
     return LanSyncSessionResult(
       peerId: peer.deviceId,
       role: role,
@@ -339,6 +346,7 @@ class LanSyncSession {
 
   void _setStage(LanSyncStage stage) {
     if (_progress.value.stage.index >= stage.index) return;
+    _trace?.stage(stage);
     _progress.value = _progress.value.copyWith(stage: stage, bytesPerSecond: 0);
   }
 

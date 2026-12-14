@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../database/file_embed_codec.dart';
 import 'app_data_directory.dart';
+import 'app_diagnostics.dart';
 import 'diary_audio_storage_service.dart';
 import 'heif_image_converter.dart';
 import 'live_photo_service.dart';
@@ -61,7 +62,7 @@ class DiaryMediaStorageService {
     String? sourcePath,
     Stream<List<int>>? readStream,
     List<int>? bytes,
-  }) async {
+  }) => AppDiagnostics.run(DiagnosticOperation.mediaImport, () async {
     final root = await appDataRootDirectory();
     final directory = Directory(p.join(root.path, directoryNameFor(kind)));
     await directory.create(recursive: true);
@@ -109,7 +110,7 @@ class DiaryMediaStorageService {
       await importDirectory.delete(recursive: true);
       rethrow;
     }
-  }
+  }, kind: kind);
 
   static String _safeFileName(String name) {
     var safe = p.posix

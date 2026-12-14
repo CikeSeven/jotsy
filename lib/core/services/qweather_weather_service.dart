@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:meta/meta.dart';
 
+import 'app_diagnostics.dart';
+
 part 'qweather_models.dart';
 
 /// 和风天气实时天气查询服务。
@@ -97,8 +99,14 @@ class QWeatherWeatherService {
 
     final client = HttpClient();
     try {
-      final request = await client.getUrl(uri).timeout(_timeout);
-      final response = await request.close().timeout(_timeout);
+      final response = await AppDiagnostics.request(
+        HttpService.weather,
+        'GET',
+        () async {
+          final request = await client.getUrl(uri).timeout(_timeout);
+          return request.close().timeout(_timeout);
+        },
+      );
       final body = await response.transform(utf8.decoder).join();
       final decoded = _decodeJson(body);
 

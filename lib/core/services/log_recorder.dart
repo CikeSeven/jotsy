@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_data_directory.dart';
+import 'app_diagnostics.dart';
 import 'log_recording_hooks.dart';
 
 typedef RecordedLog = ({File file, DateTime started, int bytes});
@@ -34,11 +35,14 @@ class LogRecorder extends ChangeNotifier {
   final _watch = Stopwatch();
   late DateTime _started;
   late LogRecordingHooks _hooks;
+  AppDiagnostics? _diagnostics;
   IOSink? _sink;
   Timer? _timer;
   String? _activePath;
   int _second = -1;
   int _lines = 0;
+  int _databaseLines = 0;
+  int _errors = 0;
 
   LogPhase _phase = LogPhase.idle;
   LogPhase get phase => _phase;
@@ -125,12 +129,14 @@ class LogRecorder extends ChangeNotifier {
       _second = -1;
       _hooks = LogRecordingHooks(_event);
       _hooks.attach();
+      _diagnostics = AppDiagnostics(_event)..attach();
       _timer = _timerFactory(limit, () => _finish(timeout: true));
       _setPhase(LogPhase.recording);
     } catch (_) {
       final sink = _sink;
       _sink = null;
       if (sink != null) {
+        _diagnostics?.detach();
         _hooks.detach();
         try {
           await sink.close();
@@ -153,12 +159,28 @@ class LogRecorder extends ChangeNotifier {
     // 同一秒内若出现错误循环，标明限流，下一秒恢复记录。
     if (_second != age.inSeconds) {
       _second = age.inSeconds;
-      _lines = 0;
+      _lines = _databaseLines = _errors = 0;
     }
-    if (_lines++ < 60) {
+    // 备份时密集的数据库操作不能挤掉业务进度与错误。
+    final isError =
+        event.startsWith('flutter ') ||
+        event.startsWith('uncaught ') ||
+        event.contains(' failed ');
+    final count = isError
+        ? ++_errors
+        : event.startsWith('db ')
+        ? ++_databaseLines
+        : ++_lines;
+    final lineLimit = isError ? 16 : 60;
+    if (count <= lineLimit) {
       _sink!.writeln('${age.inMilliseconds}ms $event');
-    } else if (_lines == 61) {
-      _sink!.writeln('${age.inMilliseconds}ms event limit reached');
+    } else if (count == lineLimit + 1) {
+      final group = isError
+          ? 'error'
+          : event.startsWith('db ')
+          ? 'database'
+          : 'event';
+      _sink!.writeln('${age.inMilliseconds}ms $group limit reached');
     }
   }
 
@@ -199,6 +221,7 @@ class LogRecorder extends ChangeNotifier {
     final age = timeout ? limit : elapsed;
     _timer?.cancel();
     _watch.stop();
+    _diagnostics?.detach();
     _hooks.detach();
     final sink = _sink!;
     _sink = null;

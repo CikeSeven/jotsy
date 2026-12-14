@@ -23386,7 +23386,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logRecordingInfo => '开始录制后，离开此页去复现问题。录制满 30 分钟会自动停止并保存到本机。';
 
   @override
-  String get logRecordingPrivacy => '记录应用事件、错误类型、编辑操作类型和光标位置。不会记录日记正文，也不会自动上传。';
+  String get logRecordingPrivacy =>
+      '记录应用操作、数据库和网络请求耗时、错误类型及光标位置。不记录日记正文、密码或密钥，不自动上传。';
 
   @override
   String get logRecordingStart => '开始录制';

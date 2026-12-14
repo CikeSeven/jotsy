@@ -28,6 +28,7 @@ class MainActivity : FlutterFragmentActivity() {
   private val appLifecycleChannelName = "com.jotsy.diary/app_lifecycle"
   private val memoryChannelName = "com.jotsy.diary/memory"
   private val backupFileSaverRequestCode = 7621
+  private var diagnosticEvents: DiagnosticEvents? = null
   private var configChannel: MethodChannel? = null
   private var webCookiesChannel: MethodChannel? = null
   private var backupFileSaverChannel: MethodChannel? = null
@@ -196,6 +197,7 @@ class MainActivity : FlutterFragmentActivity() {
           .registerViewFactory(WidgetPreviewFactory.VIEW_TYPE, it)
       }
     clearInlineChannels()
+    diagnosticEvents = DiagnosticEvents(flutterEngine.dartExecutor.binaryMessenger)
     configChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, configChannelName).apply {
       setMethodCallHandler { call, result ->
         when (call.method) {
@@ -315,6 +317,8 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   private fun clearInlineChannels() {
+    diagnosticEvents?.dispose()
+    diagnosticEvents = null
     configChannel?.setMethodCallHandler(null)
     configChannel = null
     webCookiesChannel?.setMethodCallHandler(null)
@@ -332,6 +336,7 @@ class MainActivity : FlutterFragmentActivity() {
   @Suppress("DEPRECATION")
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
+    diagnosticEvents?.emit("trimMemory", level)
     if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
       level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
     ) {
@@ -346,6 +351,7 @@ class MainActivity : FlutterFragmentActivity() {
 
   override fun onLowMemory() {
     super.onLowMemory()
+    diagnosticEvents?.emit("lowMemory")
     WidgetBitmapCaches.evictAll()
     memoryChannel?.invokeMethod("onMemoryPressure", mapOf("level" to "pressure"))
   }
@@ -394,21 +400,25 @@ class MainActivity : FlutterFragmentActivity() {
   @Deprecated("Deprecated in Java")
   override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
     appLockChannel?.onActivityLaunched()
+    diagnosticEvents?.emit("activityLaunch")
     @Suppress("DEPRECATION")
     super.startActivityForResult(intent, requestCode, options)
   }
 
   override fun onPause() {
+    diagnosticEvents?.emit("pause")
     holdHapticChannel?.cancel()
     super.onPause()
   }
 
   override fun onResume() {
     super.onResume()
+    diagnosticEvents?.emit("resume")
     appLockChannel?.onResumed()
   }
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    diagnosticEvents?.emit("activityResult", resultCode)
     if (galleryVideoPicker?.onActivityResult(requestCode, resultCode, data) == true) {
       return
     }
@@ -456,6 +466,7 @@ class MainActivity : FlutterFragmentActivity() {
     permissions: Array<String>,
     grantResults: IntArray,
   ) {
+    diagnosticEvents?.emit("permissionDeniedCount", grantResults.count { it != 0 })
     if (cameraCapture?.onRequestPermissionsResult(requestCode, grantResults) == true) {
       return
     }

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../utils/text_stats.dart';
 import '../../utils/text_truncate.dart';
 import 'content_codec.dart';
+import 'database_diagnostics.dart';
 import 'diary_blocks/diary_link_target.dart';
 import 'diary_comment_images.dart';
 import 'diary_comment_quote.dart';
@@ -32,6 +33,7 @@ import '../services/ai/memory/ai_memory_fusion.dart';
 import '../services/day_start_settings.dart';
 import '../services/ai/memory/ai_memory_types.dart';
 import '../services/app_data_directory.dart';
+import '../services/app_diagnostics.dart';
 
 export 'ai_message_images.dart';
 export 'diary_comment_images.dart';
@@ -176,7 +178,7 @@ class AppDatabase extends _$AppDatabase
         _AppDatabaseTodoFocusOps,
         _AppDatabaseTodoHabitOps,
         _AppDatabaseMigrations {
-  AppDatabase() : super(_openConnection());
+  AppDatabase() : super(_openConnection().interceptWith(DatabaseDiagnostics()));
 
   /// 打开指定路径的 SQLite 数据库文件（桌面数据迁移与路径重绑用）。
   AppDatabase.openFile(File file)
@@ -186,13 +188,14 @@ class AppDatabase extends _$AppDatabase
             file,
             setup: _configureSqliteConnection,
           ),
-        ),
+        ).interceptWith(DatabaseDiagnostics()),
       );
 
   /// 测试专用构造：注入自定义 [QueryExecutor]（如内存库），
   /// 便于在不依赖文件系统的前提下验证迁移与查询行为。
   @visibleForTesting
-  AppDatabase.forTesting(super.executor);
+  AppDatabase.forTesting(QueryExecutor executor)
+    : super(executor.interceptWith(DatabaseDiagnostics()));
 
   Future<void>? _closing;
   bool _providerDisposeCloseDeferred = false;

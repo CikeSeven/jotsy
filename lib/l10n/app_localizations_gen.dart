@@ -41571,10 +41571,10 @@ abstract class AppLocalizations {
   /// **'Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.'**
   String get logRecordingInfo;
 
-  /// Diagnostic log recording in Settings > About. Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically.
+  /// Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage.
   ///
   /// In en, this message translates to:
-  /// **'Logs include app events, errors, edit types and cursor positions. They exclude diary text and are never uploaded automatically.'**
+  /// **'Logs include app actions, database and network timings, error types and cursor positions. They exclude diary text, passwords and keys and are never uploaded automatically.'**
   String get logRecordingPrivacy;
 
   /// Diagnostic log recording in Settings > About. Start recording

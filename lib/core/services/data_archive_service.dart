@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
+import 'app_diagnostics.dart';
 import 'backup_archive_io.dart';
 import 'backup_constants.dart';
 import 'backup_import_models.dart';
@@ -37,7 +38,11 @@ class DataArchiveService {
   static final Set<Future<void> Function()> replacedAllListeners =
       <Future<void> Function()>{};
 
-  static Future<T> _run<T>(Future<T> Function() action) async {
+  static Future<T> _run<T>(
+    DiagnosticOperation operation,
+    Future<T> Function() action, {
+    BackupImportMode? mode,
+  }) async {
     final prev = _pending;
     final gate = Completer<void>();
     _pending = gate.future;
@@ -45,7 +50,7 @@ class DataArchiveService {
       if (prev != null) {
         await prev.catchError((Object _, StackTrace _) {});
       }
-      return await action();
+      return await AppDiagnostics.run(operation, action, kind: mode);
     } finally {
       // 队列排空时重置为 null，避免跨 Zone（或测试 FakeAsync）持有已结束的旧 Future。
       if (identical(_pending, gate.future)) {
@@ -58,13 +63,16 @@ class DataArchiveService {
   /// 其他导入来源（如其他日记应用的导出）写入本机数据时，与备份导入导出
   /// 共用同一串行队列，避免与恢复事务交错。
   static Future<T> runSerialized<T>(Future<T> Function() action) =>
-      _run(action);
+      _run(DiagnosticOperation.importData, action);
 
   static Future<File> exportToZip({
     required AppDatabase database,
     required SettingsService settingsService,
     String? zipPassword,
-  }) => _run(() => _export(database, settingsService, zipPassword));
+  }) => _run(
+    DiagnosticOperation.archiveExport,
+    () => _export(database, settingsService, zipPassword),
+  );
 
   /// 导出完整备份 ZIP，并在打包前的**同一份暂存快照**（同一事务载荷与已复制进
   /// 暂存目录的托管媒体）上执行 [inspectStaged]，避免调用方在导出外另起一次读取
@@ -79,6 +87,7 @@ class DataArchiveService {
     inspectStaged,
     String? zipPassword,
   }) => _run(
+    DiagnosticOperation.archiveExport,
     () => _exportWithSnapshot(
       database,
       settingsService,
@@ -172,7 +181,10 @@ class DataArchiveService {
     required AppDatabase database,
     required Iterable<String> diaryIds,
     String? zipPassword,
-  }) => _run(() => _exportDiaries(database, diaryIds, zipPassword));
+  }) => _run(
+    DiagnosticOperation.diaryExport,
+    () => _exportDiaries(database, diaryIds, zipPassword),
+  );
 
   static Future<File> _exportDiaries(
     AppDatabase database,
@@ -231,7 +243,10 @@ class DataArchiveService {
     required String zipPath,
     String? zipPassword,
     BackupImportProgressCallback? onProgress,
-  }) => _run(() => _inspect(database, zipPath, zipPassword, onProgress));
+  }) => _run(
+    DiagnosticOperation.archiveInspect,
+    () => _inspect(database, zipPath, zipPassword, onProgress),
+  );
 
   static Future<BackupArchivePreview> _inspect(
     AppDatabase database,
@@ -382,6 +397,7 @@ class DataArchiveService {
     BackupImportMode mode = BackupImportMode.replaceAll,
     BackupImportProgressCallback? onProgress,
   }) => _run(
+    DiagnosticOperation.archiveRestore,
     () => _import(
       database,
       settingsService,
@@ -390,6 +406,7 @@ class DataArchiveService {
       mode,
       onProgress,
     ),
+    mode: mode,
   );
 
   static Future<BackupImportResult> _import(
@@ -448,7 +465,7 @@ class DataArchiveService {
     required SettingsService settingsService,
     required BackupImportMode mode,
     required Future<void> Function(Directory staging) fill,
-  }) => _run(() async {
+  }) => _run(DiagnosticOperation.archiveRestore, () async {
     final (documents, working) = await _createStaging();
     try {
       await fill(working);
@@ -457,7 +474,7 @@ class DataArchiveService {
       rethrow;
     }
     return _importStaging(database, settingsService, documents, working, mode);
-  });
+  }, mode: mode);
 
   static Future<(Directory, Directory)> _createStaging() async {
     final documents = await appDataRootDirectory();

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'app_diagnostics.dart';
 import 'app_platform.dart';
 
 part 'location_device_position.dart';

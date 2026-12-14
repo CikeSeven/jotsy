@@ -5,6 +5,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
 import 'app_data_directory.dart';
+import 'app_diagnostics.dart';
+import 'backup_diagnostics.dart';
 import 'backup_import_models.dart';
 import 'cloud_backup_drive.dart';
 import 'cloud_backup_drives.dart';
@@ -150,9 +152,13 @@ class CloudBackupService {
   });
 
   /// 同一备份位置的增量操作排队执行；前一个失败不影响后一个。
-  Future<T> _locked<T>(String targetId, Future<T> Function() action) {
+  Future<T> _locked<T>(
+    String targetId,
+    Future<T> Function() action, {
+    DiagnosticOperation? operation,
+  }) {
     final previous = _locks[targetId] ?? Future<void>.value();
-    final result = previous.then((_) => action());
+    final result = previous.then((_) => traceBackup(operation, action));
     late final Future<void> tail;
     tail = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
       if (identical(_locks[targetId], tail)) {
@@ -192,6 +198,7 @@ class CloudBackupService {
           fileName: buildCloudBackupFileName(now ?? DateTime.now()),
           onProgress: onProgress,
         ),
+        operation: DiagnosticOperation.cloudBackup,
       );
     } finally {
       if (await zipFile.exists()) await zipFile.delete();
@@ -216,6 +223,7 @@ class CloudBackupService {
       target,
       (remote) =>
           remote.download(entry: entry, target: file, onProgress: onProgress),
+      operation: DiagnosticOperation.cloudDownload,
     );
     return file;
   }
@@ -324,11 +332,12 @@ class CloudBackupService {
 
   Future<T> _withRemote<T>(
     CloudBackupTarget target,
-    Future<T> Function(CloudBackupRemote remote) action,
-  ) async {
+    Future<T> Function(CloudBackupRemote remote) action, {
+    DiagnosticOperation? operation,
+  }) async {
     final remote = openRemote(target);
     try {
-      return await action(remote);
+      return await traceBackup(operation, () => action(remote));
     } finally {
       remote.close();
     }

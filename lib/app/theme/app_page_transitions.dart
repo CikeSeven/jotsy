@@ -2,15 +2,17 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'expressive_motion.dart';
+import 'expressive_surfaces.dart';
 
 /// 应用的页面转场配置。
 ///
 /// - Android / Windows / Linux 统一使用 [NoPredictiveBackPageTransitionsBuilder]：
-///   下层页面全程保持不透明、只做轻微水平视差退让，上层页面从侧边轻滑并快速
-///   淡入（返回时反向），避免框架默认 `FadeForwardsPageTransitionsBuilder` /
-///   `ZoomPageTransitionsBuilder` 在转场中先把旧页淡成 0（或叠重度暗色遮罩）
-///   所导致的暗色模式整屏黑闪；Android 同时关闭预测性返回跟手预览（松手后才返回，
-///   系统级返回预览由 AndroidManifest 的 `enableOnBackInvokedCallback="false"` 关闭）；
+///   上下两页全程不放进 `FadeTransition` / `Opacity`、始终保持 100% 不透明，
+///   上层页面从侧边完整滑入、下层页面同步做 22% 视口宽的轻微水平视差退让
+///   （返回时反向），既彻底避免暗色模式整屏闪黑，又保证玻璃顶栏 / 浮岛 /
+///   卡片的 `BackdropFilter` 在进出场全程不被离屏透明度层破坏（AGENTS.md §6）；
+///   Android 同时关闭预测性返回跟手预览（松手后才返回，系统级返回预览由
+///   AndroidManifest 的 `enableOnBackInvokedCallback="false"` 关闭）；
 /// - iOS / macOS 保持原生 [CupertinoPageTransitionsBuilder]。
 const PageTransitionsTheme appPageTransitionsTheme = PageTransitionsTheme(
   builders: <TargetPlatform, PageTransitionsBuilder>{
@@ -22,15 +24,20 @@ const PageTransitionsTheme appPageTransitionsTheme = PageTransitionsTheme(
   },
 );
 
-/// 无黑闪、无预测性返回预览的横向页面转场（Android / Windows / Linux 共用）。
+/// 无黑闪、无透明度包装、无预测性返回预览的横向页面转场（Android / Windows /
+/// Linux 共用）。
 ///
 /// 职责与设计要点：
-/// - 下层页面（`secondaryAnimation`）全程不放进 `FadeTransition`、始终保持完全
-///   不透明，只在水平方向轻微退让（8% 视口宽）：既避免新旧页面之间出现“旧页已
-///   归零、新页未淡入”的暗色黑闪空档，也不让下层玻璃表面（`BackdropFilter`）
-///   被塞进离屏透明度层而丢失模糊；
-/// - 上层页面（`animation`）在完全不透明的旧页之上轻滑（12% 视口宽）并快速
-///   淡入，退场时滑回并淡出、直接露出底下已完整不透明的旧页；
+/// - 进场与退场均不包裹 `FadeTransition` / `Opacity`：页面内的玻璃顶栏、浮岛、
+///   卡片与工具栏在任意转场帧都无透明度祖先，背景模糊采样正常生效；
+/// - 进场（`animation` 0 → 1）：上层从 `Offset(1, 0)` 经临界阻尼弹簧
+///   [ExpressiveMotion.containerSpring] 平滑滑入至 `Offset.zero`，下层同步向
+///   `Offset(-0.22, 0)` 视差退让；任意进度 `p ∈ [0, 1]` 均有 `1 - p ≤ 1 - 0.22p`，
+///   上下两张不透明页面严密重叠覆盖整屏，绝不露出暗色底或黑闪；
+/// - 退场（`animation` 1 → 0）：上层屏蔽误点并经 [ExpressiveMotion.effects]
+///   滑回 `Offset(1, 0)`，下层同步归位；
+/// - 转场移动期间在进入/退出页的起始边缘绘制 0.8dp 微边框（与卡片边框同口径、
+///   不用渐变），静止时为空装饰、无额外合成开销；
 /// - [delegatedTransition] 保持为 null：自定义路由（搜索页、看图页等
 ///   `PageRouteBuilder`）上推入普通页面时，下层自定义页不跟着横移。
 class NoPredictiveBackPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -73,49 +80,36 @@ class _ExpressiveSlidePageTransition extends StatelessWidget {
   final Widget child;
 
   static final Animatable<Offset> _primaryForwardSlide = Tween<Offset>(
-    begin: const Offset(0.12, 0),
+    begin: const Offset(1, 0),
     end: Offset.zero,
-  ).chain(CurveTween(curve: ExpressiveMotion.effects));
-
-  static final Animatable<double> _primaryForwardFade =
-      Tween<double>(begin: 0, end: 1).chain(
-        CurveTween(
-          curve: const Interval(0, 0.45, curve: ExpressiveMotion.effects),
-        ),
-      );
+  ).chain(CurveTween(curve: ExpressiveMotion.containerSpring));
 
   static final Animatable<Offset> _primaryReverseSlide = Tween<Offset>(
     begin: Offset.zero,
-    end: const Offset(0.12, 0),
+    end: const Offset(1, 0),
   ).chain(CurveTween(curve: ExpressiveMotion.effects));
 
-  static final Animatable<double> _primaryReverseFade =
-      Tween<double>(begin: 1, end: 0).chain(
-        CurveTween(
-          curve: const Interval(0, 0.85, curve: ExpressiveMotion.effects),
-        ),
-      );
-
   static final Animatable<Offset> _secondaryForwardSlide = Tween<Offset>(
-    begin: const Offset(-0.08, 0),
+    begin: const Offset(-0.22, 0),
     end: Offset.zero,
   ).chain(CurveTween(curve: ExpressiveMotion.effects));
 
   static final Animatable<Offset> _secondaryReverseSlide = Tween<Offset>(
     begin: Offset.zero,
-    end: const Offset(-0.08, 0),
-  ).chain(CurveTween(curve: ExpressiveMotion.effects));
+    end: const Offset(-0.22, 0),
+  ).chain(CurveTween(curve: ExpressiveMotion.containerSpring));
 
   @override
   Widget build(BuildContext context) {
     final textDirection = Directionality.of(context);
     final isOpaque = ModalRoute.opaqueOf(context) ?? true;
+    final colors = Theme.of(context).colorScheme;
 
-    // 下层页面只做轻微视差位移、永不淡出；仅在移动中且自身不透明时垫一层
-    // surface，兜住位移露出的最窄边缘，静止时透明不绘制且树结构保持恒定。
+    // 下层页面只做轻微视差位移、永不淡出；仅在移动中且自身不透明时在最底垫一层
+    // surface 作为中途打断时的边缘兜底，静止时透明不绘制且树结构保持恒定。
     final Widget secondary = ColoredBox(
       color: isOpaque && secondaryAnimation.isAnimating
-          ? Theme.of(context).colorScheme.surface
+          ? colors.surface
           : Colors.transparent,
       child: DualTransitionBuilder(
         animation: ReverseAnimation(secondaryAnimation),
@@ -139,34 +133,41 @@ class _ExpressiveSlidePageTransition extends StatelessWidget {
       ),
     );
 
+    // 移动中在起始边缘画 0.8dp 细腻分界边（不用渐变），静止时为空装饰。
+    final Widget framed = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: isOpaque && animation.isAnimating
+          ? BoxDecoration(
+              border: BorderDirectional(
+                start: ExpressiveSurfaces.cardBorderSide(colors),
+              ),
+            )
+          : const BoxDecoration(),
+      child: secondary,
+    );
+
     return DualTransitionBuilder(
       animation: animation,
       forwardBuilder:
           (BuildContext context, Animation<double> anim, Widget? child) {
-            return FadeTransition(
-              opacity: _primaryForwardFade.animate(anim),
-              child: SlideTransition(
-                position: _primaryForwardSlide.animate(anim),
-                textDirection: textDirection,
-                child: child,
-              ),
+            return SlideTransition(
+              position: _primaryForwardSlide.animate(anim),
+              textDirection: textDirection,
+              child: child,
             );
           },
       reverseBuilder:
           (BuildContext context, Animation<double> anim, Widget? child) {
             return IgnorePointer(
               ignoring: anim.status == AnimationStatus.forward,
-              child: FadeTransition(
-                opacity: _primaryReverseFade.animate(anim),
-                child: SlideTransition(
-                  position: _primaryReverseSlide.animate(anim),
-                  textDirection: textDirection,
-                  child: child,
-                ),
+              child: SlideTransition(
+                position: _primaryReverseSlide.animate(anim),
+                textDirection: textDirection,
+                child: child,
               ),
             );
           },
-      child: secondary,
+      child: framed,
     );
   }
 }

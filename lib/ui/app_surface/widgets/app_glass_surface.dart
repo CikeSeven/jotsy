@@ -60,6 +60,8 @@ class AppGlassSurface extends StatelessWidget {
     this.showBorder = true,
     this.bottomHairline,
     this.backdropKey,
+    this.backdropColor,
+    this.ensureForegroundContrast = false,
     required this.child,
   });
 
@@ -84,6 +86,19 @@ class AppGlassSurface extends StatelessWidget {
 
   /// 共享背景读取的键；缺省规则见类注释。
   final BackdropKey? backdropKey;
+
+  /// 玻璃下方内容的估计底色；为 null 时取最近 [AppPageBackdrop.estimatedColor]。
+  ///
+  /// 位于独立模态路由里的玻璃（如底部面板，不在调用页的 `AppPageBackdropScope`
+  /// 之下）可借此传入“调用页背景叠上模态遮罩后”的估计色，供前景对比度兜底使用。
+  final Color? backdropColor;
+
+  /// 非自定义底色时是否也按 [backdropColor] 对文字与图标做前景对比度兜底。
+  ///
+  /// 低不透明度玻璃叠在反差背景（如暗色主题下的浅色图片背景）上时，中性或主题色
+  /// 玻璃同样可能出现对比度不足；开启后在不足 4.5 / 3.0 时自动切换为可读色，
+  /// 足够时保持外层主题不变。
+  final bool ensureForegroundContrast;
   final Widget child;
 
   @override
@@ -103,9 +118,11 @@ class AppGlassSurface extends StatelessWidget {
     // 告诉子树“画在玻璃上”：行、输入框等据此把不透明填充换成半透明（见
     // [OnGlass]）。只插入这一个 InheritedWidget，结构恒定。
     Widget content = OnGlass(child: child);
-    if (glass.customTint) {
+    if (glass.customTint || ensureForegroundContrast) {
       content = AppGlassForegroundTheme(
-        foreground: glass.foregroundFor(backdrop.estimatedColor),
+        foreground: glass.foregroundFor(
+          backdropColor ?? backdrop.estimatedColor,
+        ),
         child: content,
       );
     }
@@ -173,6 +190,7 @@ class AppGlassForegroundTheme extends StatelessWidget {
     final variant = fg.onSurfaceVariant;
     final listTile = theme.listTileTheme;
     final appBar = theme.appBarTheme;
+    final bottomSheet = theme.bottomSheetTheme;
     final data = theme.copyWith(
       colorScheme: theme.colorScheme.copyWith(
         onSurface: on,
@@ -192,6 +210,7 @@ class AppGlassForegroundTheme extends StatelessWidget {
         foregroundColor: on,
         titleTextStyle: appBar.titleTextStyle?.copyWith(color: on),
       ),
+      bottomSheetTheme: bottomSheet.copyWith(dragHandleColor: variant),
     );
     return Theme(
       data: data,

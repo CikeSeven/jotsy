@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
+import '../../app_surface/widgets/app_page_backdrop.dart';
+import '../../diaries/viewmodels/diary_card_colors.dart';
 
 /// 全应用打开模态底部面板的唯一入口（`test/ui/widgets/app_modal_source_test.dart`
 /// 源码检查兜底：本目录之外不得直接调用 `showModalBottomSheet`）。
@@ -83,7 +85,8 @@ Future<T?> showAppModalBottomSheet<T>({
       requestFocus: requestFocus,
     );
   }
-  final sheetTheme = Theme.of(context).bottomSheetTheme;
+  final theme = Theme.of(context);
+  final sheetTheme = theme.bottomSheetTheme;
   // 与 BottomSheet 判断要不要画拖动条的口径一致：调用方显式给出时以它为准，
   // 否则可拖且主题打开拖动条时才画。
   final handle =
@@ -92,11 +95,23 @@ Future<T?> showAppModalBottomSheet<T>({
     sheetTheme.shape,
     Directionality.of(context),
   );
+  // 底部面板位于独立路由，不在调用页的 AppPageBackdropScope 之下：在推入路由
+  // 前读取调用处下层估计底色，供遮罩自适应与面板前景对比度兜底使用。
+  final callerBackdrop = _callerBackdropColor(context);
+  final effectiveBarrierColor =
+      barrierColor ??
+      appGlassSheetBarrierColor(context, glass, backdropColor: callerBackdrop);
+  final sheetBackdrop = Color.alphaBlend(
+    effectiveBarrierColor,
+    Color.alphaBlend(callerBackdrop, theme.colorScheme.surface),
+  );
   Widget glassBuilder(BuildContext sheetContext) => AppGlassSurface(
     component: AppGlassComponent.sheets,
     blur: AppGlassBlur.always,
     borderRadius: radius,
-    // 内容放进 Builder：builder 拿到的 context 在玻璃之内，自定义底色时
+    backdropColor: sheetBackdrop,
+    ensureForegroundContrast: true,
+    // 内容放进 Builder：builder 拿到的 context 在玻璃之内，对比度不足时
     // 读到的是玻璃换过前景色的主题。
     child: !handle
         ? Builder(builder: builder)
@@ -132,9 +147,6 @@ Future<T?> showAppModalBottomSheet<T>({
                 : content!,
           ),
   );
-
-  final effectiveBarrierColor =
-      barrierColor ?? appGlassSheetBarrierColor(context, glass);
 
   if (canDismiss != null) {
     return _pushDismissLockedBottomSheet<T>(
@@ -180,13 +192,45 @@ Future<T?> showAppModalBottomSheet<T>({
   );
 }
 
+/// 暗色玻璃面板为满足文字对比度自动抬升遮罩时的上限（与经典黑遮罩同档）。
+const double _kDarkGlassSheetMaxBarrierAlpha = 0.54;
+
+/// 正文与副文最低对比度（与 [AppGlassResolved.foregroundFor] 同口径）。
+const double _kMinSheetBodyContrast = 4.5;
+const double _kMinSheetSecondaryContrast = 3.0;
+
+/// 读取调用处页面的下层估计色：优先取 `AppPageBackdropScope`，未接入页面背景
+/// （如独立测试或豁免页）时回退到最近 `Scaffold.backgroundColor`，再回退主题
+/// `surface`。
+Color _callerBackdropColor(BuildContext context) {
+  final backdrop = AppPageBackdrop.maybeOf(context);
+  if (backdrop != null) {
+    return backdrop.estimatedColor;
+  }
+  final surface = Theme.of(context).colorScheme.surface;
+  final scaffoldBg = Scaffold.maybeOf(context)?.widget.backgroundColor;
+  if (scaffoldBg != null && scaffoldBg.a > 0) {
+    return Color.alphaBlend(scaffoldBg, surface);
+  }
+  return surface;
+}
+
 /// 玻璃底部面板的默认遮罩色。
 ///
 /// 玻璃面板已靠背景模糊与描边拉开层次，遮罩过重会把上方页面以及面板自身透过
 /// 模糊采样的底层画面一起压黑：
-/// - 能模糊时亮色取 scrim 24%（与玻璃对话框同口径），暗色取 18%，避免整屏压暗；
-/// - 不能模糊（高对比度或模糊半径为 0）时退回主题里的经典底部面板遮罩色。
-Color appGlassSheetBarrierColor(BuildContext context, AppGlassResolved glass) {
+/// - 不能模糊（高对比度或模糊半径为 0）时退回主题里的经典底部面板遮罩色；
+/// - 亮色能模糊时取 scrim 24%（与玻璃对话框同口径）；
+/// - 暗色能模糊时默认取 scrim 18%；当玻璃不透明度较低且下层背景偏浅（如浅色
+///   图片背景）导致正文 / 副文对比度不足 4.5 / 3.0 时，在 `[0.18, 0.54]` 区间内
+///   求取刚好满足可读性的最小遮罩强度；若抬升至 0.54 仍无法满足（极低不透明度 +
+///   极亮背景，接近中灰低对比带），则保持 0.18 轻遮罩并由面板内
+///   [AppGlassForegroundTheme] 切换为高对比度深色文字。
+Color appGlassSheetBarrierColor(
+  BuildContext context,
+  AppGlassResolved glass, {
+  Color? backdropColor,
+}) {
   final theme = Theme.of(context);
   final colors = theme.colorScheme;
   final isLight = colors.brightness == Brightness.light;
@@ -194,7 +238,59 @@ Color appGlassSheetBarrierColor(BuildContext context, AppGlassResolved glass) {
     return theme.bottomSheetTheme.modalBarrierColor ??
         colors.scrim.withValues(alpha: isLight ? 0.32 : 0.24);
   }
-  return colors.scrim.withValues(alpha: isLight ? 0.24 : 0.18);
+  if (isLight) {
+    return colors.scrim.withValues(alpha: 0.24);
+  }
+  const baseAlpha = 0.18;
+  final under = Color.alphaBlend(
+    backdropColor ?? _callerBackdropColor(context),
+    colors.surface,
+  );
+  bool readableWithThemeForeground(double alpha) {
+    final dimmed = Color.alphaBlend(
+      colors.scrim.withValues(alpha: alpha),
+      under,
+    );
+    final effective = Color.alphaBlend(glass.fill, dimmed);
+    return DiaryCardColors.contrastRatio(colors.onSurface, effective) >=
+            _kMinSheetBodyContrast &&
+        DiaryCardColors.contrastRatio(colors.onSurfaceVariant, effective) >=
+            _kMinSheetSecondaryContrast;
+  }
+
+  if (readableWithThemeForeground(baseAlpha)) {
+    return colors.scrim.withValues(alpha: baseAlpha);
+  }
+  if (!readableWithThemeForeground(_kDarkGlassSheetMaxBarrierAlpha)) {
+    // 抬到 54% 仍不足（如 20% 极低不透明度 + 纯白底）时，不强行压暗成低对比中灰，
+    // 保留轻遮罩，让面板内前景兜底换为高对比度深色前景。
+    final baseDimmed = Color.alphaBlend(
+      colors.scrim.withValues(alpha: baseAlpha),
+      under,
+    );
+    final baseEffective = Color.alphaBlend(glass.fill, baseDimmed);
+    final bestOnBase = DiaryCardColors.bestContrast(<Color>[
+      colors.onSurface,
+      colors.surface,
+    ], baseEffective);
+    if (DiaryCardColors.contrastRatio(bestOnBase, baseEffective) >=
+        _kMinSheetBodyContrast) {
+      return colors.scrim.withValues(alpha: baseAlpha);
+    }
+    return colors.scrim.withValues(alpha: _kDarkGlassSheetMaxBarrierAlpha);
+  }
+  // 二分求满足 WCAG AA 的最小遮罩不透明度（12 步精度 < 0.0001）。
+  var lo = baseAlpha;
+  var hi = _kDarkGlassSheetMaxBarrierAlpha;
+  for (var i = 0; i < 12; i++) {
+    final mid = (lo + hi) / 2;
+    if (readableWithThemeForeground(mid)) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return colors.scrim.withValues(alpha: hi);
 }
 
 Future<T?> _pushDismissLockedBottomSheet<T>({

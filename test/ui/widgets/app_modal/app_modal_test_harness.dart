@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_page_backdrop.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -16,25 +17,43 @@ Widget modalHarness({
   AppGlassStyle style = AppGlassStyle.defaults,
   Brightness brightness = Brightness.light,
   bool highContrast = false,
+  Color? backdropEstimatedColor,
+  Color? scaffoldBackgroundColor,
   required void Function(BuildContext context) onOpen,
 }) {
+  final theme = expressiveTestTheme(brightness);
+  Widget home = Scaffold(
+    backgroundColor: scaffoldBackgroundColor,
+    body: Center(
+      child: Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => onOpen(context),
+          child: const Text('open'),
+        ),
+      ),
+    ),
+  );
+  if (backdropEstimatedColor != null) {
+    home = AppPageBackdropScope(
+      backdrop: AppPageBackdrop(
+        area: AppBackgroundArea.diaries,
+        hasBackground: true,
+        hasImage: true,
+        pageColor: Colors.transparent,
+        solidBarColor: theme.colorScheme.surface,
+        estimatedColor: backdropEstimatedColor,
+      ),
+      child: home,
+    );
+  }
   return MaterialApp(
-    theme: expressiveTestTheme(brightness),
+    theme: theme,
     themeAnimationDuration: Duration.zero,
     builder: (BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(highContrast: highContrast),
       child: AppGlassScope(style: style, child: child!),
     ),
-    home: Scaffold(
-      body: Center(
-        child: Builder(
-          builder: (BuildContext context) => TextButton(
-            onPressed: () => onOpen(context),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    ),
+    home: home,
   );
 }
 

@@ -6,6 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/app/theme/theme.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_page_backdrop.dart';
+import 'package:node_diary/ui/widgets/app_top_bar.dart';
+import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 
 /// 侧滑返回不预览上一页：手势过程中当前页不缩小、上一页不露出，松手才返回。
 ///
@@ -112,7 +118,7 @@ void main() {
       await tester.tap(find.text('first'));
       await tester.pump();
 
-      // 进场途中多个关键时间点：下层第一页不淡出（祖先 FadeTransition 均保持 1.0），
+      // 进场途中多个关键时间点：上下两页均不包透明度层，且彼此严密覆盖整屏，
       // 不会出现旧页先归零、新页未淡入而整屏闪黑的空档。
       for (final step in const <Duration>[
         Duration(milliseconds: 40),
@@ -120,15 +126,18 @@ void main() {
         Duration(milliseconds: 80),
       ]) {
         await tester.pump(step);
+        expect(_hasOpacityAncestor(find.byKey(_firstPageKey)), isFalse);
+        expect(_hasOpacityAncestor(find.byKey(_secondPageKey)), isFalse);
         expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+        expect(_effectiveOpacityOf(tester, find.byKey(_secondPageKey)), 1.0);
         expect(
-          _effectiveOpacityOf(tester, find.byKey(_secondPageKey)),
-          greaterThan(0.0),
+          tester.getRect(find.byKey(_secondPageKey)).left,
+          lessThanOrEqualTo(tester.getRect(find.byKey(_firstPageKey)).right),
         );
       }
       await tester.pumpAndSettle();
 
-      // 返回途中：第一页同样保持完全不透明，不会在第二页退场时露出黑底。
+      // 返回途中：第一页与第二页同样全程保持完全不透明且无缝衔接。
       Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
       await tester.pump();
       for (final step in const <Duration>[
@@ -137,13 +146,100 @@ void main() {
         Duration(milliseconds: 70),
       ]) {
         await tester.pump(step);
+        expect(_hasOpacityAncestor(find.byKey(_firstPageKey)), isFalse);
+        expect(_hasOpacityAncestor(find.byKey(_secondPageKey)), isFalse);
         expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+        expect(
+          tester.getRect(find.byKey(_secondPageKey)).left,
+          lessThanOrEqualTo(tester.getRect(find.byKey(_firstPageKey)).right),
+        );
       }
       await tester.pumpAndSettle();
       expect(find.byKey(_firstPageKey), findsOneWidget);
       expect(find.byKey(_secondPageKey), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'glass top bar has no FadeTransition or Opacity ancestor during enter and exit',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme,
+          builder: (BuildContext context, Widget? child) => AppGlassScope(
+            style: const AppGlassStyle(mode: AppGlassMode.glass),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (BuildContext context) => AppPageBackdropScope(
+              backdrop: _imageBackdrop(darkTheme.colorScheme),
+              child: Scaffold(
+                key: _firstPageKey,
+                appBar: const AppTopBar(title: Text('First')),
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AppPageBackdropScope(
+                          backdrop: _imageBackdrop(darkTheme.colorScheme),
+                          child: const Scaffold(
+                            key: _secondPageKey,
+                            appBar: AppTopBar(
+                              key: _secondGlassTopBarKey,
+                              title: Text('Second'),
+                            ),
+                            body: Center(child: Text('second')),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: const Text('open-glass-page'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-glass-page'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final topBarGlass = find.descendant(
+        of: find.byKey(_secondGlassTopBarKey),
+        matching: find.byType(GlassSurface),
+      );
+      expect(topBarGlass, findsOneWidget);
+      final enterFilter = tester.widget<BackdropFilter>(
+        find.descendant(of: topBarGlass, matching: find.byType(BackdropFilter)),
+      );
+      expect(enterFilter.enabled, isTrue);
+      // 进场 60ms 时玻璃顶栏不得被包进 FadeTransition 或 Opacity（AGENTS.md §6）。
+      expect(_hasOpacityAncestor(topBarGlass), isFalse);
+
+      await tester.pumpAndSettle();
+
+      // 退场 60ms 时玻璃顶栏同样不得处于任何透明度祖先之下。
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final exitFilter = tester.widget<BackdropFilter>(
+        find.descendant(of: topBarGlass, matching: find.byType(BackdropFilter)),
+      );
+      expect(exitFilter.enabled, isTrue);
+      expect(_hasOpacityAncestor(topBarGlass), isFalse);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(_secondPageKey), findsNothing);
+    },
+    variant: TargetPlatformVariant(const <TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
   );
 
   testWidgets(
@@ -252,9 +348,31 @@ void main() {
 
 const Key _firstPageKey = ValueKey<String>('first-page');
 const Key _secondPageKey = ValueKey<String>('second-page');
+const Key _secondGlassTopBarKey = ValueKey<String>('second-glass-top-bar');
 
 Rect _screenRect(WidgetTester tester) =>
     Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+
+/// 模拟带图片背景的页面上下文，触发 [AppTopBar] 玻璃顶栏启用 `BackdropFilter`。
+AppPageBackdrop _imageBackdrop(ColorScheme scheme) => AppPageBackdrop(
+  area: AppBackgroundArea.settings,
+  hasBackground: true,
+  hasImage: true,
+  pageColor: Colors.transparent,
+  solidBarColor: scheme.surface,
+  estimatedColor: scheme.surface,
+);
+
+/// [target] 的祖先里是否存在透明度层（`Opacity` 或 `FadeTransition`）。
+bool _hasOpacityAncestor(Finder target) =>
+    find
+        .ancestor(of: target, matching: find.byType(Opacity))
+        .evaluate()
+        .isNotEmpty ||
+    find
+        .ancestor(of: target, matching: find.byType(FadeTransition))
+        .evaluate()
+        .isNotEmpty;
 
 /// 汇总 [target] 所有祖先 [FadeTransition] 的叠乘不透明度。
 double _effectiveOpacityOf(WidgetTester tester, Finder target) {

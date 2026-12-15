@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/diaries/viewmodels/diary_card_colors.dart';
 import 'package:node_diary/ui/widgets/app_modal/app_modal_bottom_sheet.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 
@@ -100,26 +102,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, 'picked');
     });
+
+    testWidgets('暗色模式下经典面板采用更轻的遮罩色，避免整屏过暗', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        modalHarness(
+          brightness: Brightness.dark,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            builder: (_) => _body,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final route =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final scheme = Theme.of(tester.element(find.text('open'))).colorScheme;
+      expect(route.barrierColor, scheme.scrim.withValues(alpha: 0.24));
+      expect(route.barrierColor.a, lessThan(Colors.black54.a));
+    });
   });
 
   group('玻璃材质', () {
     Future<void> openGlass(
       WidgetTester tester, {
+      Brightness brightness = Brightness.light,
       bool? showDragHandle,
       bool highContrast = false,
       bool isScrollControlled = false,
+      Color? barrierColor,
       WidgetBuilder? builder,
       bool settle = true,
     }) async {
       await tester.pumpWidget(
         modalHarness(
           style: kGlassStyle,
+          brightness: brightness,
           highContrast: highContrast,
           onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
             context: context,
             useSafeArea: true,
             showDragHandle: showDragHandle,
             isScrollControlled: isScrollControlled,
+            barrierColor: barrierColor,
             builder: builder ?? (_) => _body,
           ),
         ),
@@ -230,6 +255,286 @@ void main() {
         find.descendant(of: glassFinder, matching: find.byType(BackdropFilter)),
       );
       expect(filter.enabled, isFalse);
+      final route =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final theme = Theme.of(tester.element(find.text('open')));
+      expect(route.barrierColor, theme.bottomSheetTheme.modalBarrierColor);
+    });
+
+    testWidgets('玻璃面板在明暗模式下使用更通透的遮罩，显式传入 barrierColor 时优先保留', (
+      WidgetTester tester,
+    ) async {
+      await openGlass(tester, brightness: Brightness.light);
+      final lightRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final lightScheme = Theme.of(
+        tester.element(find.text('open')),
+      ).colorScheme;
+      expect(
+        lightRoute.barrierColor,
+        lightScheme.scrim.withValues(alpha: 0.24),
+      );
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      await openGlass(tester, brightness: Brightness.dark);
+      final darkRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final darkScheme = Theme.of(
+        tester.element(find.text('open')),
+      ).colorScheme;
+      expect(darkRoute.barrierColor, darkScheme.scrim.withValues(alpha: 0.18));
+      expect(darkRoute.barrierColor.a, lessThan(lightRoute.barrierColor.a));
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      const customBarrier = Color(0x29000000);
+      await openGlass(
+        tester,
+        brightness: Brightness.dark,
+        barrierColor: customBarrier,
+      );
+      final customRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      expect(customRoute.barrierColor, customBarrier);
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      // 带 canDismiss 的玻璃面板同样使用暗色轻遮罩。
+      final canDismiss = ValueNotifier<bool>(true);
+      addTearDown(canDismiss.dispose);
+      await tester.pumpWidget(
+        modalHarness(
+          style: kGlassStyle,
+          brightness: Brightness.dark,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            canDismiss: canDismiss,
+            builder: (_) => _body,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final lockedRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      expect(
+        lockedRoute.barrierColor,
+        darkScheme.scrim.withValues(alpha: 0.18),
+      );
+    });
+
+    testWidgets('暗色低不透明度玻璃面板在浅色背景上自动保留正文与拖动条对比度', (WidgetTester tester) async {
+      const lowOpacityGlass = AppGlassStyle(
+        mode: AppGlassMode.glass,
+        tintOpacity: 0.35,
+      );
+
+      // 1) 浅色图片背景（AppPageBackdropScope 给出白色估计色）+ 35% 暗色玻璃：
+      //    遮罩按底层估计色与玻璃不透明度自适应抬升，正文对比度保持 >= 4.5:1。
+      await tester.pumpWidget(
+        modalHarness(
+          style: lowOpacityGlass,
+          brightness: Brightness.dark,
+          backdropEstimatedColor: Colors.white,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            builder: (_) => const SizedBox(
+              height: 160,
+              child: Center(child: Text('readable')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final imageRoute =
+          topRoute(tester, find.text('readable'))!
+              as ModalBottomSheetRoute<void>;
+      final imageGlass = tester.widget<GlassSurface>(find.byType(GlassSurface));
+      expect(imageRoute.barrierColor.a, greaterThan(0.18));
+      expect(imageRoute.barrierColor.a, lessThanOrEqualTo(0.54));
+
+      final effectiveOverWhite = Color.alphaBlend(
+        imageGlass.fill,
+        Color.alphaBlend(imageRoute.barrierColor, Colors.white),
+      );
+      final sheetTextColor = DefaultTextStyle.of(
+        tester.element(find.text('readable')),
+      ).style.color!;
+      expect(
+        DiaryCardColors.contrastRatio(sheetTextColor, effectiveOverWhite),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      Navigator.of(tester.element(find.text('readable'))).pop();
+      await tester.pumpAndSettle();
+
+      // 2) 未接入 AppPageBackdropScope 的纯白 Scaffold 同样识别底层亮度并兜底。
+      await tester.pumpWidget(
+        modalHarness(
+          style: lowOpacityGlass,
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: Colors.white,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            builder: (_) => const SizedBox(
+              height: 160,
+              child: Center(child: Text('scaffold-white')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final whiteScaffoldRoute =
+          topRoute(tester, find.text('scaffold-white'))!
+              as ModalBottomSheetRoute<void>;
+      final whiteScaffoldGlass = tester.widget<GlassSurface>(
+        find.byType(GlassSurface),
+      );
+      final effectiveOverScaffold = Color.alphaBlend(
+        whiteScaffoldGlass.fill,
+        Color.alphaBlend(whiteScaffoldRoute.barrierColor, Colors.white),
+      );
+      final whiteScaffoldTextColor = DefaultTextStyle.of(
+        tester.element(find.text('scaffold-white')),
+      ).style.color!;
+      expect(
+        DiaryCardColors.contrastRatio(
+          whiteScaffoldTextColor,
+          effectiveOverScaffold,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      Navigator.of(tester.element(find.text('scaffold-white'))).pop();
+      await tester.pumpAndSettle();
+
+      // 3) 极端场景（20% 极低不透明度 + 纯白背景，且调用方显式指定 16% 浅遮罩）：
+      //    面板前景与拖动条通过 AppGlassForegroundTheme 自动换为可读高对比度色。
+      const minOpacityGlass = AppGlassStyle(
+        mode: AppGlassMode.glass,
+        tintOpacity: 0.20,
+      );
+      await tester.pumpWidget(
+        modalHarness(
+          style: minOpacityGlass,
+          brightness: Brightness.dark,
+          backdropEstimatedColor: Colors.white,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            barrierColor: Theme.of(
+              context,
+            ).colorScheme.scrim.withValues(alpha: 0.16),
+            builder: (_) => const SizedBox(
+              height: 160,
+              child: Center(child: Text('fallback-fg')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final extremeRoute =
+          topRoute(tester, find.text('fallback-fg'))!
+              as ModalBottomSheetRoute<void>;
+      final extremeGlass = tester.widget<GlassSurface>(
+        find.byType(GlassSurface),
+      );
+      final extremeEffective = Color.alphaBlend(
+        extremeGlass.fill,
+        Color.alphaBlend(extremeRoute.barrierColor, Colors.white),
+      );
+      final fallbackTextColor = DefaultTextStyle.of(
+        tester.element(find.text('fallback-fg')),
+      ).style.color!;
+      expect(
+        DiaryCardColors.contrastRatio(fallbackTextColor, extremeEffective),
+        greaterThanOrEqualTo(4.5),
+      );
+      final handleBar = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(AppGlassSheetDragHandle),
+          matching: find.byType(Container),
+        ),
+      );
+      final handleColor = (handleBar.decoration! as BoxDecoration).color!;
+      expect(
+        DiaryCardColors.contrastRatio(handleColor, extremeEffective),
+        greaterThanOrEqualTo(3.0),
+      );
+
+      Navigator.of(tester.element(find.text('fallback-fg'))).pop();
+      await tester.pumpAndSettle();
+
+      // 4) 极端 20% 不透明度 + 纯白背景在默认遮罩下：保留轻遮罩并切换高对比前景。
+      await tester.pumpWidget(
+        modalHarness(
+          style: minOpacityGlass,
+          brightness: Brightness.dark,
+          backdropEstimatedColor: Colors.white,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            builder: (_) => const SizedBox(
+              height: 160,
+              child: Center(child: Text('min-default')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final minDefaultRoute =
+          topRoute(tester, find.text('min-default'))!
+              as ModalBottomSheetRoute<void>;
+      final minDefaultGlass = tester.widget<GlassSurface>(
+        find.byType(GlassSurface),
+      );
+      final minDefaultEffective = Color.alphaBlend(
+        minDefaultGlass.fill,
+        Color.alphaBlend(minDefaultRoute.barrierColor, Colors.white),
+      );
+      final minDefaultTextColor = DefaultTextStyle.of(
+        tester.element(find.text('min-default')),
+      ).style.color!;
+      expect(
+        DiaryCardColors.contrastRatio(minDefaultTextColor, minDefaultEffective),
+        greaterThanOrEqualTo(4.5),
+      );
+
+      Navigator.of(tester.element(find.text('min-default'))).pop();
+      await tester.pumpAndSettle();
+
+      // 5) 普通暗色背景（无浅色底图）下，即使 35% 低不透明度也仍保持 18% 轻遮罩。
+      await tester.pumpWidget(
+        modalHarness(
+          style: lowOpacityGlass,
+          brightness: Brightness.dark,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            builder: (_) => _body,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final normalDarkRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final darkScheme = Theme.of(
+        tester.element(find.text('open')),
+      ).colorScheme;
+      expect(
+        normalDarkRoute.barrierColor,
+        darkScheme.scrim.withValues(alpha: 0.18),
+      );
     });
 
     testWidgets('isScrollControlled + 键盘：内容按 viewInsets 让开，不被遮住', (

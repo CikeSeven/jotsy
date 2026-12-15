@@ -1,9 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/app/theme/theme.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_page_backdrop.dart';
+import 'package:node_diary/ui/widgets/app_top_bar.dart';
+import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 
 /// 侧滑返回不预览上一页：手势过程中当前页不缩小、上一页不露出，松手才返回。
 ///
@@ -70,19 +78,242 @@ void main() {
     }
   });
 
-  test('Android page transition keeps the fade-forwards motion only', () {
-    final builder =
-        appTheme().pageTransitionsTheme.builders[TargetPlatform.android];
+  test('Android and desktop page transitions use the non-flashing builder', () {
+    final builders = appTheme().pageTransitionsTheme.builders;
+    final androidBuilder = builders[TargetPlatform.android];
 
-    expect(builder, isA<NoPredictiveBackPageTransitionsBuilder>());
-    expect(builder, isNot(isA<PredictiveBackPageTransitionsBuilder>()));
+    expect(androidBuilder, isA<NoPredictiveBackPageTransitionsBuilder>());
+    expect(androidBuilder, isNot(isA<PredictiveBackPageTransitionsBuilder>()));
+    expect(androidBuilder, isNot(isA<FadeForwardsPageTransitionsBuilder>()));
     // 与框架默认转场一样没有委托转场，自定义路由上推入页面时下层不跟着动。
-    expect(builder!.delegatedTransition, isNull);
+    expect(androidBuilder!.delegatedTransition, isNull);
+    expect(androidBuilder.transitionDuration, ExpressiveMotion.standard);
+    expect(androidBuilder.reverseTransitionDuration, ExpressiveMotion.medium);
+
+    // 桌面端同样复用无黑闪转场，iOS / macOS 保留原生 Cupertino 转场。
     expect(
-      builder.transitionDuration,
-      const PredictiveBackPageTransitionsBuilder().transitionDuration,
+      builders[TargetPlatform.linux],
+      isA<NoPredictiveBackPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.windows],
+      isA<NoPredictiveBackPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.iOS],
+      isA<CupertinoPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.macOS],
+      isA<CupertinoPageTransitionsBuilder>(),
     );
   });
+
+  testWidgets(
+    'dark mode push and pop keep the underlying page opaque without black flash',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await _pumpNavigationPair(tester, darkTheme);
+
+      await tester.tap(find.text('first'));
+      await tester.pump();
+
+      // 进场途中多个关键时间点：上下两页均不包透明度层，且彼此严密覆盖整屏，
+      // 不会出现旧页先归零、新页未淡入而整屏闪黑的空档。
+      for (final step in const <Duration>[
+        Duration(milliseconds: 40),
+        Duration(milliseconds: 80),
+        Duration(milliseconds: 80),
+      ]) {
+        await tester.pump(step);
+        expect(_hasOpacityAncestor(find.byKey(_firstPageKey)), isFalse);
+        expect(_hasOpacityAncestor(find.byKey(_secondPageKey)), isFalse);
+        expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+        expect(_effectiveOpacityOf(tester, find.byKey(_secondPageKey)), 1.0);
+        expect(
+          tester.getRect(find.byKey(_secondPageKey)).left,
+          lessThanOrEqualTo(tester.getRect(find.byKey(_firstPageKey)).right),
+        );
+      }
+      await tester.pumpAndSettle();
+      // 转场外壳不向页面祖先树注入 DecoratedBox / ColoredBox，避免干扰页面自身查找。
+      expect(
+        find.ancestor(
+          of: find.byKey(_secondPageKey),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(_secondPageKey),
+          matching: find.byType(ColoredBox),
+        ),
+        findsNothing,
+      );
+
+      // 返回途中：第一页与第二页同样全程保持完全不透明且无缝衔接。
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump();
+      for (final step in const <Duration>[
+        Duration(milliseconds: 50),
+        Duration(milliseconds: 70),
+        Duration(milliseconds: 70),
+      ]) {
+        await tester.pump(step);
+        expect(_hasOpacityAncestor(find.byKey(_firstPageKey)), isFalse);
+        expect(_hasOpacityAncestor(find.byKey(_secondPageKey)), isFalse);
+        expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+        expect(
+          tester.getRect(find.byKey(_secondPageKey)).left,
+          lessThanOrEqualTo(tester.getRect(find.byKey(_firstPageKey)).right),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(_firstPageKey), findsOneWidget);
+      expect(find.byKey(_secondPageKey), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.byKey(_firstPageKey),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(_firstPageKey),
+          matching: find.byType(ColoredBox),
+        ),
+        findsNothing,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'glass top bar has no FadeTransition or Opacity ancestor during enter and exit',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme,
+          builder: (BuildContext context, Widget? child) => AppGlassScope(
+            style: const AppGlassStyle(mode: AppGlassMode.glass),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (BuildContext context) => AppPageBackdropScope(
+              backdrop: _imageBackdrop(darkTheme.colorScheme),
+              child: Scaffold(
+                key: _firstPageKey,
+                appBar: const AppTopBar(title: Text('First')),
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AppPageBackdropScope(
+                          backdrop: _imageBackdrop(darkTheme.colorScheme),
+                          child: const Scaffold(
+                            key: _secondPageKey,
+                            appBar: AppTopBar(
+                              key: _secondGlassTopBarKey,
+                              title: Text('Second'),
+                            ),
+                            body: Center(child: Text('second')),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: const Text('open-glass-page'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-glass-page'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final topBarGlass = find.descendant(
+        of: find.byKey(_secondGlassTopBarKey),
+        matching: find.byType(GlassSurface),
+      );
+      expect(topBarGlass, findsOneWidget);
+      final enterFilter = tester.widget<BackdropFilter>(
+        find.descendant(of: topBarGlass, matching: find.byType(BackdropFilter)),
+      );
+      expect(enterFilter.enabled, isTrue);
+      // 进场 60ms 时玻璃顶栏不得被包进 FadeTransition 或 Opacity（AGENTS.md §6）。
+      expect(_hasOpacityAncestor(topBarGlass), isFalse);
+
+      await tester.pumpAndSettle();
+
+      // 退场 60ms 时玻璃顶栏同样不得处于任何透明度祖先之下。
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      final exitFilter = tester.widget<BackdropFilter>(
+        find.descendant(of: topBarGlass, matching: find.byType(BackdropFilter)),
+      );
+      expect(exitFilter.enabled, isTrue);
+      expect(_hasOpacityAncestor(topBarGlass), isFalse);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(_secondPageKey), findsNothing);
+    },
+    variant: TargetPlatformVariant(const <TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.linux,
+    }),
+  );
+
+  testWidgets(
+    'interrupting a dark mode push mid-transition settles cleanly without flash',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await _pumpNavigationPair(tester, darkTheme);
+
+      await tester.tap(find.text('first'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(_firstPageKey), findsOneWidget);
+      expect(find.byKey(_secondPageKey), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('RTL page transition mirrors horizontal slide direction', (
+    tester,
+  ) async {
+    final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+    await _pumpNavigationPair(
+      tester,
+      darkTheme,
+      textDirection: TextDirection.rtl,
+    );
+
+    await tester.tap(find.text('first'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // RTL 下新页从左侧（负 x）滑向 0，旧页向右（正 x）轻退。
+    expect(tester.getTopLeft(find.byKey(_secondPageKey)).dx, lessThan(0));
+    expect(tester.getTopLeft(find.byKey(_firstPageKey)).dx, greaterThan(0));
+
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'back gesture does not preview the previous page and pops on commit',
@@ -144,18 +375,59 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
 
+const Key _firstPageKey = ValueKey<String>('first-page');
 const Key _secondPageKey = ValueKey<String>('second-page');
+const Key _secondGlassTopBarKey = ValueKey<String>('second-glass-top-bar');
 
 Rect _screenRect(WidgetTester tester) =>
     Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
 
-/// 打开首页后用普通 MaterialPageRoute 推入第二页，停在第二页上。
-Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
+/// 模拟带图片背景的页面上下文，触发 [AppTopBar] 玻璃顶栏启用 `BackdropFilter`。
+AppPageBackdrop _imageBackdrop(ColorScheme scheme) => AppPageBackdrop(
+  area: AppBackgroundArea.settings,
+  hasBackground: true,
+  hasImage: true,
+  pageColor: Colors.transparent,
+  solidBarColor: scheme.surface,
+  estimatedColor: scheme.surface,
+);
+
+/// [target] 的祖先里是否存在透明度层（`Opacity` 或 `FadeTransition`）。
+bool _hasOpacityAncestor(Finder target) =>
+    find
+        .ancestor(of: target, matching: find.byType(Opacity))
+        .evaluate()
+        .isNotEmpty ||
+    find
+        .ancestor(of: target, matching: find.byType(FadeTransition))
+        .evaluate()
+        .isNotEmpty;
+
+/// 汇总 [target] 所有祖先 [FadeTransition] 的叠乘不透明度。
+double _effectiveOpacityOf(WidgetTester tester, Finder target) {
+  final transitions = tester.widgetList<FadeTransition>(
+    find.ancestor(of: target, matching: find.byType(FadeTransition)),
+  );
+  var opacity = 1.0;
+  for (final transition in transitions) {
+    opacity *= transition.opacity.value;
+  }
+  return opacity;
+}
+
+Future<void> _pumpNavigationPair(
+  WidgetTester tester,
+  ThemeData theme, {
+  TextDirection textDirection = TextDirection.ltr,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
+      builder: (BuildContext context, Widget? child) =>
+          Directionality(textDirection: textDirection, child: child!),
       home: Builder(
         builder: (context) => Scaffold(
+          key: _firstPageKey,
           body: Center(
             child: TextButton(
               onPressed: () => Navigator.of(context).push(
@@ -173,6 +445,11 @@ Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
       ),
     ),
   );
+}
+
+/// 打开首页后用普通 MaterialPageRoute 推入第二页，停在第二页上。
+Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
+  await _pumpNavigationPair(tester, theme);
   await tester.tap(find.text('first'));
   await tester.pumpAndSettle();
   expect(find.text('second'), findsOneWidget);

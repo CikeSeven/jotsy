@@ -65,17 +65,47 @@ class CalendarDayCell extends StatelessWidget {
   });
 
   static const double _radius = 14;
+  static const double _ringWidth = 2;
   static const double _fillOuterPadding = 2;
   static const double _ringOuterPadding = 1;
   static const double _ringGap = 1.5;
 
   /// 描边形态内层数据底块（照片、热力、心情）的圆角半径：与外圈 14dp 圆角
   /// 同心（14 − 2dp 描边 − 1.5dp 间隙 = 10.5dp）。
-  static const double innerRadius = _radius - 2 - _ringGap;
+  static const double innerRadius = _radius - _ringWidth - _ringGap;
+
+  /// 填充形态内容区相对外层格子四边的总内缩（2dp 外留白 + 2dp 恒定描边 = 4dp）。
+  static const double _fillContentInset = _fillOuterPadding + _ringWidth;
+
+  /// 描边形态内层底块相对外层格子四边的总内缩（1dp + 2dp + 1.5dp = 4.5dp）。
+  static const double _ringTileInset =
+      _ringOuterPadding + _ringWidth + _ringGap;
+
+  /// 数字顶边相对容器顶边的内缩：两种形态均令数字顶边落在距外层格子顶边 8dp。
+  static const double _fillTopInset =
+      CalendarCellLayout.numberTopFromCell - _fillContentInset;
+  static const double _ringTopInset =
+      CalendarCellLayout.numberTopFromCell - _ringTileInset;
+
+  /// 底部指示物带底边相对容器底边的距离：均落在距外层格子底边 7dp。
+  static const double _fillIndicatorBottom =
+      CalendarCellLayout.indicatorBottomFromCell - _fillContentInset;
+  static const double _ringIndicatorBottom =
+      CalendarCellLayout.indicatorBottomFromCell - _ringTileInset;
+
+  /// 为底部指示物预留的高度（含底边距离、10dp 带高与 1dp 间隙）。
+  static const double _fillBottomReserve =
+      _fillIndicatorBottom +
+      CalendarCellLayout.indicatorHeight +
+      CalendarCellLayout.indicatorGap;
+  static const double _ringIndicatorReserve =
+      _ringIndicatorBottom +
+      CalendarCellLayout.indicatorHeight +
+      CalendarCellLayout.indicatorGap;
 
   /// 填充形态：底色铺满外层圆角矩形，内容区在 2dp 恒定描边之内。
   static const CalendarCellBounds _fillBounds = CalendarCellBounds(
-    outset: EdgeInsets.all(2),
+    outset: EdgeInsets.all(_ringWidth),
     radius: _radius,
   );
 
@@ -132,13 +162,6 @@ class CalendarDayCell extends StatelessWidget {
     );
   }
 
-  /// 三层排版下为底部指示物预留的高度（见 [CalendarCellLayout]）；热力格
-  /// 没有指示物，数字组在整格居中。
-  double get _indicatorReserve =>
-      lunar == null || options.cellStyle == CalendarCellStyle.heat
-      ? 0
-      : CalendarCellLayout.indicatorBand;
-
   /// 是否休息日：有放假安排时以安排为准——工作日放假算休息日，调休上班
   /// 的周末不算；否则就是周末。
   bool get _restDay {
@@ -186,7 +209,7 @@ class CalendarDayCell extends StatelessWidget {
     final duration = ExpressiveMotion.duration(context, ExpressiveMotion.fast);
     final dayMood = this.dayMood;
     final Widget content = dayMood != null
-        ? _buildMoodContent(colorScheme, dayMood)
+        ? _buildMoodContent(context, colorScheme, dayMood)
         : _ringMode
         ? _buildRingContent(context, colorScheme, duration)
         : _buildFillContent(context, colorScheme);
@@ -257,6 +280,7 @@ class CalendarDayCell extends StatelessWidget {
       summary: summary,
       options: options,
       onFill: onFill,
+      isOutside: isOutside,
     );
     return CalendarCellLayout(
       number: _buildNumber(
@@ -266,6 +290,8 @@ class CalendarDayCell extends StatelessWidget {
         weekendTint: weekendTile,
       ),
       bounds: _fillBounds,
+      topInset: _fillTopInset,
+      indicatorBottom: _fillIndicatorBottom,
       indicator: indicator,
       leadingBadge: _leadingBadge(colorScheme, onFill: onFill),
       trailingBadge: CalendarCellCountMark.resolve(
@@ -274,7 +300,7 @@ class CalendarDayCell extends StatelessWidget {
         color: onFill ?? colorScheme.primary,
       ),
       subtitle: _buildLunarLabel(colorScheme, onFill: onFill),
-      bottomReserve: _indicatorReserve,
+      bottomReserve: _fillBottomReserve,
     );
   }
 
@@ -282,7 +308,11 @@ class CalendarDayCell extends StatelessWidget {
   // 这天的心情：整格画成心情（描边形态）
   // ---------------------------------------------------------------------------
 
-  Widget _buildMoodContent(ColorScheme colorScheme, DayMood mood) {
+  Widget _buildMoodContent(
+    BuildContext context,
+    ColorScheme colorScheme,
+    DayMood mood,
+  ) {
     final base = DayMoodColors.of(colorScheme, mood);
     final colors = isOutside ? base.faded() : base;
     // 心情格底部是脸，放不下普通格的指示物：两篇及以上照常标篇数上标，
@@ -296,17 +326,17 @@ class CalendarDayCell extends StatelessWidget {
         : summary?.hasEntries ?? false
         ? CalendarMoodTile.writtenDot(colors.onTile)
         : null;
-    // 手机上的格子只有 36×40dp 左右，数字再加农历小字会把脸挤得认不出：
-    // 心情格不写小字，纪念日像不显示农历时那样以数字左上的心形标出。宽窗口
-    // 的格子放得下，照常写。
+    // 手机上的心情格不写农历小字，纪念日像不显示农历时那样以数字左上的心形
+    // 标出；宽窗口格子足够高，照常写。
     final showSubtitle = highlightMaxWidth != null;
     return Padding(
       padding: const EdgeInsets.all(_ringGap),
       child: CalendarMoodTile(
-        day: day.day,
+        number: _buildNumber(context, colorScheme, onFill: colors.onTile),
         mood: mood,
         colors: colors,
         borderRadius: BorderRadius.circular(innerRadius),
+        topInset: _ringTopInset,
         leadingBadge: _leadingBadge(
           colorScheme,
           onFill: colors.onTile,
@@ -324,6 +354,40 @@ class CalendarDayCell extends StatelessWidget {
   // 描边形态：热力 / 照片
   // ---------------------------------------------------------------------------
 
+  Widget _buildPhotoFallback(
+    BuildContext context,
+    ColorScheme colorScheme,
+    BorderRadius tileRadius,
+  ) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _weekendShaded ? weekendColor(colorScheme) : null,
+        borderRadius: tileRadius,
+      ),
+      child: CalendarCellLayout(
+        number: _buildNumber(context, colorScheme, weekendTint: _weekendShaded),
+        bounds: _innerBounds,
+        topInset: _ringTopInset,
+        indicatorBottom: _ringIndicatorBottom,
+        indicator: CalendarCellIndicator.resolve(
+          colorScheme,
+          summary: summary,
+          options: options,
+          isOutside: isOutside,
+        ),
+        leadingBadge: _leadingBadge(colorScheme),
+        trailingBadge: CalendarCellCountMark.resolve(
+          summary: summary,
+          options: options,
+          color: colorScheme.primary,
+          dotsShown: true,
+        ),
+        subtitle: _buildLunarLabel(colorScheme),
+        bottomReserve: _ringIndicatorReserve,
+      ),
+    );
+  }
+
   Widget _buildRingContent(
     BuildContext context,
     ColorScheme colorScheme,
@@ -333,58 +397,61 @@ class CalendarDayCell extends StatelessWidget {
     final tileRadius = BorderRadius.circular(innerRadius);
     if (options.cellStyle == CalendarCellStyle.photo) {
       final image = this.image;
+      final fallback = _buildPhotoFallback(context, colorScheme, tileRadius);
       if (image != null) {
-        final onFill = isSelected ? colorScheme.onPrimary : null;
         return Padding(
           padding: const EdgeInsets.all(_ringGap),
           child: CalendarCellPhotoTile(
             image: image,
             borderRadius: tileRadius,
-            selected: isSelected,
-            duration: duration,
-            number: _buildPhotoNumber(context, colorScheme),
-            subtitle: _buildLunarLabel(colorScheme, onFill: onFill),
-            leadingBadge: _leadingBadge(colorScheme, onFill: onFill),
-            trailingBadge: CalendarCellCountMark.resolve(
-              summary: summary,
-              options: options,
-              color: onFill ?? colorScheme.primary,
-            ),
+            isOutside: isOutside,
+            topInset: _ringTopInset,
+            bounds: _innerBounds,
+            fallback: fallback,
+            headBuilder:
+                (
+                  BuildContext context,
+                  double photoProgress,
+                  CalendarCellBounds headBounds,
+                ) {
+                  final countColor = photoProgress <= 0
+                      ? colorScheme.primary
+                      : Color.lerp(
+                          colorScheme.primary,
+                          Colors.white,
+                          photoProgress,
+                        )!;
+                  return CalendarCellHead(
+                    number: _buildNumber(
+                      context,
+                      colorScheme,
+                      photoProgress: photoProgress,
+                    ),
+                    subtitle: _buildLunarLabel(
+                      colorScheme,
+                      photoProgress: photoProgress,
+                    ),
+                    leadingBadge: _leadingBadge(
+                      colorScheme,
+                      photoProgress: photoProgress,
+                    ),
+                    trailingBadge: CalendarCellCountMark.resolve(
+                      summary: summary,
+                      options: options,
+                      color: countColor,
+                      shadows: lerpCalendarPhotoShadows(
+                        kCalendarPhotoTextShadows,
+                        photoProgress,
+                      ),
+                    ),
+                    bounds: headBounds,
+                  );
+                },
           ),
         );
       }
       // 当天有日记但没有图片：退回圆点，仍能看出这天写过。
-      return Padding(
-        padding: const EdgeInsets.all(_ringGap),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: _weekendShaded ? weekendColor(colorScheme) : null,
-            borderRadius: tileRadius,
-          ),
-          child: CalendarCellLayout(
-            number: _buildNumber(
-              context,
-              colorScheme,
-              weekendTint: _weekendShaded,
-            ),
-            bounds: _innerBounds,
-            indicator: CalendarCellIndicator.resolve(
-              colorScheme,
-              summary: summary,
-              options: options,
-            ),
-            leadingBadge: _leadingBadge(colorScheme),
-            trailingBadge: CalendarCellCountMark.resolve(
-              summary: summary,
-              options: options,
-              color: colorScheme.primary,
-              dotsShown: true,
-            ),
-            subtitle: _buildLunarLabel(colorScheme),
-            bottomReserve: _indicatorReserve,
-          ),
-        ),
-      );
+      return Padding(padding: const EdgeInsets.all(_ringGap), child: fallback);
     }
 
     final level = summary?.heatLevel(options.heatBasis) ?? 0;
@@ -415,6 +482,7 @@ class CalendarDayCell extends StatelessWidget {
             weekendTint: weekendTile,
           ),
           bounds: _innerBounds,
+          topInset: _ringTopInset,
           leadingBadge: _leadingBadge(colorScheme, onFill: foreground),
           trailingBadge: CalendarCellCountMark.resolve(
             summary: summary,
@@ -422,6 +490,7 @@ class CalendarDayCell extends StatelessWidget {
             color: foreground ?? colorScheme.primary,
           ),
           subtitle: _buildLunarLabel(colorScheme, onFill: foreground),
+          bottomReserve: _ringIndicatorBottom,
         ),
       ),
     );
@@ -458,69 +527,78 @@ class CalendarDayCell extends StatelessWidget {
   // 公共元素
   // ---------------------------------------------------------------------------
 
+  /// 日期数字：所有样式统一 15sp、18dp 均分行高与等宽数字；今天 / 选中 w700，
+  /// 解码后的照片上 w600，其余 w500。
   Widget _buildNumber(
     BuildContext context,
     ColorScheme colorScheme, {
     Color? onFill,
     bool weekendTint = false,
+    double photoProgress = 0,
   }) {
     final textTheme = Theme.of(context).textTheme;
-    final Color color;
+    final Color normalColor;
     if (onFill != null) {
-      color = onFill;
+      normalColor = onFill;
     } else if (isOutside) {
-      color = colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
+      normalColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
     } else if (weekendTint) {
-      color = weekendForeground(colorScheme);
+      normalColor = weekendForeground(colorScheme);
     } else {
-      color = colorScheme.onSurface;
+      normalColor = colorScheme.onSurface;
     }
+    final photoColor = isOutside
+        ? Colors.white.withValues(alpha: 0.8)
+        : Colors.white;
+    final color = photoProgress <= 0
+        ? normalColor
+        : Color.lerp(normalColor, photoColor, photoProgress)!;
+    final fontWeight = isSelected || isToday
+        ? FontWeight.w700
+        : photoProgress >= 0.5
+        ? FontWeight.w600
+        : FontWeight.w500;
     return Text(
       '${day.day}',
-      style: textTheme.bodyMedium?.copyWith(
+      style: (textTheme.bodyMedium ?? const TextStyle()).copyWith(
+        fontSize: 15,
+        height: 1.2,
+        leadingDistribution: TextLeadingDistribution.even,
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
         color: color,
-        fontWeight: isSelected || isToday ? FontWeight.w700 : FontWeight.w400,
-        height: 1.1,
-      ),
-    );
-  }
-
-  /// 照片格信息带里的日期数字：字号取 `labelMedium` 粗体，与普通格的
-  /// `bodyMedium` 视觉分量相当，同时为两侧角标多留出水平空间。
-  Widget _buildPhotoNumber(BuildContext context, ColorScheme colorScheme) {
-    final color = isSelected
-        ? colorScheme.onPrimary
-        : isOutside
-        ? colorScheme.onSurfaceVariant.withValues(alpha: 0.55)
-        : colorScheme.onSurface;
-    return Text(
-      '${day.day}',
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: color,
-        fontWeight: FontWeight.w700,
-        height: 1.1,
+        fontWeight: fontWeight,
+        shadows: lerpCalendarPhotoShadows(
+          kCalendarPhotoTextShadows,
+          photoProgress,
+        ),
       ),
     );
   }
 
   /// 数字下方的小字（纪念日名称或农历）；不显示农历时为 null。
-  Widget? _buildLunarLabel(ColorScheme colorScheme, {Color? onFill}) {
+  Widget? _buildLunarLabel(
+    ColorScheme colorScheme, {
+    Color? onFill,
+    double photoProgress = 0,
+  }) {
     return CalendarCellSubtitle.resolve(
       colorScheme,
       lunar: lunar,
       anniversary: anniversary,
       onFill: onFill,
       isOutside: isOutside,
+      photoProgress: photoProgress,
     );
   }
 
-  /// 数字左上方的角标（锁 > 休/班 > 心形 > 待办 > 天气），见
+  /// 数字左上方的角标（锁 > 休/班 > 心形 > 待办 > 打卡 > 天气），见
   /// [CalendarCellLeadingBadge]。纪念日在没有小字行时（不显示农历，或心情格
   /// 省掉了小字，[subtitleShown] 为 false）画成心形。
   Widget? _leadingBadge(
     ColorScheme colorScheme, {
     Color? onFill,
     bool subtitleShown = true,
+    double photoProgress = 0,
   }) {
     return CalendarCellLeadingBadge.resolve(
       colorScheme,
@@ -533,6 +611,7 @@ class CalendarDayCell extends StatelessWidget {
       todoMark: hasOpenTodo,
       habitMark: habitReached,
       onFill: onFill,
+      photoProgress: photoProgress,
     );
   }
 }

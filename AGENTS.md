@@ -118,7 +118,7 @@
 - 必须：按钮 `textStyle` 由主题文字样式派生，禁止传裸 `TextStyle`（会丢应用字体，Linux 上中文变方块）。
 - 必须：新增图标用 `font_awesome_flutter`；返回按钮统一 `FontAwesomeIcons.angleLeft`、尺寸 18；更多按钮统一 `FontAwesomeIcons.ellipsisVertical`；富文本工具栏与设置预览图标同源。
 - 必须：亮暗主题都保证文字与图标可读；颜色优先用 `colorScheme` 语义色，禁止用 `Colors.white/black` 做固定前景或背景。
-- 例外：用户自定义的卡片 / 预览页颜色属于用户数据，但必须有暗色值并做对比度兜底。
+- 例外：用户自定义的卡片 / 预览页颜色属于用户数据，但必须有暗色值并做对比度兜底；照片上的文字与压暗层可固定用白色与半透明黑色（照片是用户内容，不随主题变）。
 - 禁止：应用界面与默认样式使用任何渐变；同一区域叠加多层重模糊。
 - 例外：用户主动开启的卡片两色渐变；代码块配色、提示块底色与取色面板色谱（见 `editor.md`）。
 - 必须：启动品牌图形原生端与 Flutter 端同源，改一端同步另一端；闪屏随主题色的分档主题由 `launch_splash_theme_test.dart` 生成，禁止手改；首页首屏新增区块经 `LaunchReveal` 编排（DESIGN.md §4.3）。

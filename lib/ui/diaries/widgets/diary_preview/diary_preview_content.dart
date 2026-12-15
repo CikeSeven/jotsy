@@ -374,11 +374,14 @@ class DiaryPreviewContent extends ConsumerWidget {
 
     final showCapsuleBanner =
         showInsight && capsuleState.isCapsule && !capsuleState.isLocked;
-    // 把标题下方一小段空白（最多 6dp）划进标题自身的选区热区，从紧邻的下一个
-    // sliver 顶部等额扣除，总视觉间距保持逐像素不变；直连正文时至少留出 4dp，
-    // 不侵入 `DiarySliverPage._isOffsetInBody` 的首段贴边容差（#570）。
+    // 仅在桌面且标题可选字时，把标题下方一小段空白（最多 6dp）划进标题自身的
+    // 选区热区，并从紧邻的下一个 sliver 顶部等额扣除，总视觉间距保持逐像素
+    // 不变；直连正文时至少留出 4dp 不侵入正文容差区。手机端维持 0，保留原有
+    // 触屏留白与 PageView 横滑翻页（#570）。
+    final expandDesktopTitleHitArea =
+        AppPlatform.isDesktop && !capturingLongImage && behavior.textSelection;
     final double titleBottomPadding;
-    if (title == null) {
+    if (title == null || !expandDesktopTitleHitArea) {
       titleBottomPadding = 0;
     } else if (metaBelow) {
       titleBottomPadding = 6;

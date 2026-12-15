@@ -180,12 +180,14 @@ class DesktopPageKeys extends StatelessWidget {
     this.onPrevious,
     this.onNext,
     this.onEscape,
+    this.focusNode,
   });
 
   final Widget child;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final VoidCallback? onEscape;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +211,7 @@ class DesktopPageKeys extends StatelessWidget {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               _escape(context, onEscape),
       },
-      child: Focus(autofocus: true, child: child),
+      child: Focus(focusNode: focusNode, autofocus: true, child: child),
     );
   }
 

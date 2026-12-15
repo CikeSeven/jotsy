@@ -49,9 +49,15 @@ class DiaryPagerPageFrame extends StatelessWidget {
       child: page,
       builder:
           (BuildContext context, DiaryPagerVisibility visible, Widget? page) {
+            final isCurrent = visible.current == index;
             return TickerMode(
               enabled: visible.shows(index),
-              child: HeroMode(enabled: visible.current == index, child: page!),
+              // 离屏缓存页禁止持有焦点：翻到下一篇时自动让上一篇的标题选区、
+              // 正文或查找框失焦并清掉旧选区，避免 Ctrl / ⌘ + C 误复制离屏页（#570）。
+              child: ExcludeFocus(
+                excluding: !isCurrent,
+                child: HeroMode(enabled: isCurrent, child: page!),
+              ),
             );
           },
     );

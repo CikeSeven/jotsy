@@ -4,6 +4,7 @@ import 'dart:ui' as ui show Image;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../../../core/services/app_platform.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../../widgets/text_selection_menu/app_selection_area.dart';
 import '../../models/diary_preview_style/diary_preview_style.dart';
@@ -13,6 +14,7 @@ import '../diary_media_viewport_gate.dart';
 import '../diary_pangu_text.dart';
 import '../publish_diary_cover_sliver.dart';
 import 'diary_preview_surface.dart';
+import 'diary_preview_title_selection.dart';
 
 /// 预览页头图（sliver）：通栏或内嵌的 [PublishDiaryCoverSliver]，是列表封面
 /// 共享元素的落点。分享长图期间换成固定高度的 [DiaryPreviewStaticCover]，复用
@@ -195,9 +197,11 @@ diaryPreviewCoverGeometry(DiaryPreviewResolvedStyle resolved, double width) {
 /// 预览页标题（sliver）：以 headlineSmall 为基准按样式缩放字号、设字重、
 /// 对齐与颜色；字体跟随正文字体设置（[DiaryTextAppearance.titleStyle]）。
 ///
-/// 开启 [selectable] 时把 [AppSelectionArea] 包在整行 [DiaryPreviewColumn]
-/// 外侧（覆盖上下留白、左右内边距与限宽居中两侧的留白），避免在“纸书”等
-/// 居中限宽样式里稍微偏离文字盒起手拖选落空（#570）。
+/// 仅在桌面端且开启 [selectable] 时经 [DiaryDesktopTitleSelectionArea] 把
+/// [AppSelectionArea] 扩到整行 [DiaryPreviewColumn]（覆盖上下留白、左右内边距
+/// 与限宽居中外留白，并把留白起手坐标按横向位置映射到相邻文字行），避免
+/// “纸书”等居中样式拖选落空或反方向错位；手机端保持紧贴文字盒的原有选区
+/// 范围，不让 Android `SelectableRegion` 在留白区抢走 `PageView` 横滑翻页（#570）。
 class DiaryPreviewTitle extends StatelessWidget {
   const DiaryPreviewTitle({
     super.key,
@@ -220,20 +224,32 @@ class DiaryPreviewTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final column = DiaryPreviewColumn(
+    final desktopSelection = selectable && AppPlatform.isDesktop;
+    final titleBox = DiaryPreviewTitleBox(
+      title: title,
+      appearance: appearance,
       resolved: resolved,
-      top: topPadding,
-      bottom: bottomPadding,
-      child: DiaryPreviewTitleBox(
-        title: title,
-        appearance: appearance,
-        resolved: resolved,
-        // 外层已由本组件统一包裹整行 AppSelectionArea，避免嵌套两层选区。
-        selectable: false,
-      ),
+      // 桌面由外层整行统一包裹 AppSelectionArea，避免嵌套两层选区；手机维持
+      // 原有紧贴文字盒的选区范围。
+      selectable: selectable && !desktopSelection,
     );
+    if (desktopSelection) {
+      return SliverToBoxAdapter(
+        child: DiaryDesktopTitleSelectionArea(
+          resolved: resolved,
+          topPadding: topPadding,
+          bottomPadding: bottomPadding,
+          titleBox: titleBox,
+        ),
+      );
+    }
     return SliverToBoxAdapter(
-      child: selectable ? AppSelectionArea(child: column) : column,
+      child: DiaryPreviewColumn(
+        resolved: resolved,
+        top: topPadding,
+        bottom: bottomPadding,
+        child: titleBox,
+      ),
     );
   }
 }

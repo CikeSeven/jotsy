@@ -52,9 +52,9 @@ class LaunchRevealSlot {
   /// 首屏主操作（新建 FAB）：原位放大弹出，不位移。
   static const action = LaunchRevealSlot._(0.5, scaleFrom: 0.6);
 
-  /// 列表中第 [index] 项。
-  factory LaunchRevealSlot.content(int index) =>
-      LaunchRevealSlot._(0.2 + 0.06 * math.min(index, 4), rise: 20);
+  /// 列表中第 [index] 项；[rise] 可设为 0 表示仅淡入不位移（例如时间线“淡入”入场偏好）。
+  factory LaunchRevealSlot.content(int index, {double rise = 20}) =>
+      LaunchRevealSlot._(0.2 + 0.06 * math.min(index, 4), rise: rise);
 
   /// 起始时刻，占整段编排时长的比例。
   final double start;

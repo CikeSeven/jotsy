@@ -5,6 +5,7 @@ import '../../app/theme/app_spacing.dart';
 import '../../app/theme/expressive_motion.dart';
 import '../app_surface/widgets/app_page_backdrop.dart';
 import '../home/widgets/home_bar/home_top_bar_surface.dart';
+import 'launch_reveal.dart';
 
 /// 首页 Tab（日历、探索、待办）的顶栏：铺到状态栏的标题栏，作为页面 Stack 的直接
 /// 子项叠在内容之上（因此根节点必须是 [Positioned]）。
@@ -89,7 +90,10 @@ class PageHeader extends StatelessWidget {
                   AppSpacing.l,
                   AppSpacing.s,
                 ),
-                child: _switchContent(context, _buildTitleRow(context)),
+                child: LaunchReveal(
+                  slot: LaunchRevealSlot.masthead,
+                  child: _switchContent(context, _buildTitleRow(context)),
+                ),
               ),
             ),
           ],

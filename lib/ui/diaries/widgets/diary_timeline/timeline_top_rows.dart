@@ -7,6 +7,7 @@ import '../../../../core/database/app_database.dart';
 import '../../../app_surface/widgets/app_card_surface.dart';
 import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/desktop_horizontal_scroll.dart';
+import '../../../widgets/glass/glass_reveal.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../../viewmodels/diary_card_view_data.dart';
 import '../../viewmodels/diary_draft_list_item.dart';
@@ -38,24 +39,26 @@ class TimelinePinnedStrip extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
-            child: Row(
-              children: <Widget>[
-                FaIcon(
-                  FontAwesomeIcons.thumbtack,
-                  size: 11,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.timelinePinnedHeader(diaries.length),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.onSurfaceVariant,
+          GlassRevealContent(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 6),
+              child: Row(
+                children: <Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.thumbtack,
+                    size: 11,
+                    color: colorScheme.primary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.timelinePinnedHeader(diaries.length),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           SizedBox(
@@ -242,64 +245,66 @@ class TimelineComposerRowWidget extends StatelessWidget {
           ),
           if (latestDraft case final draft?) ...<Widget>[
             const SizedBox(height: 6),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: InkWell(
-                onTap: onResumeDraft == null
-                    ? null
-                    : () => onResumeDraft!(draft),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer.withValues(
-                      alpha: 0.72,
+            GlassRevealContent(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InkWell(
+                  onTap: onResumeDraft == null
+                      ? null
+                      : () => onResumeDraft!(draft),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
                     ),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      FaIcon(
-                        FontAwesomeIcons.filePen,
-                        size: 11,
-                        color: colorScheme.onSecondaryContainer,
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer.withValues(
+                        alpha: 0.72,
                       ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          draft.displayTitle?.isNotEmpty == true
-                              ? l10n.timelineDraftResumeTitle(
-                                  draft.displayTitle!,
-                                )
-                              : l10n.timelineDraftResumeUntitled,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colorScheme.onSecondaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        FaIcon(
+                          FontAwesomeIcons.filePen,
+                          size: 11,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            draft.displayTitle?.isNotEmpty == true
+                                ? l10n.timelineDraftResumeTitle(
+                                    draft.displayTitle!,
+                                  )
+                                : l10n.timelineDraftResumeUntitled,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSecondaryContainer,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.timelineDraftUpdatedMeta(
-                          l10n.formatClockTime(
-                            draft.updatedAt,
-                            boundary: boundary,
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.timelineDraftUpdatedMeta(
+                            l10n.formatClockTime(
+                              draft.updatedAt,
+                              boundary: boundary,
+                            ),
+                          ),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11,
+                            color: colorScheme.onSecondaryContainer.withValues(
+                              alpha: 0.78,
+                            ),
                           ),
                         ),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 11,
-                          color: colorScheme.onSecondaryContainer.withValues(
-                            alpha: 0.78,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -368,32 +373,34 @@ class TimelineOtdStrip extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text(
-                heading,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: colorScheme.onSurface,
+          GlassRevealContent(
+            child: Row(
+              children: <Widget>[
+                Text(
+                  heading,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              Tooltip(
-                message: l10n.timelineOtdDismissToday,
-                child: InkWell(
-                  onTap: onDismissToday,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: FaIcon(
-                      FontAwesomeIcons.xmark,
-                      size: 12,
-                      color: colorScheme.onSurfaceVariant,
+                const Spacer(),
+                Tooltip(
+                  message: l10n.timelineOtdDismissToday,
+                  child: InkWell(
+                    onTap: onDismissToday,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: FaIcon(
+                        FontAwesomeIcons.xmark,
+                        size: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           SizedBox(

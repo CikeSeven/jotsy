@@ -24,6 +24,7 @@ class AppLockOverlay extends ConsumerWidget {
   const AppLockOverlay({
     super.key,
     required this.unlocking,
+    this.pendingStart = false,
     this.autoPrompt = true,
     required this.onTapUnlock,
     required this.onPasscodeUnlocked,
@@ -31,6 +32,10 @@ class AppLockOverlay extends ConsumerWidget {
 
   /// 正在判断验证方式或正在进行系统验证。
   final bool unlocking;
+
+  /// 冷启动尚未进入 `AppLockController.start()` 的首帧锁屏期：若应用密码已加载
+  /// 则直接展示密码页，不再先切到系统验证加载态；尚未确认密码时按加载态展示。
+  final bool pendingStart;
 
   /// 应用密码方式下开场是否自动弹指纹（“自动弹出验证”）。
   final bool autoPrompt;
@@ -43,28 +48,36 @@ class AppLockOverlay extends ConsumerWidget {
       appPasscodeConfigProvider.select((config) => config.hasPasscode),
     );
     final l10n = context.l10n;
-    return AnimatedSwitcher(
-      duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
-      switchInCurve: ExpressiveMotion.effects,
-      switchOutCurve: ExpressiveMotion.exit,
-      child: passcode && !unlocking
-          ? AppLockSurface(
-              key: const ValueKey<String>('app_lock_passcode'),
-              builder: (BuildContext context, double viewportHeight) =>
-                  PasscodeUnlockView(
-                    title: l10n.appLockTitle,
-                    message: l10n.appLockPasscodeSubtitle,
-                    autoBiometric: autoPrompt,
-                    persistBiometricAcrossBackgrounding: true,
-                    onUnlocked: onPasscodeUnlocked,
-                    viewportHeight: viewportHeight,
-                  ),
-            )
-          : _SystemLockOverlay(
-              key: const ValueKey<String>('app_lock_system'),
-              unlocking: unlocking,
-              onTapUnlock: onTapUnlock,
-            ),
+    final showPasscode = passcode && !unlocking;
+    final effectiveUnlocking = unlocking || (pendingStart && !passcode);
+    // 锁屏遮罩外层始终垫不透明底色（DESIGN.md §5.31）：即便系统验证与应用密码
+    // 之间经 AnimatedSwitcher 交叉淡入淡出，底层的启动品牌图形与日记内容也绝不
+    // 在过渡中半透明透出。
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: AnimatedSwitcher(
+        duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
+        switchInCurve: ExpressiveMotion.effects,
+        switchOutCurve: ExpressiveMotion.exit,
+        child: showPasscode
+            ? AppLockSurface(
+                key: const ValueKey<String>('app_lock_passcode'),
+                builder: (BuildContext context, double viewportHeight) =>
+                    PasscodeUnlockView(
+                      title: l10n.appLockTitle,
+                      message: l10n.appLockPasscodeSubtitle,
+                      autoBiometric: autoPrompt,
+                      persistBiometricAcrossBackgrounding: true,
+                      onUnlocked: onPasscodeUnlocked,
+                      viewportHeight: viewportHeight,
+                    ),
+              )
+            : _SystemLockOverlay(
+                key: const ValueKey<String>('app_lock_system'),
+                unlocking: effectiveUnlocking,
+                onTapUnlock: onTapUnlock,
+              ),
+      ),
     );
   }
 }
@@ -90,7 +103,7 @@ class _SystemLockOverlay extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     return ColoredBox(
-      color: colorScheme.surface.withValues(alpha: 0.98),
+      color: colorScheme.surface,
       child: SafeArea(
         child: Center(
           child: Padding(

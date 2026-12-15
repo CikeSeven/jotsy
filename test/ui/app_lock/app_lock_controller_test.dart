@@ -427,4 +427,32 @@ void main() {
     await tester.pump(const Duration(minutes: 5));
     expect(h.controller.locked, isFalse);
   });
+
+  testWidgets('pendingStartLock is true only before start when enabled', (
+    tester,
+  ) async {
+    final clock = TestClock();
+    final enabledHarness = await _setUp(
+      tester,
+      auth: FakeBiometricAuth(results: <bool>[false]),
+      clock: clock,
+      enabled: true,
+    );
+    expect(enabledHarness.controller.pendingStartLock, isTrue);
+    enabledHarness.controller.start();
+    expect(enabledHarness.controller.pendingStartLock, isFalse);
+    expect(enabledHarness.controller.locked, isTrue);
+    await tester.pump();
+
+    final disabledHarness = await _setUp(
+      tester,
+      auth: FakeBiometricAuth(results: <bool>[true]),
+      clock: clock,
+      enabled: false,
+    );
+    expect(disabledHarness.controller.pendingStartLock, isFalse);
+    disabledHarness.controller.start();
+    expect(disabledHarness.controller.pendingStartLock, isFalse);
+    expect(disabledHarness.controller.locked, isFalse);
+  });
 }

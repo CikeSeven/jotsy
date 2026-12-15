@@ -1,12 +1,17 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/core/services/tag_order_codec.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart'
     show DiaryLayoutMode;
 import 'package:node_diary/ui/diaries/viewmodels/diary_view_preferences.dart';
 import 'package:node_diary/ui/notebooks/models/notebook_scope_resolver.dart';
+import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart'
+    show scopeTagIdsProvider;
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_restore.dart';
 import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/utils/provider_retention.dart';
@@ -153,12 +158,51 @@ class DiaryPageQuery {
   );
 }
 
+/// 从设置里同步解析冷启动应恢复的“全部日记”标签筛选（去重、过滤无效 id 并排序）。
+///
+/// 由 [startupDiariesProvider]、[DiaryFilterNotifier] 与
+/// `HomeNotebookScopeNotifier` 共用，保证预热查询与日记页首帧命中同一份
+/// [DiaryPageQuery]，不再挂载首帧后再异步换查询导致列表闪空或二次刷新。
+/// 偏好存储损坏或读取异常时按空筛选兜底，绝不阻断应用启动。
+List<int> startupRememberedTagIds(SettingsService settings) {
+  try {
+    if (!settings.isTagFilterMemoryEnabled) {
+      return const <int>[];
+    }
+    final normalized = <int>{
+      for (final tagId in decodeTagOrder(settings.rememberedTagFilterIdsRaw))
+        if (tagId > 0) tagId,
+    }.toList(growable: false)..sort();
+    return normalized;
+  } catch (_) {
+    return const <int>[];
+  }
+}
+
 /// 日记筛选状态控制器。
 ///
 /// 负责维护筛选条件，并向列表查询 provider 提供统一输入。
 class DiaryFilterNotifier extends Notifier<DiaryFilterState> {
+  bool _startupTagMemoryApplied = false;
+
+  /// 是否已在冷启动构建时采纳过设置中的“记住标签筛选”。
+  bool get startupTagMemoryApplied => _startupTagMemoryApplied;
+
   @override
   DiaryFilterState build() {
+    _startupTagMemoryApplied = false;
+    final settings = ref.read(settingsServiceProvider).asData?.value;
+    final restored = ref.read(homeNotebookScopeRestoreProvider).value;
+    if (settings != null && (restored == null || restored.isAll)) {
+      _startupTagMemoryApplied = true;
+      final remembered = startupRememberedTagIds(settings);
+      if (remembered.isNotEmpty) {
+        return DiaryFilterState(
+          selectedTagIds: remembered.toSet(),
+          multiSelect: remembered.length > 1,
+        );
+      }
+    }
     return const DiaryFilterState();
   }
 
@@ -334,20 +378,18 @@ DiarySortMode timelineStorageSortMode(
 /// 日记页首屏窗口大小：日记页的初始窗口与启动预热共用，保证命中同一个查询。
 const int diaryFirstPageSize = 20;
 
-/// 启动预热：订阅日记页首帧将要使用的同一条分页查询（空筛选 + 持久化排序 +
-/// 首屏窗口）。
+/// 启动预热：并行订阅日记页首帧将要使用的分页查询（含“记住标签筛选”恢复的
+/// 标签条件）、标签流、书架流（开启日记本功能或恢复到日记本时）以及时间线
+/// 置顶横条，待全部落地后再放行启动门控。
 ///
-/// 门控放行时日记页首帧直接命中这个已就绪的 provider 实例，列表随首页一起
-/// 出现。此前预热的是另一条查询（默认排序、不多取一条判断 hasMore），结果被
-/// 直接丢弃，首页还要再查一次并先闪加载指示再硬切成列表。
+/// 门控放行时日记页首帧直接命中已就绪的 provider 实例：
+/// - 列表与时间线置顶横条随首页一起出现，不先空白/转圈再硬切；
+/// - 标签流与书架流均已到达，标签栏首帧即确定高度与“全部日记”切换胶囊，
+///   消除“无标签 + 有日记本”场景下因两条流竞态产生的 36 → 0 → 36dp 跳动；
+/// - 开启“记住标签筛选”的用户在全部日记下直接预热筛选后的列表，不先出全量
+///   再切换查询。
 /// 只依赖设置服务与启动时恢复的首页范围（两者都只在启动时变化一次）：之后
-/// 的筛选、排序、范围变化不会让它切换到新实例，门控一旦放行就保持放行；仍
-/// 开启标签记忆的用户首帧后会再换一次查询。
-///
-/// 范围取 `homeNotebookScopeRestoreProvider`（上次所在的日记本 / 章节 /
-/// 未收录，本子里按本子的排序）。恢复到某本日记本时还要等书架流
-/// `notebooksProvider` 第一次到达：日记页按它解析范围，书架没到时会先按
-/// “什么都不匹配”查询、闪一下空列表。
+/// 的筛选、排序、范围变化不会让它切换到新实例，门控一旦放行就保持放行。
 final startupDiariesProvider =
     Provider.autoDispose<AsyncValue<PagedDiariesResult>>((Ref ref) {
       final settings = ref.watch(settingsServiceProvider).asData?.value;
@@ -355,14 +397,29 @@ final startupDiariesProvider =
       if (settings == null || restored == null) {
         return const AsyncValue<PagedDiariesResult>.loading();
       }
-      if (restored.state.notebookId != null &&
-          !ref.watch(
+      final notebooksEnabled = AppFeatures.decode(
+        settings.appFeaturesRawNotifier.value,
+      ).notebooks;
+      final tagsReady = ref.watch(
+        tagListProvider.select((async) => async.hasValue || async.hasError),
+      );
+      // 恢复到日记本或“未收录”时，日记页标签栏只列当前范围用到的标签
+      // （docs/rules/notebooks.md）；一并预热 scopeTagIdsProvider，避免首帧先
+      // 闪出全局标签、下一帧再收掉。
+      final scopeTagsReady =
+          restored.isAll ||
+          ref.watch(
+            scopeTagIdsProvider(
+              restored.scope,
+            ).select((async) => async.hasValue || async.hasError),
+          );
+      final notebooksReady =
+          (!notebooksEnabled && restored.state.notebookId == null) ||
+          ref.watch(
             notebooksProvider.select(
               (async) => async.hasValue || async.hasError,
             ),
-          )) {
-        return const AsyncValue<PagedDiariesResult>.loading();
-      }
+          );
       final viewPrefs = DiaryViewPreferences.fromRaw(
         sortRaw: settings.diarySortModeRaw,
         layoutRaw: settings.diaryLayoutModeRaw,
@@ -387,31 +444,35 @@ final startupDiariesProvider =
         visualSortMode,
         reversed: reversedTimeline,
       );
+      final requiredTagIds = restored.isAll
+          ? startupRememberedTagIds(settings)
+          : const <int>[];
+      var pinnedReady = true;
       if (isTimeline) {
         final behavior = DiaryCardStyleSettings.decode(
           settings.diaryCardStyleRaw,
         ).timelineBehavior;
         if (behavior.pinned) {
-          // 同步预热时间线置顶横条，避免首帧为空后突然闪现。
-          ref.watch(
+          // 同步预热时间线置顶横条并纳入就绪门控，避免首帧为空后突然闪现。
+          pinnedReady = ref.watch(
             pinnedDiariesProvider(
               DiaryPageQuery(
                 keyword: '',
-                requiredTagIds: const <int>[],
+                requiredTagIds: requiredTagIds,
                 limit: behavior.pinnedMax,
                 sortMode: querySortMode,
                 scope: restored.scope,
                 ignorePinned: true,
               ),
-            ),
+            ).select((async) => async.hasValue || async.hasError),
           );
         }
       }
-      return ref.watch(
+      final pageAsync = ref.watch(
         pagedDiariesProvider(
           DiaryPageQuery(
             keyword: '',
-            requiredTagIds: const <int>[],
+            requiredTagIds: requiredTagIds,
             limit: diaryFirstPageSize,
             sortMode: querySortMode,
             scope: restored.scope,
@@ -419,6 +480,10 @@ final startupDiariesProvider =
           ),
         ),
       );
+      if (!tagsReady || !scopeTagsReady || !notebooksReady || !pinnedReady) {
+        return const AsyncValue<PagedDiariesResult>.loading();
+      }
+      return pageAsync;
     });
 
 /// 搜索页独立数据源（关键词 + 标签 + 筛选 + 范围）。

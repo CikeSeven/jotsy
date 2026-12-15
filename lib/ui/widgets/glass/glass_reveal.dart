@@ -63,6 +63,25 @@ class GlassRevealTransition extends StatelessWidget {
   }
 }
 
+/// 让 [GlassReveal] 作用域里不属于玻璃表面的兄弟内容（例如时间线左侧轨道与
+/// 节点、置顶横条标题）同步随 [GlassReveal.of] 淡入淡出。
+///
+/// 只包裹非玻璃元素、绝不包裹任何 `GlassSurface`，因此不影响玻璃的背景模糊
+/// 采样；没有祖先 [GlassReveal] 作用域时原样返回 [child]，零额外开销。
+class GlassRevealContent extends StatelessWidget {
+  const GlassRevealContent({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!GlassReveal.hasScope(context)) {
+      return child;
+    }
+    return Opacity(opacity: GlassReveal.of(context), child: child);
+  }
+}
+
 class _GlassRevealScope extends InheritedWidget {
   const _GlassRevealScope({required this.value, required super.child});
 

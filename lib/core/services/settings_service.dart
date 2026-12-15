@@ -592,8 +592,12 @@ class SettingsService {
       diaryToolbarAlwaysVisibleNotifier.value;
   bool get isDiaryTocSidebarPinned => diaryTocSidebarPinnedNotifier.value;
   String? get diaryToolbarSizeRaw => diaryToolbarSizeRawNotifier.value;
-  String? get rememberedTagFilterIdsRaw =>
-      _prefs.getString(_keyRememberedTagFilterIds);
+
+  /// 记住的标签筛选原文；类型不符的损坏值按未设置处理，避免启动读取抛出异常。
+  String? get rememberedTagFilterIdsRaw {
+    final value = _prefs.get(_keyRememberedTagFilterIds);
+    return value is String ? value : null;
+  }
 
   /// 上次所在的首页范围原文（格式与容错见 `HomeNotebookScopeMemory`）。
   String? get homeLastScopeRaw => _prefs.getString(_keyHomeLastScope);

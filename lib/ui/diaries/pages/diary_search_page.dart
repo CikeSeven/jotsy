@@ -10,7 +10,6 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
-import '../../../core/services/settings_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../notebooks/controllers/diary_notebook_pick_flow.dart';
@@ -326,9 +325,7 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
     final session = _session;
     final displayed = diariesAsync.asData?.value.items ?? session.cachedItems;
     final terms = session.terms;
-    final diaryCardTagLimit =
-        ref.watch(diaryCardTagLimitProvider).asData?.value ??
-        SettingsService.defaultDiaryCardTagLimit;
+    final diaryCardTagLimit = ref.watch(diaryCardTagLimitProvider);
     // 只命中留言的结果在卡片下方附上命中的那条（功能关闭时为空表）。
     final commentHits =
         ref.watch(diaryCommentHitsProvider(session.keyword)).value ??

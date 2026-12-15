@@ -4,7 +4,10 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
+import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../widgets/glass/glass_reveal.dart';
+import '../../widgets/launch_reveal.dart';
 import '../sections/notebook_action_sheets.dart';
 import '../viewmodels/notebook_view.dart';
 import 'notebook_breadcrumb.dart';
@@ -104,61 +107,85 @@ class NotebookHeaderSliver extends StatelessWidget {
                   key: ValueKey<String>('notebook_header_none'),
                   width: double.infinity,
                 )
-              : NotebookHeaderCard(
+              : _wrapLaunchReveal(
+                  context,
                   key: ValueKey<String>('notebook_header_${current.id}'),
-                  notebook: current,
-                  onAction: onAction,
-                  onExportBook: onExportBook,
-                  horizontalMargin: horizontalMargin,
-                  breadcrumb: current.parentId != null && onOpenNotebook != null
-                      ? NotebookBreadcrumb(
+                  child: NotebookHeaderCard(
+                    notebook: current,
+                    onAction: onAction,
+                    onExportBook: onExportBook,
+                    horizontalMargin: horizontalMargin,
+                    breadcrumb:
+                        current.parentId != null && onOpenNotebook != null
+                        ? NotebookBreadcrumb(
+                            notebook: current,
+                            onOpen: onOpenNotebook!,
+                          )
+                        : null,
+                    extras: <Widget>[
+                      // 写作目标（只有设了目标的普通日记本）：点按打开编辑页。
+                      if (current.isManual && current.payload.goal != null)
+                        NotebookGoalRow(
+                          notebook: current,
+                          onTap: () => onAction(NotebookAction.edit),
+                        ),
+                      if (onOpenInsights != null ||
+                          createFirstChild != null ||
+                          (current.isManual &&
+                              (onAddDiaries != null || onOpenContents != null)))
+                        NotebookHeaderActions(
+                          onAddDiaries: current.isManual ? onAddDiaries : null,
+                          onOpenContents: current.isManual
+                              ? onOpenContents
+                              : null,
+                          onOpenInsights: onOpenInsights,
+                          onCreateChild: createFirstChild,
+                        ),
+                    ],
+                    // 子本网格在上，章节胶囊放在最下方，紧挨着它筛选的列表；
+                    // 章节胶囊横向滚动、铺到卡片边缘。
+                    bleedExtras: <Widget>[
+                      if (current.hasChildren && onOpenNotebook != null)
+                        NotebookChildrenGrid(
                           notebook: current,
                           onOpen: onOpenNotebook!,
-                        )
-                      : null,
-                  extras: <Widget>[
-                    // 写作目标（只有设了目标的普通日记本）：点按打开编辑页。
-                    if (current.isManual && current.payload.goal != null)
-                      NotebookGoalRow(
-                        notebook: current,
-                        onTap: () => onAction(NotebookAction.edit),
-                      ),
-                    if (onOpenInsights != null ||
-                        createFirstChild != null ||
-                        (current.isManual &&
-                            (onAddDiaries != null || onOpenContents != null)))
-                      NotebookHeaderActions(
-                        onAddDiaries: current.isManual ? onAddDiaries : null,
-                        onOpenContents: current.isManual
-                            ? onOpenContents
-                            : null,
-                        onOpenInsights: onOpenInsights,
-                        onCreateChild: createFirstChild,
-                      ),
-                  ],
-                  // 子本网格在上，章节胶囊放在最下方，紧挨着它筛选的列表；
-                  // 章节胶囊横向滚动、铺到卡片边缘。
-                  bleedExtras: <Widget>[
-                    if (current.hasChildren && onOpenNotebook != null)
-                      NotebookChildrenGrid(
-                        notebook: current,
-                        onOpen: onOpenNotebook!,
-                        onCreate: onCreateChild,
-                      ),
-                    if (current.isManual &&
-                        current.payload.chapters.isNotEmpty &&
-                        onSelectChapter != null)
-                      NotebookChapterChips(
-                        notebook: current,
-                        selectedChapterId: selectedChapterId,
-                        unassignedOnly: unassignedChapterOnly,
-                        onSelect: onSelectChapter!,
-                      ),
-                  ],
+                          onCreate: onCreateChild,
+                        ),
+                      if (current.isManual &&
+                          current.payload.chapters.isNotEmpty &&
+                          onSelectChapter != null)
+                        NotebookChapterChips(
+                          notebook: current,
+                          selectedChapterId: selectedChapterId,
+                          unassignedOnly: unassignedChapterOnly,
+                          onSelect: onSelectChapter!,
+                        ),
+                    ],
+                  ),
                 ),
         ),
       ),
     );
+  }
+
+  /// 首页冷启动直接恢复到日记本时，头部卡片随列表首项槽位一起浮起，不在
+  /// 品牌图形尚未淡出时硬切出现；玻璃材质改经 [GlassReveal]，不进 Opacity。
+  Widget _wrapLaunchReveal(
+    BuildContext context, {
+    required Key key,
+    required Widget child,
+  }) {
+    final slot = LaunchRevealSlot.content(0);
+    if (AppGlass.of(context).isGlass(AppGlassComponent.cards)) {
+      return LaunchReveal.builder(
+        key: key,
+        slot: slot,
+        builder: (BuildContext context, double opacity, Widget? inner) =>
+            GlassReveal(progress: opacity, child: inner!),
+        child: child,
+      );
+    }
+    return LaunchReveal(key: key, slot: slot, child: child);
   }
 }
 

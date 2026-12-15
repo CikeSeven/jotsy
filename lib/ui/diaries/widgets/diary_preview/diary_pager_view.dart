@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/models/app_surface_enums.dart';
 import '../../../app_surface/widgets/app_page_background.dart';
@@ -100,6 +101,7 @@ class _DiaryPagerViewState extends State<DiaryPagerView> {
   late final ValueNotifier<int> _currentPage = ValueNotifier<int>(
     widget.initialPage,
   );
+  final FocusNode _desktopKeysFocus = FocusNode(debugLabel: 'diary_pager_keys');
 
   @override
   void dispose() {
@@ -109,7 +111,24 @@ class _DiaryPagerViewState extends State<DiaryPagerView> {
     _visibility.dispose();
     _currentPage.dispose();
     _edgePull.dispose();
+    _desktopKeysFocus.dispose();
     super.dispose();
+  }
+
+  /// 翻页时将主焦点收回到翻页器按键宿主：立刻让旧页（含离屏缓存页）的标题
+  /// `AppSelectionArea`、只读正文或查找框失焦，避免 `Ctrl / ⌘ + C` 误复制
+  /// 离屏页，同时保证连续按 `← / → / Esc` 仍可响应（#570）。
+  void _reclaimDesktopPageFocus() {
+    if (!widget.desktopControls || !AppPlatform.isDesktop) {
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    if (_desktopKeysFocus.context != null &&
+        !_desktopKeysFocus.hasPrimaryFocus) {
+      _desktopKeysFocus.requestFocus();
+    }
   }
 
   double get _page {
@@ -131,6 +150,7 @@ class _DiaryPagerViewState extends State<DiaryPagerView> {
   void _handlePageChanged(int index) {
     _current = index;
     _currentPage.value = index;
+    _reclaimDesktopPageFocus();
     if (widget.behavior.hapticOnPage) {
       HapticFeedback.lightImpact();
     }
@@ -146,6 +166,7 @@ class _DiaryPagerViewState extends State<DiaryPagerView> {
         !_controller.hasClients) {
       return;
     }
+    _reclaimDesktopPageFocus();
     final duration = ExpressiveMotion.duration(
       context,
       ExpressiveMotion.medium,
@@ -342,6 +363,7 @@ class _DiaryPagerViewState extends State<DiaryPagerView> {
     void previous() => _goTo(_current - 1);
     void next() => _goTo(_current + 1);
     return DesktopPageKeys(
+      focusNode: _desktopKeysFocus,
       onPrevious: previous,
       onNext: next,
       onEscape: () => Navigator.of(context).maybePop(),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui show Image;
 
 import 'package:flutter/material.dart';
@@ -373,6 +374,29 @@ class DiaryPreviewContent extends ConsumerWidget {
 
     final showCapsuleBanner =
         showInsight && capsuleState.isCapsule && !capsuleState.isLocked;
+    // 仅在桌面且标题可选字时，把标题下方一小段空白（最多 6dp）划进标题自身的
+    // 选区热区，并从紧邻的下一个 sliver 顶部等额扣除，总视觉间距保持逐像素
+    // 不变；直连正文时至少留出 4dp 不侵入正文容差区。手机端维持 0，保留原有
+    // 触屏留白与 PageView 横滑翻页（#570）。
+    final expandDesktopTitleHitArea =
+        AppPlatform.isDesktop && !capturingLongImage && behavior.textSelection;
+    final double titleBottomPadding;
+    if (title == null || !expandDesktopTitleHitArea) {
+      titleBottomPadding = 0;
+    } else if (metaBelow) {
+      titleBottomPadding = 6;
+    } else if (style.title.divider) {
+      titleBottomPadding = math.min(6.0, math.max(0.0, bodyTop));
+    } else {
+      titleBottomPadding = math.max(0.0, math.min(6.0, bodyTop - 4.0));
+    }
+    final dividerTop = title != null && !metaBelow
+        ? bodyTop - titleBottomPadding
+        : bodyTop;
+    final postTitleBodyTop = title != null && !metaBelow && !style.title.divider
+        ? bodyTop - titleBottomPadding
+        : bodyTop;
+
     final headerSlivers = <Widget>[
       SliverToBoxAdapter(child: SizedBox(height: topGap)),
       if (coverSource != null)
@@ -393,21 +417,22 @@ class DiaryPreviewContent extends ConsumerWidget {
           appearance: appearance,
           resolved: resolved,
           topPadding: metaAbove ? 10 : 14,
+          bottomPadding: titleBottomPadding,
           selectable: !capturingLongImage && behavior.textSelection,
         ),
       if (metaBelow)
         DiaryPreviewSection(
           resolved: resolved,
-          top: title == null ? 14 : 10,
+          top: title == null ? 14 : 10 - titleBottomPadding,
           child: metaWidget,
         ),
       if (hasTitleRegion && style.title.divider)
-        DiaryPreviewTitleDivider(resolved: resolved, top: bodyTop),
+        DiaryPreviewTitleDivider(resolved: resolved, top: dividerTop),
       SliverToBoxAdapter(child: SizedBox(key: titleAnchor)),
       if (showCapsuleBanner)
         DiaryPreviewSection(
           resolved: resolved,
-          top: bodyTop,
+          top: postTitleBodyTop,
           bottom: 14,
           child: DiaryPreviewCapsuleInsight(
             capsuleState: capsuleState,
@@ -416,7 +441,7 @@ class DiaryPreviewContent extends ConsumerWidget {
         ),
     ];
 
-    final effectiveBodyTop = showCapsuleBanner ? 0.0 : bodyTop;
+    final effectiveBodyTop = showCapsuleBanner ? 0.0 : postTitleBodyTop;
     final footerSlivers = <Widget>[
       if (controller != null)
         DiaryPreviewSection(

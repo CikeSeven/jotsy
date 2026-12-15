@@ -356,12 +356,16 @@ class QWeatherIcon extends StatelessWidget {
       return SizedBox(width: size, height: size, child: buildFallbackIcon());
     }
 
+    // 全部和风天气 SVG 均为单色 currentColor 图形：保持默认解析主题固定，
+    // 改用绘制阶段的 ColorFilter 着色，避免照片淡入逐帧插值颜色时因
+    // SvgTheme.currentColor 参与缓存键而反复重读并解析同一 SVG，并与下方
+    // 阴影层共用同一份解析缓存。
     final foreground = SvgPicture.asset(
       assetPath,
       width: size,
       height: size,
       fit: BoxFit.contain,
-      theme: SvgTheme(currentColor: fallbackIconColor),
+      colorFilter: ColorFilter.mode(fallbackIconColor, BlendMode.srcIn),
       semanticsLabel: semanticLabel,
       placeholderBuilder: (_) => buildFallbackIcon(),
       errorBuilder: (_, __, ___) => buildFallbackIcon(),

@@ -6,13 +6,15 @@ import '../../calendar/viewmodels/calendar_holiday_day.dart';
 import '../../calendar/viewmodels/calendar_lunar_day.dart';
 import '../../calendar/widgets/calendar_cell_layout.dart';
 import '../../calendar/widgets/calendar_cell_marks.dart';
+import '../../calendar/widgets/calendar_month_grid.dart';
 import '../models/gallery_time_selection.dart';
 
 /// “时间选择”日历的格子与标题胶囊（只负责画，状态与规则在
 /// [GalleryTimeSelection]）。
 
-/// 日期格高度：显示农历时放得下数字 + 一行小字，不显示时收矮。
-double galleryDayCellHeight({required bool lunar}) => lunar ? 40 : 34;
+/// 日期格高度：显示农历时放得下 26dp 数字圆 + 1dp 间距 + 11dp 农历小字
+/// （含网格文字缩放上限 1.1× 时的余量），不显示时收矮。
+double galleryDayCellHeight({required bool lunar}) => lunar ? 42 : 34;
 
 /// 标题行里的“月”“年”胶囊：文字 + 向右的箭头，展开对应的选月 / 选年层时
 /// 箭头转成朝上。[active] 时为主色（层展开着，或月份为“全部”）。
@@ -121,67 +123,73 @@ class GalleryDayCell extends StatelessWidget {
         : (light || isToday)
         ? colors.primary
         : colors.onSurface;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Container(
-        height: galleryDayCellHeight(lunar: showLunar),
-        color: light ? colors.primary.withValues(alpha: 0.14) : null,
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                Container(
-                  width: _circle,
-                  height: _circle,
-                  alignment: Alignment.center,
-                  decoration: dark
-                      ? BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
-                        )
-                      : isToday
-                      ? BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: colors.primary),
-                        )
-                      : null,
-                  child: Text(
-                    '${day.day}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      fontWeight: dark ? FontWeight.w600 : FontWeight.w400,
-                      color: numberColor,
-                    ),
-                  ),
-                ),
-                if (holiday != null)
-                  PositionedDirectional(
-                    top: -3,
-                    end: -5,
-                    child: CalendarCellHolidayMark(
-                      isWork: holiday.isWork,
-                      color: CalendarCellHolidayMark.colorFor(
-                        colors,
-                        isWork: holiday.isWork,
+    // 沿用主日历网格的文字缩放上限（0.9–1.1×），避免高字号倍数撑破固定行高的
+    // 7 列紧凑网格（直接单独挂载本组件时同样生效）。
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: CalendarMonthGrid.minGridTextScale,
+      maxScaleFactor: CalendarMonthGrid.maxGridTextScale,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          height: galleryDayCellHeight(lunar: showLunar),
+          color: light ? colors.primary.withValues(alpha: 0.14) : null,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Container(
+                    width: _circle,
+                    height: _circle,
+                    alignment: Alignment.center,
+                    decoration: dark
+                        ? BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                          )
+                        : isToday
+                        ? BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: colors.primary),
+                          )
+                        : null,
+                    child: Text(
+                      '${day.day}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        fontWeight: dark ? FontWeight.w600 : FontWeight.w400,
+                        color: numberColor,
                       ),
                     ),
                   ),
-              ],
-            ),
-            if (lunar != null) ...<Widget>[
-              const SizedBox(height: 1),
-              CalendarCellLunarLabel(
-                text: lunar.cellLabel,
-                fontWeight: CalendarCellLunarLabel.fontWeightFor(lunar.kind),
-                color: CalendarCellLunarLabel.colorFor(colors, lunar.kind),
+                  if (holiday != null)
+                    PositionedDirectional(
+                      top: -3,
+                      end: -5,
+                      child: CalendarCellHolidayMark(
+                        isWork: holiday.isWork,
+                        color: CalendarCellHolidayMark.colorFor(
+                          colors,
+                          isWork: holiday.isWork,
+                        ),
+                      ),
+                    ),
+                ],
               ),
+              if (lunar != null) ...<Widget>[
+                const SizedBox(height: 1),
+                CalendarCellLunarLabel(
+                  text: lunar.cellLabel,
+                  fontWeight: CalendarCellLunarLabel.fontWeightFor(lunar.kind),
+                  color: CalendarCellLunarLabel.colorFor(colors, lunar.kind),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

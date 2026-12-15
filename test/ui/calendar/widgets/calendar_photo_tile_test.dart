@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image/image.dart' as img;
@@ -18,6 +19,19 @@ import 'package:node_diary/ui/widgets/qweather_icon.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
+class _CountingAssetBundle extends CachingAssetBundle {
+  _CountingAssetBundle(this._delegate);
+
+  final AssetBundle _delegate;
+  final Map<String, int> loadCounts = <String, int>{};
+
+  @override
+  Future<ByteData> load(String key) {
+    loadCounts[key] = (loadCounts[key] ?? 0) + 1;
+    return _delegate.load(key);
+  }
+}
+
 /// 照片日期格：上半部亮度采样三档压暗、白字描影、解码前占位、解码失败退回圆点与月外态。
 void main() {
   late Directory tempDir;
@@ -25,6 +39,7 @@ void main() {
   late String midPath;
   late String darkPath;
   late String splitTopBrightBottomDarkPath;
+  late String topBlackCenterWhitePath;
 
   String writePng(String name, img.Image image) {
     final file = File('${tempDir.path}/$name.png')
@@ -58,6 +73,24 @@ void main() {
       color: img.ColorRgb8(255, 255, 255),
     );
     splitTopBrightBottomDarkPath = writePng('split', split);
+
+    // 200×200 顶部 y=0..38 纯黑、y=39..199 纯白：80×52dp 格（照片区 71×43dp）
+    // 裁切后可见上半部为 y≈39–100（接近纯白，应压暗 34%），切到竖格后顶部黑条
+    // 进入可见上半部（亮度落入中档 20%）。
+    final aspectSensitive = img.Image(width: 200, height: 200);
+    img.fill(aspectSensitive, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      aspectSensitive,
+      x1: 0,
+      y1: 0,
+      x2: 199,
+      y2: 38,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+    topBlackCenterWhitePath = writePng(
+      'top_black_center_white',
+      aspectSensitive,
+    );
   });
 
   tearDownAll(() {
@@ -135,6 +168,47 @@ void main() {
       expect(longImg.width, 100);
       expect(longImg.height, lessThan(80));
     });
+
+    test(
+      'computes upper-half crop from the actual photo tile aspect ratio',
+      () {
+        // 80×52dp 日期格扣除两侧各 4.5dp 留白后，照片区为 71×43dp；
+        // 200×200 图片的可见上半部应落在原图 y≈39.4..100，而非 y=0..100。
+        final wideCrop = CalendarPhotoLuminance.upperHalfCoverCrop(
+          const Size(200, 200),
+          targetAspect: 71 / 43,
+        );
+        expect(wideCrop.left, 0);
+        expect(wideCrop.width, 200);
+        expect(wideCrop.top, moreOrLessEquals(39.44, epsilon: 0.1));
+        expect(wideCrop.bottom, moreOrLessEquals(100, epsilon: 0.1));
+      },
+    );
+
+    test(
+      'luminance cache invalidates and updates when crop aspect changes',
+      () {
+        CalendarPhotoLuminanceCache.put('/a.jpg', 0.9, targetAspect: 71 / 43);
+        expect(
+          CalendarPhotoLuminanceCache.get('/a.jpg', targetAspect: 71 / 43),
+          0.9,
+        );
+        expect(
+          CalendarPhotoLuminanceCache.get('/a.jpg', targetAspect: 39 / 51),
+          isNull,
+        );
+
+        CalendarPhotoLuminanceCache.put('/a.jpg', 0.55, targetAspect: 39 / 51);
+        expect(
+          CalendarPhotoLuminanceCache.get('/a.jpg', targetAspect: 39 / 51),
+          0.55,
+        );
+        expect(
+          CalendarPhotoLuminanceCache.get('/a.jpg', targetAspect: 71 / 43),
+          isNull,
+        );
+      },
+    );
   });
 
   group('CalendarCellPhotoTile widget', () {
@@ -159,6 +233,8 @@ void main() {
     Future<void> pumpPhotoCell(
       WidgetTester tester, {
       required String image,
+      Size cellSize = const Size(52, 60),
+      AssetBundle? bundle,
       Brightness brightness = Brightness.light,
       bool isSelected = false,
       bool isToday = false,
@@ -171,43 +247,51 @@ void main() {
       int entries = 3,
       String? weather,
     }) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh'),
-          theme: expressiveTestTheme(brightness),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Center(
-            child: SizedBox(
-              width: 52,
-              height: 60,
-              child: CalendarDayCell(
-                day: day,
-                options: CalendarDisplayOptions(
-                  cellStyle: CalendarCellStyle.photo,
-                  showWeatherBadge: weather != null,
-                ),
-                isToday: isToday,
-                isSelected: isSelected,
-                isOutside: isOutside,
-                isWeekend: false,
-                summary: summaryOf(entries: entries, weather: weather),
-                image: image,
-                lunar: lunar ? CalendarLunarDay.of(day) : null,
-                holiday: holiday,
-                anniversary: anniversary,
-                hasOpenTodo: hasOpenTodo,
-                habitReached: habitReached,
+      Widget app = MaterialApp(
+        locale: const Locale('zh'),
+        theme: expressiveTestTheme(brightness),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Center(
+          child: SizedBox(
+            width: cellSize.width,
+            height: cellSize.height,
+            child: CalendarDayCell(
+              day: day,
+              options: CalendarDisplayOptions(
+                cellStyle: CalendarCellStyle.photo,
+                showWeatherBadge: weather != null,
               ),
+              isToday: isToday,
+              isSelected: isSelected,
+              isOutside: isOutside,
+              isWeekend: false,
+              summary: summaryOf(entries: entries, weather: weather),
+              image: image,
+              lunar: lunar ? CalendarLunarDay.of(day) : null,
+              holiday: holiday,
+              anniversary: anniversary,
+              hasOpenTodo: hasOpenTodo,
+              habitReached: habitReached,
             ),
           ),
         ),
       );
+      if (bundle != null) {
+        app = DefaultAssetBundle(bundle: bundle, child: app);
+      }
+      await tester.pumpWidget(app);
     }
 
-    Future<void> decodeAndSettle(WidgetTester tester, {String? path}) async {
+    Future<void> decodeAndSettle(
+      WidgetTester tester, {
+      String? path,
+      double? targetAspect,
+    }) async {
       for (var i = 0; i < 40; i++) {
-        if (path != null && CalendarPhotoLuminanceCache.get(path) != null) {
+        if (path != null &&
+            CalendarPhotoLuminanceCache.get(path, targetAspect: targetAspect) !=
+                null) {
           break;
         }
         await tester.runAsync(
@@ -442,5 +526,174 @@ void main() {
       );
       expect(tester.widget<Text>(find.text('12')).style?.color, Colors.white);
     });
+
+    testWidgets(
+      'resets decode state to placeholder when cell resize creates a new image '
+      'stream',
+      (tester) async {
+        await pumpPhotoCell(
+          tester,
+          image: brightPath,
+          cellSize: const Size(52, 60),
+        );
+        await decodeAndSettle(tester, path: brightPath, targetAspect: 43 / 51);
+        expect(tester.widget<Text>(find.text('12')).style?.color, Colors.white);
+        expect(blackVeilColors(tester), hasLength(1));
+
+        // 仅加宽到 56dp（同一路径但目标解码宽度不同 -> 新图片流尚未解码）。
+        await pumpPhotoCell(
+          tester,
+          image: brightPath,
+          cellSize: const Size(56, 60),
+        );
+
+        final rawImage = tester.widget<RawImage>(find.byType(RawImage));
+        expect(rawImage.image, isNull);
+        final colorScheme = Theme.of(
+          tester.element(find.byType(CalendarDayCell)),
+        ).colorScheme;
+        final boxes = tester
+            .widgetList<ColoredBox>(
+              find.descendant(
+                of: find.byType(CalendarCellPhotoTile),
+                matching: find.byType(ColoredBox),
+              ),
+            )
+            .map((b) => b.color)
+            .toList();
+        expect(boxes, contains(colorScheme.surfaceContainerHighest));
+        expect(blackVeilColors(tester), isEmpty);
+        final number = tester.widget<Text>(find.text('12'));
+        expect(number.style?.color, colorScheme.onSurface);
+        expect(number.style?.fontWeight, FontWeight.w500);
+        expect(number.style?.shadows, isNull);
+
+        // 新流解码完成后恢复白字、压暗层，并撤销占位底色。
+        for (var i = 0; i < 40; i++) {
+          if (tester.widget<RawImage>(find.byType(RawImage)).image != null &&
+              blackVeilColors(tester).isNotEmpty) {
+            break;
+          }
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+        expect(tester.widget<Text>(find.text('12')).style?.color, Colors.white);
+        expect(blackVeilColors(tester), hasLength(1));
+        expect(
+          blackVeilColors(tester).single.a,
+          moreOrLessEquals(0.34, epsilon: 0.01),
+        );
+      },
+    );
+
+    testWidgets(
+      'samples luminance using the actual photo area aspect ratio and refreshes '
+      'cache when aspect changes',
+      (tester) async {
+        // 80×52dp 格（照片区 71×43dp）：200×200 顶部黑条被裁掉，可见上半部接近纯白 -> 34%。
+        await pumpPhotoCell(
+          tester,
+          image: topBlackCenterWhitePath,
+          cellSize: const Size(80, 52),
+        );
+        await decodeAndSettle(
+          tester,
+          path: topBlackCenterWhitePath,
+          targetAspect: 71 / 43,
+        );
+        expect(blackVeilColors(tester), hasLength(1));
+        expect(
+          blackVeilColors(tester).single.a,
+          moreOrLessEquals(0.34, epsilon: 0.01),
+        );
+
+        // 切换到 48×60dp 竖格（照片区 39×51dp）：顶部黑条进入可见上半部 -> 20%，
+        // 且同一路径缓存更新为新裁切比例下的亮度。
+        await pumpPhotoCell(
+          tester,
+          image: topBlackCenterWhitePath,
+          cellSize: const Size(48, 60),
+        );
+        await decodeAndSettle(
+          tester,
+          path: topBlackCenterWhitePath,
+          targetAspect: 39 / 51,
+        );
+        expect(blackVeilColors(tester), hasLength(1));
+        expect(
+          blackVeilColors(tester).single.a,
+          moreOrLessEquals(0.20, epsilon: 0.01),
+        );
+        expect(
+          CalendarPhotoLuminanceCache.get(
+            topBlackCenterWhitePath,
+            targetAspect: 39 / 51,
+          ),
+          inInclusiveRange(0.4, 0.7),
+        );
+      },
+    );
+
+    testWidgets(
+      're-samples luminance when crop aspect crosses buckets with the same '
+      'clamped image stream',
+      (tester) async {
+        // 120×120 与 180×105 在默认 3x DPR 下缓存尺寸均夹在 256×256（流键不变），
+        // 但裁切比例从 1.0 变为 1.78，应重新采样并从 20% 切到 34%。
+        await pumpPhotoCell(
+          tester,
+          image: topBlackCenterWhitePath,
+          cellSize: const Size(120, 120),
+        );
+        await decodeAndSettle(
+          tester,
+          path: topBlackCenterWhitePath,
+          targetAspect: 111 / 111,
+        );
+        expect(
+          blackVeilColors(tester).single.a,
+          moreOrLessEquals(0.20, epsilon: 0.01),
+        );
+
+        await pumpPhotoCell(
+          tester,
+          image: topBlackCenterWhitePath,
+          cellSize: const Size(180, 105),
+        );
+        await decodeAndSettle(
+          tester,
+          path: topBlackCenterWhitePath,
+          targetAspect: 171 / 96,
+        );
+        expect(
+          blackVeilColors(tester).single.a,
+          moreOrLessEquals(0.34, epsilon: 0.01),
+        );
+      },
+    );
+
+    testWidgets(
+      'photo fade-in loads the weather SVG asset only once across all frames',
+      (tester) async {
+        svg.cache.clear();
+        final bundle = _CountingAssetBundle(rootBundle);
+        const assetKey = 'assets/weather_icons/qweather/100.svg';
+
+        await pumpPhotoCell(
+          tester,
+          image: darkPath,
+          weather: '晴',
+          bundle: bundle,
+        );
+        await decodeAndSettle(tester, path: darkPath, targetAspect: 43 / 51);
+
+        expect(bundle.loadCounts[assetKey], 1);
+      },
+    );
   });
 }

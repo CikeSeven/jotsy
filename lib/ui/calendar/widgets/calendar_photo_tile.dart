@@ -95,23 +95,15 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
   _PhotoPhase _phase = _PhotoPhase.loading;
   double? _luminance;
   bool _wasSynchronouslyReady = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _luminance = CalendarPhotoLuminanceCache.get(widget.image);
-  }
+  double _activeAspect = CalendarPhotoLuminance.defaultTileAspect;
+  int? _activeAspectBucket;
+  int? _sampledAspectBucket;
 
   @override
   void didUpdateWidget(CalendarCellPhotoTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.image != widget.image) {
-      _resolveGeneration++;
-      _stopListening();
-      _phase = _PhotoPhase.loading;
-      _luminance = CalendarPhotoLuminanceCache.get(widget.image);
-      _wasSynchronouslyReady = false;
-      _fadeController.value = 0;
+      _resetDecodeState();
     }
   }
 
@@ -122,6 +114,22 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
     _stopListening();
     _fadeController.dispose();
     super.dispose();
+  }
+
+  /// 换图或图片流切换时同步使旧解码与旧亮度采样失效，回到解码前占位状态。
+  ///
+  /// 注意：此方法可能从 [LayoutBuilder] 布局期调用，只能 `stop()` 动画而不能写
+  /// `_fadeController.value`（写 value 会同步通知 `AnimatedBuilder` 触发 layout
+  /// 期 `setState` 断言）；未就绪时由 `builder` 直接把过渡进度 `t` 置为 0。
+  void _resetDecodeState() {
+    _resolveGeneration++;
+    _stopListening();
+    _fadeController.stop();
+    _phase = _PhotoPhase.loading;
+    _luminance = null;
+    _wasSynchronouslyReady = false;
+    _activeAspectBucket = null;
+    _sampledAspectBucket = null;
   }
 
   ImageProvider _resolveProvider(double width, double height, double dpr) {
@@ -138,15 +146,58 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
     );
   }
 
-  void _ensureListening(BuildContext context, ImageProvider provider) {
+  void _ensureListening(
+    BuildContext context,
+    ImageProvider provider,
+    double targetAspect,
+  ) {
     final stream = ScrollAwareImageProvider(
       context: _scrollContext,
       imageProvider: provider,
     ).resolve(createLocalImageConfiguration(context));
-    if (stream.key == _stream?.key) {
+    final aspectBucket = CalendarPhotoLuminanceCache.aspectBucketOf(
+      targetAspect,
+    );
+    final streamChanged = stream.key != _stream?.key;
+    final aspectChanged = _activeAspectBucket != aspectBucket;
+    if (!streamChanged && !aspectChanged) {
       return;
     }
+
+    if (streamChanged) {
+      // 目标解码尺寸变化会产生新的图片流：重置解码状态并使旧采样失效，避免新图
+      // 尚在解码（RawImage.image 为空）时继续绘制白字与旧压暗层。
+      _resetDecodeState();
+      _activeAspect = targetAspect;
+      _activeAspectBucket = aspectBucket;
+      _luminance = CalendarPhotoLuminanceCache.get(
+        widget.image,
+        targetAspect: targetAspect,
+      );
+      _attachStream(stream);
+      return;
+    }
+
+    // 图片流未变（例如大尺寸下 cacheWidth/cacheHeight 仍被夹在 256），但实际
+    // 照片区裁切宽高比跨桶变化：命中新桶缓存则直接切亮度，否则用当前流重采。
+    _activeAspect = targetAspect;
+    _activeAspectBucket = aspectBucket;
+    final cached = CalendarPhotoLuminanceCache.get(
+      widget.image,
+      targetAspect: targetAspect,
+    );
+    _resolveGeneration++;
+    if (cached != null) {
+      _luminance = cached;
+      _sampledAspectBucket = aspectBucket;
+      return;
+    }
+    _sampledAspectBucket = null;
     _stopListening();
+    _attachStream(stream);
+  }
+
+  void _attachStream(ImageStream stream) {
     _stream = stream;
     _listening = true;
     _attaching = true;
@@ -166,47 +217,111 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
   }
 
   void _handleImage(ImageInfo info, bool synchronousCall) {
-    if (_phase == _PhotoPhase.ready) {
+    final source = widget.image;
+    final targetAspect = _activeAspect;
+    final aspectBucket =
+        _activeAspectBucket ??
+        CalendarPhotoLuminanceCache.aspectBucketOf(targetAspect);
+    if (_phase == _PhotoPhase.ready && _sampledAspectBucket == aspectBucket) {
       info.dispose();
       return;
     }
-    final source = widget.image;
-    final cached = CalendarPhotoLuminanceCache.get(source);
+    final cached = CalendarPhotoLuminanceCache.get(
+      source,
+      targetAspect: targetAspect,
+    );
     if (cached != null) {
       info.dispose();
-      _finishReady(cached, synchronous: synchronousCall || _attaching);
+      if (_phase == _PhotoPhase.ready) {
+        _applyUpdatedLuminance(cached, aspectBucket);
+      } else {
+        _finishReady(
+          cached,
+          aspectBucket: aspectBucket,
+          synchronous: synchronousCall || _attaching,
+        );
+      }
       return;
     }
-    // 尚未缓存该路径亮度：保留本次解码帧直至缩略图上半部回读结束，随后释放。
+    // 尚未缓存该路径在当前裁切比例下的亮度：保留本次解码帧直至上半部回读结束。
     final generation = _resolveGeneration;
-    unawaited(_computeAndCacheLuminance(info, source, generation));
+    unawaited(
+      _computeAndCacheLuminance(
+        info,
+        source,
+        targetAspect,
+        aspectBucket,
+        generation,
+      ),
+    );
+  }
+
+  void _applyUpdatedLuminance(double luminance, int aspectBucket) {
+    if (!mounted) {
+      return;
+    }
+    if (_attaching) {
+      _luminance = luminance;
+      _sampledAspectBucket = aspectBucket;
+    } else {
+      setState(() {
+        _luminance = luminance;
+        _sampledAspectBucket = aspectBucket;
+      });
+    }
   }
 
   Future<void> _computeAndCacheLuminance(
     ImageInfo info,
     String source,
+    double targetAspect,
+    int aspectBucket,
     int generation,
   ) async {
     try {
       final luminance = await CalendarPhotoLuminance.computeUpperHalf(
         info.image,
+        targetAspect: targetAspect,
       );
-      CalendarPhotoLuminanceCache.put(source, luminance);
       if (!mounted || generation != _resolveGeneration) {
         return;
       }
-      _finishReady(luminance, synchronous: false);
+      CalendarPhotoLuminanceCache.put(
+        source,
+        luminance,
+        targetAspect: targetAspect,
+      );
+      if (_phase == _PhotoPhase.ready) {
+        _applyUpdatedLuminance(luminance, aspectBucket);
+      } else {
+        _finishReady(luminance, aspectBucket: aspectBucket, synchronous: false);
+      }
     } catch (_) {
       if (!mounted || generation != _resolveGeneration) {
         return;
       }
-      _finishReady(CalendarPhotoLuminance.defaultLuminance, synchronous: false);
+      if (_phase == _PhotoPhase.ready) {
+        _applyUpdatedLuminance(
+          CalendarPhotoLuminance.defaultLuminance,
+          aspectBucket,
+        );
+      } else {
+        _finishReady(
+          CalendarPhotoLuminance.defaultLuminance,
+          aspectBucket: aspectBucket,
+          synchronous: false,
+        );
+      }
     } finally {
       info.dispose();
     }
   }
 
-  void _finishReady(double luminance, {required bool synchronous}) {
+  void _finishReady(
+    double luminance, {
+    required int aspectBucket,
+    required bool synchronous,
+  }) {
     if (!mounted) {
       return;
     }
@@ -216,10 +331,11 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
         ExpressiveMotion.reduceMotion(context);
     void apply() {
       _luminance = luminance;
+      _sampledAspectBucket = aspectBucket;
       _phase = _PhotoPhase.ready;
       if (instant) {
         _wasSynchronouslyReady = true;
-        _fadeController.value = 1;
+        _fadeController.stop();
       } else {
         _wasSynchronouslyReady = false;
         _fadeController.duration = ExpressiveMotion.duration(
@@ -263,16 +379,17 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 48;
-        final height = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : width;
-        final provider = _resolveProvider(
-          width.toDouble(),
-          height.toDouble(),
-          dpr,
-        );
-        _ensureListening(context, provider);
+        final width =
+            (constraints.maxWidth.isFinite ? constraints.maxWidth : 48)
+                .toDouble();
+        final height =
+            (constraints.maxHeight.isFinite ? constraints.maxHeight : width)
+                .toDouble();
+        final targetAspect = width > 0 && height > 0
+            ? width / height
+            : CalendarPhotoLuminance.defaultTileAspect;
+        final provider = _resolveProvider(width, height, dpr);
+        _ensureListening(context, provider, targetAspect);
         if (_phase == _PhotoPhase.failed) {
           return widget.fallback;
         }
@@ -307,9 +424,11 @@ class _CalendarCellPhotoTileState extends State<CalendarCellPhotoTile>
             animation: _fadeAnimation,
             child: photoImage,
             builder: (BuildContext context, Widget? imageChild) {
-              final t = _phase == _PhotoPhase.ready
-                  ? _fadeAnimation.value
-                  : 0.0;
+              final t = _phase != _PhotoPhase.ready
+                  ? 0.0
+                  : _wasSynchronouslyReady
+                  ? 1.0
+                  : _fadeAnimation.value;
               final settled = _phase == _PhotoPhase.ready && t >= 1.0;
               final veilAlpha = _luminance == null
                   ? 0.0

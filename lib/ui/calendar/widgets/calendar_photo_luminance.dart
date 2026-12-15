@@ -56,8 +56,16 @@ abstract final class CalendarPhotoLuminance {
   static const int sampleWidth = 16;
   static const int sampleHeight = 8;
 
-  /// 标准手机日期格（52×60）的宽高比，用于推算 `BoxFit.cover` 裁切后的可见区。
-  static const double _cellAspect = 52 / 60;
+  /// 标准手机日期格（52×60）扣除两侧各 4.5dp 留白后的默认照片宽高比（43×51），
+  /// 仅在调用方未提供实际照片区尺寸或尺寸非法时兜底。
+  static const double defaultTileAspect = 43 / 51;
+
+  static double _resolveAspect(double? targetAspect) {
+    if (targetAspect == null || !targetAspect.isFinite || targetAspect <= 0) {
+      return defaultTileAspect;
+    }
+    return targetAspect;
+  }
 
   /// 按上半部平均亮度与当前主题明暗返回均匀黑色压暗层的不透明度。
   static double veilAlpha(double luminance, Brightness brightness) {
@@ -71,32 +79,40 @@ abstract final class CalendarPhotoLuminance {
     return isDark ? 0.16 : 0.10;
   }
 
-  /// 计算 [imageSize] 按 `CoverCroppedImage`（长图顶对齐、普通图居中）裁切后，
-  /// 可见区域上半部对应的源矩形。
-  static Rect upperHalfCoverCrop(Size imageSize) {
+  /// 计算 [imageSize] 按 `CoverCroppedImage`（长图顶对齐、普通图居中）裁切到
+  /// 实际照片区宽高比 [targetAspect] 后，可见区域上半部对应的源矩形。
+  static Rect upperHalfCoverCrop(
+    Size imageSize, {
+    double targetAspect = defaultTileAspect,
+  }) {
     final width = imageSize.width;
     final height = imageSize.height;
     if (width <= 0 || height <= 0) {
       return Rect.zero;
     }
+    final aspect = _resolveAspect(targetAspect);
     if (isLongImageSize(imageSize)) {
-      final visibleHeight = math.min(height, width / _cellAspect);
+      final visibleHeight = math.min(height, width / aspect);
       return Rect.fromLTWH(0, 0, width, visibleHeight / 2);
     }
-    if (width / height > _cellAspect) {
-      final cropWidth = height * _cellAspect;
+    if (width / height > aspect) {
+      final cropWidth = height * aspect;
       final left = (width - cropWidth) / 2;
       return Rect.fromLTWH(left, 0, cropWidth, height / 2);
     }
-    final cropHeight = width / _cellAspect;
+    final cropHeight = width / aspect;
     final top = (height - cropHeight) / 2;
     return Rect.fromLTWH(0, top, width, cropHeight / 2);
   }
 
-  /// 对已解码的缩略图上半部做缩小采样，返回 0..1 的平均相对亮度。
-  static Future<double> computeUpperHalf(ui.Image image) async {
+  /// 对已解码缩略图在 [targetAspect] 裁切后的上半部做缩小采样，返回 0..1 平均亮度。
+  static Future<double> computeUpperHalf(
+    ui.Image image, {
+    double targetAspect = defaultTileAspect,
+  }) async {
     final src = upperHalfCoverCrop(
       Size(image.width.toDouble(), image.height.toDouble()),
+      targetAspect: targetAspect,
     );
     if (src.isEmpty) {
       return defaultLuminance;
@@ -158,23 +174,42 @@ abstract final class CalendarPhotoLuminance {
       c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
 }
 
-/// 按图片路径缓存的缩略图上半部亮度（有界 LRU），避免切月、选中切换重复回读。
+/// 按图片路径缓存的缩略图上半部亮度（有界 LRU），同时记录采样时的裁切宽高比桶。
+/// 切月、选中切换时命中即复用；窗口拉宽、切换农历或周数列导致实际照片裁切比例
+/// 跨越量化桶（0.05 步进）时视为过期，重算后原地更新该路径对应的缓存项。
 abstract final class CalendarPhotoLuminanceCache {
   static const int _capacity = 512;
-  static final LinkedHashMap<String, double> _entries =
-      LinkedHashMap<String, double>();
+  static final LinkedHashMap<String, ({int aspectBucket, double luminance})>
+  _entries = LinkedHashMap<String, ({int aspectBucket, double luminance})>();
 
-  static double? get(String source) {
-    final value = _entries.remove(source);
-    if (value != null) {
-      _entries[source] = value;
+  /// 将照片区宽高比量化到 0.05 步进，既吸收亚像素抖动，又在格型明显变化时失效。
+  static int aspectBucketOf(double targetAspect) =>
+      (CalendarPhotoLuminance._resolveAspect(targetAspect) * 20).round();
+
+  static double? get(String source, {double? targetAspect}) {
+    final entry = _entries[source];
+    if (entry == null) {
+      return null;
     }
-    return value;
+    if (targetAspect != null &&
+        entry.aspectBucket != aspectBucketOf(targetAspect)) {
+      return null;
+    }
+    _entries.remove(source);
+    _entries[source] = entry;
+    return entry.luminance;
   }
 
-  static void put(String source, double luminance) {
+  static void put(
+    String source,
+    double luminance, {
+    double targetAspect = CalendarPhotoLuminance.defaultTileAspect,
+  }) {
     _entries.remove(source);
-    _entries[source] = luminance;
+    _entries[source] = (
+      aspectBucket: aspectBucketOf(targetAspect),
+      luminance: luminance,
+    );
     while (_entries.length > _capacity) {
       _entries.remove(_entries.keys.first);
     }

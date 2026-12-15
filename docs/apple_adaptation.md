@@ -1,16 +1,16 @@
 # Apple 平台适配清单
 
-范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-14，基线为 `cfc723aa`（已合入 `main` 的 `670be85c`），另含工作区中的液态玻璃启动修复、Face ID 权限声明和 iPad 系统分享适配。
+范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-15，基线为 `8cd11bcc`，另含工作区中的二级页顶栏、阅读式编辑返回与更新页调整。更新页也覆盖 macOS。
 
-两项 P0 已接入，待设备验收。后续建议沿「首页 → 阅读 → 编辑 → 返回」适配原生界面。下列优先级是开发建议，不代表已排期；勾选表示已接入，真机验证单独记录。尚未开放的平台能力属于候选功能，不是本次合并引入的回归。
+两项 P0 已接入，待设备验收。下列优先级是开发建议，不代表已排期；勾选表示已接入，真机验证单独记录。尚未开放的平台能力属于候选功能，不是本次合并引入的回归。
 
 ## 已接入与待复测
 
 - [x] **首页底栏**：支持的 iOS 26+ 窄窗口使用原生液态玻璃，支持自定义首页、Tab 顺序和显隐；宽窗口沿用侧边栏。
 - [x] **首页新建按钮**：支持底栏上方和并排两种位置，保留待办长按、滚动收起和提示条避让。
 - [x] **首页顶部**：默认使用原版 Flutter 顶栏，保留色调、渐隐和分隔线设置，独立于底栏液态玻璃开关。仅在编译时传入 `--dart-define=JOTSY_IOS_NATIVE_TOP_BAR_BLUR=true` 才使用 UIKit 渐隐模糊。
-- [x] **设置 → 外观 → iOS 原生液态玻璃**：本机开关控制首页底栏、新建按钮、共用浮岛和悬浮工具栏外壳，关闭后恢复 Flutter 样式及自定义选项。
-- [ ] **真机复测启动修复**：工作区已保留迟到的原生回复，并在首次未得到明确结果时补查一次。模拟器明暗主题与相关组件测试已通过；在曾出现问题的 iPhone 上多次冷启动，确认开关与底栏均能恢复，再关闭开关重启，确认不会误开启。若仍报错，记录第一条异常、系统版本和启动方式，不预设报错与玻璃消失同源。
+- [x] **设置 → 外观 → iOS 原生液态玻璃**：本机开关控制首页底栏、新建按钮、共用浮岛、二级页标准顶栏按钮及悬浮工具栏，关闭后恢复 Flutter 样式及自定义选项。
+- [ ] **真机复测启动修复**：已保留迟到的原生回复，并在首次未得到明确结果时补查一次。模拟器明暗主题与相关组件测试已通过；在曾出现问题的 iPhone 上多次冷启动，确认开关与底栏均能恢复，再关闭开关重启，确认不会误开启。若仍报错，记录第一条异常、系统版本和启动方式，不预设报错与玻璃消失同源。
 
 入口：[原生能力探测](../lib/core/services/ios_liquid_glass_platform.dart) · [开关与状态订阅](../lib/ui/settings/providers/ios_liquid_glass_provider.dart) · [首页组件](../lib/ui/home/widgets/home_bar/) · [原生通道](../ios/Runner/IosLiquidGlassChannel.swift)
 
@@ -28,7 +28,7 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 ### P1 · 更新与本地网络
 
-- [ ] **软件更新**：[更新页](../lib/ui/settings/pages/app_update_page.dart) 展示自动检查和下载线路，但 [自动检查逻辑](../lib/ui/settings/controllers/app_update_controller.dart) 在 iOS 上直接返回。保留版本信息、更新日志和手动检查；隐藏无效开关及不适用的安装操作。模拟有新版本和网络失败，确认不展示 Android 安装包信息，失败后可重试。
+- [x] **软件更新**：iOS / macOS 的[更新页](../lib/ui/settings/pages/app_update_page.dart)只展示版本、更新内容、手动检查与失败重试。不匹配缓存 APK，不显示自动检查、下载线路、下载、安装或跳过版本。[页面测试](../test/ui/settings/app_update_page_test.dart)使用模拟服务覆盖有新版本、首次断网和复查失败后重试；模拟器另验证了真实服务返回新版本的展示，离线重试仍为模拟测试。
 - [ ] **MCP 局域网访问（待验证）**：[MCP 设置页](../lib/ui/mcp/pages/mcp_settings_page.dart) 可开启局域网访问，项目未配置面向用户的 `NSLocalNetworkUsageDescription`。用非调试构建验证默认仅本机、主动开启局域网、拒绝权限和关闭服务四种状态，再按实际需求补说明或限制入口。不要把 Flutter 调试用途说明当作正式版配置。此项与日记局域网同步无关。
 
 ### P2 · 品牌图标
@@ -43,6 +43,7 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 - [x] **自定义浮岛外壳**：标题、AI 人设、导图视图切换等自定义内容沿用 `FloatingIsland` 的原生玻璃背景，前景与交互仍由 Flutter 负责。状态栏渐隐带和首页顶栏不变。
 - [x] **原生返回键和右侧操作组（代码接入）**：在支持液态玻璃的 iOS 26+、总开关开启且非高对比度时，由 UIKit 绘制并响应返回圆钮和同一颗胶囊内的操作按钮。“更多”菜单和子菜单复用统一条目定义，由 UIKit 展开；普通按钮经 `onAction` 回传稳定 ID，菜单选择只经 `onMenuAction` 回传带版本的条目 ID。无法完整表达的自定义菜单整组回退 Flutter。
+- [x] **已有日记左缘返回**：iOS 阅读式编辑未改动或已保存时可从屏幕左缘返回，不增加左右滑动换篇。防抖中、写库中或失败、手动未存、查找、文字或段落选区及面板打开时不放行；仍可点返回处理页内交互或保存确认。被拦下的横拖可能选中正文，保存后还需收起选区才能侧滑。新建和导图不切换到此策略。见[退出控制](../lib/ui/diaries/widgets/diary_reading_editor/diary_edit_pop_scope.dart)及[回归测试](../test/ui/diaries/pages/edit_diary_ios_back_test.dart)。
 - [x] **Flutter 通道回归（模拟 UIKit 回调）**：已覆盖明暗主题、禁用与危险项、子菜单、同名菜单换篇、迟到事件及 Flutter 回退。新建日记页经菜单回调打开“查找与替换”，第一次返回只关查找，第二次退出编辑页。未据此判定原生触摸、菜单展示或读屏效果。
 - [x] **上轮模拟器 · 实际编辑页**：从首页新建日记，在明、暗主题下均能从编辑页顶栏“更多”展开 UIKit 菜单。
 - [x] **上轮模拟器 · 独立测试入口**：展开二级菜单并选择一项，动作只执行一次。这不代表各业务页的子菜单或真机交互已验收。
@@ -53,7 +54,7 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 入口：[浮岛外壳](../lib/ui/widgets/floating_top_bar/floating_island.dart) · [操作组](../lib/ui/widgets/floating_top_bar/floating_action_island.dart) · [滚动显隐](../lib/ui/widgets/floating_top_bar/floating_top_bar.dart) · [原生按钮](../ios/Runner/IosLiquidGlassButtons.swift) · [菜单转换](../lib/ui/widgets/expressive_menu/ios_expressive_menu.dart) · [原生菜单](../ios/Runner/IosLiquidGlassMenu.swift) · [通道回归测试](../test/ui/widgets/ios_liquid_glass_buttons_test.dart)
 
-### 第三阶段 · 编辑器和导图工具栏
+### 第三阶段 · 编辑器和导图工具栏（截至 `8cd11bcc`）
 
 - [x] **共用外壳（上轮接入）**：支持液态玻璃的 iOS 26+ 开启总开关且未开高对比度时，[悬浮工具栏外壳](../lib/ui/diaries/widgets/diary_floating_toolbar_surface.dart)使用 18 dp 圆角的原生玻璃。查找栏、AI 写作面板和[导图工具坞](../lib/ui/mind_maps/widgets/mind_map_dock.dart)等仍只用[原生背景](../ios/Runner/IosLiquidGlassChannel.swift)，前景交互由 Flutter 负责。录音和发布信息面板不在本批范围。
   - **iOS 预览查找栏例外**：仅当预览实际使用多篇翻页器且翻页动效为整页淡入时，查找栏从静止到滑动、回弹或翻页结束都保留 Flutter 材质，不随滑动进度切换。单篇预览（即使偏好设为淡入）、平移和层叠翻页仍按共用外壳的条件选择材质。
@@ -84,7 +85,12 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 ### 第四阶段 · 二级页面与弹层
 
-- [ ] **二级页顶栏**：从 [AppTopBar](../lib/ui/widgets/app_top_bar.dart) 入手，先验证外观设置、日记发布、备份和回收站。检查返回、右侧操作、长标题和大字号，避免顶栏遮住首行内容。
+- [x] **二级页顶栏**：[AppTopBar](../lib/ui/widgets/app_top_bar.dart) 的自动返回、显式返回 / 取消、标准操作组及可转换的更多菜单复用原生浮岛通道。左右两组独立回退；自定义底色、已有整栏模糊、栏高不足或高对比度保留 Flutter。
+- [x] **Widget 与模拟通道**：[顶栏布局及回收站](../test/ui/widgets/app_top_bar_ios_test.dart)覆盖大字号、限宽、返回 / 取消切换与旧事件；[操作组](../test/ui/widgets/app_top_bar_ios_actions_test.dart)覆盖禁用、菜单和自定义回退；[发布页](../test/ui/diaries/pages/ios_publish_top_bar_test.dart)注入写库失败，确认原生返回保留页面，重试成功后仅返回一次日记 ID。
+- [x] **2026-12-15 · 第一层回归**：39 份相关 Flutter 测试、441 项通过（非全量）；含[备份忙碌时拦截原生返回](../test/ui/settings/local_backup_page_test.dart)、[换篇衔接及明暗主题左缘返回](../test/ui/diaries/pages/diary_edit_sequence_page_test.dart)。阅读式编辑的保存与手势边界使用内存库和 Widget 手势验证，未据此判定真机输入法通过。
+- [x] **二级页顶栏边距回归**：11 份相关 Flutter 测试、87 项通过。覆盖 402 pt 模板页左右各 16 pt、320 pt 非对称安全区与长标题、宽窗口内容列、从右向左布局和 Flutter 回退。
+- [x] **iPhone 17 Pro 模拟器 · iOS 26.5 · Debug · 明暗模式**：通过外观页关闭、恢复原生玻璃；进入日记模板、新建模板并逐层返回，实测模板页返回圆钮（48 × 48 pt）与操作胶囊（96 × 48 pt）左右各留 16 pt，与下方卡片边缘对齐；检查空回收站及“关于 → 检查最新版本”，能展示版本和更新说明，无下载或安装入口。“关于”页本身使用独立 `AboutHeader`，仍为 Flutter。
+- [ ] **真机明暗模式**：复测外观开关、模板编辑、发布页、备份忙碌状态和回收站多选。检查首行无遮挡、按下滑出可取消、VoiceOver 顺序与标签正确。已有日记分别测试慢拖取消、保存后侧滑、手动未存、输入法组字和换篇中返回。
 - [ ] **底部面板与对话框**：通过[统一弹层入口](../lib/ui/widgets/app_modal/)评估原生材质。测试键盘升降、下拉关闭、取消和危险操作确认。
 - [ ] **其他页面的更多与长按菜单**：从[共用菜单](../lib/ui/widgets/expressive_menu/)评估适配。检查屏幕边缘定位、长按反馈、点击空白关闭以及 iPad 分屏。
 - [ ] **日期和时间选择器（待评估）**：对照日记日期、待办提醒和探索自定义区间，验证跨日作息、区间边界与取消不写入；无法保留原有语义时沿用现有控件。

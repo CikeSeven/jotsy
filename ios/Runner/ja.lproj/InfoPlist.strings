@@ -1,1 +1,2 @@
 "NSFaceIDUsageDescription" = "Jotsy は、アプリや日記帳のロックを解除するときに、Face ID で本人確認を行います。";
+"NSLocalNetworkUsageDescription" = "MCP のローカルネットワークアクセスを有効にすると、同じネットワーク上のデバイスがアクセストークンで Jotsy に接続し、許可されたツールを使えるようになります。";

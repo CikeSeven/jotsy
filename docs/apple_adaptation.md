@@ -1,6 +1,6 @@
 # Apple 平台适配清单
 
-范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-15，基线为 `8cd11bcc`，另含工作区中的二级页顶栏、阅读式编辑返回与更新页调整。更新页也覆盖 macOS。
+范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-15，基线为 `8cd11bcc`，另含工作区中的二级页顶栏、阅读式编辑返回与更新页调整。更新页和本地网络用途说明也覆盖 macOS。
 
 两项 P0 已接入，待设备验收。下列优先级是开发建议，不代表已排期；勾选表示已接入，真机验证单独记录。尚未开放的平台能力属于候选功能，不是本次合并引入的回归。
 
@@ -29,7 +29,9 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 ### P1 · 更新与本地网络
 
 - [x] **软件更新**：iOS / macOS 的[更新页](../lib/ui/settings/pages/app_update_page.dart)只展示版本、更新内容、手动检查与失败重试。不匹配缓存 APK，不显示自动检查、下载线路、下载、安装或跳过版本。[页面测试](../test/ui/settings/app_update_page_test.dart)使用模拟服务覆盖有新版本、首次断网和复查失败后重试；模拟器另验证了真实服务返回新版本的展示，离线重试仍为模拟测试。
-- [ ] **MCP 局域网访问（待验证）**：[MCP 设置页](../lib/ui/mcp/pages/mcp_settings_page.dart) 可开启局域网访问，项目未配置面向用户的 `NSLocalNetworkUsageDescription`。用非调试构建验证默认仅本机、主动开启局域网、拒绝权限和关闭服务四种状态，再按实际需求补说明或限制入口。不要把 Flutter 调试用途说明当作正式版配置。此项与日记局域网同步无关。
+- [x] **MCP 本地网络用途说明**：[iOS 配置](../ios/Runner/Info.plist)已声明 `NSLocalNetworkUsageDescription`，支持简体中文、英文、日文和俄文，默认回退英文。[macOS 配置](../macos/Runner/Info.plist)保留日记同步说明并补充 MCP 用途。MCP 服务默认关闭，启动后默认只监听本机；[允许局域网访问](../lib/ui/mcp/pages/mcp_settings_page.dart)需单独开启，不会启用 iOS 日记同步。
+  - [x] **iOS Release 包检查（未签名）**：核对了包内 `Info.plist` 的英文回退值和四份 `InfoPlist.strings`，均与[源文件](../ios/Runner/)一致。
+  - [ ] **待真机验收**：用非调试包分别验证仅本机、开启局域网访问、拒绝系统权限和关闭服务。记录是否出现授权提示，并从另一台设备实测连接，不以弹窗判定是否可用。
 
 ### P2 · 品牌图标
 

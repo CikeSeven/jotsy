@@ -1,1 +1,2 @@
 "NSFaceIDUsageDescription" = "Jotsy uses Face ID to verify your identity when you unlock the app or a protected notebook.";
+"NSLocalNetworkUsageDescription" = "When you enable local network access for MCP, devices on the same network can use your access token to connect to Jotsy and run the tools you allow.";

@@ -1,1 +1,2 @@
 "NSFaceIDUsageDescription" = "解锁应用或受保护的日记本时，Jotsy 会使用面容 ID 验证你的身份。";
+"NSLocalNetworkUsageDescription" = "开启 MCP 局域网访问后，同一网络中的设备可以凭访问令牌连接 Jotsy，使用你允许的工具。";

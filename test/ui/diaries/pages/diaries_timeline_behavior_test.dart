@@ -14,6 +14,7 @@ import 'package:node_diary/ui/diaries/providers/diary_draft_providers.dart';
 import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
 import 'package:node_diary/ui/diaries/providers/diary_timeline_provider.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart';
+import 'package:node_diary/ui/diaries/sections/diary_timeline_section.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_sticky_anchor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_top_rows.dart';
@@ -508,6 +509,31 @@ void main() {
         );
       }
 
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'scrolling a large timeline keeps entered row tracking bounded to eligible rows',
+    (tester) async {
+      await _pumpTimelinePage(
+        tester,
+        sortMode: DiarySortMode.createdDesc,
+        diariesDesc: _makeDiaries(30),
+      );
+
+      final scroll = find.byType(CustomScrollView);
+      for (var step = 0; step < 12; step += 1) {
+        await tester.drag(scroll, const Offset(0, -420));
+        await tester.pumpAndSettle();
+      }
+
+      final state = tester.state(find.byType(DiaryTimelineSection));
+      // 只有非顶部静态行且下标 <= 10 的行会进入 _enteredRowKeys，集合上限不超过 11。
+      expect(
+        DiaryTimelineSection.debugEnteredRowKeyCount(state),
+        lessThanOrEqualTo(11),
+      );
       await _unmount(tester);
     },
   );

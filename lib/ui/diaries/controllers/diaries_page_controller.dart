@@ -56,23 +56,24 @@ class DiariesPageController {
 
   /// 应用启动后按“标签记忆”设置恢复上次的标签筛选。记的是全部日记里的
   /// 选择：正常冷启动路径下设置与范围恢复均已早于首页挂载，由
-  /// `DiaryFilterNotifier` / `HomeNotebookScopeNotifier` 在首次构建时同步采纳；
-  /// 这里只在独立挂载日记页且设置尚未就绪的场景下作为异步兜底。
+  /// `DiaryFilterNotifier` / `HomeNotebookScopeNotifier` 同步采纳（分别记录
+  /// `startupTagMemoryApplied`）；这里只在两者均未应用过启动标签记忆的场景
+  /// （如独立挂载日记页且设置晚于 provider 初始化）下作为异步兜底。
   Future<void> restoreRememberedTagFiltersOnStartup() async {
     try {
-      if (_state.ref.read(settingsServiceProvider).hasValue &&
-          _state.ref.read(homeNotebookScopeRestoreProvider).hasValue) {
+      final scopeNotifier = _state.ref.read(homeNotebookScopeProvider.notifier);
+      final filterNotifier = _state.ref.read(diaryFilterProvider.notifier);
+      if (scopeNotifier.startupTagMemoryApplied ||
+          filterNotifier.startupTagMemoryApplied) {
         return;
       }
       final settingsService = await _state.ref.read(
         settingsServiceProvider.future,
       );
-      if (!_state.mounted || !settingsService.isTagFilterMemoryEnabled) {
+      if (!_state.mounted) {
         return;
       }
-      final rememberedTagIds = decodeTagOrder(
-        settingsService.rememberedTagFilterIdsRaw,
-      );
+      final rememberedTagIds = startupRememberedTagIds(settingsService);
       if (rememberedTagIds.isEmpty) {
         return;
       }

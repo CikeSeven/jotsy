@@ -490,7 +490,8 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
             child: AppLockLayer(
               locked: (appLock?.locked ?? false) || appLockPendingStart,
               overlayBuilder: (_) => AppLockOverlay(
-                unlocking: (appLock?.unlocking ?? false) || appLockPendingStart,
+                unlocking: appLock?.unlocking ?? false,
+                pendingStart: appLockPendingStart,
                 autoPrompt: appLock?.options.autoPrompt ?? true,
                 onTapUnlock: () => unawaited(appLock?.manualUnlock()),
                 onPasscodeUnlocked: () => appLock?.passcodeUnlocked(),

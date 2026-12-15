@@ -239,4 +239,71 @@ void main() {
       await _unmount(tester);
     },
   );
+
+  testWidgets(
+    'passcode lock renders PasscodeUnlockView directly without flashing system overlay',
+    (tester) async {
+      final auth = FakeBiometricAuth(hasBiometrics: false);
+      final prefs = await presetPin('2580', appLock: true);
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+        ...prefs,
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      final settingsCompleter = Completer<SettingsService>();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            ...appLockOverrides(auth: auth, clock: TestClock()),
+            settingsServiceProvider.overrideWith(
+              (ref) => settingsCompleter.future,
+            ),
+          ],
+          child: const NodeDiaryApp(launchBrandMark: true),
+        ),
+      );
+      // 让 initState 预加载的 appPasscodeStoreProvider 先落地（真实冷启动常见顺序）。
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+
+      settingsCompleter.complete(settings);
+      var sawPasscode = false;
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        // 验证方式已确定为应用密码时，绝不能先闪出系统验证加载遮罩。
+        expect(
+          find.byKey(const ValueKey<String>('app_lock_system')),
+          findsNothing,
+          reason: 'System lock overlay flashed on frame $frame',
+        );
+        if (find.byType(AppLockOverlay).evaluate().isNotEmpty) {
+          expect(find.byType(AppLockSurface), findsOneWidget);
+          expect(find.byType(PasscodeKeypad), findsOneWidget);
+          // 遮罩最外层始终为不透明底色，避免过渡时底层品牌图形或日记透出。
+          final backdrop = tester.widget<ColoredBox>(
+            find
+                .descendant(
+                  of: find.byType(AppLockOverlay),
+                  matching: find.byType(ColoredBox),
+                )
+                .first,
+          );
+          expect(backdrop.color.a, 1.0);
+          sawPasscode = true;
+        }
+      }
+      expect(sawPasscode, isTrue);
+      await _unmount(tester);
+    },
+  );
 }

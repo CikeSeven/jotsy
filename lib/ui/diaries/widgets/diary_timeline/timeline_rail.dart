@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../widgets/glass/glass_reveal.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../diary_card/diary_card_cover.dart';
 
@@ -92,22 +93,26 @@ class TimelineRailRow extends StatelessWidget {
           top: 0,
           bottom: 0,
           width: kTimelineRailWidth,
-          child: CustomPaint(
-            painter: railStyle == TimelineRailStyle.none
-                ? null
-                : _TimelineRailLinePainter(
-                    color: railColor,
-                    dashed: railStyle == TimelineRailStyle.dashed,
-                    connectTop: connectTop,
-                    connectBottom: connectBottom,
-                    nodeCenterY: nodeTopOffset + nodeExtent / 2,
-                    nodeClearance: nodeExtent / 2 + 4,
-                  ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.only(top: nodeTopOffset),
-                child: node,
+          // 左侧轨道与节点不在玻璃表面内，通过 GlassRevealContent 与右侧玻璃卡片
+          // 同步淡入淡出（玻璃表面本身不进入 Opacity）。
+          child: GlassRevealContent(
+            child: CustomPaint(
+              painter: railStyle == TimelineRailStyle.none
+                  ? null
+                  : _TimelineRailLinePainter(
+                      color: railColor,
+                      dashed: railStyle == TimelineRailStyle.dashed,
+                      connectTop: connectTop,
+                      connectBottom: connectBottom,
+                      nodeCenterY: nodeTopOffset + nodeExtent / 2,
+                      nodeClearance: nodeExtent / 2 + 4,
+                    ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: EdgeInsets.only(top: nodeTopOffset),
+                  child: node,
+                ),
               ),
             ),
           ),

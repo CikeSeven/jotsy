@@ -13,10 +13,16 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_settings.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
 import 'package:node_diary/ui/diaries/widgets/diaries_empty_state.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
 import 'package:node_diary/ui/notebooks/models/home_notebook_scope_memory.dart';
+import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/notebooks/widgets/notebook_switcher_chip.dart';
 import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -578,5 +584,328 @@ void main() {
     await tester.pumpAndSettle();
     expect(_revealOpacities(tester), everyElement(1));
     await _unmount(tester);
+  });
+
+  testWidgets(
+    'returning from a restored notebook to all diaries keeps remembered tag filters',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      late String travelId;
+      late int focusTagId;
+      await tester.runAsync(() async {
+        travelId = await database.createNotebook(
+          name: 'Travel',
+          kind: NotebookKind.manual,
+          visibility: NotebookVisibility.normal,
+        );
+        focusTagId = await database.createTag(name: 'Focus', color: 0xFF336699);
+        await database.createDiary(
+          title: 'Notebook entry',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+          notebookIds: <String>[travelId],
+        );
+        await database.createDiary(
+          title: 'All tagged entry',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+          tagIds: <int>[focusTagId],
+        );
+        await database.createDiary(
+          title: 'All untagged entry',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+        );
+      });
+      await settings.setHomeLastScopeRaw(
+        HomeNotebookScopeMemory.encode(notebookId: travelId),
+      );
+      await settings.setTagFilterMemoryEnabled(true);
+      await settings.setRememberedTagFilterIdsRaw('$focusTagId');
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+          child: const NodeDiaryApp(),
+        ),
+      );
+      await _pumpUntilHome(tester);
+      await tester.pumpAndSettle();
+
+      // 在日记本里：只显示本子里的日记，当前筛选为空。
+      expect(find.text('Notebook entry'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomePage)),
+      );
+      expect(container.read(diaryFilterProvider).selectedTagIds, isEmpty);
+
+      // 返回全部日记：此前记住的标签筛选必须完整恢复。
+      container.read(homeNotebookScopeProvider.notifier).showAll();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(container.read(diaryFilterProvider).selectedTagIds, <int>{
+        focusTagId,
+      });
+      expect(find.text('All tagged entry'), findsOneWidget);
+      expect(find.text('All untagged entry'), findsNothing);
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets('a restored notebook prewarms scope tags on the first frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
+    final database = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = await SettingsService.create();
+    late String travelId;
+    await tester.runAsync(() async {
+      travelId = await database.createNotebook(
+        name: 'Travel',
+        kind: NotebookKind.manual,
+        visibility: NotebookVisibility.normal,
+      );
+      final globalTagId = await database.createTag(
+        name: 'GlobalOnlyTag',
+        color: 0xFF336699,
+      );
+      await database.createDiary(
+        title: 'Outside diary',
+        contentDocJson: '[{"insert":"body\\n"}]',
+        contentText: 'body',
+        metadataJson: '{}',
+        tagIds: <int>[globalTagId],
+      );
+      await database.createDiary(
+        title: 'Inside untagged diary',
+        contentDocJson: '[{"insert":"body\\n"}]',
+        contentText: 'body',
+        metadataJson: '{}',
+        notebookIds: <String>[travelId],
+      );
+    });
+    await settings.setHomeLastScopeRaw(
+      HomeNotebookScopeMemory.encode(notebookId: travelId),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((ref) async => settings),
+        ],
+        child: const NodeDiaryApp(),
+      ),
+    );
+    await _pumpUntilHome(tester);
+
+    // 首帧即已预热该日记本的 scopeTagIdsProvider：不会先闪出全局标签再消失。
+    expect(find.text('Inside untagged diary'), findsOneWidget);
+    expect(find.textContaining('GlobalOnlyTag'), findsNothing);
+    await tester.pumpAndSettle();
+    await _unmount(tester);
+  });
+
+  testWidgets(
+    'corrupted remembered tag filter preference does not block app startup',
+    (tester) async {
+      // 模拟偏好存储中该键类型损坏（写入整数而非字符串）。
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+        'app.settings.tag_filter_memory_enabled': true,
+        'app.settings.remembered_tag_filter_ids': 12345,
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      await tester.runAsync(
+        () => database.createDiary(
+          title: 'Healthy entry',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+          child: const NodeDiaryApp(),
+        ),
+      );
+      await _pumpUntilHome(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.text('Healthy entry'), findsOneWidget);
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'solid timeline posts still fade in via Opacity when global glass cards is on',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      await settings.setDiaryLayoutModeRaw('timeline');
+      // 全局卡片开启玻璃，但时间线独立样式保持默认实色（tl.glass == false）。
+      await settings.setAppSurfaceRaw(
+        const AppSurfaceSettings(
+          glass: AppGlassStyle(mode: AppGlassMode.glass),
+        ).encode(),
+      );
+      await settings.setDiaryCardStyleRaw(
+        const DiaryCardStyleSettings(
+          timelineStyle: DiaryTimelineStyle(glass: false, halo: false),
+        ).encode(),
+      );
+      await tester.runAsync(
+        () => database.createDiary(
+          title: 'Solid timeline post',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+          child: const NodeDiaryApp(launchBrandMark: true),
+        ),
+      );
+      await _pumpUntilHome(tester);
+
+      final postCard = find.byType(TimelinePostCard);
+      expect(postCard, findsOneWidget);
+      // 实色时间线卡片必须走普通 Opacity 淡入，首帧透明度为 0 而非已完全可见。
+      final opacityAncestor = find.ancestor(
+        of: postCard,
+        matching: find.byType(Opacity),
+      );
+      expect(opacityAncestor, findsAtLeastNWidgets(1));
+      expect(tester.widget<Opacity>(opacityAncestor.first).opacity, 0.0);
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(tester.widget<Opacity>(opacityAncestor.first).opacity, 1.0);
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets('timeline respects user entrance preference on cold start', (
+    tester,
+  ) async {
+    Future<void> checkEntrance(
+      TimelineEntranceStyle entrance, {
+      required bool expectLaunchReveal,
+      required bool expectVerticalRise,
+    }) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+            .encode(),
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      await settings.setDiaryLayoutModeRaw('timeline');
+      await settings.setDiaryCardStyleRaw(
+        DiaryCardStyleSettings(
+          timelineStyle: const DiaryTimelineStyle(halo: false),
+          timelineBehavior: DiaryTimelineBehavior(entrance: entrance),
+        ).encode(),
+      );
+      await tester.runAsync(
+        () => database.createDiary(
+          title: 'Entrance ${entrance.name}',
+          contentDocJson: '[{"insert":"body\\n"}]',
+          contentText: 'body',
+          metadataJson: '{}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+          child: const NodeDiaryApp(launchBrandMark: true),
+        ),
+      );
+      await _pumpUntilHome(tester);
+
+      final post = find.byType(TimelinePostCard);
+      expect(post, findsOneWidget);
+      final revealAncestor = find.ancestor(
+        of: post,
+        matching: find.byType(LaunchReveal),
+      );
+      expect(
+        revealAncestor,
+        expectLaunchReveal ? findsOneWidget : findsNothing,
+      );
+      final yStart = tester.getTopLeft(post).dy;
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      final yEnd = tester.getTopLeft(post).dy;
+      if (expectVerticalRise) {
+        expect(yStart, greaterThan(yEnd));
+      } else {
+        expect(yStart, closeTo(yEnd, 0.01));
+      }
+      await _unmount(tester);
+    }
+
+    await checkEntrance(
+      TimelineEntranceStyle.none,
+      expectLaunchReveal: false,
+      expectVerticalRise: false,
+    );
+    await checkEntrance(
+      TimelineEntranceStyle.fade,
+      expectLaunchReveal: true,
+      expectVerticalRise: false,
+    );
+    await checkEntrance(
+      TimelineEntranceStyle.grow,
+      expectLaunchReveal: true,
+      expectVerticalRise: true,
+    );
   });
 }

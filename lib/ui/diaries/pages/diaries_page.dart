@@ -39,7 +39,6 @@ import '../../notebooks/controllers/notebook_lock_flow.dart';
 import '../../notebooks/controllers/notebook_membership_ops.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
 import '../../notebooks/providers/home_notebook_scope_provider.dart';
-import '../../notebooks/providers/home_notebook_scope_restore.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../notebooks/sections/notebook_action_flows.dart';
 import '../../notebooks/pages/notebook_add_diaries_page.dart';
@@ -1003,6 +1002,21 @@ class _DiariesPage extends ConsumerState<DiariesPage>
             onOpenDiary: (DiaryWithTags item) =>
                 _controller.openDiary(item, null, null),
           );
+          final pinnedRevealSlot = switch (timelineBehavior.entrance) {
+            TimelineEntranceStyle.grow => LaunchRevealSlot.content(0),
+            TimelineEntranceStyle.fade => LaunchRevealSlot.content(0, rise: 0),
+            TimelineEntranceStyle.none => null,
+          };
+          final pinnedStripRevealed = pinnedRevealSlot == null
+              ? pinnedStripContent
+              : pinnedGlass
+              ? LaunchReveal.builder(
+                  slot: pinnedRevealSlot,
+                  builder: (BuildContext context, double opacity, Widget? c) =>
+                      GlassReveal(progress: opacity, child: c!),
+                  child: pinnedStripContent,
+                )
+              : LaunchReveal(slot: pinnedRevealSlot, child: pinnedStripContent);
           final pinnedStripSliver = SliverPadding(
             padding: EdgeInsets.symmetric(
               horizontal: contentInset + kTimelineHorizontalPadding,
@@ -1012,18 +1026,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
                 motion: _listSwitchMotion,
                 index: 0,
                 glass: pinnedGlass,
-                child: pinnedGlass
-                    ? LaunchReveal.builder(
-                        slot: LaunchRevealSlot.content(0),
-                        builder:
-                            (BuildContext context, double opacity, Widget? c) =>
-                                GlassReveal(progress: opacity, child: c!),
-                        child: pinnedStripContent,
-                      )
-                    : LaunchReveal(
-                        slot: LaunchRevealSlot.content(0),
-                        child: pinnedStripContent,
-                      ),
+                child: pinnedStripRevealed,
               ),
             ),
           );

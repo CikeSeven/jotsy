@@ -151,6 +151,12 @@ class DiaryTimelineSection extends ConsumerStatefulWidget {
   @override
   ConsumerState<DiaryTimelineSection> createState() =>
       _DiaryTimelineSectionState();
+
+  /// 测试用：读取当前已记录播放过入场动效的行键数量，用于校验集合不会随滚
+  /// 动大型时间线无限增长。
+  @visibleForTesting
+  static int debugEnteredRowKeyCount(State state) =>
+      (state as _DiaryTimelineSectionState)._enteredRowKeys.length;
 }
 
 class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
@@ -354,7 +360,8 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
       visualDatesTopToBottom: visualDatesTopToBottom,
     );
 
-    final useGlassReveal = tl.glass || AppCardSurface.isGlass(context);
+    final appCardsGlass = AppCardSurface.isGlass(context);
+    final postGlass = tl.glass && tl.material != TimelineCardMaterial.flat;
     final launchRevealProgress = LaunchRevealScope.maybeOf(context);
     final launchRevealing =
         launchRevealProgress != null && !launchRevealProgress.isCompleted;
@@ -374,13 +381,14 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
         },
         itemBuilder: (BuildContext context, int index) {
           if (index >= rows.length) {
-            return LaunchReveal(
-              slot: LaunchRevealSlot.content(index),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 32),
-                child: widget.emptyState ?? const DiariesEmptyState(),
-              ),
+            final empty = Padding(
+              padding: const EdgeInsets.only(top: 32),
+              child: widget.emptyState ?? const DiariesEmptyState(),
             );
+            final emptySlot = _launchRevealSlotFor(index, behavior.entrance);
+            return emptySlot == null
+                ? empty
+                : LaunchReveal(slot: emptySlot, child: empty);
           }
           final row = rows[index];
           final child = _buildRow(
@@ -396,43 +404,54 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
           final itemKey = ValueKey<String>(row.rowKey);
           final isStaticEdgeRow =
               row is TimelinePinnedStripRow || row is TimelineComposerRow;
-          final firstSeen = _enteredRowKeys.add(row.rowKey);
-          // 冷启动编排进行中由 LaunchReveal 负责逐项错峰浮起，不再叠加一次
-          // _TimelineEntranceWrapper 位移。
-          final playEntrance =
-              !launchRevealing && !isStaticEdgeRow && index <= 10 && firstSeen;
+          final eligibleForEntrance = !isStaticEdgeRow && index <= 10;
+          // 仅把有资格播放入场动效的前 11 项记录进 _enteredRowKeys，避免长时间
+          // 浏览大型时间线时集合持续增长；冷启动揭幕期间同步记入，防止揭幕结束
+          // 后首屏已露出的条目再次触发 _TimelineEntranceWrapper。
+          final firstSeen =
+              eligibleForEntrance && _enteredRowKeys.add(row.rowKey);
+          final playEntrance = !launchRevealing && firstSeen;
           final entered = playEntrance
               ? _TimelineEntranceWrapper(
                   entrance: behavior.entrance,
                   child: child,
                 )
               : child;
-          final rowUsesGlass =
-              useGlassReveal &&
-              row is! TimelineDateAnchorRow &&
-              row is! TimelineChapterAnchorRow &&
-              !(row is TimelinePostRow &&
-                  widget.timelineStyle.material == TimelineCardMaterial.flat);
-          final slot = LaunchRevealSlot.content(index);
-          final revealed = rowUsesGlass
-              ? LaunchReveal.builder(
-                  key: widget.switchMotion == null ? itemKey : null,
-                  slot: slot,
-                  builder: (BuildContext context, double opacity, Widget? c) =>
-                      GlassReveal(progress: opacity, child: c!),
-                  child: entered,
-                )
-              : LaunchReveal(
-                  key: widget.switchMotion == null ? itemKey : null,
-                  slot: slot,
-                  child: entered,
-                );
+          // 按行类型与实际渲染表面分别判断是否使用玻璃揭幕（TimelinePostCard
+          // 独立读取 tl.glass，AppCardSurface 跟随全局卡片玻璃，封存胶囊与锚点
+          // 均为实色），避免实色卡片误入 GlassReveal 而跳过淡入。
+          final rowUsesGlass = _rowUsesGlass(
+            row,
+            postGlass: postGlass,
+            appCardsGlass: appCardsGlass,
+          );
+          final slot = _launchRevealSlotFor(index, behavior.entrance);
+          final Widget revealed;
+          if (slot == null) {
+            revealed = widget.switchMotion == null
+                ? KeyedSubtree(key: itemKey, child: entered)
+                : entered;
+          } else if (rowUsesGlass) {
+            revealed = LaunchReveal.builder(
+              key: widget.switchMotion == null ? itemKey : null,
+              slot: slot,
+              builder: (BuildContext context, double opacity, Widget? c) =>
+                  GlassReveal(progress: opacity, child: c!),
+              child: entered,
+            );
+          } else {
+            revealed = LaunchReveal(
+              key: widget.switchMotion == null ? itemKey : null,
+              slot: slot,
+              child: entered,
+            );
+          }
           if (widget.switchMotion case final motion?) {
             return DiaryListSwitchReveal(
               key: itemKey,
               motion: motion,
               index: index,
-              glass: useGlassReveal,
+              glass: rowUsesGlass,
               child: revealed,
             );
           }
@@ -441,6 +460,31 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
       ),
     );
   }
+
+  static LaunchRevealSlot? _launchRevealSlotFor(
+    int index,
+    TimelineEntranceStyle entrance,
+  ) => switch (entrance) {
+    TimelineEntranceStyle.grow => LaunchRevealSlot.content(index),
+    TimelineEntranceStyle.fade => LaunchRevealSlot.content(index, rise: 0),
+    TimelineEntranceStyle.none => null,
+  };
+
+  static bool _rowUsesGlass(
+    TimelineRow row, {
+    required bool postGlass,
+    required bool appCardsGlass,
+  }) => switch (row) {
+    TimelinePostRow() => postGlass,
+    TimelinePinnedStripRow() ||
+    TimelineComposerRow() ||
+    TimelineOtdRow() ||
+    TimelineMonthCardRow() ||
+    TimelineTodoSummaryRow() ||
+    TimelineWeeklyRecapRow() => appCardsGlass,
+    TimelineCapsuleRow(:final isSealed) => !isSealed && appCardsGlass,
+    TimelineDateAnchorRow() || TimelineChapterAnchorRow() => false,
+  };
 
   Widget _buildRow({
     required BuildContext context,

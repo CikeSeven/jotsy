@@ -197,9 +197,10 @@ class AppLockController extends ChangeNotifier {
       _cancelIdle();
       final wasLocked = _locked;
       _locked = true;
-      // 还没盖住时先进入“判断中”：读出验证方式之前显示加载指示。已经盖着时
-      // 保持原样，应用密码的输入不会闪成加载指示再换回来。
-      if (!wasLocked) _unlocking = true;
+      // 还没盖住且验证方式尚未同步确认为应用密码时，先进入“判断中”显示加载指示；
+      // 已经盖着或已确认配置了应用密码时保持不进加载态，避免先闪系统验证遮罩再
+      // 交叉淡入密码输入。
+      if (!wasLocked && !_verifier.hasLoadedPasscode) _unlocking = true;
       _notify();
 
       final available = await _verifier.isAvailable();

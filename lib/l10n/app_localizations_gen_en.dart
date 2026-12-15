@@ -8714,7 +8714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsIosLiquidGlassHint =>
-      'Use the iOS style for the tab bar, the create button, and floating buttons at the top of pages like the diary editor. Turn this off to restore all tab bar customization options.';
+      'Use the iOS style for the tab bar, create button, top bar buttons, and floating toolbars. Turn this off to restore all tab bar customization options.';
 
   @override
   String get settingsIosLiquidGlassSaveFailed =>

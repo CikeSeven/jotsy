@@ -11214,9 +11214,9 @@
   "@settingsIosLiquidGlass": {
     "description": "Device appearance switch for native iOS Liquid Glass components."
   },
-  "settingsIosLiquidGlassHint": "Use the iOS style for the tab bar, the create button, and floating buttons at the top of pages like the diary editor. Turn this off to restore all tab bar customization options.",
+  "settingsIosLiquidGlassHint": "Use the iOS style for the tab bar, create button, top bar buttons, and floating toolbars. Turn this off to restore all tab bar customization options.",
   "@settingsIosLiquidGlassHint": {
-    "description": "Explains which home controls and floating top buttons use the iOS system style and how to restore all tab bar customization options."
+    "description": "Explains which bars and buttons use the iOS system style and how to restore all tab bar customization options."
   },
   "settingsIosLiquidGlassSaveFailed": "Couldn’t save the Liquid Glass setting. Try again.",
   "@settingsIosLiquidGlassSaveFailed": {

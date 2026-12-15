@@ -9,18 +9,22 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
 import 'package:node_diary/core/services/cloud_backup_models.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/core/services/local_backup_folder_gateway.dart';
 import 'package:node_diary/core/services/local_backup_models.dart';
 import 'package:node_diary/core/services/local_backup_service.dart';
 import 'package:node_diary/core/services/local_backup_settings_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/settings/controllers/local_backup_controller.dart';
 import 'package:node_diary/ui/settings/pages/local_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/local_backup_target_page.dart';
 import 'package:node_diary/ui/settings/widgets/local_backup_dialogs.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/ios_liquid_glass_harness.dart';
 
 class _FakeLocalFolderGateway implements LocalBackupFolderGateway {
   _FakeLocalFolderGateway({
@@ -235,6 +239,42 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'iOS native back ignores taps while the backup host is busy and recovers',
+    (tester) async {
+      final glass = GlassIslandHarness()..install();
+      addTearDown(IosLiquidGlassPlatform.debugReset);
+      await pumpPage(tester, const Scaffold());
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute(builder: (_) => const LocalBackupPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final page = find.byType(LocalBackupPage);
+      final host = tester.state(page) as LocalBackupHost;
+      final back = glass.buttons.single;
+      expect(back.item('back')['enabled'], isTrue);
+
+      // 直接经控制器使用的 busy 出口切换状态，不打开系统目录选择器。
+      host.setBusy(true);
+      await tester.pump();
+      expect(back.item('back')['enabled'], isFalse);
+      await back.send('onAction', 'back');
+      await tester.pump();
+      expect(page, findsOneWidget);
+
+      host.setBusy(false);
+      await tester.pumpAndSettle();
+      expect(back.item('back')['enabled'], isTrue);
+      await back.send('onAction', 'back');
+      await tester.pumpAndSettle();
+      expect(page, findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('LocalBackupPage renders empty state and populates target list', (
     tester,

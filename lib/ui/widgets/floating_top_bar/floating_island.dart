@@ -72,7 +72,7 @@ class FloatingIsland extends StatelessWidget {
       if (native) {
         final actions = buttons;
         if (actions == null) return IosLiquidGlassSurface(child: content);
-        return _IosGlassButtons(
+        return IosGlassButtons(
           buttons: actions,
           back: back,
           fallback: (context) => _flutterSurface(context, content),

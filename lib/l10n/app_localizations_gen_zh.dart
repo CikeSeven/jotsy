@@ -7751,7 +7751,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsIosLiquidGlassHint =>
-      '首页底栏、新建按钮和日记等页面顶部的悬浮按钮使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。';
+      '首页底栏、新建按钮、顶栏按钮和悬浮工具栏使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。';
 
   @override
   String get settingsIosLiquidGlassSaveFailed => '液态玻璃设置保存失败，请重试。';

@@ -1,11 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../app/theme/app_breakpoints.dart';
+import '../../app/theme/app_spacing.dart';
 import '../app_surface/widgets/app_glass_scope.dart';
 import '../app_surface/widgets/app_glass_surface.dart';
 import '../app_surface/widgets/app_page_backdrop.dart';
+import 'expressive_icon_swap.dart';
+import 'expressive_menu/expressive_menu.dart';
+import 'floating_top_bar/floating_island.dart';
+import 'floating_top_bar/floating_island_button.dart';
+import 'glass/ios_liquid_glass_surface.dart';
+
+part 'app_top_bar/ios_app_top_bar_buttons.dart';
 
 /// Expressive 紧凑标题栏；统一 64dp 高度和默认返回图标，业务动作由页面注入。
 ///
@@ -119,6 +129,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           foreground: foregroundColor ?? theme.colorScheme.onSurface,
           background: Colors.transparent,
           overlay: _overlayStyle(theme),
+          // 图片背景上的整条栏已在模糊，不在相同区域再叠 UIKit 玻璃。
+          blurred: glass.canBlur && AppPageBackdrop.of(context).hasImage,
         );
       },
     );
@@ -149,7 +161,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     if (!constraints.hasBoundedWidth) {
       return 0;
     }
-    return AppContentWidth.gutter(constraints.maxWidth, maxWidth) - 16;
+    return AppContentWidth.gutter(constraints.maxWidth, maxWidth) -
+        AppSpacing.l;
   }
 
   SystemUiOverlayStyle _overlayStyle(ThemeData theme) {
@@ -167,35 +180,62 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         );
   }
 
-  AppBar _buildAppBar(
+  Widget _buildAppBar(
     BuildContext context, {
     required Color foreground,
     required Color background,
     required SystemUiOverlayStyle overlay,
+    bool blurred = false,
   }) {
-    return AppBar(
-      title: title,
-      leading:
-          leading ??
-          (automaticallyImplyLeading && Navigator.of(context).canPop()
-              ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
-                )
-              : null),
-      actions: actions,
-      centerTitle: centerTitle,
-      automaticallyImplyLeading: automaticallyImplyLeading,
-      foregroundColor: foreground,
-      backgroundColor: background,
-      systemOverlayStyle: overlay,
-      toolbarHeight: toolbarHeight ?? 64,
-      bottom: bottom,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-    );
+    final start =
+        leading ??
+        (automaticallyImplyLeading && Navigator.of(context).canPop()
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
+              )
+            : null);
+    final height = toolbarHeight ?? 64;
+    final barTheme = AppBarTheme.of(context);
+    final direction = Directionality.of(context);
+    return IosLiquidGlassScope.resolve(context, (native) {
+      // 指定底色的看图、视频页会把整栏放进 Opacity，不能挂原生视图。
+      final buttons =
+          native &&
+              !blurred &&
+              backgroundColor == null &&
+              height >= FloatingIsland.height
+          ? _IosAppTopBarButtons(foreground, barTheme)
+          : null;
+      final nativeLeading = buttons?.leading(start);
+      final group = buttons?.actions(actions, direction);
+      return AppBar(
+        title: title,
+        leading: nativeLeading ?? start,
+        // 在 AppBar 的安全区内为圆钮和起始留白一起占位，让标题按剩余宽度排版。
+        leadingWidth: nativeLeading == null
+            ? null
+            : math.max(
+                barTheme.leadingWidth ?? 0,
+                AppSpacing.l + FloatingIsland.height,
+              ),
+        actions: group ?? actions,
+        // iOS 的默认居中取决于动作数量，合为一颗胶囊不能让标题跳到中间。
+        centerTitle: group != null && actions!.length > 1
+            ? centerTitle ?? barTheme.centerTitle ?? false
+            : centerTitle,
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        foregroundColor: foreground,
+        backgroundColor: background,
+        systemOverlayStyle: overlay,
+        toolbarHeight: height,
+        bottom: bottom,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+      );
+    });
   }
 }

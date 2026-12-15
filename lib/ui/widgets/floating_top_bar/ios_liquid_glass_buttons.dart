@@ -2,19 +2,26 @@
 // 不在上面叠加可点击控件；原生激活事件只按当前快照中的 ID 执行业务回调。
 part of 'floating_island.dart';
 
-class _IosGlassButtons extends StatefulWidget {
-  const _IosGlassButtons({
+/// 由浮岛与二级页顶栏共用，调用方先经 [IosLiquidGlassScope.resolve] 门控。
+/// 不能整组编码时交还调用方原有的 Flutter 布局，不强制加上浮岛外壳。
+class IosGlassButtons extends StatefulWidget {
+  const IosGlassButtons({
+    super.key,
     required this.buttons,
     required this.back,
     required this.fallback,
+    this.nativePadding,
   });
 
   final List<FloatingIslandButton> buttons;
   final bool back;
   final WidgetBuilder fallback;
 
+  /// 只对成功编码的原生组留白，回退时不能改变原 Flutter 按钮的布局。
+  final EdgeInsetsGeometry? nativePadding;
+
   @override
-  State<_IosGlassButtons> createState() => _IosGlassButtonsState();
+  State<IosGlassButtons> createState() => _IosGlassButtonsState();
 }
 
 typedef _NativeAction = ({
@@ -23,14 +30,14 @@ typedef _NativeAction = ({
   IosExpressiveMenu? menu,
 });
 
-class _IosGlassButtonsState extends State<_IosGlassButtons> {
+class _IosGlassButtonsState extends State<IosGlassButtons> {
   static final _gestures = <Factory<OneSequenceGestureRecognizer>>{
     Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
   };
   late Map<String, _NativeAction>? _actions = _resolve(null);
 
   @override
-  void didUpdateWidget(_IosGlassButtons oldWidget) {
+  void didUpdateWidget(IosGlassButtons oldWidget) {
     super.didUpdateWidget(oldWidget);
     _actions = _resolve(_actions);
   }
@@ -112,7 +119,7 @@ class _IosGlassButtonsState extends State<_IosGlassButtons> {
     final theme = Theme.of(context);
     final reveal = GlassReveal.of(context);
     final route = ModalRoute.of(context);
-    return SizedBox(
+    final view = SizedBox(
       width: FloatingIsland.height * actions.length,
       height: FloatingIsland.height,
       // 顶栏已有位移；完全隐藏才停画。不能给原生玻璃及祖先套透明度层。
@@ -140,5 +147,7 @@ class _IosGlassButtonsState extends State<_IosGlassButtons> {
         ),
       ),
     );
+    final padding = widget.nativePadding;
+    return padding == null ? view : Padding(padding: padding, child: view);
   }
 }

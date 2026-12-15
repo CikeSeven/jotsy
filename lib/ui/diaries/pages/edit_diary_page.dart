@@ -209,6 +209,7 @@ part '../controllers/edit_diary_reading_actions.dart';
 part '../controllers/edit_diary_mind_map_flow.dart';
 part '../controllers/edit_diary_find_flow.dart';
 part '../controllers/edit_diary_source_flow.dart';
+part '../widgets/diary_reading_editor/diary_edit_pop_scope.dart';
 
 /// 日记编辑页。
 ///
@@ -497,6 +498,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // ==================== 生命周期与保存状态 ====================
   bool _initialized = false;
   bool _saving = false;
+  ValueListenable<bool>? _backGesture;
   // 编辑已有日记是否手动保存（`DiaryEditPrefs`，见 EditDiaryPersistenceFlow）：
   // 打开时读入，设置中途切换（“更多 → 编辑器设置”）随之生效。
   bool _manualSave = false;
@@ -635,6 +637,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       (bool? previous, bool next) => _onManualSaveChanged(next),
     );
     _controller = EditDiaryController(this);
+    if (AppPlatform.isIOS && _isEditEntry) {
+      _controller._editAutoSave.confirmedSaved.addListener(
+        _guardSwipeInProgress,
+      );
+    }
     _imageCoverActions = (
       isCover: _controller.isBodyImageCover,
       onSetCover: _controller.setBodyImageCover,
@@ -680,6 +687,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (AppPlatform.isIOS && _isEditEntry) {
+      final gesture = Navigator.of(context).userGestureInProgressNotifier;
+      if (_backGesture != gesture) {
+        _backGesture?.removeListener(_guardSwipeInProgress);
+        _backGesture = gesture..addListener(_guardSwipeInProgress);
+      }
+    }
     _onRouteCurrentChanged(ModalRoute.isCurrentOf(context) ?? true);
     // 从新建按钮展开时（MorphPageRoute），返回时按此刻有没有写东西决定收回到
     // 草稿箱角标还是新建按钮（直接发表时为列表里的新卡片）。
@@ -720,6 +734,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _readingExport.dispose();
     _routeEntranceWaiter.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    _backGesture?.removeListener(_guardSwipeInProgress);
+    _controller._editAutoSave.confirmedSaved.removeListener(
+      _guardSwipeInProgress,
+    );
     _controller.dispose();
     _titleController.removeListener(_controller.onCreateDraftInputChanged);
     _contentController.removeListener(_controller.onCreateDraftInputChanged);
@@ -1941,31 +1959,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                       data: reading.resolved.theme,
                       child: Builder(builder: buildScaffold),
                     );
-              final isActive = DiaryEditActiveScope.isActiveOf(context);
-              // 根节点必须恒为 PopScope：若按 `_recordingPanelOpen` 在 Scaffold 与
-              // PopScope(Scaffold) 之间切换，根 widget 类型变化会销毁整棵子树，
-              // 连带 原生块编辑器、播放器与输入法连接一起重建。只用 canPop 表达差异。
-              return PopScope(
-                // 编辑模式返回时先补存最后一次输入，面板和录音仍优先收起；
-                // 新建模式设为“返回时直接发表”时同样先拦下（见上）。
-                // 换篇滑出中的离场页（!isActive）不再拦截也不处理系统返回，
-                // 保证只由当前编辑页决定是否弹确认框或出栈（#539）。
-                canPop:
-                    !isActive ||
-                    (!_isEditEntry &&
-                        !_bottomPanelOpen &&
-                        !publishOnLeave &&
-                        !_contentController.blockSelection.isActive &&
-                        !_findOpen),
-                onPopInvokedWithResult: (didPop, result) {
-                  if (!isActive) return;
-                  if (!didPop) {
-                    unawaited(_controller.attemptExit());
-                    return;
-                  }
-                  // 新建模式直接返回：补存防抖窗口里的输入，草稿静默留在草稿箱。
-                  if (_isCreateEntry) unawaited(_controller.flushCreateDraft());
-                },
+              return _buildExitScope(
+                context,
+                publishOnLeave: publishOnLeave,
                 // 桌面上 Esc 与顶栏返回按钮相同（补存、先收起面板与录音）；
                 // 手动保存时 Ctrl / ⌘ + S 与顶栏“保存”相同。页面快捷键包在
                 // DesktopPageKeys 外面：它自带一个 autofocus 的 Focus，正文

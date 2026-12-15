@@ -190,6 +190,41 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
+    testWidgets(
+      'iOS edge back waits for the new diary and pops the sequence once '
+      '(${brightness.name})',
+      (tester) async {
+        await prepare();
+        final result = await open(tester, 0, brightness: brightness);
+        final host = find.byType(DiaryEditSequencePage);
+        final route = ModalRoute.of(tester.element(host))!;
+        expect(route.popGestureEnabled, isTrue);
+        final next = cardText(l10nOf(tester).diaryPreviewNext);
+        await tester.ensureVisible(next);
+        await tester.pumpAndSettle();
+        await tester.tap(next);
+        // 确认在两篇交叠的动画帧上检查，而不是等到只剩新页。
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.byType(EditDiaryPage), findsNWidgets(2));
+        expect(route.popGestureEnabled, isFalse);
+        await tester.pumpAndSettle();
+        expect(currentTitle(tester), 'Beta');
+        expect(route.popGestureEnabled, isTrue);
+        await tester.timedDragFrom(
+          const Offset(6, 400),
+          const Offset(320, 0),
+          const Duration(milliseconds: 250),
+        );
+        await tester.pumpAndSettle();
+        expect(host, findsNothing);
+        expect(find.text('Open'), findsOneWidget);
+        expect(await result, isNull);
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
     testWidgets('the end of the body offers the neighbours in list order and '
         'switching keeps one route (${brightness.name})', (tester) async {
       await prepare();

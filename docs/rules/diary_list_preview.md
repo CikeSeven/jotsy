@@ -30,6 +30,7 @@
 - 禁止：回到前台时把内存副本直接写回；删除只经 `softDeleteDiary(touchUpdatedAt: false)`。
 - 必须：写库方式只看 `DiaryEditPrefs`（单个 JSON 键，随备份导出、失败回滚），默认自动保存。
 - 必须：手动保存只经“保存”、Ctrl / ⌘ + S 与 `showUnsavedChangesDialog` 的“保存并退出”写库，其余时机一律不写。
+- 必须：iOS 阅读式编辑仅在当前内容已确认保存、没有在途写入且无优先处理的页内交互时允许左缘返回。换篇、写库失败或拖动中又有输入时不得绕过补存或手动保存确认；退出时仍须记录阅读位置。
 - 必须：编辑页换篇（#539）同返回一样经 `openNeighbor` 先收尾，能离开才换；换篇在同一个路由里换掉 `EditDiaryPage`，返回只退一次、删除结果交回换到的那一篇 id。
 - 禁止：编辑页加左右滑动翻页、换篇另推路由或 `pushReplacement`（丢失删除撤销）；相邻篇跳过已删除日记、未解封胶囊与导图日记。
 - 必须：编辑页“回到顶部”只经 `DiaryEditorScrollHandle.revealTop`（先 `jumpTo` 再弹回），进度与已滚屏数只经 `readDiaryEditorScrollMetrics`，与标题目录共用。

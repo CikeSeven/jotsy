@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../widgets/container_transform/container_transform_route.dart';
 import '../../widgets/image_viewer_hero.dart';
@@ -230,6 +231,7 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
   Future<void> _open(String diaryId) async {
     if (_switching) return;
     _switching = true;
+    if (AppPlatform.isIOS) setState(() {});
     // 临时保活，确保 `ref.refresh(...future)` 期间不会被 autoDispose 中途回收。
     final sub = ref.listenManual(diaryDetailProvider(diaryId), (_, _) {});
     try {
@@ -282,6 +284,7 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
     } finally {
       sub.close();
       _switching = false;
+      if (mounted && AppPlatform.isIOS) setState(() {});
     }
   }
 
@@ -321,10 +324,15 @@ class _DiaryEditSequencePageState extends ConsumerState<DiaryEditSequencePage> {
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
       switchInCurve: ExpressiveMotion.effects,
       switchOutCurve: ExpressiveMotion.effects,
-      layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
-        fit: StackFit.expand,
-        children: <Widget>[...previous, ?current],
-      ),
+      layoutBuilder: (Widget? current, List<Widget> previous) {
+        final pages = Stack(
+          fit: StackFit.expand,
+          children: <Widget>[...previous, ?current],
+        );
+        // 读邻篇和两页交叠期间不能启动 iOS 侧滑。系统返回仍由当前篇收尾。
+        if (!AppPlatform.isIOS) return pages;
+        return PopScope(canPop: !_switching && previous.isEmpty, child: pages);
+      },
       // 每次构建都给新的闭包：换篇那一刻滑走的旧页按新的方向更新转场。
       // 结构恒为 DiaryEditActiveScope(IgnorePointer(ExcludeFocus(SlideTransition)))：
       // 旧页变成“滑走”时只改参数，不换掉它的元素（否则旧页的状态会被重建），

@@ -10,7 +10,9 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/app_update_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/settings/pages/about_page.dart';
 import 'package:node_diary/ui/settings/pages/app_update_page.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/expressive_test_theme.dart';
@@ -27,6 +29,7 @@ void main() {
 
   Future<void> pumpPage(
     WidgetTester tester, {
+    Widget home = const AppUpdatePage(),
     Brightness brightness = Brightness.light,
     Locale locale = const Locale('zh'),
     Size size = const Size(400, 860),
@@ -54,7 +57,7 @@ void main() {
             ).copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
-          home: const AppUpdatePage(),
+          home: home,
         ),
       ),
     );
@@ -63,7 +66,166 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  const apple = TargetPlatformVariant(<TargetPlatform>{
+    TargetPlatform.iOS,
+    TargetPlatform.macOS,
+  });
+
+  void expectCheckOnly() {
+    expect(find.text('当前版本 0.6.0 (17)'), findsOneWidget);
+    expect(find.text('更新设置'), findsNothing);
+    expect(find.text('自动检查更新'), findsNothing);
+    expect(find.text('下载线路'), findsNothing);
+    expect(find.textContaining('下载页面'), findsNothing);
+    expect(find.text('在 GitHub 查看'), findsNothing);
+    expect(find.text('前往下载'), findsNothing);
+    expect(find.textContaining('安装'), findsNothing);
+    expect(find.text('跳过此版本'), findsNothing);
+    expect(find.textContaining('arm64-v8a'), findsNothing);
+    expect(find.textContaining('MB'), findsNothing);
+    expect(service.lastDownloadToken, isNull);
+    expect(service.installCount, 0);
+  }
+
   for (final brightness in Brightness.values) {
+    testWidgets(
+      'returning to About only offers an update on platforms with packages '
+      '(${brightness.name})',
+      (tester) async {
+        final platform = debugDefaultTargetPlatformOverride;
+        final checkOnly =
+            platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+        PackageInfo.setMockInitialValues(
+          appName: 'Jotsy',
+          packageName: service.installed.packageName,
+          version: service.installed.version.name,
+          buildNumber: '${service.installed.version.build}',
+          buildSignature: '',
+        );
+        service
+          ..supportsInAppInstall = platform == TargetPlatform.android
+          ..outcome = AppUpdateCheckOutcome(
+            fakeRelease(desktop: true),
+            AppUpdateSource.direct,
+          );
+        await pumpPage(tester, home: const AboutPage(), brightness: brightness);
+        await tester.tap(find.text('检查最新版本'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppUpdatePage), findsOneWidget);
+        expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('返回'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppUpdatePage), findsNothing);
+        expect(find.text('检查最新版本'), findsOneWidget);
+        expect(find.text('新版本'), findsOneWidget);
+        expect(
+          find.text('发现新版本 v0.6.1'),
+          checkOnly ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('v0.6.1 可更新'),
+          checkOnly ? findsNothing : findsOneWidget,
+        );
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+        TargetPlatform.android,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      }),
+    );
+
+    testWidgets('Apple shows release notes and can recheck a newer version '
+        '(${brightness.name})', (tester) async {
+      // 让假服务同时提供可匹配的 ABI、缓存 APK 和桌面包，不能误进待安装状态。
+      service
+        ..supportsInAppInstall = false
+        ..alreadyDownloaded = File('/cache/app_update/0.6.1+18-arm64-v8a.apk')
+        ..outcome = AppUpdateCheckOutcome(
+          fakeRelease(desktop: true),
+          AppUpdateSource.direct,
+        );
+      await pumpPage(
+        tester,
+        brightness: brightness,
+        size: const Size(400, 1200),
+      );
+
+      expectCheckOnly();
+      expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
+      expect(find.textContaining('发布于'), findsOneWidget);
+      expect(find.text('更新内容'), findsOneWidget);
+      expect(find.text('新增'), findsOneWidget);
+
+      // 重新检查时，之前缓存的“发现新版本”不能盖住本次检查状态和失败信息。
+      service
+        ..outcome = null
+        ..fetchGate = Completer<void>();
+      await tester.tap(find.text('检查更新'));
+      await tester.pump();
+      expect(find.text('正在检查更新…'), findsOneWidget);
+      service.fetchGate!.complete();
+      await tester.pumpAndSettle();
+      expect(service.fetchCount, 2);
+      expect(find.text('检查更新失败'), findsOneWidget);
+      expect(find.text('重试'), findsOneWidget);
+      expectCheckOnly();
+    }, variant: apple);
+
+    testWidgets('Apple keeps the installed version offline and retries '
+        'without suggesting routes (${brightness.name})', (tester) async {
+      service
+        ..supportsInAppInstall = false
+        ..outcome = null;
+      await pumpPage(tester, brightness: brightness);
+      expectCheckOnly();
+      expect(find.text('检查更新失败'), findsOneWidget);
+      expect(find.text('网络请求失败，请检查网络连接后重试'), findsOneWidget);
+      expect(find.textContaining('下载线路'), findsNothing);
+
+      service.outcome = AppUpdateCheckOutcome(
+        fakeRelease(version: '0.6.0+17'),
+        AppUpdateSource.direct,
+      );
+      await tester.tap(find.text('重试'));
+      await tester.pumpAndSettle();
+      expect(service.fetchCount, 2);
+      expect(find.text('已是最新版本'), findsOneWidget);
+      expect(find.text('本版本更新内容'), findsOneWidget);
+      expect(find.text('检查更新'), findsOneWidget);
+      expectCheckOnly();
+    }, variant: apple);
+
+    testWidgets(
+      'desktop keeps download settings and the platform package '
+      '(${brightness.name})',
+      (tester) async {
+        service
+          ..supportsInAppInstall = false
+          ..outcome = AppUpdateCheckOutcome(
+            fakeRelease(desktop: true),
+            AppUpdateSource.direct,
+          );
+        await pumpPage(
+          tester,
+          brightness: brightness,
+          size: const Size(800, 1200),
+        );
+        expect(find.text('自动检查更新'), findsOneWidget);
+        expect(find.text('下载线路'), findsOneWidget);
+        expect(find.text('前往下载'), findsOneWidget);
+        expect(find.textContaining('30 MB'), findsOneWidget);
+        expect(find.textContaining('arm64-v8a'), findsNothing);
+        expect(find.textContaining('下载并安装'), findsNothing);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      }),
+    );
+
     testWidgets('shows the new version and notes without overflow at 320dp '
         '(${brightness.name})', (tester) async {
       await pumpPage(
@@ -75,12 +237,14 @@ void main() {
 
       expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
       expect(find.text('当前版本 0.6.0 (17)'), findsOneWidget);
+      expect(find.textContaining('arm64-v8a'), findsOneWidget);
       expect(find.text('新增'), findsOneWidget);
       expect(find.text('下载并安装（49 MB）'), findsOneWidget);
       expect(find.text('跳过此版本'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('下载线路'), 200);
+      expect(find.text('自动检查更新'), findsOneWidget);
       expect(find.text('自动选择'), findsOneWidget);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
   testWidgets('shows progress, cancels and offers to resume', (tester) async {

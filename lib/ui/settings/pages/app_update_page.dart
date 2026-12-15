@@ -86,7 +86,7 @@ class _AppUpdatePageState extends ConsumerState<AppUpdatePage>
         // 用户已主动进入更新页查看该版本，退回首页不再补弹自动提示面板。
         _controller.markPrompted(state.release!);
       }
-      if (widget.startDownload) {
+      if (widget.startDownload && state.supportsInAppInstall) {
         switch (state.phase) {
           case AppUpdatePhase.available:
             await _controller.download();
@@ -165,12 +165,13 @@ class _AppUpdatePageState extends ConsumerState<AppUpdatePage>
                 children: <Widget>[
                   AppUpdateStatusSection(state: state),
                   AppUpdateNotesSection(state: state),
-                  AppUpdatePreferencesSection(
-                    preferences: state.preferences,
-                    onAutoCheckChanged: (value) =>
-                        unawaited(_controller.setAutoCheck(value)),
-                    onPickSource: _pickSource,
-                  ),
+                  if (state.supportsPackageUpdates)
+                    AppUpdatePreferencesSection(
+                      preferences: state.preferences,
+                      onAutoCheckChanged: (value) =>
+                          unawaited(_controller.setAutoCheck(value)),
+                      onPickSource: _pickSource,
+                    ),
                 ],
               );
             },

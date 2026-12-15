@@ -139,15 +139,17 @@ class AboutCheckUpdateTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(appUpdateControllerProvider);
-    final release = state.release;
+    final version = state.release?.version.name;
     final fraction = state.progress?.fraction;
     final String? subtitle = switch (state.phase) {
       AppUpdatePhase.downloading when fraction != null =>
         l10n.aboutUpdateSubtitleDownloading((fraction * 100).floor()),
       AppUpdatePhase.readyToInstall => l10n.aboutUpdateSubtitleReady,
       AppUpdatePhase.upToDate => l10n.appUpdateUpToDate,
-      _ when state.hasUpdate && release != null =>
-        l10n.aboutUpdateSubtitleAvailable('v${release.version.name}'),
+      _ when state.hasUpdate && version != null =>
+        state.supportsPackageUpdates
+            ? l10n.aboutUpdateSubtitleAvailable('v$version')
+            : l10n.appUpdateAvailableTitle('v$version'),
       _ => null,
     };
     return AboutActionTile(

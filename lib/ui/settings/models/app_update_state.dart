@@ -65,7 +65,7 @@ class AppUpdateState {
   /// 最近一次检查到的最新版本（已是最新时也保留，用于显示版本号）。
   final AppUpdateRelease? release;
 
-  /// 适合本机 ABI 的安装包；为 null 时只能去 Release 页面手动下载。
+  /// 适合本机 ABI 的 APK；不支持应用内安装的平台始终为 null。
   final AppUpdateAsset? asset;
 
   /// 下载进度；取消后仍保留，界面显示“继续下载”与已下载比例。
@@ -81,7 +81,7 @@ class AppUpdateState {
   /// 正在等用户在系统设置里允许“安装未知应用”；从设置返回后自动继续安装。
   final bool awaitingInstallPermission;
 
-  /// 当前平台能否应用内安装（Android）；否则只提供打开 Release 页面。
+  /// 当前平台能否应用内安装（Android）。
   final bool supportsInAppInstall;
 
   /// 桌面平台（Windows / Linux）：新版本改为在浏览器里下载安装包，不显示
@@ -91,6 +91,11 @@ class AppUpdateState {
   /// 桌面平台要在浏览器里下载的安装包；新版本里没有本平台的安装包（桌面版
   /// 之前的版本）时为 null，界面改为打开发布页面。
   final AppUpdateAsset? desktopAsset;
+
+  /// 平台是否有安装包发布渠道，与本次发布是否包含匹配的包无关。
+  /// 没有渠道时只允许手动查版本、看更新说明，不提供自动检查和下载设置。
+  bool get supportsPackageUpdates =>
+      supportsInAppInstall || desktopTarget != null;
 
   /// 自动检查发现了新版本且本次进程尚未弹出提示：若检查完成时用户不在首页
   /// 或被锁屏遮罩盖住，由首页宿主在回到首页且解锁后自动补弹。

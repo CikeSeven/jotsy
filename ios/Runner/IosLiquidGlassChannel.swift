@@ -44,9 +44,9 @@ enum IosLiquidGlassChannel {
 }
 
 #if compiler(>=6.2)
-/// 每颗浮岛独立取样，不跨过岛间空白。明暗切换由 Flutter 只重建背景层。
+/// 标题浮岛与编辑工具栏共用的纯材质层。明暗切换由 Flutter 只重建背景层。
 @available(iOS 26.0, *)
-private final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
+final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
   static let viewType = "jotsy/ios_liquid_glass_island"
 
   func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
@@ -56,8 +56,12 @@ private final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFa
   func create(
     withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?
   ) -> FlutterPlatformView {
-    let dark = (args as? [String: Any])?["dark"] as? Bool
-    return IosLiquidGlassIslandView(frame: frame, dark: dark)
+    let options = args as? [String: Any]
+    return IosLiquidGlassIslandView(
+      frame: frame,
+      dark: options?["dark"] as? Bool,
+      cornerRadius: options?["cornerRadius"] as? Double
+    )
   }
 }
 
@@ -65,13 +69,18 @@ private final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFa
 private final class IosLiquidGlassIslandView: NSObject, FlutterPlatformView {
   private let glass: UIVisualEffectView
 
-  init(frame: CGRect, dark: Bool?) {
+  init(frame: CGRect, dark: Bool?, cornerRadius: Double?) {
     let effect = UIGlassEffect(style: .regular)
     effect.isInteractive = false
     glass = UIVisualEffectView(effect: effect)
     super.init()
     glass.frame = frame
-    glass.cornerConfiguration = .capsule()
+    // 工具栏展开面板时高度会变化，圆角不能跟着高度放大；旧标题岛仍随尺寸成胶囊。
+    if let cornerRadius, cornerRadius.isFinite, cornerRadius >= 0 {
+      glass.cornerConfiguration = .uniformCorners(radius: .fixed(cornerRadius))
+    } else {
+      glass.cornerConfiguration = .capsule()
+    }
     if let dark {
       glass.overrideUserInterfaceStyle = dark ? .dark : .light
     }

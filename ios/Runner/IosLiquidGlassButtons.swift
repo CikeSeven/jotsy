@@ -1,4 +1,3 @@
-import CoreText
 import Flutter
 import UIKit
 
@@ -73,6 +72,9 @@ final class GlassButtonGroup: UIView {
   var onAction: ((String) -> Void)?
   var onMenuAction: ((String) -> Void)?
   private var back = false
+  private var toolbar = false
+  private var barHeight: CGFloat = 0
+  private static let toolbarRadius = 18.0
   private var glass: UIVisualEffectView?
   private var items: [GlassAction] = []
   private var buttons: [String: UIButton] = [:]
@@ -85,19 +87,30 @@ final class GlassButtonGroup: UIView {
       semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
       setNeedsLayout()
     }
-    let newBack = changes["back"] as? Bool ?? back
+    if let height = changes["barHeight"] as? Double {
+      barHeight = height.isFinite ? max(0, height) : 0
+      setNeedsLayout()
+    }
+    let newToolbar = changes["toolbar"] as? Bool ?? toolbar
+    let newBack = !newToolbar && (changes["back"] as? Bool ?? back)
     let rows = changes["items"] as? [[String: Any]]
-    guard rows != nil || newBack != back else { return }
+    let toolbarChanged = newToolbar != toolbar
+    guard rows != nil || newBack != back || toolbarChanged else { return }
     let previous = items
-    let modeChanged = newBack != back
+    let modeChanged = newBack != back || toolbarChanged
+    toolbar = newToolbar
     back = newBack
     if let rows {
       var ids = Set<String>()
-      items = rows.compactMap(GlassAction.init).filter { ids.insert($0.id).inserted }
+      items = rows.compactMap { GlassAction($0, toolbar: toolbar) }
+        .filter { ids.insert($0.id).inserted }
+    } else if toolbarChanged {
+      // 工具栏和顶栏的命中几何不同，没有新快照时不响应旧格子。
+      items = []
     }
     if back { items = Array(items.prefix(1)) }
     let ids = Set(items.map(\.id))
-    for id in buttons.keys where !ids.contains(id) {
+    for id in buttons.keys where toolbarChanged || !ids.contains(id) {
       let button = buttons.removeValue(forKey: id)
       button?.contextMenuInteraction?.dismissMenu()
       button?.cancelTracking(with: nil)
@@ -105,16 +118,19 @@ final class GlassButtonGroup: UIView {
     }
 
     // 返回键自带玻璃；动作组只共享一片可互动的玻璃，不给各格再套玻璃。
-    if back || items.isEmpty {
+    if back || (!toolbar && items.isEmpty) {
       glass?.removeFromSuperview()
       glass = nil
     } else if glass == nil {
       let effect = UIGlassEffect(style: .regular)
       effect.isInteractive = true
       let capsule = UIVisualEffectView(effect: effect)
-      capsule.cornerConfiguration = .capsule()
       addSubview(capsule)
       glass = capsule
+    }
+    if let glass, modeChanged || previous.isEmpty {
+      glass.cornerConfiguration = toolbar
+        ? .uniformCorners(radius: .fixed(Self.toolbarRadius)) : .capsule()
     }
     let host = glass?.contentView ?? self
     // 按 ID 复用，插入、重排和状态更新不重复注册 target，也不重置读屏焦点。
@@ -123,17 +139,20 @@ final class GlassButtonGroup: UIView {
       if let existing = buttons[item.id] {
         button = existing
       } else {
-        button = UIButton(type: .system)
+        button = toolbar ? GlassToolbarButton(frame: .zero) : UIButton(type: .system)
         button.accessibilityIdentifier = item.id
         buttons[item.id] = button
       }
       if button.superview !== host { host.addSubview(button) }
       let old = previous.first { $0.id == item.id }
       if modeChanged || old != item { item.configure(button, back: back) }
-      if old == nil || old?.menu != item.menu {
+      if toolbarChanged || old == nil || old?.menu != item.menu {
         configureActivation(button, menu: item.menu)
       }
-      if !item.enabled { button.contextMenuInteraction?.dismissMenu() }
+      if !item.enabled {
+        if toolbar { button.cancelTracking(with: nil) }
+        button.contextMenuInteraction?.dismissMenu()
+      }
     }
     accessibilityElements = items.compactMap { buttons[$0.id] }
     setNeedsLayout()
@@ -167,11 +186,18 @@ final class GlassButtonGroup: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    guard !items.isEmpty else { return }
     glass?.frame = bounds
+    guard !items.isEmpty else { return }
+    let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+    if toolbar {
+      // 面板动画只改变外壳高度，整排按钮始终锚在可见卡片的底部。
+      for item in items {
+        buttons[item.id]?.frame = item.slot?.frame(in: bounds, barHeight: barHeight, rtl: rtl) ?? .zero
+      }
+      return
+    }
     // Flutter 决定整个岛的实时宽度（常态每格 48pt），不加系统工具栏边距。
     let width = bounds.width / CGFloat(items.count)
-    let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
     for (index, item) in items.enumerated() {
       let slot = rtl ? items.count - 1 - index : index
       buttons[item.id]?.frame = CGRect(
@@ -182,115 +208,20 @@ final class GlassButtonGroup: UIView {
 
   override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
     guard !items.isEmpty, bounds.contains(point) else { return false }
+    if toolbar {
+      // 面板区域需要完整透传给 Flutter；这里和 Dart 侧同时限制命中，
+      // 不能让底下整片交互玻璃抢走上方颜色面板、输入框和滚动手势。
+      guard point.y >= bounds.maxY - barHeight,
+            UIBezierPath(roundedRect: bounds, cornerRadius: Self.toolbarRadius).contains(point)
+      else { return false }
+      let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+      return items.contains { item in
+        guard item.enabled, let slot = item.slot else { return false }
+        return slot.frame(in: bounds, barHeight: barHeight, rtl: rtl).contains(point)
+      }
+    }
     return UIBezierPath(roundedRect: bounds, cornerRadius: min(bounds.width, bounds.height) / 2)
       .contains(point)
-  }
-}
-
-@available(iOS 26.0, *)
-private struct GlassAction: Equatable {
-  let id: String
-  let label: String
-  let enabled: Bool
-  let codePoint: Int
-  let fontFamily: String
-  let size: CGFloat
-  let color: UInt32
-  let menu: GlassMenu?
-
-  init?(_ row: [String: Any]) {
-    guard let id = row["id"] as? String, !id.isEmpty,
-          let label = row["label"] as? String,
-          let enabled = row["enabled"] as? Bool,
-          let codePoint = row["codePoint"] as? Int,
-          let family = row["fontFamily"] as? String,
-          let size = row["size"] as? Double, size.isFinite, size > 0, size <= 48,
-          let color = row["color"] as? NSNumber else { return nil }
-    self.id = id
-    self.label = label
-    self.enabled = enabled
-    self.codePoint = codePoint
-    fontFamily = family
-    self.size = size
-    self.color = color.uint32Value
-    menu = (row["menu"] as? [[String: Any]]).map(GlassMenu.init)
-  }
-
-  @MainActor func configure(_ button: UIButton, back: Bool) {
-    let tint = UIColor(jotsyARGB: color)
-    var configuration: UIButton.Configuration = back ? .glass() : .plain()
-    configuration.cornerStyle = .capsule
-    configuration.contentInsets = .zero
-    configuration.baseForegroundColor = tint
-    let image = GlassGlyph.image(family: fontFamily, codePoint: codePoint, size: size)
-      ?? UIImage(systemName: back ? "chevron.left" : "questionmark",
-                 withConfiguration: UIImage.SymbolConfiguration(pointSize: size))
-    configuration.image = back ? image?.imageFlippedForRightToLeftLayoutDirection() : image
-    // 停用色由 Flutter 主题给出（例如保存成功的主色对勾），不要再灰化一次。
-    if !enabled { configuration.imageColorTransformer = .init { _ in tint } }
-    button.configuration = configuration
-    button.isEnabled = enabled && menu?.isEmpty != true
-    button.accessibilityLabel = label
-  }
-}
-
-/// 只从本应用打包的清单取字体。用 CGFont 直接读字形，不全局注册字体，
-/// 避免和 Flutter 字体子集或系统中同名的不同版本冲突。
-enum GlassGlyph {
-  private static let assets: [String: String] = {
-    guard let url = assetURL("FontManifest.json"), let data = try? Data(contentsOf: url),
-          let manifest = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-    else { return [:] }
-    var result: [String: String] = [:]
-    for entry in manifest {
-      guard let family = entry["family"] as? String,
-            family.hasPrefix("packages/font_awesome_flutter/"),
-            let fonts = entry["fonts"] as? [[String: Any]],
-            let asset = fonts.first?["asset"] as? String else { continue }
-      result[family] = asset
-      result[(family as NSString).lastPathComponent] = asset
-    }
-    return result
-  }()
-  @MainActor private static var fonts: [String: CGFont] = [:]
-  @MainActor private static let images = NSCache<NSString, UIImage>()
-
-  private static func assetURL(_ asset: String) -> URL? {
-    Bundle.main.url(forResource: FlutterDartProject.lookupKey(forAsset: asset), withExtension: nil)
-  }
-
-  @MainActor static func image(family: String, codePoint: Int, size: CGFloat) -> UIImage? {
-    guard size.isFinite, size > 0, size <= 48, let asset = assets[family],
-          let scalar = Unicode.Scalar(codePoint) else { return nil }
-    // 菜单版本或选中项改变时复用模板图；明暗与危险色由 UIKit 着色。
-    let key = "\(asset):\(codePoint):\(size)" as NSString
-    if let image = images.object(forKey: key) { return image }
-    if fonts[asset] == nil {
-      guard let url = assetURL(asset), let provider = CGDataProvider(url: url as CFURL) else {
-        return nil
-      }
-      fonts[asset] = CGFont(provider)
-    }
-    guard let font = fonts[asset] else { return nil }
-    let ctFont = CTFontCreateWithGraphicsFont(font, size, nil, nil)
-    let characters = Array(String(scalar).utf16)
-    var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-    guard CTFontGetGlyphsForCharacters(ctFont, characters, &glyphs, characters.count),
-          glyphs[0] != 0, let path = CTFontCreatePathForGlyph(ctFont, glyphs[0], nil) else {
-      return nil
-    }
-    let box = path.boundingBoxOfPath
-    guard !box.isEmpty else { return nil }
-    let canvas = CGSize(width: ceil(box.width), height: ceil(box.height))
-    let image = UIGraphicsImageRenderer(size: canvas).image { renderer in
-      let context = renderer.cgContext
-      context.translateBy(x: canvas.width / 2 - box.midX, y: canvas.height / 2 + box.midY)
-      context.scaleBy(x: 1, y: -1)
-      context.addPath(path)
-      context.fillPath()
-    }.withRenderingMode(.alwaysTemplate)
-    images.setObject(image, forKey: key)
-    return image
   }
 }
 #endif

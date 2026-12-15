@@ -124,6 +124,7 @@ class AppSurfacePreviewToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DiaryFloatingToolbarSurface(
+      forceFlutter: true,
       child: Builder(
         builder: (BuildContext context) {
           // 在外壳之内读颜色：玻璃自定义底色需要换前景时已在这里换好。

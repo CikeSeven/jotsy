@@ -16,6 +16,9 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar_surface.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
@@ -743,7 +746,7 @@ void main() {
         (v) => v.state['back'] == true,
       );
       final actions = bridge.buttonGroups.singleWhere(
-        (v) => v.state['back'] == false,
+        (v) => !v.isToolbar && v.state['back'] == false,
       );
       expect(back.items.single['label'], l10n.commonBack);
       expect(actions.items.map((item) => item['label']), [
@@ -751,15 +754,48 @@ void main() {
         l10n.autoT0136,
         l10n.diaryEditorMoreActions,
       ]);
+      expect(fab.state['interactive'], false);
+      // 模拟键盘已经弹起：顶栏两岛与底行复用同一种平台视图，但事件不能串台。
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      final row = bridge.buttonGroups.singleWhere((view) => view.isToolbar);
+      expect(islands, findsNWidgets(3));
+      expect(row.item('more')['enabled'], isTrue);
+      // 键盘改变可能重建顶栏，必须从最新菜单读取带版本的动作 ID。
       final menu = (actions.items.last['menu'] as List).cast<Map>();
       final findAction = menu.singleWhere(
         (item) => item['label'] == l10n.diaryFindReplace,
       );
       expect(findAction['enabled'], isTrue);
-      expect(fab.state['interactive'], false);
       await actions.send('onMenuAction', findAction['id']);
+      await tester.pump();
+      expect(find.byType(DiaryFindBar), findsOneWidget);
+      await row.send('onAction', 'more');
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.byType(DiaryToolbarMorePanel), findsNothing);
       await tester.pumpAndSettle();
       expect(find.byType(DiaryFindBar), findsOneWidget);
+      final findCard = find.ancestor(
+        of: find.byType(DiaryFindBar),
+        matching: find.byType(DiaryFloatingToolbarSurface),
+      );
+      final findBackground = find.descendant(
+        of: findCard,
+        matching: find.byType(UiKitView),
+      );
+      expect(
+        tester.widget<UiKitView>(findBackground).viewType,
+        glassIslandType,
+      );
+      expect(tester.getRect(findBackground), tester.getRect(findCard));
+      expect(islands, findsNWidgets(2));
+      expect(find.byType(DiaryFloatingToolbar), findsNothing);
+      await row.send('onAction', 'more');
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryFindBar), findsOneWidget);
+      expect(find.byType(DiaryToolbarMorePanel), findsNothing);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
       // 走编辑页的退出流程：第一次返回只能关闭查找，第二次才离开页面。
       await back.send('onAction', 'back');
       await tester.pumpAndSettle();

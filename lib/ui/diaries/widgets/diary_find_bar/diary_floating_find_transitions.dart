@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../widgets/glass/glass_reveal.dart';
 
 /// 查找栏所在悬浮卡片的出现与收起（编辑页键盘收着时打开查找、预览页的
@@ -36,6 +37,10 @@ class _DiaryFloatingPresenceState extends State<DiaryFloatingPresence>
   late final AnimationController _controller = AnimationController(vsync: this)
     ..addStatusListener(_onStatus);
   bool _started = false;
+
+  // iOS 能力探测迟到或用户切换开关时，Opacity 与 GlassReveal 会换掉父节点。
+  // 移植原来的位移子树，保留展开的面板、输入焦点和正在组词的文本。
+  late final _contentKey = AppPlatform.isIOS ? GlobalKey() : null;
 
   @override
   void didChangeDependencies() {
@@ -81,6 +86,7 @@ class _DiaryFloatingPresenceState extends State<DiaryFloatingPresence>
             _controller.value,
           );
           final moved = FractionalTranslation(
+            key: _contentKey,
             translation: Offset(0, 0.08 * (1 - progress)),
             child: child,
           );

@@ -323,6 +323,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   bool _syncingSourceText = false;
   bool _sourceImportLocked = false;
   _DiarySourceSnapshot? _sourceSnapshotCache;
+  // AI 面板还有独立的入场动画，iOS 材质切换换掉这一层时保留指令输入焦点。
+  late final _aiPanelSurfaceKey = AppPlatform.isIOS ? GlobalKey() : null;
   // 包住悬浮工具栏：颜色面板里的颜色代码输入框拿到焦点时，正文与标题都失焦，
   // 工具栏仍须留着（它的显示条件含“正在编辑”），否则输入框随之卸载。
   // 自身不可获得焦点，只用来判断焦点是否在工具栏内。
@@ -1624,11 +1626,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final findCardShown = findOpen || _findExitPending;
     final showFloatingSlot = showFloatingToolbar || findCardShown;
     _floatingToolbarShown = showFloatingSlot;
-    // 悬浮工具栏、录音面板与元数据面板同属“工具栏”材质。玻璃时它们外面的
-    // 入场与淡出都改用 GlassReveal（见 ExpressiveEntrance.glass），不再套
-    // Opacity——透明度层里的玻璃采不到下面的正文。只影响外观，遮挡高度与
-    // 正文末尾占位不随材质变化。
-    final toolbarGlass = AppGlass.of(
+    // 外层与 AI 面板都含工具栏外壳；录音面板自绘 Flutter 材质，不能因
+    // 原生玻璃开关跳过它自己在经典模式下的淡入。
+    final toolbarGlass =
+        showFloatingSlot && DiaryFloatingToolbarSurface.usesGlass(context, ref);
+    final recordingGlass = AppGlass.of(
       context,
     ).isGlass(AppGlassComponent.toolbar);
     // 面板进度由 ValueNotifier 驱动，占位随之局部刷新，不触发整页重建。
@@ -1848,6 +1850,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           DiaryFloatingToolbarSurface(
+                                            allowNativeRow:
+                                                showFloatingToolbar &&
+                                                !findCardShown &&
+                                                !blockMode,
                                             // 工具栏与查找栏在同一张卡片里交叉
                                             // 淡化，卡片高度随外层补间。
                                             child: DiaryFloatingContentSwap(
@@ -1873,7 +1879,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                           if (_recordingPanelOpen) ...[
                                             const SizedBox(height: 8),
                                             ExpressiveEntrance(
-                                              glass: toolbarGlass,
+                                              glass: recordingGlass,
                                               child: _buildRecordingPanel(),
                                             ),
                                           ],
@@ -2365,6 +2371,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final l10n = context.l10n;
     final prefs = ref.watch(aiPreferencesProvider);
     return DiaryFloatingToolbarSurface(
+      key: _aiPanelSurfaceKey,
       child: DiaryAiWritingPanel(
         session: session,
         actions: aiWritingActions(l10n, l10n, prefs),

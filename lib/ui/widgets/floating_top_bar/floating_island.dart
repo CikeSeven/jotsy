@@ -1,23 +1,19 @@
 import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/app_effects.dart';
 import '../../../app/theme/expressive_surfaces.dart';
-import '../../../core/services/app_platform.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
-import '../../app_surface/widgets/on_glass.dart';
 import '../../home/widgets/home_bar/ios_native_home_platform_view.dart';
-import '../../settings/providers/ios_liquid_glass_provider.dart';
 import '../expressive_icon_swap.dart';
 import '../expressive_menu/ios_expressive_menu.dart';
 import '../glass/glass_reveal.dart';
+import '../glass/ios_liquid_glass_surface.dart';
 import 'floating_island_button.dart';
 
 part 'ios_liquid_glass_buttons.dart';
@@ -72,10 +68,10 @@ class FloatingIsland extends StatelessWidget {
       height: height,
       child: Padding(padding: padding, child: child),
     );
-    return _IslandScope.resolve(context, (native) {
+    return IosLiquidGlassScope.resolve(context, (native) {
       if (native) {
         final actions = buttons;
-        if (actions == null) return _NativeIsland(child: content);
+        if (actions == null) return IosLiquidGlassSurface(child: content);
         return _IosGlassButtons(
           buttons: actions,
           back: back,
@@ -127,88 +123,11 @@ class FloatingIslandReveal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = AppGlass.of(context).isGlass(AppGlassComponent.topBars);
-    return _IslandScope.resolve(
+    return IosLiquidGlassScope.resolve(
       context,
       (native) => native || glass
           ? GlassReveal(progress: progress, child: child)
           : Opacity(opacity: progress, child: child),
-    );
-  }
-}
-
-/// 一行岛只订阅一次总开关。独立使用的岛也能响应迟到的能力探测；没有
-/// Riverpod 容器的预览和独立组件不访问本机设置。
-class _IslandScope extends InheritedWidget {
-  const _IslandScope({required this.native, required super.child});
-
-  final bool native;
-
-  static Widget resolve(BuildContext context, Widget Function(bool) builder) {
-    if (!AppPlatform.isIOS) return builder(false);
-    final scope = context.dependOnInheritedWidgetOfExactType<_IslandScope>();
-    if (scope != null) return builder(scope.native);
-    if (!AppGlass.of(context).translucent ||
-        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() ==
-            null) {
-      return builder(false);
-    }
-    return Consumer(
-      builder: (context, ref, _) {
-        final native = ref.watch(iosLiquidGlassEnabledProvider);
-        return _IslandScope(native: native, child: builder(native));
-      },
-    );
-  }
-
-  @override
-  bool updateShouldNotify(_IslandScope oldWidget) => native != oldWidget.native;
-}
-
-class _NativeIsland extends StatelessWidget {
-  const _NativeIsland({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final reveal = GlassReveal.of(context);
-    // 由 Flutter 前景决定整颗岛的尺寸。只有背景随明暗重建，不能让平台视图
-    // 参与手势竞技、焦点遍历或读屏，否则会打断编辑器输入或菜单锚点。
-    return Stack(
-      fit: StackFit.passthrough,
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ExcludeSemantics(
-              child: ExcludeFocus(
-                // UIKit 材质不能放入透明度层。随整行位移，隐藏时保留视图身份。
-                child: Offstage(
-                  offstage: reveal == 0,
-                  child: UiKitView(
-                    key: ValueKey(dark),
-                    viewType: 'jotsy/ios_liquid_glass_island',
-                    creationParams: {'dark': dark},
-                    creationParamsCodec: const StandardMessageCodec(),
-                    hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        // 系统材质跟随本页明暗，不套用 Flutter 自定义玻璃底色的前景反色。
-        Material(
-          type: MaterialType.transparency,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: Opacity(
-            opacity: reveal,
-            child: OnGlass(child: child),
-          ),
-        ),
-      ],
     );
   }
 }

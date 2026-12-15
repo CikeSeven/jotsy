@@ -36,7 +36,14 @@ class DiaryToolbarMoreButton extends StatelessWidget {
   final bool recordingOpen;
   final VoidCallback onPressed;
 
-  bool _hasActiveOverflow() {
+  FaIconData get icon =>
+      expanded ? FontAwesomeIcons.angleDown : FontAwesomeIcons.ellipsisVertical;
+
+  String label(AppLocalizations l10n) =>
+      expanded ? l10n.diaryToolbarHideMoreTools : l10n.diaryToolbarMoreTools;
+
+  bool get showDot {
+    if (expanded) return false;
     final attributes = controller.activeAttributes;
     return overflow.any(
       (DiaryToolbarItem item) =>
@@ -53,12 +60,7 @@ class DiaryToolbarMoreButton extends StatelessWidget {
       active: expanded,
       child: ExpressiveIconSwap(
         switchKey: expanded,
-        child: FaIcon(
-          expanded
-              ? FontAwesomeIcons.angleDown
-              : FontAwesomeIcons.ellipsisVertical,
-          size: 14,
-        ),
+        child: FaIcon(icon, size: kDiaryToolbarIconSize),
       ),
       builder: (BuildContext context, double t, Widget? icon) {
         final foreground = Color.lerp(
@@ -67,9 +69,7 @@ class DiaryToolbarMoreButton extends StatelessWidget {
           t,
         )!;
         return IconButton(
-          tooltip: expanded
-              ? l10n.diaryToolbarHideMoreTools
-              : l10n.diaryToolbarMoreTools,
+          tooltip: label(l10n),
           onPressed: onPressed,
           visualDensity: VisualDensity.compact,
           padding: const EdgeInsets.all(4),
@@ -99,9 +99,9 @@ class DiaryToolbarMoreButton extends StatelessWidget {
       listenable: controller,
       child: button,
       builder: (BuildContext context, Widget? button) {
-        final showDot = !expanded && _hasActiveOverflow();
+        final active = showDot;
         return Semantics(
-          value: showDot ? l10n.diaryToolbarMoreToolsActive : null,
+          value: active ? l10n.diaryToolbarMoreToolsActive : null,
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
@@ -113,12 +113,12 @@ class DiaryToolbarMoreButton extends StatelessWidget {
                 child: IgnorePointer(
                   child: AnimatedScale(
                     key: const ValueKey<String>('diary-toolbar-more-dot'),
-                    scale: showDot ? 1 : 0,
+                    scale: active ? 1 : 0,
                     duration: ExpressiveMotion.duration(
                       context,
                       ExpressiveMotion.fast,
                     ),
-                    curve: showDot
+                    curve: active
                         ? ExpressiveMotion.spatial
                         : ExpressiveMotion.exit,
                     child: DecoratedBox(

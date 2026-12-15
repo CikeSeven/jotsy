@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../app/theme/app_breakpoints.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../app_surface/widgets/app_glass_scope.dart';
+import '../../../widgets/glass/ios_liquid_glass_surface.dart';
 import '../../../widgets/primary_shortcut.dart';
 import '../../controllers/diary_editor_controller.dart';
 import '../../controllers/diary_find_replace.dart';
@@ -231,9 +232,21 @@ mixin DiaryPreviewFindHost<T extends StatefulWidget> on State<T> {
   }
 
   /// 底部的查找卡片；没有时为 null。
-  Widget? buildFindBar(BuildContext context) {
+  Widget? buildFindBar(BuildContext context, {bool forceFlutter = false}) {
     final find = _find;
     if (find == null || !_findCardMounted) return null;
+    final flutterGlass = AppGlass.of(
+      context,
+    ).isGlass(AppGlassComponent.toolbar);
+    final card = DiaryFloatingToolbarSurface(
+      forceFlutter: forceFlutter,
+      child: DiaryFindBar(
+        key: _findBarKey,
+        find: find,
+        onClose: closeFind,
+        autofocus: _findAutofocus,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         kDiaryFloatingToolbarInset,
@@ -243,21 +256,17 @@ mixin DiaryPreviewFindHost<T extends StatefulWidget> on State<T> {
       ),
       child: CenteredContent(
         maxWidth: AppContentWidth.editor,
-        child: DiaryFloatingPresence(
-          glass: AppGlass.of(context).isGlass(AppGlassComponent.toolbar),
-          visible: find.isOpen,
-          onHidden: () {
-            if (mounted && !find.isOpen) {
-              setState(() => _findCardMounted = false);
-            }
-          },
-          child: DiaryFloatingToolbarSurface(
-            child: DiaryFindBar(
-              key: _findBarKey,
-              find: find,
-              onClose: closeFind,
-              autofocus: _findAutofocus,
-            ),
+        child: IosLiquidGlassScope.resolve(
+          context,
+          (native) => DiaryFloatingPresence(
+            glass: flutterGlass || (native && !forceFlutter),
+            visible: find.isOpen,
+            onHidden: () {
+              if (mounted && !find.isOpen) {
+                setState(() => _findCardMounted = false);
+              }
+            },
+            child: card,
           ),
         ),
       ),

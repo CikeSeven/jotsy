@@ -15,10 +15,130 @@ class RunnerTests: XCTestCase {
 @testable import Runner
 
 @available(iOS 26.0, *)
+final class GlassIslandSurfaceTests: XCTestCase {
+  @MainActor private func surface(_ args: [String: Any]?) throws -> UIVisualEffectView {
+    let view = IosLiquidGlassIslandFactory().create(
+      withFrame: CGRect(x: 0, y: 0, width: 320, height: 48), viewIdentifier: 1, arguments: args
+    )
+    return try XCTUnwrap(view.view() as? UIVisualEffectView)
+  }
+
+  @MainActor func testToolbarKeepsFixedCornersAndLetsFlutterHandleInput() throws {
+    for dark in [false, true] {
+      let view = try surface(["dark": dark, "cornerRadius": 18.0])
+      XCTAssertEqual(view.overrideUserInterfaceStyle, dark ? .dark : .light)
+      XCTAssertEqual(view.cornerConfiguration, .uniformCorners(radius: .fixed(18)))
+      view.frame.size.height = 192
+      XCTAssertEqual(view.cornerConfiguration, .uniformCorners(radius: .fixed(18)))
+      XCTAssertFalse(try XCTUnwrap(view.effect as? UIGlassEffect).isInteractive)
+      XCTAssertNil(view.hitTest(CGPoint(x: 20, y: 20), with: nil))
+      XCTAssertFalse(view.canBecomeFirstResponder)
+      XCTAssertFalse(view.isAccessibilityElement)
+      XCTAssertTrue(view.accessibilityElementsHidden)
+    }
+  }
+
+  @MainActor func testTitleAndInvalidRadiiKeepCapsule() throws {
+    let title = try surface(nil)
+    XCTAssertEqual(title.cornerConfiguration, .capsule())
+    XCTAssertEqual(title.overrideUserInterfaceStyle, .unspecified)
+    XCTAssertEqual(try surface(["dark": true]).cornerConfiguration, .capsule())
+    for radius in [-1.0, Double.nan, Double.infinity] {
+      XCTAssertEqual(try surface(["cornerRadius": radius]).cornerConfiguration, .capsule())
+    }
+  }
+}
+
+@available(iOS 26.0, *)
 final class GlassButtonGroupTests: XCTestCase {
   private func item(_ id: String, enabled: Bool = true) -> [String: Any] {
     ["id": id, "label": id, "enabled": enabled, "fontFamily": "FontAwesomeSolid",
      "codePoint": 0xf142, "size": 16.0, "color": 0xff123456]
+  }
+
+  private func tool(_ id: String, center: Double, enabled: Bool = true) -> [String: Any] {
+    var row = item(id, enabled: enabled)
+    row["centerX"] = center
+    row["extent"] = 40.0
+    row["selected"] = false
+    row["selectedColor"] = 0xff334455
+    return row
+  }
+
+  @MainActor func testToolbarUsesOneInteractiveSurfaceAndOnlyHitsEnabledBottomSlots() throws {
+    for dark in [false, true] {
+      let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+      let undo = tool("undo", center: 28, enabled: false)
+      let more = tool("more", center: 292)
+      group.apply(["toolbar": true, "barHeight": 44.0, "dark": dark, "rtl": false,
+                   "items": [undo, more]])
+      group.layoutIfNeeded()
+      XCTAssertEqual(group.overrideUserInterfaceStyle, dark ? .dark : .light)
+      let surfaces = group.subviews.compactMap { $0 as? UIVisualEffectView }
+      XCTAssertEqual(surfaces.count, 1)
+      let glass = try XCTUnwrap(surfaces.first)
+      XCTAssertTrue(try XCTUnwrap(glass.effect as? UIGlassEffect).isInteractive)
+      XCTAssertEqual(glass.cornerConfiguration, .uniformCorners(radius: .fixed(18)))
+      let button = try XCTUnwrap(group.accessibilityElements?.last as? GlassToolbarButton)
+      XCTAssertTrue(button.superview === glass.contentView)
+      XCTAssertFalse(button.canBecomeFirstResponder)
+      XCTAssertFalse(button.showsMenuAsPrimaryAction)
+      XCTAssertEqual(button.frame, CGRect(x: 272, y: 2, width: 40, height: 40))
+      group.frame.size.height = 204
+      group.layoutIfNeeded()
+      XCTAssertEqual(glass.frame, group.bounds)
+      XCTAssertEqual(button.frame, CGRect(x: 272, y: 162, width: 40, height: 40))
+      XCTAssertNil(group.hitTest(CGPoint(x: 292, y: 159), with: nil))
+      XCTAssertNil(group.hitTest(CGPoint(x: 28, y: 182), with: nil))
+      XCTAssertNil(group.hitTest(CGPoint(x: 160, y: 182), with: nil))
+      XCTAssertTrue(group.hitTest(CGPoint(x: 292, y: 182), with: nil) === button)
+      group.apply(["rtl": true, "barHeight": 52.0])
+      group.layoutIfNeeded()
+      XCTAssertEqual(button.center, CGPoint(x: 28, y: 178))
+      XCTAssertTrue(group.hitTest(button.center, with: nil) === button)
+      XCTAssertFalse(group.point(inside: CGPoint(x: 292, y: 178), with: nil))
+    }
+  }
+
+  @MainActor func testToolbarUpdatesSelectionDotAndIgnoresDisabledOrRemovedActions() throws {
+    let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+    var calls: [String] = []
+    group.onAction = { calls.append($0) }
+    var more = tool("more", center: 292)
+    more["dotColor"] = 0xff445566
+    more["value"] = "Active"
+    let undo = tool("undo", center: 28)
+    group.apply(["toolbar": true, "barHeight": 44.0, "items": [undo, more]])
+    group.layoutIfNeeded()
+    let original = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
+    let toggle = try XCTUnwrap(group.accessibilityElements?.last as? UIButton)
+    XCTAssertEqual(toggle.accessibilityValue, "Active")
+    let marker = try XCTUnwrap(toggle.subviews.first {
+      $0.frame == CGRect(x: 28, y: 6, width: 6, height: 6)
+    })
+    XCTAssertFalse(marker.isAccessibilityElement)
+    XCTAssertFalse(marker.isUserInteractionEnabled)
+    toggle.sendActions(for: .primaryActionTriggered)
+    var expanded = tool("more", center: 292)
+    expanded["selected"] = true
+    group.apply(["items": [tool("undo", center: 28, enabled: false), expanded]])
+    XCTAssertTrue(group.accessibilityElements?.last as? UIButton === toggle)
+    XCTAssertTrue(toggle.isSelected)
+    XCTAssertNil(toggle.accessibilityValue)
+    XCTAssertNil(marker.superview)
+    original.sendActions(for: .primaryActionTriggered)
+    // 先重新启用再移除，避免仅靠 isEnabled 让旧实例的身份校验误通过。
+    group.apply(["items": [undo, expanded]])
+    XCTAssertTrue(original.isEnabled)
+    original.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(calls, ["more", "undo"])
+    group.apply(["items": [expanded]])
+    group.apply(["items": [undo, expanded]])
+    original.sendActions(for: .primaryActionTriggered)
+    let replacement = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
+    XCTAssertFalse(original === replacement)
+    replacement.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(calls, ["more", "undo", "undo"])
   }
 
   @MainActor func testReordersButtonsWithoutDuplicatingTheirActions() throws {

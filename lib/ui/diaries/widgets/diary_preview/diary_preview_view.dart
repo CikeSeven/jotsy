@@ -37,6 +37,7 @@ import '../../controllers/diary_toc_scroll_targets.dart';
 import '../../controllers/diary_todo_autosave_controller.dart';
 import '../../models/diary_find_query.dart';
 import '../../models/diary_preview_result.dart';
+import '../../models/diary_preview_style/diary_preview_style.dart';
 import '../../models/time_capsule.dart';
 import '../../pages/locked_diary_page.dart';
 import '../../providers/diary_detail_provider.dart';
@@ -938,8 +939,14 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       resolved: resolved,
       scrollController: _scrollController,
       chrome: board == null ? chrome : null,
-      // 正文查找的悬浮卡片（见 DiaryPreviewFindHost）。
-      bottomBar: buildFindBar(context),
+      // 只有翻页器会让整页淡入。按配置而非滑动进度回退，避免途中切换平台视图。
+      bottomBar: buildFindBar(
+        context,
+        forceFlutter:
+            AppPlatform.isIOS &&
+            board != null &&
+            style.navigation.transition == DiaryPreviewPageTransition.fade,
+      ),
       tocCardOpen: toc?.cardOpen,
       tocOverlay: toc == null
           ? null

@@ -41,6 +41,8 @@ class TestIosPlatformView {
   final updates = <Map<String, Object?>>[];
 
   List<Map> get items => (state['items'] as List).cast<Map>();
+  bool get isToolbar => state['toolbar'] == true;
+  Map item(String id) => items.singleWhere((item) => item['id'] == id);
 
   Future<void> send(String method, [Object? arguments]) async {
     await messenger.handlePlatformMessage(

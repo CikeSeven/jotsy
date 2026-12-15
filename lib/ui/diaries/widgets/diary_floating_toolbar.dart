@@ -36,12 +36,14 @@ import 'package:node_diary/ui/diaries/widgets/diary_toolbar_config.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_media_button.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_button.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
+import 'package:node_diary/ui/widgets/glass/ios_liquid_glass_toolbar.dart';
 
 part 'diary_floating_toolbar_bar.dart';
 part 'diary_floating_toolbar_blocks.dart';
 part 'diary_floating_toolbar_callout.dart';
 part 'diary_floating_toolbar_code.dart';
 part 'diary_floating_toolbar_list.dart';
+part 'diary_floating_toolbar_native.dart';
 part 'diary_floating_toolbar_table.dart';
 part 'diary_floating_toolbar_text_style.dart';
 
@@ -517,9 +519,7 @@ class _DiaryFloatingToolbarState extends State<DiaryFloatingToolbar>
         _buildPanelArea(context, layout),
         SizedBox(
           height: diaryToolbarBarHeight(_scale),
-          child: layout.hasOverflow
-              ? _buildOverflowBar(context, layout, width)
-              : _buildCompactBar(context, items),
+          child: _buildBar(context, layout, width),
         ),
       ],
     );
@@ -627,7 +627,7 @@ class _DiaryFloatingToolbarState extends State<DiaryFloatingToolbar>
         bodyHeight: _bodyHeight(_ToolbarPanel.more),
         scale: _scale,
         cell: (DiaryToolbarItem item) =>
-            _overflowCell(context, item, layout, inMorePanel: true),
+            _overflowCell(context, _toolAction(item, fromMore: true), layout),
       ),
     };
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'expressive_motion.dart';
 import 'expressive_surfaces.dart';
@@ -105,12 +106,16 @@ class _ExpressiveSlidePageTransition extends StatelessWidget {
     final isOpaque = ModalRoute.opaqueOf(context) ?? true;
     final colors = Theme.of(context).colorScheme;
 
-    // 下层页面只做轻微视差位移、永不淡出；仅在移动中且自身不透明时在最底垫一层
-    // surface 作为中途打断时的边缘兜底，静止时透明不绘制且树结构保持恒定。
-    final Widget secondary = ColoredBox(
-      color: isOpaque && secondaryAnimation.isAnimating
-          ? colors.surface
-          : Colors.transparent,
+    // 下层页面只做轻微视差位移、永不淡出；通过自定义渲染节点在转场移动期间按需绘制
+    // 底层 surface 兜底（防止中途打断露出暗底）与上层起始 0.8dp 微边框（不用渐变），
+    // 静止时零绘制开销，也不在页面外包裹 DecoratedBox / ColoredBox 干扰树查找。
+    final Widget framed = _SlideTransitionFrame(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      isOpaque: isOpaque,
+      surfaceColor: colors.surface,
+      startBorderSide: ExpressiveSurfaces.cardBorderSide(colors),
+      textDirection: textDirection,
       child: DualTransitionBuilder(
         animation: ReverseAnimation(secondaryAnimation),
         forwardBuilder:
@@ -131,19 +136,6 @@ class _ExpressiveSlidePageTransition extends StatelessWidget {
             },
         child: child,
       ),
-    );
-
-    // 移动中在起始边缘画 0.8dp 细腻分界边（不用渐变），静止时为空装饰。
-    final Widget framed = DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: isOpaque && animation.isAnimating
-          ? BoxDecoration(
-              border: BorderDirectional(
-                start: ExpressiveSurfaces.cardBorderSide(colors),
-              ),
-            )
-          : const BoxDecoration(),
-      child: secondary,
     );
 
     return DualTransitionBuilder(
@@ -169,5 +161,153 @@ class _ExpressiveSlidePageTransition extends StatelessWidget {
           },
       child: framed,
     );
+  }
+}
+
+/// 仅在转场动画进行中绘制底层 surface 兜底与起始侧微边框，静止时直接透传子节点。
+class _SlideTransitionFrame extends SingleChildRenderObjectWidget {
+  const _SlideTransitionFrame({
+    required this.animation,
+    required this.secondaryAnimation,
+    required this.isOpaque,
+    required this.surfaceColor,
+    required this.startBorderSide,
+    required this.textDirection,
+    super.child,
+  });
+
+  final Animation<double> animation;
+  final Animation<double> secondaryAnimation;
+  final bool isOpaque;
+  final Color surfaceColor;
+  final BorderSide startBorderSide;
+  final TextDirection textDirection;
+
+  @override
+  _RenderSlideTransitionFrame createRenderObject(BuildContext context) {
+    return _RenderSlideTransitionFrame(
+      animation,
+      secondaryAnimation,
+      isOpaque,
+      surfaceColor,
+      startBorderSide,
+      textDirection,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSlideTransitionFrame renderObject,
+  ) {
+    renderObject
+      ..animation = animation
+      ..secondaryAnimation = secondaryAnimation
+      ..isOpaque = isOpaque
+      ..surfaceColor = surfaceColor
+      ..startBorderSide = startBorderSide
+      ..textDirection = textDirection;
+  }
+}
+
+class _RenderSlideTransitionFrame extends RenderProxyBox {
+  _RenderSlideTransitionFrame(
+    this._animation,
+    this._secondaryAnimation,
+    this._isOpaque,
+    this._surfaceColor,
+    this._startBorderSide,
+    this._textDirection,
+  );
+
+  Animation<double> _animation;
+  set animation(Animation<double> value) {
+    if (_animation == value) return;
+    if (attached) _animation.removeStatusListener(_handlePrimaryStatus);
+    _animation = value;
+    if (attached) _animation.addStatusListener(_handlePrimaryStatus);
+    markNeedsPaint();
+  }
+
+  Animation<double> _secondaryAnimation;
+  set secondaryAnimation(Animation<double> value) {
+    if (_secondaryAnimation == value) return;
+    if (attached) {
+      _secondaryAnimation.removeStatusListener(_handleSecondaryStatus);
+    }
+    _secondaryAnimation = value;
+    if (attached) {
+      _secondaryAnimation.addStatusListener(_handleSecondaryStatus);
+    }
+    markNeedsPaint();
+  }
+
+  bool _isOpaque;
+  set isOpaque(bool value) {
+    if (_isOpaque == value) return;
+    _isOpaque = value;
+    markNeedsPaint();
+  }
+
+  Color _surfaceColor;
+  set surfaceColor(Color value) {
+    if (_surfaceColor == value) return;
+    _surfaceColor = value;
+    markNeedsPaint();
+  }
+
+  BorderSide _startBorderSide;
+  set startBorderSide(BorderSide value) {
+    if (_startBorderSide == value) return;
+    _startBorderSide = value;
+    markNeedsPaint();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _animation.addStatusListener(_handlePrimaryStatus);
+    _secondaryAnimation.addStatusListener(_handleSecondaryStatus);
+  }
+
+  @override
+  void detach() {
+    _animation.removeStatusListener(_handlePrimaryStatus);
+    _secondaryAnimation.removeStatusListener(_handleSecondaryStatus);
+    super.detach();
+  }
+
+  void _handlePrimaryStatus(AnimationStatus _) => markNeedsPaint();
+
+  void _handleSecondaryStatus(AnimationStatus _) => markNeedsPaint();
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_isOpaque && _secondaryAnimation.isAnimating) {
+      context.canvas.drawRect(offset & size, Paint()..color = _surfaceColor);
+    }
+    if (child != null) {
+      context.paintChild(child!, offset);
+    }
+    if (_isOpaque &&
+        _animation.isAnimating &&
+        _startBorderSide.style != BorderStyle.none &&
+        _startBorderSide.width > 0) {
+      final width = _startBorderSide.width;
+      final dx = _textDirection == TextDirection.rtl
+          ? offset.dx + size.width - width
+          : offset.dx;
+      context.canvas.drawRect(
+        Rect.fromLTWH(dx, offset.dy, width, size.height),
+        Paint()..color = _startBorderSide.color,
+      );
+    }
   }
 }

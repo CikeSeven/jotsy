@@ -136,6 +136,21 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
+      // 转场外壳不向页面祖先树注入 DecoratedBox / ColoredBox，避免干扰页面自身查找。
+      expect(
+        find.ancestor(
+          of: find.byKey(_secondPageKey),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(_secondPageKey),
+          matching: find.byType(ColoredBox),
+        ),
+        findsNothing,
+      );
 
       // 返回途中：第一页与第二页同样全程保持完全不透明且无缝衔接。
       Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
@@ -157,6 +172,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(_firstPageKey), findsOneWidget);
       expect(find.byKey(_secondPageKey), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.byKey(_firstPageKey),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(
+          of: find.byKey(_firstPageKey),
+          matching: find.byType(ColoredBox),
+        ),
+        findsNothing,
+      );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

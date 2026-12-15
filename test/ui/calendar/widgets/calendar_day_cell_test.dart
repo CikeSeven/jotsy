@@ -7,10 +7,14 @@ import 'package:node_diary/app/theme/app_color_scheme.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/calendar/models/calendar_display_options.dart';
 import 'package:node_diary/ui/calendar/viewmodels/calendar_day_summary.dart';
+import 'package:node_diary/ui/calendar/viewmodels/calendar_lunar_day.dart';
+import 'package:node_diary/ui/calendar/widgets/calendar_cell_head.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_day_cell.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_day_cell_parts.dart';
+import 'package:node_diary/ui/calendar/widgets/day_mood_face.dart';
 
 void main() {
   const moods = SettingsService.defaultMoodOptions;
@@ -171,10 +175,15 @@ void main() {
 
     final number = tester.getRect(find.text('12'));
     final mark = tester.getRect(find.byType(CalendarCellCountMark));
-    // 上标：在数字右侧紧贴、略高于数字，且不遮挡数字。
+    // 上标：在数字右侧紧贴、保持在数字字形顶部区域，且不遮挡数字。
     expect(mark.overlaps(number), isFalse);
     expect(mark.left - number.right, inInclusiveRange(0, 3));
-    expect(mark.top, lessThan(number.top + 1));
+    expect(
+      mark.top,
+      lessThanOrEqualTo(
+        number.top + number.height * CalendarCellHead.trailingMaxDrop + 0.01,
+      ),
+    );
   });
 
   testWidgets('weekend shading tints weekend cells and numbers distinctly', (
@@ -437,6 +446,263 @@ void main() {
         reason: '$style',
       );
       expect(decoration.shape, BoxShape.rectangle, reason: '$style');
+    }
+  });
+
+  testWidgets('every style aligns its 15sp tabular number at 8dp from top', (
+    tester,
+  ) async {
+    final lunar = CalendarLunarDay.of(day);
+    final summary = summaryOf(<DiaryCalendarMarker>[
+      entry(8, mood: moods[7], chars: 900),
+      entry(9, mood: moods[7], chars: 900),
+    ]);
+
+    Future<Rect> measureNumberTop({
+      required CalendarDisplayOptions options,
+      CalendarDaySummary? daySummary,
+      DayMood? dayMood,
+      String? image,
+      bool isSelected = false,
+      bool isToday = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorSchemeSeed: const Color(0xFF1E6586),
+          ),
+          home: Center(
+            child: SizedBox(
+              width: 52,
+              height: 60,
+              child: CalendarDayCell(
+                day: day,
+                options: options,
+                isToday: isToday,
+                isSelected: isSelected,
+                isOutside: false,
+                isWeekend: false,
+                summary: daySummary,
+                image: image,
+                lunar: lunar,
+                dayMood: dayMood,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cellRect = tester.getRect(find.byType(CalendarDayCell));
+      final numberWidget = tester.widget<Text>(find.text('12'));
+      expect(numberWidget.style?.fontSize, 15);
+      expect(numberWidget.style?.height, 1.2);
+      expect(
+        numberWidget.style?.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
+      expect(
+        numberWidget.style?.fontWeight,
+        isSelected || isToday ? FontWeight.w700 : FontWeight.w500,
+      );
+      final numberRect = tester.getRect(find.text('12'));
+      expect(numberRect.top - cellRect.top, moreOrLessEquals(8, epsilon: 0.01));
+      return numberRect;
+    }
+
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.dot),
+      daySummary: summary,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.mood),
+      daySummary: summary,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.tags),
+      daySummary: summary,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.heat),
+      daySummary: summary,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.photo),
+      daySummary: summary,
+      image: '/does/not/exist.jpg',
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.dot),
+      dayMood: DayMood.great,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.dot),
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.dot),
+      isToday: true,
+    );
+    await measureNumberTop(
+      options: const CalendarDisplayOptions(cellStyle: CalendarCellStyle.dot),
+      isSelected: true,
+    );
+  });
+
+  testWidgets('lunar subtitle uses 9.5sp typography, weights and colors', (
+    tester,
+  ) async {
+    Future<(Text, ColorScheme, Rect, Rect)> pumpLunar(
+      DateTime target, {
+      bool isOutside = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            useMaterial3: true,
+            colorSchemeSeed: const Color(0xFF1E6586),
+          ),
+          home: Center(
+            child: SizedBox(
+              width: 52,
+              height: 60,
+              child: CalendarDayCell(
+                day: target,
+                options: const CalendarDisplayOptions(
+                  cellStyle: CalendarCellStyle.dot,
+                ),
+                isToday: false,
+                isSelected: false,
+                isOutside: isOutside,
+                isWeekend: false,
+                lunar: CalendarLunarDay.of(target),
+              ),
+            ),
+          ),
+        ),
+      );
+      final lunar = CalendarLunarDay.of(target);
+      final cellRect = tester.getRect(find.byType(CalendarDayCell));
+      final labelRect = tester.getRect(find.text(lunar.cellLabel));
+      final text = tester.widget<Text>(find.text(lunar.cellLabel));
+      final scheme = Theme.of(
+        tester.element(find.byType(CalendarDayCell)),
+      ).colorScheme;
+      return (text, scheme, cellRect, labelRect);
+    }
+
+    // 2026-12-07 大雪（节气）：primary + w700，位于数字（8+18）下方 1dp = 27dp。
+    final (term, scheme, cellRect, termRect) = await pumpLunar(
+      DateTime(2026, 12, 7),
+    );
+    expect(term.style?.fontSize, 9.5);
+    expect(term.style?.color, scheme.primary);
+    expect(term.style?.fontWeight, FontWeight.w700);
+    expect(termRect.top - cellRect.top, moreOrLessEquals(27, epsilon: 0.1));
+
+    // 2026-12-09 十一月（农历月首）：onSurface + w500。
+    final (monthStart, _, _, _) = await pumpLunar(DateTime(2026, 12, 9));
+    expect(monthStart.style?.color, scheme.onSurface);
+    expect(monthStart.style?.fontWeight, FontWeight.w500);
+
+    // 2027-01-01 元旦（月外节日）：tertiary 45% + w700。
+    final (outFest, _, _, _) = await pumpLunar(
+      DateTime(2027, 1, 1),
+      isOutside: true,
+    );
+    expect(outFest.style?.color, scheme.tertiary.withValues(alpha: 0.45));
+    expect(outFest.style?.fontWeight, FontWeight.w700);
+  });
+
+  testWidgets('bottom indicator sits 7dp above cell bottom and mood face '
+      'starts at 29dp from top', (tester) async {
+    final summary = summaryOf(<DiaryCalendarMarker>[entry(8), entry(9)]);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorSchemeSeed: const Color(0xFF1E6586),
+        ),
+        home: Center(
+          child: SizedBox(
+            width: 52,
+            height: 60,
+            child: CalendarDayCell(
+              day: day,
+              options: const CalendarDisplayOptions(
+                cellStyle: CalendarCellStyle.dot,
+              ),
+              isToday: false,
+              isSelected: false,
+              isOutside: true,
+              isWeekend: false,
+              summary: summary,
+              lunar: CalendarLunarDay.of(day),
+            ),
+          ),
+        ),
+      ),
+    );
+    final cellRect = tester.getRect(find.byType(CalendarDayCell));
+    final dotsWidget = tester.widget<CalendarCellDots>(
+      find.byType(CalendarCellDots),
+    );
+    final colorScheme = Theme.of(
+      tester.element(find.byType(CalendarDayCell)),
+    ).colorScheme;
+    expect(dotsWidget.color, colorScheme.primary.withValues(alpha: 0.45));
+    final dotsRect = tester.getRect(find.byType(CalendarCellDots));
+    // 10dp 指示物带贴底 7dp -> 中线距格底 12dp。
+    expect(
+      cellRect.bottom - dotsRect.center.dy,
+      moreOrLessEquals(12, epsilon: 0.1),
+    );
+
+    // 心情格：60 高下脸为 24×24，顶边在格顶下 29dp；52 高下脸为 16×16。
+    for (final (cellHeight, expectedFace) in <(double, double)>[
+      (60, 24),
+      (52, 16),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorSchemeSeed: const Color(0xFF1E6586),
+          ),
+          home: Center(
+            child: SizedBox(
+              width: 52,
+              height: cellHeight,
+              child: CalendarDayCell(
+                day: day,
+                options: const CalendarDisplayOptions(
+                  cellStyle: CalendarCellStyle.dot,
+                ),
+                isToday: false,
+                isSelected: false,
+                isOutside: false,
+                isWeekend: false,
+                dayMood: DayMood.great,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final moodCell = tester.getRect(find.byType(CalendarDayCell));
+      final faceRect = tester.getRect(find.byType(DayMoodFace));
+      expect(faceRect.width, moreOrLessEquals(expectedFace, epsilon: 0.1));
+      expect(faceRect.height, moreOrLessEquals(expectedFace, epsilon: 0.1));
+      expect(faceRect.top - moodCell.top, moreOrLessEquals(29, epsilon: 0.1));
+      expect(
+        moodCell.bottom - faceRect.bottom,
+        moreOrLessEquals(7, epsilon: 0.1),
+      );
     }
   });
 }

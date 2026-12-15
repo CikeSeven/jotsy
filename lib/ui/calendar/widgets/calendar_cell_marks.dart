@@ -8,6 +8,7 @@ import '../viewmodels/calendar_day_summary.dart';
 import '../viewmodels/calendar_holiday_day.dart';
 import '../viewmodels/calendar_lunar_day.dart';
 import 'calendar_cell_layout.dart';
+import 'calendar_photo_tile.dart';
 
 /// 日期数字下方的小字：纪念日名称优先，其次是农历、节日与节气。
 ///
@@ -26,30 +27,32 @@ abstract final class CalendarCellSubtitle {
     required String? anniversary,
     Color? onFill,
     bool isOutside = false,
+    double photoProgress = 0,
   }) {
     if (lunar == null) {
       return null;
     }
-    if (anniversary != null) {
-      return CalendarCellLunarLabel(
-        text: shortTitle(anniversary),
-        emphasized: true,
-        color: CalendarCellLunarLabel.colorFor(
-          colorScheme,
-          CalendarLunarKind.festival,
-          onFill: onFill,
-          isOutside: isOutside,
-        ),
-      );
-    }
+    final kind = anniversary != null ? CalendarLunarKind.festival : lunar.kind;
+    final text = anniversary != null
+        ? shortTitle(anniversary)
+        : lunar.cellLabel;
+    final normalColor = CalendarCellLunarLabel.colorFor(
+      colorScheme,
+      kind,
+      onFill: onFill,
+      isOutside: isOutside,
+    );
+    final photoColor = Colors.white.withValues(alpha: isOutside ? 0.70 : 0.92);
+    final color = photoProgress <= 0
+        ? normalColor
+        : Color.lerp(normalColor, photoColor, photoProgress)!;
     return CalendarCellLunarLabel(
-      text: lunar.cellLabel,
-      emphasized: CalendarCellLunarLabel.isEmphasized(lunar.kind),
-      color: CalendarCellLunarLabel.colorFor(
-        colorScheme,
-        lunar.kind,
-        onFill: onFill,
-        isOutside: isOutside,
+      text: text,
+      fontWeight: CalendarCellLunarLabel.fontWeightFor(kind),
+      color: color,
+      shadows: lerpCalendarPhotoShadows(
+        kCalendarPhotoTextShadows,
+        photoProgress,
       ),
     );
   }
@@ -87,9 +90,17 @@ abstract final class CalendarCellSubtitle {
 /// 角标与数字之间的间隙、槽位宽度以及窄格里的避让由 `CalendarCellHead`
 /// 统一负责，这里只决定画什么和用什么颜色。
 abstract final class CalendarCellLeadingBadge {
+  static const double _slotHeight = 9;
+  static const double _iconSize = 8;
+
+  static Widget _centeredSlot(Widget child) => SizedBox(
+    height: _slotHeight,
+    child: Center(widthFactor: 1, child: child),
+  );
+
   /// [onFill] 为选中/今天/热力/心情等有实色底的格子的前景色：彩色角标放在
-  /// primary/tertiary 底上会撞色，统一改用前景色。照片格的角标直接画在
-  /// 贴顶半透明信息带里，不再额外套独立圆底。
+  /// primary/tertiary 底上会撞色，统一改用前景色。[photoProgress] > 0 时按
+  /// 照片淡入进度过渡到白色与 1.5dp 柔和投影（照片上一律白色）。
   static Widget? resolve(
     ColorScheme colorScheme, {
     required CalendarDisplayOptions options,
@@ -100,53 +111,73 @@ abstract final class CalendarCellLeadingBadge {
     bool todoMark = false,
     bool habitMark = false,
     Color? onFill,
+    double photoProgress = 0,
   }) {
+    Color resolveColor(Color base) {
+      final normal =
+          onFill ?? (isOutside ? base.withValues(alpha: 0.45) : base);
+      if (photoProgress <= 0) {
+        return normal;
+      }
+      return Color.lerp(normal, Colors.white, photoProgress)!;
+    }
+
+    final shadows = lerpCalendarPhotoShadows(
+      kCalendarPhotoIconShadows,
+      photoProgress,
+    );
+
     if (options.showCapsuleBadge && (summary?.hasLockedCapsule ?? false)) {
-      return FaIcon(
-        FontAwesomeIcons.lock,
-        size: 7.5,
-        color: onFill ?? colorScheme.tertiary,
+      return _centeredSlot(
+        FaIcon(
+          FontAwesomeIcons.lock,
+          size: _iconSize,
+          color: resolveColor(colorScheme.onSurfaceVariant),
+          shadows: shadows,
+        ),
       );
     }
     if (holiday != null) {
-      return CalendarCellHolidayMark(
-        isWork: holiday.isWork,
-        color: CalendarCellHolidayMark.colorFor(
-          colorScheme,
+      return _centeredSlot(
+        CalendarCellHolidayMark(
           isWork: holiday.isWork,
-          onFill: onFill,
-          isOutside: isOutside,
+          color: resolveColor(
+            holiday.isWork
+                ? colorScheme.onSurfaceVariant
+                : colorScheme.tertiary,
+          ),
+          shadows: shadows,
         ),
       );
     }
     if (anniversaryHeart) {
-      final color = onFill ?? colorScheme.tertiary;
-      return FaIcon(
-        FontAwesomeIcons.solidHeart,
-        size: 7.5,
-        color: isOutside && onFill == null
-            ? color.withValues(alpha: 0.45)
-            : color,
+      return _centeredSlot(
+        FaIcon(
+          FontAwesomeIcons.solidHeart,
+          size: _iconSize,
+          color: resolveColor(colorScheme.tertiary),
+          shadows: shadows,
+        ),
       );
     }
     if (todoMark) {
-      final color = onFill ?? colorScheme.secondary;
-      return FaIcon(
-        FontAwesomeIcons.solidSquareCheck,
-        size: 7.5,
-        color: isOutside && onFill == null
-            ? color.withValues(alpha: 0.45)
-            : color,
+      return _centeredSlot(
+        FaIcon(
+          FontAwesomeIcons.solidSquareCheck,
+          size: _iconSize,
+          color: resolveColor(colorScheme.primary),
+          shadows: shadows,
+        ),
       );
     }
     if (habitMark) {
-      final color = onFill ?? colorScheme.primary;
-      return FaIcon(
-        FontAwesomeIcons.solidCircleCheck,
-        size: 7.5,
-        color: isOutside && onFill == null
-            ? color.withValues(alpha: 0.45)
-            : color,
+      return _centeredSlot(
+        FaIcon(
+          FontAwesomeIcons.solidCircleCheck,
+          size: _iconSize,
+          color: resolveColor(colorScheme.primary),
+          shadows: shadows,
+        ),
       );
     }
     final weather = summary?.weather;
@@ -154,8 +185,9 @@ abstract final class CalendarCellLeadingBadge {
       return QWeatherIcon(
         iconCode: summary.weatherIconCode,
         weatherText: weather,
-        size: 9,
-        fallbackColor: onFill ?? colorScheme.onSurfaceVariant,
+        size: _slotHeight,
+        fallbackColor: resolveColor(colorScheme.onSurfaceVariant),
+        shadows: shadows,
         semanticLabel: weather,
       );
     }
@@ -174,10 +206,12 @@ class CalendarCellHolidayMark extends StatelessWidget {
     super.key,
     required this.isWork,
     required this.color,
+    this.shadows,
   });
 
   final bool isWork;
   final Color color;
+  final List<Shadow>? shadows;
 
   static Color colorFor(
     ColorScheme colorScheme, {
@@ -186,7 +220,7 @@ class CalendarCellHolidayMark extends StatelessWidget {
     bool isOutside = false,
   }) {
     if (onFill != null) {
-      return isWork ? onFill.withValues(alpha: 0.8) : onFill;
+      return onFill;
     }
     final base = isWork ? colorScheme.onSurfaceVariant : colorScheme.tertiary;
     return isOutside ? base.withValues(alpha: 0.45) : base;
@@ -207,6 +241,7 @@ class CalendarCellHolidayMark extends StatelessWidget {
           height: 1,
           fontWeight: FontWeight.w700,
           color: color,
+          shadows: shadows,
         ),
       ),
     );

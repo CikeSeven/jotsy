@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
@@ -5,41 +7,55 @@ import '../../../core/database/app_database.dart';
 import 'calendar_cell_head.dart';
 import 'day_mood_face.dart';
 
-/// 记了心情的日期格内容：整格铺上心情的底色，日期数字缩小放到顶部，下面
-/// 是一张占满余下空间的脸——整个格子就是这天的表情。
+/// 记了心情的日期格内容：整格铺上心情的底色，日期数字与其他样式共用 15sp
+/// 字号与距格子顶边 8dp 的统一基线，下方是一张无外圈的脸——整个格子就是
+/// 这天的表情。
 ///
-/// 输入：日期数字、心情与配色（相邻月份由调用方传入淡化后的配色）、数字
-/// 两侧的角标与农历小字；输出整块内容，高亮（选中 / 今天 / 范围）由外层
-/// [CalendarDayCell] 以描边画在外圈。无副作用。
+/// 输入：统一排版的日期数字 [number]、心情与配色（相邻月份由调用方传入淡化
+/// 后的配色）、数字顶边相对本组件的内缩 [topInset]、数字两侧角标与可选农历
+/// 小字；输出整块内容，高亮（选中 / 今天 / 范围）由外层 [CalendarDayCell]
+/// 以描边画在外圈。无副作用。
 ///
-/// 排版：数字组（数字 + 角标 + 农历小字）贴顶，最多占格子高度的一半，系统
-/// 大字号下整组等比缩小而不是挤掉脸；脸取余下区域里最大的正方形居中。格子
-/// 有可见的底色，数字缩到顶部仍一眼看得出属于哪一格。数字贴顶时挂在外侧的
-/// 角标离格子上沿只有 1–2dp，由 [CalendarCellHead] 收进心情底色之内。
+/// 排版：数字组顶边落在本组件顶下 [topInset]（3.5dp，即距外层格子顶边 8dp）；
+/// 脸放在数字下方 3dp（距外层格子顶边 29dp）、底留 2.5dp（距外层格子底边 7dp），
+/// 最大 24dp 见方（52×60 格正好 24dp，52 高格为 16dp）。系统大字号下数字组
+/// 超出上限时等比缩小，确保脸依然可见且不溢出。
 class CalendarMoodTile extends StatelessWidget {
   const CalendarMoodTile({
     super.key,
-    required this.day,
+    required this.number,
     required this.mood,
     required this.colors,
     required this.borderRadius,
+    required this.topInset,
     this.leadingBadge,
     this.trailingBadge,
     this.subtitle,
   });
 
-  final int day;
+  /// 脸区最小预留高度（3dp 上间距 + 12dp 最小脸 + 2.5dp 下留白），保证
+  /// 48dp 窄格与 2× 大字号下脸仍清晰可见。
+  static const double _minFaceReserve = 17.5;
+  static const double _maxFaceSize = 24;
+  static const double _faceTopGap = 3;
+  static const double _faceBottomInset = 2.5;
+
+  final Widget number;
   final DayMood mood;
   final DayMoodColors colors;
   final BorderRadius borderRadius;
 
-  /// 数字左上方：锁 / 休班 / 纪念日心形 / 天气，见 CalendarCellLeadingBadge。
+  /// 数字组顶边相对本组件顶边的内缩（描边形态下 3.5dp，对应外层格子顶边 8dp）。
+  final double topInset;
+
+  /// 数字左上方：锁 / 休班 / 纪念日心形 / 待办 / 打卡 / 天气，见
+  /// CalendarCellLeadingBadge。
   final Widget? leadingBadge;
 
   /// 数字右上方：篇数上标，或写了一篇时的小圆点（见 [writtenDot]）。
   final Widget? trailingBadge;
 
-  /// 数字下方的农历小字或纪念日名称；不显示农历时为 null。
+  /// 数字下方的农历小字或纪念日名称；手机端为 null，宽窗口保留。
   final Widget? subtitle;
 
   /// 这天写了日记、但篇数上标不显示时的记号：心情格的底部是脸，放不下
@@ -67,52 +83,48 @@ class CalendarMoodTile extends StatelessWidget {
           builder: (BuildContext context, BoxConstraints constraints) {
             final width = constraints.maxWidth;
             final height = constraints.maxHeight;
-            // 宽窗口的格子更大，数字跟着放大一点（手机 ~11、宽窗口到 13）。
-            final numberSize = (height * 0.27).clamp(10.5, 13.0);
-            final topGap = height * 0.07;
-            final number = Text(
-              '$day',
-              style: TextStyle(
-                fontSize: numberSize,
-                height: 1,
-                fontWeight: FontWeight.w700,
-                color: colors.onTile,
-              ),
-            );
+            final maxHeadHeight = height.isFinite
+                ? math.max(0.0, height - topInset - _minFaceReserve)
+                : double.infinity;
             return Column(
               children: <Widget>[
-                SizedBox(height: topGap),
+                SizedBox(height: topInset),
                 ConstrainedBox(
                   // 宽度为格子宽：农历小字拿得到宽度上限，过长只缩小自己；
-                  // 整组超过一半高度时整体缩小。
+                  // 整组超出上限时等比缩小，为下方表情保留空间。
                   constraints: BoxConstraints(
                     maxWidth: width,
-                    maxHeight: height * 0.5,
+                    maxHeight: maxHeadHeight,
                   ),
                   child: CalendarCellHead(
                     number: number,
                     subtitle: subtitle,
                     leadingBadge: leadingBadge,
                     trailingBadge: trailingBadge,
-                    // 数字组在格子顶下 topGap 处、与格子同宽。
                     bounds: CalendarCellBounds(
-                      outset: EdgeInsets.only(top: topGap),
+                      outset: EdgeInsets.only(top: topInset),
                       radius: borderRadius.topLeft.x,
                     ),
                   ),
                 ),
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      width * 0.1,
-                      height * 0.03,
-                      width * 0.1,
-                      height * 0.08,
+                    padding: const EdgeInsets.fromLTRB(
+                      4,
+                      _faceTopGap,
+                      4,
+                      _faceBottomInset,
                     ),
                     child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: DayMoodFace(mood: mood, color: colors.onTile),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _maxFaceSize,
+                          maxHeight: _maxFaceSize,
+                        ),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: DayMoodFace(mood: mood, color: colors.onTile),
+                        ),
                       ),
                     ),
                   ),

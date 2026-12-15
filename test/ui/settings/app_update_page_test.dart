@@ -12,6 +12,8 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/settings/pages/about_page.dart';
 import 'package:node_diary/ui/settings/pages/app_update_page.dart';
+import 'package:node_diary/ui/settings/widgets/settings_app_icon.dart';
+import 'package:node_diary/ui/widgets/long_image/bounded_cover_image.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,6 +73,16 @@ void main() {
     TargetPlatform.macOS,
   });
 
+  void expectAppIcon(WidgetTester tester, String asset, double size) {
+    final image = find.descendant(
+      of: find.byType(SettingsAppIcon),
+      matching: find.byType(Image),
+    );
+    expect(tester.getSize(image), Size.square(size));
+    final provider = tester.widget<Image>(image).image as BoundedCoverImage;
+    expect(provider.imageProvider, AssetImage(asset));
+  }
+
   void expectCheckOnly() {
     expect(find.text('当前版本 0.6.0 (17)'), findsOneWidget);
     expect(find.text('更新设置'), findsNothing);
@@ -108,10 +120,18 @@ void main() {
             fakeRelease(desktop: true),
             AppUpdateSource.direct,
           );
+        final appleIcon = brightness == Brightness.dark
+            ? 'assets/app_icon/apple/dark.png'
+            : 'assets/app_icon/apple/default.png';
+        final icon = checkOnly
+            ? appleIcon
+            : 'assets/app_icon/mingcute_icon.png';
         await pumpPage(tester, home: const AboutPage(), brightness: brightness);
+        expectAppIcon(tester, icon, 72);
         await tester.tap(find.text('检查最新版本'));
         await tester.pumpAndSettle();
         expect(find.byType(AppUpdatePage), findsOneWidget);
+        expectAppIcon(tester, icon, 42);
         expect(find.text('发现新版本 v0.6.1'), findsOneWidget);
 
         await tester.tap(find.byTooltip('返回'));

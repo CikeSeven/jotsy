@@ -5,12 +5,11 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_update_service.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/expressive_loading_indicator.dart';
-import '../../widgets/long_image/long_image_policy.dart';
 import '../models/app_update_state.dart';
 import '../widgets/app_update_badge.dart';
 import '../widgets/app_update_labels.dart';
+import '../widgets/settings_app_icon.dart';
 import '../widgets/settings_card_group.dart';
 
 /// 更新页顶部的状态卡片：应用图标、当前版本，以及按阶段切换的状态区
@@ -18,8 +17,6 @@ import '../widgets/settings_card_group.dart';
 /// 高度变化经 `AnimatedSize` 平滑过渡，减少动画时直接切换。
 class AppUpdateStatusSection extends StatelessWidget {
   const AppUpdateStatusSection({super.key, required this.state});
-
-  static const String _appIconAssetPath = 'assets/app_icon/mingcute_icon.png';
 
   final AppUpdateState state;
 
@@ -39,32 +36,7 @@ class AppUpdateStatusSection extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Container(
-                    width: 56,
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image(
-                        image: boundedImageProvider(
-                          const AssetImage(_appIconAssetPath),
-                          width: (42 * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                          height: (42 * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                          cover: true,
-                        ),
-                        width: 42,
-                        height: 42,
-                        fit: BoxFit.cover,
-                        frameBuilder: expressiveImageFrameBuilder,
-                      ),
-                    ),
-                  ),
+                  const SettingsAppIcon.update(),
                   const SizedBox(width: AppSpacing.l),
                   Expanded(
                     child: Column(

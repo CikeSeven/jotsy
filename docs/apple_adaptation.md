@@ -1,6 +1,6 @@
 # Apple 平台适配清单
 
-范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-15，基线为 `8cd11bcc`，另含工作区中的二级页顶栏、阅读式编辑返回与更新页调整。更新页和本地网络用途说明也覆盖 macOS。
+范围：`apple` 分支的 iPhone 和 iPad。盘点日期：2026-12-15，基线为 `8cd11bcc`，另含工作区中的二级页顶栏、阅读式编辑返回与更新页调整。更新页、应用图标和本地网络用途说明也覆盖 macOS。
 
 两项 P0 已接入，待设备验收。下列优先级是开发建议，不代表已排期；勾选表示已接入，真机验证单独记录。尚未开放的平台能力属于候选功能，不是本次合并引入的回归。
 
@@ -35,7 +35,9 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 ### P2 · 品牌图标
 
-- [ ] **应用内图标**：[关于页](../lib/ui/settings/pages/about_page.dart) 和 [软件更新页](../lib/ui/settings/sections/app_update_status_section.dart) 仍引用 `mingcute_icon.png`。对照 [Apple 应用图标](../assets/app_icon/AppIcon.icon/) 核对图形、留白和明暗背景；统一 Apple 平台展示资源，其他平台不变。
+- [x] **应用内图标**：[关于页](../lib/ui/settings/pages/about_page.dart)和[软件更新页](../lib/ui/settings/sections/app_update_status_section.dart)共用 [SettingsAppIcon](../lib/ui/settings/widgets/settings_app_icon.dart)。iPhone、iPad 和 Mac 按应用主题显示 [AppIcon.icon](../assets/app_icon/AppIcon.icon/) 的明暗版本，其他平台沿用 `mingcute_icon.png`。[页面测试](../test/ui/settings/app_update_page_test.dart)覆盖五个平台的明暗主题和两处图标尺寸。
+  - [x] **明暗主题检查**：已核对 iOS Release 包内两张图标与导出文件一致，并检查 Flutter 组件渲染。复测时分别在浅色、深色主题进入“设置 → 关于 → 检查最新版本”，确认两页使用同一外观，圆角及高光未被裁切。
+  - 更新原生图标时，用 Icon Composer 从同一工程导出 iOS 的 `Default` 和 `Dark` 外观（288 × 288，保留透明圆角），分别替换 [default.png](../assets/app_icon/apple/default.png) 和 [dark.png](../assets/app_icon/apple/dark.png)。
 
 ## 第二至四阶段：原生界面
 

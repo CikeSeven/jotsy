@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/app/theme/theme.dart';
 
 /// 侧滑返回不预览上一页：手势过程中当前页不缩小、上一页不露出，松手才返回。
@@ -70,19 +72,123 @@ void main() {
     }
   });
 
-  test('Android page transition keeps the fade-forwards motion only', () {
-    final builder =
-        appTheme().pageTransitionsTheme.builders[TargetPlatform.android];
+  test('Android and desktop page transitions use the non-flashing builder', () {
+    final builders = appTheme().pageTransitionsTheme.builders;
+    final androidBuilder = builders[TargetPlatform.android];
 
-    expect(builder, isA<NoPredictiveBackPageTransitionsBuilder>());
-    expect(builder, isNot(isA<PredictiveBackPageTransitionsBuilder>()));
+    expect(androidBuilder, isA<NoPredictiveBackPageTransitionsBuilder>());
+    expect(androidBuilder, isNot(isA<PredictiveBackPageTransitionsBuilder>()));
+    expect(androidBuilder, isNot(isA<FadeForwardsPageTransitionsBuilder>()));
     // 与框架默认转场一样没有委托转场，自定义路由上推入页面时下层不跟着动。
-    expect(builder!.delegatedTransition, isNull);
+    expect(androidBuilder!.delegatedTransition, isNull);
+    expect(androidBuilder.transitionDuration, ExpressiveMotion.standard);
+    expect(androidBuilder.reverseTransitionDuration, ExpressiveMotion.medium);
+
+    // 桌面端同样复用无黑闪转场，iOS / macOS 保留原生 Cupertino 转场。
     expect(
-      builder.transitionDuration,
-      const PredictiveBackPageTransitionsBuilder().transitionDuration,
+      builders[TargetPlatform.linux],
+      isA<NoPredictiveBackPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.windows],
+      isA<NoPredictiveBackPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.iOS],
+      isA<CupertinoPageTransitionsBuilder>(),
+    );
+    expect(
+      builders[TargetPlatform.macOS],
+      isA<CupertinoPageTransitionsBuilder>(),
     );
   });
+
+  testWidgets(
+    'dark mode push and pop keep the underlying page opaque without black flash',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await _pumpNavigationPair(tester, darkTheme);
+
+      await tester.tap(find.text('first'));
+      await tester.pump();
+
+      // 进场途中多个关键时间点：下层第一页不淡出（祖先 FadeTransition 均保持 1.0），
+      // 不会出现旧页先归零、新页未淡入而整屏闪黑的空档。
+      for (final step in const <Duration>[
+        Duration(milliseconds: 40),
+        Duration(milliseconds: 80),
+        Duration(milliseconds: 80),
+      ]) {
+        await tester.pump(step);
+        expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+        expect(
+          _effectiveOpacityOf(tester, find.byKey(_secondPageKey)),
+          greaterThan(0.0),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      // 返回途中：第一页同样保持完全不透明，不会在第二页退场时露出黑底。
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump();
+      for (final step in const <Duration>[
+        Duration(milliseconds: 50),
+        Duration(milliseconds: 70),
+        Duration(milliseconds: 70),
+      ]) {
+        await tester.pump(step);
+        expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(_firstPageKey), findsOneWidget);
+      expect(find.byKey(_secondPageKey), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'interrupting a dark mode push mid-transition settles cleanly without flash',
+    (tester) async {
+      final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+      await _pumpNavigationPair(tester, darkTheme);
+
+      await tester.tap(find.text('first'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+
+      Navigator.of(tester.element(find.byKey(_secondPageKey))).pop();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_effectiveOpacityOf(tester, find.byKey(_firstPageKey)), 1.0);
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(_firstPageKey), findsOneWidget);
+      expect(find.byKey(_secondPageKey), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('RTL page transition mirrors horizontal slide direction', (
+    tester,
+  ) async {
+    final darkTheme = buildSeededAppTheme(Colors.blue, Brightness.dark);
+    await _pumpNavigationPair(
+      tester,
+      darkTheme,
+      textDirection: TextDirection.rtl,
+    );
+
+    await tester.tap(find.text('first'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    // RTL 下新页从左侧（负 x）滑向 0，旧页向右（正 x）轻退。
+    expect(tester.getTopLeft(find.byKey(_secondPageKey)).dx, lessThan(0));
+    expect(tester.getTopLeft(find.byKey(_firstPageKey)).dx, greaterThan(0));
+
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
     'back gesture does not preview the previous page and pops on commit',
@@ -144,18 +250,37 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
 
+const Key _firstPageKey = ValueKey<String>('first-page');
 const Key _secondPageKey = ValueKey<String>('second-page');
 
 Rect _screenRect(WidgetTester tester) =>
     Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
 
-/// 打开首页后用普通 MaterialPageRoute 推入第二页，停在第二页上。
-Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
+/// 汇总 [target] 所有祖先 [FadeTransition] 的叠乘不透明度。
+double _effectiveOpacityOf(WidgetTester tester, Finder target) {
+  final transitions = tester.widgetList<FadeTransition>(
+    find.ancestor(of: target, matching: find.byType(FadeTransition)),
+  );
+  var opacity = 1.0;
+  for (final transition in transitions) {
+    opacity *= transition.opacity.value;
+  }
+  return opacity;
+}
+
+Future<void> _pumpNavigationPair(
+  WidgetTester tester,
+  ThemeData theme, {
+  TextDirection textDirection = TextDirection.ltr,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
+      builder: (BuildContext context, Widget? child) =>
+          Directionality(textDirection: textDirection, child: child!),
       home: Builder(
         builder: (context) => Scaffold(
+          key: _firstPageKey,
           body: Center(
             child: TextButton(
               onPressed: () => Navigator.of(context).push(
@@ -173,6 +298,11 @@ Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
       ),
     ),
   );
+}
+
+/// 打开首页后用普通 MaterialPageRoute 推入第二页，停在第二页上。
+Future<void> _pumpSecondPage(WidgetTester tester, ThemeData theme) async {
+  await _pumpNavigationPair(tester, theme);
   await tester.tap(find.text('first'));
   await tester.pumpAndSettle();
   expect(find.text('second'), findsOneWidget);

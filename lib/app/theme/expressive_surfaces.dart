@@ -15,15 +15,22 @@ abstract final class ExpressiveSurfaces {
   static Color pageBackground(ColorScheme colors) => colors.surface;
 
   /// 首页翻页途中，缩成卡片的两页之间露出的“舞台”底色：页面底色向 scrim
-  /// 压暗一档，卡片（中途只压暗约一半）在它上面浮得起来。只在区域没有背景
-  /// 图时由 `HomeTabDepth` 铺在缩小的页面后面；静止时被页面整个盖住，不影响
-  /// 任何静态画面。暗色的页面底色本就很深，压得更多才分得出层次。
+  /// 压暗一档，卡片在它上面浮得起来。只在区域没有背景图时由 `HomeTabDepth`
+  /// 铺在缩小的页面后面；静止时被页面整个盖住，不影响任何静态画面。暗色底色
+  /// 本身已很深，压暗控制在 24%（接近 surfaceContainerLowest），保留层次又不
+  /// 至于露出死黑边缘。
   static Color tabStage(ColorScheme colors) => Color.alphaBlend(
     colors.scrim.withValues(
-      alpha: colors.brightness == Brightness.light ? 0.14 : 0.42,
+      alpha: colors.brightness == Brightness.light ? 0.14 : 0.24,
     ),
     pageBackground(colors),
   );
+
+  /// 模态底部面板的默认遮罩色：
+  /// - 亮色取 Material 3 标准的 32% scrim，替代框架遗留的 54% 纯黑；
+  /// - 暗色页面本身已很深，取 24% scrim，明确模态焦点而不把整屏压成死黑。
+  static Color bottomSheetBarrierColor(ColorScheme colors) => colors.scrim
+      .withValues(alpha: colors.brightness == Brightness.light ? 0.32 : 0.24);
 
   /// 卡片纯净表面底色：
   /// - 亮色模式下使用纯白 (surfaceContainerLowest)，彻底消除发灰与脏感；
@@ -115,12 +122,15 @@ abstract final class ExpressiveSurfaces {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        // 暗色面板用 surfaceContainer：比页面底色与卡片高一档（不再与深黑遮罩
+        // 糊成一片），同时仍低于面板内常用的 surfaceContainerHigh 分组/胶囊色。
         backgroundColor: isLight
             ? colors.surfaceContainerLowest
-            : colors.surfaceContainerLow,
+            : colors.surfaceContainer,
         modalBackgroundColor: isLight
             ? colors.surfaceContainerLowest
-            : colors.surfaceContainerLow,
+            : colors.surfaceContainer,
+        modalBarrierColor: bottomSheetBarrierColor(colors),
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         dragHandleColor: colors.onSurfaceVariant,

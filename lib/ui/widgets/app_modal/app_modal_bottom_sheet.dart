@@ -133,6 +133,9 @@ Future<T?> showAppModalBottomSheet<T>({
           ),
   );
 
+  final effectiveBarrierColor =
+      barrierColor ?? appGlassSheetBarrierColor(context, glass);
+
   if (canDismiss != null) {
     return _pushDismissLockedBottomSheet<T>(
       context: context,
@@ -142,7 +145,7 @@ Future<T?> showAppModalBottomSheet<T>({
       elevation: 0,
       showDragHandle: false,
       constraints: constraints,
-      barrierColor: barrierColor,
+      barrierColor: effectiveBarrierColor,
       barrierLabel: barrierLabel,
       isScrollControlled: isScrollControlled,
       useRootNavigator: useRootNavigator,
@@ -163,7 +166,7 @@ Future<T?> showAppModalBottomSheet<T>({
     elevation: 0,
     showDragHandle: false,
     constraints: constraints,
-    barrierColor: barrierColor,
+    barrierColor: effectiveBarrierColor,
     barrierLabel: barrierLabel,
     isScrollControlled: isScrollControlled,
     useRootNavigator: useRootNavigator,
@@ -175,6 +178,23 @@ Future<T?> showAppModalBottomSheet<T>({
     requestFocus: requestFocus,
     builder: glassBuilder,
   );
+}
+
+/// 玻璃底部面板的默认遮罩色。
+///
+/// 玻璃面板已靠背景模糊与描边拉开层次，遮罩过重会把上方页面以及面板自身透过
+/// 模糊采样的底层画面一起压黑：
+/// - 能模糊时亮色取 scrim 24%（与玻璃对话框同口径），暗色取 18%，避免整屏压暗；
+/// - 不能模糊（高对比度或模糊半径为 0）时退回主题里的经典底部面板遮罩色。
+Color appGlassSheetBarrierColor(BuildContext context, AppGlassResolved glass) {
+  final theme = Theme.of(context);
+  final colors = theme.colorScheme;
+  final isLight = colors.brightness == Brightness.light;
+  if (!glass.canBlur) {
+    return theme.bottomSheetTheme.modalBarrierColor ??
+        colors.scrim.withValues(alpha: isLight ? 0.32 : 0.24);
+  }
+  return colors.scrim.withValues(alpha: isLight ? 0.24 : 0.18);
 }
 
 Future<T?> _pushDismissLockedBottomSheet<T>({

@@ -267,7 +267,11 @@ extension _HomePagePager on _HomePageState {
                     depth: depth,
                     hold: hold,
                     stage: stage,
-                    scrim: scheme.scrim,
+                    // 暗色模式页面本身已很深，景深压暗减半（最大 8%、半程 4%），
+                    // 保留卡片退远层次而不把整页压黑。
+                    scrim: scheme.brightness == Brightness.dark
+                        ? scheme.scrim.withValues(alpha: 0.5)
+                        : scheme.scrim,
                     paintsBackground: paintsBackground,
                   ),
               ], addRepaintBoundaries: false),

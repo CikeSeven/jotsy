@@ -100,26 +100,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(result, 'picked');
     });
+
+    testWidgets('暗色模式下经典面板采用更轻的遮罩色，避免整屏过暗', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        modalHarness(
+          brightness: Brightness.dark,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            builder: (_) => _body,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final route =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final scheme = Theme.of(tester.element(find.text('open'))).colorScheme;
+      expect(route.barrierColor, scheme.scrim.withValues(alpha: 0.24));
+      expect(route.barrierColor.a, lessThan(Colors.black54.a));
+    });
   });
 
   group('玻璃材质', () {
     Future<void> openGlass(
       WidgetTester tester, {
+      Brightness brightness = Brightness.light,
       bool? showDragHandle,
       bool highContrast = false,
       bool isScrollControlled = false,
+      Color? barrierColor,
       WidgetBuilder? builder,
       bool settle = true,
     }) async {
       await tester.pumpWidget(
         modalHarness(
           style: kGlassStyle,
+          brightness: brightness,
           highContrast: highContrast,
           onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
             context: context,
             useSafeArea: true,
             showDragHandle: showDragHandle,
             isScrollControlled: isScrollControlled,
+            barrierColor: barrierColor,
             builder: builder ?? (_) => _body,
           ),
         ),
@@ -230,6 +253,73 @@ void main() {
         find.descendant(of: glassFinder, matching: find.byType(BackdropFilter)),
       );
       expect(filter.enabled, isFalse);
+      final route =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final theme = Theme.of(tester.element(find.text('open')));
+      expect(route.barrierColor, theme.bottomSheetTheme.modalBarrierColor);
+    });
+
+    testWidgets('玻璃面板在明暗模式下使用更通透的遮罩，显式传入 barrierColor 时优先保留', (
+      WidgetTester tester,
+    ) async {
+      await openGlass(tester, brightness: Brightness.light);
+      final lightRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final lightScheme = Theme.of(
+        tester.element(find.text('open')),
+      ).colorScheme;
+      expect(
+        lightRoute.barrierColor,
+        lightScheme.scrim.withValues(alpha: 0.24),
+      );
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      await openGlass(tester, brightness: Brightness.dark);
+      final darkRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      final darkScheme = Theme.of(
+        tester.element(find.text('open')),
+      ).colorScheme;
+      expect(darkRoute.barrierColor, darkScheme.scrim.withValues(alpha: 0.18));
+      expect(darkRoute.barrierColor.a, lessThan(lightRoute.barrierColor.a));
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      const customBarrier = Color(0x29000000);
+      await openGlass(
+        tester,
+        brightness: Brightness.dark,
+        barrierColor: customBarrier,
+      );
+      final customRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      expect(customRoute.barrierColor, customBarrier);
+      Navigator.of(tester.element(find.text('body'))).pop();
+      await tester.pumpAndSettle();
+
+      // 带 canDismiss 的玻璃面板同样使用暗色轻遮罩。
+      final canDismiss = ValueNotifier<bool>(true);
+      addTearDown(canDismiss.dispose);
+      await tester.pumpWidget(
+        modalHarness(
+          style: kGlassStyle,
+          brightness: Brightness.dark,
+          onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+            context: context,
+            canDismiss: canDismiss,
+            builder: (_) => _body,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final lockedRoute =
+          topRoute(tester, find.text('body'))! as ModalBottomSheetRoute<void>;
+      expect(
+        lockedRoute.barrierColor,
+        darkScheme.scrim.withValues(alpha: 0.18),
+      );
     });
 
     testWidgets('isScrollControlled + 键盘：内容按 viewInsets 让开，不被遮住', (

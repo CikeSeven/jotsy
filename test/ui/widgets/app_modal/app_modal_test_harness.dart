@@ -14,11 +14,13 @@ const AppGlassStyle kGlassStyle = AppGlassStyle(mode: AppGlassMode.glass);
 /// 应用里 `MaterialApp.builder` 的位置一致。
 Widget modalHarness({
   AppGlassStyle style = AppGlassStyle.defaults,
+  Brightness brightness = Brightness.light,
   bool highContrast = false,
   required void Function(BuildContext context) onOpen,
 }) {
   return MaterialApp(
-    theme: expressiveTestTheme(Brightness.light),
+    theme: expressiveTestTheme(brightness),
+    themeAnimationDuration: Duration.zero,
     builder: (BuildContext context, Widget? child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(highContrast: highContrast),
       child: AppGlassScope(style: style, child: child!),

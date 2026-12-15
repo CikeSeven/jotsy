@@ -120,6 +120,10 @@ class AppLockController extends ChangeNotifier {
   /// 正在判断验证方式或正在进行系统验证：系统验证方式的遮罩显示加载指示。
   bool get unlocking => _unlocking;
 
+  /// 冷启动首次检查尚未执行、但应用锁已启用：在帧后回调触发 [start] 之前即
+  /// 视为已盖上遮罩，避免首页在首帧无锁露出一瞬后再被遮罩盖住。
+  bool get pendingStartLock => !_started && _enabled;
+
   AppLockOptions get options => _options;
 
   set options(AppLockOptions next) {
@@ -193,9 +197,10 @@ class AppLockController extends ChangeNotifier {
       _cancelIdle();
       final wasLocked = _locked;
       _locked = true;
-      // 还没盖住时先进入“判断中”：读出验证方式之前显示加载指示。已经盖着时
-      // 保持原样，应用密码的输入不会闪成加载指示再换回来。
-      if (!wasLocked) _unlocking = true;
+      // 还没盖住且验证方式尚未同步确认为应用密码时，先进入“判断中”显示加载指示；
+      // 已经盖着或已确认配置了应用密码时保持不进加载态，避免先闪系统验证遮罩再
+      // 交叉淡入密码输入。
+      if (!wasLocked && !_verifier.hasLoadedPasscode) _unlocking = true;
       _notify();
 
       final available = await _verifier.isAvailable();

@@ -44,6 +44,10 @@ class IdentityVerifier {
   /// 是否正在弹系统验证（含指纹 / 面容）。
   bool get systemPromptActive => _systemPrompts > 0;
 
+  /// 密码存储是否已就绪且配置了应用密码（同步读取，不阻塞首帧）。
+  bool get hasLoadedPasscode =>
+      _ref.read(appPasscodeConfigProvider).hasPasscode;
+
   Future<bool> _trackSystemPrompt(Future<bool> Function() run) async {
     _systemPrompts++;
     try {

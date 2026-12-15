@@ -275,16 +275,19 @@ class DiariesListSection extends StatelessWidget {
       return SliverToBoxAdapter(
         child: _revealPlain(
           0,
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.m,
-              vertical: AppSpacing.m,
-            ),
-            // 最后一篇被归档/删除、或首屏没有日记时淡入上移，而不是硬切出现。
-            child: ExpressiveEntrance(
-              child:
-                  emptyState ??
-                  DiariesEmptyState(isSearchResultEmpty: isSearchResultEmpty),
+          LaunchReveal(
+            slot: LaunchRevealSlot.content(0),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.m,
+                vertical: AppSpacing.m,
+              ),
+              // 最后一篇被归档/删除、或首屏没有日记时淡入上移，而不是硬切出现。
+              child: ExpressiveEntrance(
+                child:
+                    emptyState ??
+                    DiariesEmptyState(isSearchResultEmpty: isSearchResultEmpty),
+              ),
             ),
           ),
         ),

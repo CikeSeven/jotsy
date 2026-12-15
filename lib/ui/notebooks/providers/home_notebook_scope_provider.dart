@@ -117,8 +117,17 @@ class HomeNotebookScopeNotifier extends Notifier<HomeNotebookScope> {
   /// 本次运行里范围被切换过：之后到达的启动恢复结果不再覆盖它。
   bool _moved = false;
 
+  /// 是否已将冷启动“记住标签筛选”同步写入本控制器（含停在日记本/未收录时
+  /// 暂存到 [_allScopeTagIds] 的情形）。
+  bool _startupTagMemoryApplied = false;
+
+  bool get startupTagMemoryApplied => _startupTagMemoryApplied;
+
   @override
   HomeNotebookScope build() {
+    _allScopeTagIds = const <int>{};
+    _moved = false;
+    _startupTagMemoryApplied = false;
     ref.listen<AsyncValue<HomeNotebookScopeResolution>>(
       homeNotebookScopeRestoreProvider,
       (_, next) {
@@ -126,24 +135,52 @@ class HomeNotebookScopeNotifier extends Notifier<HomeNotebookScope> {
         if (restored == null || restored.isAll || _moved || !state.isAll) {
           return;
         }
-        // 与 [enter] 同一口径：此前已生效的全部日记筛选（标签记忆可能先一步
-        // 恢复）留到回到全部日记时还原，本子里从空选择开始。
+        // 与 [enter] 同一口径：此前已生效的全部日记筛选留到回到全部日记时还原，
+        // 本子里从空选择开始。注意 NotebookLockLayer 往往早于范围恢复初始化本
+        // notifier，此时 DiaryFilterNotifier 因范围已非全部日记会返回空选择，
+        // 需同步从设置兜底读回记住的标签，避免返回全部日记后丢失原筛选。
         final filter = ref.read(diaryFilterProvider.notifier);
-        _allScopeTagIds = <int>{
-          ...ref.read(diaryFilterProvider).selectedTagIds,
-        };
+        final currentTags = ref.read(diaryFilterProvider).selectedTagIds;
+        if (currentTags.isNotEmpty) {
+          _allScopeTagIds = <int>{...currentTags};
+          _startupTagMemoryApplied = true;
+        } else {
+          final settings = ref.read(settingsServiceProvider).asData?.value;
+          if (settings != null) {
+            if (_allScopeTagIds.isEmpty) {
+              final remembered = startupRememberedTagIds(settings);
+              if (remembered.isNotEmpty) {
+                _allScopeTagIds = remembered.toSet();
+              }
+            }
+            _startupTagMemoryApplied = true;
+          }
+        }
         state = restored;
         filter.setTags(const <int>[]);
       },
     );
-    return ref.read(homeNotebookScopeRestoreProvider).value?.state ??
+    final initial =
+        ref.read(homeNotebookScopeRestoreProvider).value?.state ??
         HomeNotebookScope.all;
+    if (!initial.isAll) {
+      final settings = ref.read(settingsServiceProvider).asData?.value;
+      if (settings != null) {
+        final remembered = startupRememberedTagIds(settings);
+        if (remembered.isNotEmpty) {
+          _allScopeTagIds = remembered.toSet();
+        }
+        _startupTagMemoryApplied = true;
+      }
+    }
+    return initial;
   }
 
   /// 启动时按“记住标签筛选”恢复的全部日记标签：停在全部日记时直接作为
   /// 筛选；恢复到了日记本或未收录时先记下，回到全部日记时还原（与从全部
   /// 日记进入日记本时同一口径，本子里从空选择开始）。
   void restoreAllScopeTags(Iterable<int> tagIds) {
+    _startupTagMemoryApplied = true;
     if (state.isAll) {
       ref.read(diaryFilterProvider.notifier).setTags(tagIds);
     } else {

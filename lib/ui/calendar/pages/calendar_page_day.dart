@@ -130,9 +130,7 @@ extension _CalendarPageDay on _CalendarPageState {
         CalendarDayCardsSliver(
           day: day.day,
           diaries: day.diaries,
-          maxVisibleTags:
-              ref.watch(diaryCardTagLimitProvider).asData?.value ??
-              SettingsService.defaultDiaryCardTagLimit,
+          maxVisibleTags: ref.watch(diaryCardTagLimitProvider),
           cardStyle: ref.watch(diaryCardStyleProvider),
           moodPalette: ref.watch(diaryMoodPaletteProvider),
           commentCounts:

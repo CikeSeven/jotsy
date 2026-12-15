@@ -2,6 +2,14 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_rail.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_top_rows.dart';
 import 'package:node_diary/ui/widgets/expressive_entrance.dart';
 import 'package:node_diary/ui/widgets/glass/glass_reveal.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
@@ -291,5 +299,111 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('GlassRevealContent', () {
+    testWidgets(
+      'fades non-glass pinned header and timeline rail without wrapping glass cards in Opacity',
+      (tester) async {
+        final diary = DiaryWithTags(
+          diary: Diary(
+            id: 1,
+            diaryId: 'p1',
+            title: 'Pinned note',
+            content: '[]',
+            contentText: 'body',
+            metadata: '{}',
+            createdAt: DateTime(2026, 12, 14, 9, 0),
+            updatedAt: DateTime(2026, 12, 14, 9, 0),
+            isArchived: false,
+            isPinned: true,
+            isDeleted: false,
+          ),
+          tags: const <Tag>[],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AppGlassScope(
+              style: const AppGlassStyle(mode: AppGlassMode.glass),
+              child: Scaffold(
+                body: SizedBox(
+                  key: _rootKey,
+                  width: 360,
+                  child: GlassReveal(
+                    progress: 0.25,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        TimelinePinnedStrip(
+                          diaries: <DiaryWithTags>[diary],
+                          onOpenDiary: (_) {},
+                        ),
+                        TimelineRailRow(
+                          railStyle: TimelineRailStyle.solid,
+                          isTodayRail: true,
+                          connectTop: true,
+                          connectBottom: true,
+                          node: const SizedBox(
+                            key: ValueKey<String>('rail-node'),
+                            width: 12,
+                            height: 12,
+                          ),
+                          child: const SizedBox(
+                            key: ValueKey<String>('rail-card'),
+                            height: 48,
+                            child: _glass,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 置顶横条标题在 GlassSurface 之外，仍经 GlassRevealContent 同步降到 0.25。
+        final pinnedHeaderOpacity = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.textContaining('Pinned'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(pinnedHeaderOpacity.opacity, 0.25);
+
+        // 时间线左侧节点同样随 GlassRevealContent 同步降到 0.25。
+        final railNodeOpacity = tester.widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byKey(const ValueKey<String>('rail-node')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        );
+        expect(railNodeOpacity.opacity, 0.25);
+
+        // 任何 GlassSurface 的祖先都不允许被 GlassRevealContent 套进 Opacity。
+        for (final element in find.byType(GlassSurface).evaluate()) {
+          var wrappedInGlassRevealContent = false;
+          element.visitAncestorElements((Element ancestor) {
+            if (ancestor.widget.key == _rootKey) return false;
+            if (ancestor.widget is GlassRevealContent ||
+                ancestor.widget is Opacity) {
+              wrappedInGlassRevealContent = true;
+              return false;
+            }
+            return true;
+          });
+          expect(wrappedInGlassRevealContent, isFalse);
+        }
+      },
+    );
   });
 }

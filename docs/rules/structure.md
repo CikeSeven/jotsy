@@ -72,7 +72,7 @@
   - 平铺文件：`app_top_bar.dart`、`day_boundary_scope.dart`（`DiaryDayBoundaryScope`）、`form_width.dart`、`keyboard_visibility.dart`（`KeyboardVisibility` / `KeyboardInsetPadding`）、`snack_bar_clearance.dart`（`SnackBarClearanceHost` / `SnackBarClearanceArea`）、`width_layout_builder.dart`、`expressive_*.dart`（按钮组、加载、确定进度条 `ExpressiveProgressBar`、入场、图片淡入 `expressiveImageFrameBuilder`）、`delayed_loading_indicator.dart` / `action_loading_overlay.dart`、`launch_reveal.dart`、看图 `image_viewer_page.dart`（`openImageViewer`）、`reorder_handle.dart`、`desktop_horizontal_scroll.dart`、`editing_session_blocker.dart`、滚动显隐判定 `scroll_chrome_hider.dart`、颜色选择、图标单选网格 `accent_icon_grid.dart`（日记本与打卡共用）。
   - 列表动效与稳定排布：进出场 `list_item_presence.dart`、让位（FLIP）`list_make_room.dart` / `list_make_room_slivers.dart`、位置稳定瀑布流 `sliver_stable_masonry_grid.dart`、数据变化编排 `list_change_host.dart`（`ListChangeHost`，日记与待办共用）、整块折叠 `sliver_collapse.dart`（`AnimatedSliverCollapse`）、逐位滚动的计数 `rolling_text.dart` / `animated_rolling_text.dart`。
   - `floating_top_bar/`：日记页浮岛顶栏（`FloatingTopBarHost`、岛与动作胶囊、标题岛、状态栏渐隐带、`FloatingTopBarCover`）。
-  - `app_modal/`：`showAppModalBottomSheet` / `showAppDialog` 唯一入口。
+  - `app_modal/`：`showAppModalBottomSheet` / `showAppDialog` 唯一入口，`app_date_time_picker.dart` 统一单日与时刻选择。`ios_system_modal.dart` 绑定原生弹层生命周期，`ios_system_alert.dart`、`ios_picker_sheet.dart` 和 `ios_choice_sheet.dart` 负责确认、选择器和列表配置；iOS 端在 `ios/Runner/IosModalPresenter.swift`、`IosDateTimeController.swift` 与 `IosChoicesController.swift`。
   - `expressive_menu/`：锚定弹出菜单 `ExpressiveMenuAnchor` / `ExpressiveMenuButton` 与二级菜单。
   - `text_selection_menu/`：文字选区菜单（`appTextContextMenuBuilder`、`AppTextSelectionMenu.adaptive`）。
   - `glass/`：磨砂玻璃 `GlassSurface`、背景取样与模糊缓存、`GlassReveal`。

@@ -14,6 +14,7 @@ import 'expressive_menu/expressive_menu.dart';
 import 'floating_top_bar/floating_island.dart';
 import 'floating_top_bar/floating_island_button.dart';
 import 'glass/ios_liquid_glass_surface.dart';
+import 'select_all_button.dart';
 
 part 'app_top_bar/ios_app_top_bar_buttons.dart';
 
@@ -209,7 +210,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           ? _IosAppTopBarButtons(foreground, barTheme)
           : null;
       final nativeLeading = buttons?.leading(start);
-      final group = buttons?.actions(actions, direction);
+      final group = buttons?.actions(context, actions, direction);
       return AppBar(
         title: title,
         leading: nativeLeading ?? start,

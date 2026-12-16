@@ -101,6 +101,8 @@ import 'package:node_diary/ui/widgets/container_transform/morph_landing.dart';
 import 'package:node_diary/ui/widgets/list_make_room.dart';
 import '../controllers/diary_create_morph.dart';
 import 'package:node_diary/ui/widgets/launch_reveal.dart';
+import 'package:node_diary/ui/widgets/glass/glass_reveal.dart';
+import 'package:node_diary/ui/widgets/page_header.dart';
 import '../../ai/controllers/ai_chat_return_flow.dart';
 import '../../ai/providers/ai_chat_return_provider.dart';
 import '../../calendar/providers/calendar_focus_request_provider.dart';
@@ -877,8 +879,15 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         final headerContent = SizedBox(
           key: _switcherHeaderKey,
           height: _headerCollapsibleHeight,
-          child: LaunchReveal(
+          child: LaunchReveal.builder(
             slot: LaunchRevealSlot.masthead,
+            // 滑入和缩放仍由启动编排驱动；原生按钮组不能进透明度层。
+            builder: (context, opacity, child) => HomeHeaderActions.resolve(
+              context,
+              (native) => native
+                  ? GlassReveal(progress: opacity, child: child!)
+                  : Opacity(opacity: opacity, child: child),
+            ),
             // 只让顶栏随草稿份数与（多选时）列表的完整时间轴重建，不牵动整页。
             child: Consumer(
               builder: (context, ref, _) {

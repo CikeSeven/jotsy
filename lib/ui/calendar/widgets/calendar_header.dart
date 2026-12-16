@@ -4,6 +4,7 @@ import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_glass_field.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
+import 'package:node_diary/ui/widgets/floating_top_bar/floating_island_button.dart';
 import 'package:node_diary/ui/widgets/page_header.dart';
 
 /// 日历页头：与其他 Tab 同一个 [PageHeader]（64dp，铺到状态栏，叠在内容
@@ -97,6 +98,42 @@ class CalendarHeader extends StatelessWidget {
           child: Text(l10n.calendarDisplayOptionsTooltip),
         ),
     ];
+    final arrows = [
+      if (showArrows) ...[
+        FloatingIslandButton(
+          id: 'calendarPrevious',
+          tooltip: previousTooltip ?? l10n.autoT0184,
+          onPressed: onPreviousMonth,
+          icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
+        ),
+        FloatingIslandButton(
+          id: 'calendarNext',
+          tooltip: nextTooltip ?? l10n.autoT0185,
+          onPressed: onNextMonth,
+          icon: const FaIcon(FontAwesomeIcons.angleRight, size: 18),
+        ),
+      ],
+    ];
+    final today = FloatingIslandButton(
+      id: 'calendarToday',
+      tooltip: l10n.autoT0180,
+      onPressed: onJumpToToday,
+      icon: const FaIcon(FontAwesomeIcons.calendarDay, size: 18),
+    );
+    final more = moreItems.isEmpty
+        ? null
+        : FloatingIslandButton.menu(
+            id: 'calendarMore',
+            tooltip: l10n.autoT0125,
+            icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18),
+            badge: (icon) => Badge(
+              isLabelVisible: filterActive,
+              smallSize: 7,
+              backgroundColor: theme.colorScheme.tertiary,
+              child: icon,
+            ),
+            items: moreItems,
+          );
     return PageHeader(
       title: title,
       titleChild: _MonthTitle(title: title, month: month),
@@ -107,37 +144,24 @@ class CalendarHeader extends StatelessWidget {
       ),
       onTitleTap: onPickDate,
       titleTooltip: titleTooltip,
-      actions: <Widget>[
-        if (showArrows) ...<Widget>[
-          IconButton(
-            tooltip: previousTooltip ?? l10n.autoT0184,
-            onPressed: onPreviousMonth,
-            icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
+      actions: [
+        HomeHeaderActions(
+          buttons: (_) => [...arrows, today, ?more],
+          fallback: (context) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final arrow in arrows) arrow.flutterButton(),
+              if (showArrows) const SizedBox(width: 4),
+              IconButton.filledTonal(
+                style: AppGlassField.tonalButtonStyle(context),
+                tooltip: today.tooltip,
+                onPressed: today.onPressed,
+                icon: today.icon,
+              ),
+              if (more != null) more.flutterButton(),
+            ],
           ),
-          IconButton(
-            tooltip: nextTooltip ?? l10n.autoT0185,
-            onPressed: onNextMonth,
-            icon: const FaIcon(FontAwesomeIcons.angleRight, size: 18),
-          ),
-          const SizedBox(width: 4),
-        ],
-        IconButton.filledTonal(
-          style: AppGlassField.tonalButtonStyle(context),
-          tooltip: l10n.autoT0180,
-          onPressed: onJumpToToday,
-          icon: const FaIcon(FontAwesomeIcons.calendarDay, size: 18),
         ),
-        if (moreItems.isNotEmpty)
-          ExpressiveMenuButton(
-            tooltip: l10n.autoT0125,
-            icon: Badge(
-              isLabelVisible: filterActive,
-              smallSize: 7,
-              backgroundColor: theme.colorScheme.tertiary,
-              child: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18),
-            ),
-            items: moreItems,
-          ),
       ],
     );
   }

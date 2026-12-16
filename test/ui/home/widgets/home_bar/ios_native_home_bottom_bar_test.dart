@@ -741,11 +741,16 @@ void main() {
         ),
       );
       expect(islands, findsNWidgets(2));
-      expect(bridge.buttonGroups, hasLength(2));
-      final back = bridge.buttonGroups.singleWhere(
-        (v) => v.state['back'] == true,
+      // 首页的原生排序菜单也已挂载，编辑器仍只能创建返回、操作两组。
+      final homeMenu = bridge.buttonGroups.singleWhere(
+        (group) => group.items.any((item) => item['id'] == 'diaryViewOptions'),
       );
-      final actions = bridge.buttonGroups.singleWhere(
+      final editorGroups = bridge.buttonGroups.where(
+        (group) => group != homeMenu,
+      );
+      expect(editorGroups, hasLength(2));
+      final back = editorGroups.singleWhere((v) => v.state['back'] == true);
+      final actions = editorGroups.singleWhere(
         (v) => !v.isToolbar && v.state['back'] == false,
       );
       expect(back.items.single['label'], l10n.commonBack);

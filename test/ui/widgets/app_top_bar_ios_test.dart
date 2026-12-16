@@ -12,6 +12,7 @@ import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_backdrop.dart';
+import 'package:node_diary/ui/diaries/sections/diary_drafts_top_bar.dart';
 import 'package:node_diary/ui/settings/pages/recycle_bin_page.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
@@ -119,10 +120,14 @@ void main() {
     );
     await h.settle();
     await tester.pumpAndSettle();
-    final view = harness.buttons.single;
+    final view = harness.buttons.singleWhere((v) => v.state['back'] == true);
+    final actions = harness.buttons.singleWhere(
+      (v) => v.state['back'] == false,
+    );
     final backId = view.items.single['id'];
     expect(view.items.single['label'], h.l10n.commonBack);
-    await tester.tap(find.byTooltip(h.l10n.commonSelectAll));
+    expect(actions.item('selectAll')['label'], h.l10n.commonSelectAll);
+    await actions.send('onAction', 'selectAll');
     await tester.pumpAndSettle();
     final cancel = view.items.single;
     expect(cancel['label'], h.l10n.commonCancel);
@@ -130,16 +135,48 @@ void main() {
     expect(cancel['id'], isNot(backId));
     await view.send('onAction', backId);
     await tester.pumpAndSettle();
-    expect(find.byTooltip(h.l10n.commonDeselectAll), findsOneWidget);
+    expect(actions.item('selectAll')['label'], h.l10n.commonDeselectAll);
+    expect(actions.item('selectAll')['selected'], true);
     await view.send('onAction', cancel['id']);
     await tester.pumpAndSettle();
     await view.send('onAction', cancel['id']);
     await tester.pumpAndSettle();
-    expect(find.byTooltip(h.l10n.commonSelectAll), findsOneWidget);
+    expect(actions.item('selectAll')['label'], h.l10n.commonSelectAll);
+    expect(actions.item('selectAll')['selected'], false);
     await view.send('onAction', view.items.single['id']);
     await tester.pumpAndSettle();
     expect(find.byType(RecycleBinPage), findsNothing);
     await h.unmount();
+  }, variant: _ios);
+
+  testWidgets('草稿箱全选与删除共用一颗原生胶囊，停用后拒绝删除', (tester) async {
+    var deleted = 0;
+    Future<void> pump(bool selected) => pumpGlassIsland(
+      tester,
+      Scaffold(
+        appBar: DiaryDraftsTopBar(
+          selectionMode: true,
+          selectedCount: selected ? 3 : 0,
+          allSelected: selected,
+          onCancelSelection: () {},
+          onEnterSelection: null,
+          onToggleSelectAll: () {},
+          onDelete: selected ? () => deleted++ : null,
+        ),
+      ),
+    );
+    await pump(true);
+    final group = harness.buttons.singleWhere((view) => view.items.length == 2);
+    expect(group.items.first['selected'], isTrue);
+    expect(group.items.last['codePoint'], FontAwesomeIcons.trashCan.codePoint);
+    expect(tester.getSize(find.byType(UiKitView).last), const Size(96, 48));
+    final id = group.items.last['id'];
+    await group.send('onAction', id);
+    await pump(false);
+    expect(group.items.first['selected'], isFalse);
+    expect(group.items.last['enabled'], isFalse);
+    await group.send('onAction', id);
+    expect(deleted, 1);
   }, variant: _ios);
 
   for (final brightness in Brightness.values) {

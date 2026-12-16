@@ -23,6 +23,7 @@ import '../../settings/providers/app_features_provider.dart';
 import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/delayed_loading_gate.dart';
 import '../../widgets/expressive_entrance.dart';
+import '../../widgets/floating_top_bar/floating_island_button.dart';
 import '../../widgets/page_header.dart';
 import '../../widgets/width_layout_builder.dart';
 import '../controllers/explore_module_actions.dart';
@@ -245,10 +246,15 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           PageHeader(
             title: l10n.autoT0058,
             actions: <Widget>[
-              IconButton(
-                tooltip: l10n.exploreCustomize,
-                onPressed: () => _openCustomize(null),
-                icon: const FaIcon(FontAwesomeIcons.sliders, size: 18),
+              HomeHeaderActions(
+                buttons: (_) => [
+                  FloatingIslandButton(
+                    id: 'exploreCustomize',
+                    tooltip: l10n.exploreCustomize,
+                    onPressed: () => _openCustomize(null),
+                    icon: const FaIcon(FontAwesomeIcons.sliders, size: 18),
+                  ),
+                ],
               ),
             ],
           ),

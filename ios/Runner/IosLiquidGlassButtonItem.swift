@@ -10,6 +10,7 @@ struct GlassAction: Equatable {
   let id: String
   let label: String
   let enabled: Bool
+  let selected: Bool?
   let codePoint: Int
   let fontFamily: String
   let size: CGFloat
@@ -28,6 +29,7 @@ struct GlassAction: Equatable {
     self.id = id
     self.label = label
     self.enabled = enabled
+    selected = toolbar ? nil : row["selected"] as? Bool
     self.codePoint = codePoint
     fontFamily = family
     self.size = size
@@ -61,6 +63,14 @@ struct GlassAction: Equatable {
     button.configuration = configuration
     button.isEnabled = enabled && menu?.isEmpty != true
     button.accessibilityLabel = label
+    if !back, slot == nil {
+      // 全选标记由 Flutter 提供图形与颜色，只向 VoiceOver 传达选中态。
+      if selected == true {
+        button.accessibilityTraits.insert(.selected)
+      } else {
+        button.accessibilityTraits.remove(.selected)
+      }
+    }
   }
 }
 

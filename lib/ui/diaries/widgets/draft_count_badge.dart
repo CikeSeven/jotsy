@@ -27,10 +27,14 @@ class DraftCountBadge extends StatefulWidget {
     required this.count,
     required this.child,
     this.maxCount = 99,
+    this.maxLabelWidth,
   });
 
   final int count;
   final int maxCount;
+
+  /// 组合胶囊中给相邻按钮留出空间。只缩放放不下的数字，不改变角标高度。
+  final double? maxLabelWidth;
 
   /// 角标所在的图标。
   final Widget child;
@@ -215,6 +219,17 @@ class _DraftCountBadgeState extends State<DraftCountBadge>
     final scheme = theme.colorScheme;
     final textStyle = (theme.textTheme.labelSmall ?? const TextStyle())
         .copyWith(color: scheme.onPrimary);
+    final digits = AnimatedBuilder(
+      animation: _roll,
+      builder: (BuildContext context, Widget? _) => RollingText(
+        from: _rollFrom,
+        to: _label,
+        progress: _roll.value,
+        upward: _rollUp,
+        style: textStyle,
+      ),
+    );
+    final width = widget.maxLabelWidth;
     final pill = DefaultTextStyle(
       style: textStyle,
       child: Container(
@@ -226,16 +241,12 @@ class _DraftCountBadgeState extends State<DraftCountBadge>
           color: scheme.primary,
           shape: const StadiumBorder(),
         ),
-        child: AnimatedBuilder(
-          animation: _roll,
-          builder: (BuildContext context, Widget? _) => RollingText(
-            from: _rollFrom,
-            to: _label,
-            progress: _roll.value,
-            upward: _rollUp,
-            style: textStyle,
-          ),
-        ),
+        child: width == null
+            ? digits
+            : ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width),
+                child: FittedBox(fit: BoxFit.scaleDown, child: digits),
+              ),
       ),
     );
     return Stack(
@@ -288,7 +299,7 @@ class _BadgePlacement extends SingleChildLayoutDelegate {
   Offset getPositionForChild(Size size, Size childSize) =>
       textDirection == TextDirection.ltr
       ? Offset(size.width - 12, -4)
-      : const Offset(-4, -4);
+      : Offset(12 - childSize.width, -4);
 
   @override
   bool shouldRelayout(_BadgePlacement oldDelegate) =>

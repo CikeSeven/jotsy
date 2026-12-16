@@ -6,12 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/sections/diary_head_section.dart';
+import 'package:node_diary/ui/diaries/sections/diary_view_options_menu.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_time_picker.dart';
 import 'package:node_diary/ui/todos/widgets/todo_due_sheet.dart';
 import 'package:node_diary/ui/widgets/app_modal/app_date_time_picker.dart';
 import 'package:node_diary/ui/widgets/app_modal/app_dialog.dart';
+import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
 
 import '../../../support/ios_liquid_glass_harness.dart';
 
@@ -232,5 +236,42 @@ void main() {
     expect(await select(6, [24, 0]), isNull);
     expect(await select(8), isNotNull);
     expect(await select(30), isNull);
+  }, variant: _ios);
+
+  testWidgets('首页排序与布局用同一个系统菜单，连续选择后不复用过期回调', (tester) async {
+    var mode = DiarySortMode.updatedDesc;
+    var layout = DiaryLayoutMode.list;
+    await pumpGlassIsland(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => DiaryViewOptionsMenuButton(
+          options: DiaryViewMenuOptions(
+            onOpenArchived: () {},
+            sortMode: mode,
+            layoutMode: layout,
+            onSortModeChanged: (v) => setState(() => mode = v),
+            onLayoutModeChanged: (v) => setState(() => layout = v),
+            onOpenCardStyle: () {},
+          ),
+        ),
+      ),
+    );
+    final view = harness.buttons.single;
+    List children(int index) =>
+        view.items.single['menu'][index]['children'] as List;
+    expect(find.byType(ExpressiveMenuButton), findsNothing);
+    expect(children(2).first['selected'], true);
+    final old = children(2).first['id'];
+    await view.send('onMenuAction', children(2)[1]['id']);
+    await tester.pumpAndSettle();
+    expect(mode, DiarySortMode.createdDesc);
+    expect(children(2)[1]['selected'], true);
+    await view.send('onMenuAction', old);
+    await view.send('onMenuAction', children(3)[2]['id']);
+    await tester.pumpAndSettle();
+    expect(mode, DiarySortMode.createdDesc);
+    expect(layout, DiaryLayoutMode.timeline);
+    expect(harness.buttons, hasLength(1));
+    expect(harness.backgrounds, isEmpty);
   }, variant: _ios);
 }

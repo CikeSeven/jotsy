@@ -83,6 +83,7 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
       'id': button.id,
       'label': button.tooltip,
       'enabled': button.enabled,
+      'selected': ?button.selected,
       'codePoint': glyph.codePoint,
       'fontFamily': glyph.fontFamily!,
       'size': icon.size ?? 16.0,
@@ -111,6 +112,42 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
   static bool _contains(Offset position, Size size) =>
       FloatingIsland.radius.toRRect(Offset.zero & size).contains(position);
 
+  // 与 UIKit 按相同顺序等分可见按钮。角标只画前景，点击、焦点与读屏全部
+  // 留给 UIButton；按动作 ID 保留草稿角标的状态，插入 AI 时不重播动画。
+  Widget _withBadges(Iterable<_NativeAction> actions, Widget view) {
+    if (!actions.any((action) => action.button.badge != null)) return view;
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        view,
+        IgnorePointer(
+          child: ExcludeFocus(
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (final action in actions)
+                    Expanded(
+                      key: ValueKey(action.button.id),
+                      child: Center(
+                        child: action.button.badge?.call(
+                          // 给角标留出图标外沿的 5pt，不让 99+ 挡住笔尖，
+                          // 日历筛选圆点也不会和竖向省略号连在一起。
+                          SizedBox.square(
+                            dimension: (action.icon.size ?? 16) + 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = _actions;
@@ -125,24 +162,27 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
       // 顶栏已有位移；完全隐藏才停画。不能给原生玻璃及祖先套透明度层。
       child: Offstage(
         offstage: reveal == 0,
-        child: IosNativeHomeHitRegion(
-          contains: _contains,
-          child: IosNativeHomePlatformView(
-            viewType: 'jotsy/ios_liquid_glass_buttons',
-            gestureRecognizers: _gestures,
-            state: {
-              'dark': theme.brightness == Brightness.dark,
-              'rtl': Directionality.of(context) == TextDirection.rtl,
-              'back': widget.back,
-              'items': [
-                for (final action in actions.values)
-                  _item(action, theme.colorScheme),
-              ],
-            },
-            onNativeCall: (call) {
-              if (reveal < 0.05 || route?.isCurrent == false) return;
-              _activate(call);
-            },
+        child: _withBadges(
+          actions.values,
+          IosNativeHomeHitRegion(
+            contains: _contains,
+            child: IosNativeHomePlatformView(
+              viewType: 'jotsy/ios_liquid_glass_buttons',
+              gestureRecognizers: _gestures,
+              state: {
+                'dark': theme.brightness == Brightness.dark,
+                'rtl': Directionality.of(context) == TextDirection.rtl,
+                'back': widget.back,
+                'items': [
+                  for (final action in actions.values)
+                    _item(action, theme.colorScheme),
+                ],
+              },
+              onNativeCall: (call) {
+                if (reveal < 0.05 || route?.isCurrent == false) return;
+                _activate(call);
+              },
+            ),
           ),
         ),
       ),

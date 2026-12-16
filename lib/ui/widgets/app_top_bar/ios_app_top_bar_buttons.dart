@@ -25,7 +25,11 @@ class _IosAppTopBarButtons {
     );
   }
 
-  List<Widget>? actions(List<Widget>? source, TextDirection direction) {
+  List<Widget>? actions(
+    BuildContext context,
+    List<Widget>? source,
+    TextDirection direction,
+  ) {
     if (source == null || source.isEmpty) return null;
     final buttons = <FloatingIslandButton>[];
     final last = source.last;
@@ -37,8 +41,11 @@ class _IosAppTopBarButtons {
         last.height == null;
     final originals = hasGap ? source.sublist(0, source.length - 1) : source;
     if (originals.isEmpty) return null;
-    for (final child in originals) {
+    for (final child in _actionSlots(originals)) {
       final button = switch (child) {
+        SelectAllButton() when child.key is! GlobalKey => child.islandButton(
+          context,
+        ),
         IconButton() => _iconButton(child),
         ExpressiveMenuButton() => _menuButton(child),
         _ => null,
@@ -46,6 +53,7 @@ class _IosAppTopBarButtons {
       if (button == null) return null;
       buttons.add(button);
     }
+    if (buttons.isEmpty) return null;
     // AppBar 已计入主题内边距，显式尾距仍在胶囊外。只给成功编码的原生组补差额。
     final padding = theme.actionsPadding?.resolve(direction) ?? EdgeInsets.zero;
     final end = direction == TextDirection.ltr ? padding.right : padding.left;
@@ -62,6 +70,32 @@ class _IosAppTopBarButtons {
       ),
       if (hasGap) last,
     ];
+  }
+
+  // 草稿箱和回收站用同一个显隐动画包住当前操作。只展开标准紧凑行，
+  // 有自定义排布或需要保留身份的控件仍交还原布局，不能把动画套到 UIKit 上。
+  Iterable<Widget> _actionSlots(List<Widget> originals) sync* {
+    for (final widget in originals) {
+      if (widget is! ExpressiveIconSwap ||
+          widget.runtimeType != ExpressiveIconSwap ||
+          widget.key is GlobalKey) {
+        yield widget;
+        continue;
+      }
+      final child = widget.child;
+      if (child is Row &&
+          child.runtimeType == Row &&
+          child.key is! GlobalKey &&
+          child.mainAxisSize == MainAxisSize.min &&
+          child.mainAxisAlignment == MainAxisAlignment.start &&
+          child.crossAxisAlignment == CrossAxisAlignment.center &&
+          child.textDirection == null &&
+          child.spacing == 0) {
+        yield* child.children;
+      } else {
+        yield child;
+      }
+    }
   }
 
   FloatingIslandButton? _iconButton(IconButton button, {bool leading = false}) {

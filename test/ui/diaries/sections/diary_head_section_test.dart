@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart';
 import 'package:node_diary/ui/diaries/sections/diary_view_options_menu.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_resolved_style.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_chrome_scope.dart';
+
+import '../../../support/ios_liquid_glass_harness.dart';
 
 Widget _host({
   required bool selection,
@@ -14,12 +18,16 @@ Widget _host({
   bool inManualNotebook = false,
   VoidCallback? onAddToNotebook,
   VoidCallback? onSetTags,
+  VoidCallback? onDelete,
   VoidCallback? onOpenAi,
   VoidCallback? onOpenDrafts,
   int draftCount = 0,
+  Brightness brightness = Brightness.light,
+  VoidCallback? onOpenArchived,
   HomeBarResolvedStyle? bar,
 }) => MaterialApp(
   locale: const Locale('zh'),
+  theme: ThemeData(brightness: brightness),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: (BuildContext context, Widget? child) =>
@@ -36,14 +44,14 @@ Widget _host({
       onArchiveSelected: () {},
       onSetTagsSelected: onSetTags ?? () {},
       onExportSelected: () {},
-      onDeleteSelected: () {},
+      onDeleteSelected: onDelete ?? () {},
       onAddToNotebookSelected: onAddToNotebook ?? () {},
       onRemoveFromNotebookSelected: inManualNotebook ? () {} : null,
       onMoveToNotebookSelected: inManualNotebook ? () {} : null,
       onOpenDrafts: onOpenDrafts ?? () {},
       draftCount: draftCount,
       viewOptions: DiaryViewMenuOptions(
-        onOpenArchived: () {},
+        onOpenArchived: onOpenArchived ?? () {},
         sortMode: DiarySortMode.updatedDesc,
         layoutMode: DiaryLayoutMode.list,
         onSortModeChanged: (_) {},
@@ -70,6 +78,106 @@ Color _searchFill(WidgetTester tester) {
 }
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('iOS 窄屏的草稿、更多与动态 AI 共用一颗胶囊并保留角标落点（$brightness）', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final harness = GlassIslandHarness()..install();
+      addTearDown(IosLiquidGlassPlatform.debugReset);
+      final calls = <String>[];
+      final badge = find.byKey(const ValueKey('diary_head_draft_count'));
+      final capsule = find.byType(UiKitView);
+      Future<void> pump({required bool ai, required int count}) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            child: _host(
+              brightness: brightness,
+              selection: false,
+              onOpenAi: ai ? () => calls.add('ai') : null,
+              onOpenDrafts: () => calls.add('drafts'),
+              onOpenArchived: () => calls.add('archive'),
+              draftCount: count,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(capsule, findsOneWidget);
+        expect(tester.getSize(capsule), Size(ai ? 144 : 96, 48));
+        expect(find.byType(IconButton), findsNothing);
+        expect(
+          tester.getSize(find.byKey(const ValueKey('search_preview'))).width,
+          greaterThan(100),
+        );
+        expect(tester.getCenter(badge).dx, tester.getRect(capsule).right - 72);
+      }
+
+      await pump(ai: false, count: 0);
+      final view = harness.buttons.single;
+      final landing = tester.state(badge);
+      expect(view.state['dark'], brightness == Brightness.dark);
+      expect(view.items.map((e) => e['id']), ['drafts', 'diaryViewOptions']);
+      await pump(ai: true, count: 120);
+      expect(harness.buttons.single, same(view));
+      expect(tester.state(badge), same(landing));
+      expect(find.text('99+'), findsOneWidget);
+      final number = tester.getRect(
+        find.descendant(of: badge, matching: find.byType(FittedBox)),
+      );
+      expect(number.left, greaterThan(tester.getCenter(badge).dx));
+      expect(number.center.dy, lessThan(tester.getCenter(badge).dy));
+      expect(number.right, lessThan(tester.getRect(capsule).right - 32));
+      expect(view.items.map((e) => e['id']), [
+        'ai',
+        'drafts',
+        'diaryViewOptions',
+      ]);
+      expect(
+        view.item('drafts')['label'],
+        tester.element(badge).l10n.exploreDraftsCount(120),
+      );
+      await view.send('onAction', 'ai');
+      await view.send('onAction', 'drafts');
+      await view.send(
+        'onMenuAction',
+        view.item('diaryViewOptions')['menu'][0]['id'],
+      );
+      await pump(ai: false, count: 1);
+      await view.send('onAction', 'ai');
+      expect(calls, ['ai', 'drafts', 'archive']);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }
+
+  testWidgets('iOS 多选栏复用原生动作组，取消全选后忽略旧的删除触摸', (tester) async {
+    final harness = GlassIslandHarness()..install();
+    addTearDown(IosLiquidGlassPlatform.debugReset);
+    var calls = 0;
+    Future<void> pump(int count) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: _host(selection: true, count: count, onDelete: () => calls++),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pump(1);
+    final actions = harness.buttons.singleWhere(
+      (view) => view.state['back'] == false,
+    );
+    expect(actions.item('delete')['enabled'], isTrue);
+    expect(find.byType(IconButton), findsNothing);
+    await actions.send('onAction', 'delete');
+    expect(calls, 1);
+    await pump(0);
+    expect(actions.item('delete')['enabled'], isFalse);
+    await actions.send('onAction', 'delete');
+    expect(calls, 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('the search pill sits on a solid body over a fading top bar', (
     tester,
   ) async {

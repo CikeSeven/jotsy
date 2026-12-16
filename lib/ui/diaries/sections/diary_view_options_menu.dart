@@ -5,6 +5,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../core/database/app_database.dart';
 import '../../notebooks/viewmodels/notebook_labels.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
+import '../../widgets/floating_top_bar/floating_island_button.dart';
+import '../../widgets/page_header.dart';
 import 'diary_head_section.dart';
 
 /// 首页顶栏“更多”菜单需要的当前值与回调，由页面控制器组装。
@@ -53,48 +55,84 @@ class DiaryViewMenuOptions {
 /// - 设置：切到首页的设置 Tab（与点底栏的设置相同）。
 ///
 /// 二级菜单里的单选项点了不关菜单：排序依据与方向常常要连着调，列表在菜单
-/// 后方淡出、换序、淡入，效果看得见；点外部或返回关闭。选中态由二级菜单页
+/// 后方淡出、换序、淡入，效果看得见；点外部或返回关闭。Flutter 选中态由二级菜单页
 /// 自己维护（初值取展开时的页面状态）：二级菜单的内容在展开时取定、不随页面
 /// 重建刷新，打开期间排序与布局只能经由这个菜单修改，本地状态不会与页面分叉。
 /// 归档日记、“卡片样式”“设置”是跳转，点按先关菜单。
 class DiaryViewOptionsMenuButton extends StatelessWidget {
-  const DiaryViewOptionsMenuButton({super.key, required this.options});
+  const DiaryViewOptionsMenuButton({
+    super.key,
+    required this.options,
+    this.leadingActions = const [],
+  });
 
   final DiaryViewMenuOptions options;
+  final List<FloatingIslandButton> leadingActions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return ExpressiveMenuButton(
-      tooltip: l10n.autoT0125,
-      icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18),
-      items: <Widget>[
-        ExpressiveMenuItem(
-          leadingIcon: const FaIcon(FontAwesomeIcons.boxArchive),
-          onPressed: options.onOpenArchived,
-          child: Text(l10n.autoT0100),
+    const icon = FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18);
+    // 将完整的子菜单交给同一个 UIButton。UIKit 连续更新选中项，展开时
+    // 不再搬动平台视图，也不会在后方重画一层实色主菜单和黑色遮罩。
+    return HomeHeaderActions(
+      buttons: (native) => [
+        ...leadingActions,
+        FloatingIslandButton.menu(
+          id: 'diaryViewOptions',
+          tooltip: l10n.autoT0125,
+          icon: icon,
+          items: _items(context, native: native),
         ),
-        const ExpressiveMenuDivider(),
-        ExpressiveSubmenuItem(
-          leadingIcon: const FaIcon(FontAwesomeIcons.arrowDownWideShort),
-          menuChildren: <Widget>[_SortMenuPage(options: options)],
-          child: Text(l10n.autoT0141),
-        ),
-        ExpressiveSubmenuItem(
-          leadingIcon: const FaIcon(FontAwesomeIcons.tableCellsLarge),
-          menuChildren: <Widget>[_LayoutMenuPage(options: options)],
-          child: Text(l10n.autoT0145),
-        ),
-        if (options.onOpenSettings case final openSettings?) ...<Widget>[
-          const ExpressiveMenuDivider(),
-          ExpressiveMenuItem(
-            leadingIcon: const FaIcon(FontAwesomeIcons.gear),
-            onPressed: openSettings,
-            child: Text(l10n.navSettings),
-          ),
-        ],
       ],
     );
+  }
+
+  List<Widget> _items(BuildContext context, {required bool native}) {
+    final l10n = context.l10n;
+    return <Widget>[
+      ExpressiveMenuItem(
+        leadingIcon: const FaIcon(FontAwesomeIcons.boxArchive),
+        onPressed: options.onOpenArchived,
+        child: Text(l10n.autoT0100),
+      ),
+      const ExpressiveMenuDivider(),
+      ExpressiveSubmenuItem(
+        leadingIcon: const FaIcon(FontAwesomeIcons.arrowDownWideShort),
+        menuChildren: native
+            ? _sortItems(
+                context,
+                options,
+                options.sortMode,
+                options.notebookSort,
+                options.onSortModeChanged,
+                options.onNotebookSortChanged,
+                native: true,
+              )
+            : <Widget>[_SortMenuPage(options: options)],
+        child: Text(l10n.autoT0141),
+      ),
+      ExpressiveSubmenuItem(
+        leadingIcon: const FaIcon(FontAwesomeIcons.tableCellsLarge),
+        menuChildren: native
+            ? _layoutItems(
+                context,
+                options,
+                options.layoutMode,
+                options.onLayoutModeChanged,
+              )
+            : <Widget>[_LayoutMenuPage(options: options)],
+        child: Text(l10n.autoT0145),
+      ),
+      if (options.onOpenSettings case final openSettings?) ...<Widget>[
+        const ExpressiveMenuDivider(),
+        ExpressiveMenuItem(
+          leadingIcon: const FaIcon(FontAwesomeIcons.gear),
+          onPressed: openSettings,
+          child: Text(l10n.navSettings),
+        ),
+      ],
+    ];
   }
 }
 
@@ -129,69 +167,91 @@ class _SortMenuPageState extends State<_SortMenuPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final notebookSort = _notebookSort;
-    final isTimeline = widget.options.layoutMode == DiaryLayoutMode.timeline;
-    return ListBody(
-      children: notebookSort != null
-          ? <Widget>[
-              for (final sort in NotebookSort.values)
-                if (sort != NotebookSort.book || widget.options.allowBookOrder)
-                  ExpressiveMenuItem(
-                    closeOnActivate: false,
-                    selected: notebookSort == sort,
-                    onPressed: () => _selectNotebookSort(sort),
-                    child: Text(notebookSortLabel(l10n, sort)),
-                  ),
-            ]
-          : <Widget>[
-              if (isTimeline) ...<Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  child: Text(
-                    l10n.diaryTimelineSortNotice,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const ExpressiveMenuDivider(),
-              ],
-              for (final field in DiarySortField.values)
-                if (!isTimeline || field != DiarySortField.title)
-                  ExpressiveMenuItem(
-                    closeOnActivate: false,
-                    selected: _sortMode.field == field,
-                    // 换排序依据时保留当前方向。
-                    onPressed: () =>
-                        _selectSortMode(_sortMode.withField(field)),
-                    child: Text(_sortFieldLabel(l10n, field)),
-                  ),
-              const ExpressiveMenuDivider(),
-              for (final direction in const <DiarySortDirection>[
-                DiarySortDirection.descending,
-                DiarySortDirection.ascending,
-              ])
-                ExpressiveMenuItem(
-                  closeOnActivate: false,
-                  selected: _sortMode.direction == direction,
-                  onPressed: () =>
-                      _selectSortMode(_sortMode.withDirection(direction)),
-                  child: Text(
-                    _sortEffectLabel(
-                      l10n,
-                      (isTimeline && _sortMode.field == DiarySortField.title
-                              ? DiarySortMode.createdDesc
-                              : _sortMode)
-                          .withDirection(direction),
-                    ),
+  Widget build(BuildContext context) => ListBody(
+    children: _sortItems(
+      context,
+      widget.options,
+      _sortMode,
+      _notebookSort,
+      _selectSortMode,
+      _selectNotebookSort,
+      native: false,
+    ),
+  );
+}
+
+List<Widget> _sortItems(
+  BuildContext context,
+  DiaryViewMenuOptions options,
+  DiarySortMode sortMode,
+  NotebookSort? notebookSort,
+  ValueChanged<DiarySortMode> selectSortMode,
+  ValueChanged<NotebookSort>? selectNotebookSort, {
+  required bool native,
+}) {
+  final l10n = context.l10n;
+  final theme = Theme.of(context);
+  final isTimeline = options.layoutMode == DiaryLayoutMode.timeline;
+  return notebookSort != null
+      ? <Widget>[
+          for (final sort in NotebookSort.values)
+            if (sort != NotebookSort.book || options.allowBookOrder)
+              ExpressiveMenuItem(
+                closeOnActivate: false,
+                selected: notebookSort == sort,
+                onPressed: () => selectNotebookSort?.call(sort),
+                child: Text(notebookSortLabel(l10n, sort)),
+              ),
+        ]
+      : <Widget>[
+          if (isTimeline) ...<Widget>[
+            if (native)
+              ExpressiveMenuItem(
+                onPressed: null,
+                child: Text(l10n.diaryTimelineSortNotice),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Text(
+                  l10n.diaryTimelineSortNotice,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-            ],
-    );
-  }
+              ),
+            const ExpressiveMenuDivider(),
+          ],
+          for (final field in DiarySortField.values)
+            if (!isTimeline || field != DiarySortField.title)
+              ExpressiveMenuItem(
+                closeOnActivate: false,
+                selected: sortMode.field == field,
+                // 换排序依据时保留当前方向。
+                onPressed: () => selectSortMode(sortMode.withField(field)),
+                child: Text(_sortFieldLabel(l10n, field)),
+              ),
+          const ExpressiveMenuDivider(),
+          for (final direction in const <DiarySortDirection>[
+            DiarySortDirection.descending,
+            DiarySortDirection.ascending,
+          ])
+            ExpressiveMenuItem(
+              closeOnActivate: false,
+              selected: sortMode.direction == direction,
+              onPressed: () =>
+                  selectSortMode(sortMode.withDirection(direction)),
+              child: Text(
+                _sortEffectLabel(
+                  l10n,
+                  (isTimeline && sortMode.field == DiarySortField.title
+                          ? DiarySortMode.createdDesc
+                          : sortMode)
+                      .withDirection(direction),
+                ),
+              ),
+            ),
+        ];
 }
 
 /// “显示布局”二级菜单：列表 / 瀑布流，分隔线下是卡片样式页入口。
@@ -214,40 +274,47 @@ class _LayoutMenuPageState extends State<_LayoutMenuPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ListBody(
-      children: <Widget>[
-        ExpressiveMenuItem(
-          closeOnActivate: false,
-          leadingIcon: const FaIcon(FontAwesomeIcons.list),
-          selected: _layoutMode == DiaryLayoutMode.list,
-          onPressed: () => _select(DiaryLayoutMode.list),
-          child: Text(l10n.autoT0146),
-        ),
-        ExpressiveMenuItem(
-          closeOnActivate: false,
-          leadingIcon: const FaIcon(FontAwesomeIcons.tableColumns),
-          selected: _layoutMode == DiaryLayoutMode.waterfall,
-          onPressed: () => _select(DiaryLayoutMode.waterfall),
-          child: Text(l10n.autoT0147),
-        ),
-        ExpressiveMenuItem(
-          closeOnActivate: false,
-          leadingIcon: const FaIcon(FontAwesomeIcons.timeline),
-          selected: _layoutMode == DiaryLayoutMode.timeline,
-          onPressed: () => _select(DiaryLayoutMode.timeline),
-          child: Text(l10n.diaryLayoutTimeline),
-        ),
-        const ExpressiveMenuDivider(),
-        ExpressiveMenuItem(
-          leadingIcon: const FaIcon(FontAwesomeIcons.palette),
-          onPressed: widget.options.onOpenCardStyle,
-          child: Text(l10n.diaryCardStyleSheetSection),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListBody(
+    children: _layoutItems(context, widget.options, _layoutMode, _select),
+  );
+}
+
+List<Widget> _layoutItems(
+  BuildContext context,
+  DiaryViewMenuOptions options,
+  DiaryLayoutMode layoutMode,
+  ValueChanged<DiaryLayoutMode> select,
+) {
+  final l10n = context.l10n;
+  return <Widget>[
+    ExpressiveMenuItem(
+      closeOnActivate: false,
+      leadingIcon: const FaIcon(FontAwesomeIcons.list),
+      selected: layoutMode == DiaryLayoutMode.list,
+      onPressed: () => select(DiaryLayoutMode.list),
+      child: Text(l10n.autoT0146),
+    ),
+    ExpressiveMenuItem(
+      closeOnActivate: false,
+      leadingIcon: const FaIcon(FontAwesomeIcons.tableColumns),
+      selected: layoutMode == DiaryLayoutMode.waterfall,
+      onPressed: () => select(DiaryLayoutMode.waterfall),
+      child: Text(l10n.autoT0147),
+    ),
+    ExpressiveMenuItem(
+      closeOnActivate: false,
+      leadingIcon: const FaIcon(FontAwesomeIcons.timeline),
+      selected: layoutMode == DiaryLayoutMode.timeline,
+      onPressed: () => select(DiaryLayoutMode.timeline),
+      child: Text(l10n.diaryLayoutTimeline),
+    ),
+    const ExpressiveMenuDivider(),
+    ExpressiveMenuItem(
+      leadingIcon: const FaIcon(FontAwesomeIcons.palette),
+      onPressed: options.onOpenCardStyle,
+      child: Text(l10n.diaryCardStyleSheetSection),
+    ),
+  ];
 }
 
 String _sortFieldLabel(AppLocalizations l10n, DiarySortField field) {

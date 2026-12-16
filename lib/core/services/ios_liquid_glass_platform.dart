@@ -42,6 +42,32 @@ abstract final class IosLiquidGlassPlatform {
     }
   }
 
+  /// null 表示未呈现；原生取消返回空字典，不能再走一次 Flutter 选择器。
+  static Future<Map<String, Object?>?> presentModal(
+    Map<String, Object> request,
+  ) async {
+    try {
+      return await _channel.invokeMapMethod<String, Object?>(
+        'presentModal',
+        request,
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  static Future<void> dismissModal(int id) async {
+    try {
+      await _channel.invokeMethod<void>('dismissModal', {'id': id});
+    } on MissingPluginException {
+      // 旧引擎没有正在呈现的控制器。
+    } on PlatformException {
+      // 引擎已分离时无需重试，不能关闭其他引擎的弹层。
+    }
+  }
+
   @visibleForTesting
   static void debugReset() {
     _initialization = null;

@@ -2,10 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// 底部面板与对话框只经 `lib/ui/widgets/app_modal/` 的
-/// `showAppModalBottomSheet` / `showAppDialog` 打开：直接调用 SDK 的
-/// `showModalBottomSheet` / `showDialog` 会绕过“背景与材质”的玻璃切换，
-/// 玻璃模式下冒出一块实色面板。
+/// 底部面板、对话框和单日 / 时刻选择只经 `lib/ui/widgets/app_modal/` 打开，
+/// 不绕开材质和平台门控。双日期区间保留原控件。
 void main() {
   const componentDir = 'lib/ui/widgets/app_modal/';
   final forbidden = <String, RegExp>{
@@ -14,6 +12,8 @@ void main() {
       r'(?<![A-Za-z_])showModalBottomSheet\s*[<(]',
     ),
     'showDialog': RegExp(r'(?<![A-Za-z_])showDialog\s*[<(]'),
+    'showDatePicker': RegExp(r'(?<![A-Za-z_])showDatePicker\s*[<(]'),
+    'showTimePicker': RegExp(r'(?<![A-Za-z_])showTimePicker\s*[<(]'),
   };
   final files = Directory('lib')
       .listSync(recursive: true)

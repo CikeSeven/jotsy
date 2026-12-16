@@ -13,6 +13,7 @@ import '../models/todo_settings.dart';
 import '../providers/todo_reminder_providers.dart';
 import '../widgets/todo_labels.dart';
 import '../widgets/todo_sheet.dart';
+import '../widgets/todo_time_picker.dart';
 
 /// 待办设置里的“提醒”分组：通知权限（手机）、电池优化（Android）、全天
 /// 待办的提醒时刻、稍后提醒时长、每日摘要（开关 + 时刻）、锁屏隐藏内容
@@ -58,22 +59,15 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
     final background = AppPlatform.supportsBackgroundReminders;
     final digestMinute = settings.digestMinute;
 
-    Future<int?> pickTime(int minute) async {
-      final picked = await showTimePicker(
-        context: context,
-        initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
-      );
-      return picked == null ? null : picked.hour * 60 + picked.minute;
-    }
-
     Future<void> pickAllDayTime() async {
-      final minute = await pickTime(settings.allDayReminderMinute);
+      final minute = await pickTodoTime(context, settings.allDayReminderMinute);
       if (minute == null || save == null) return;
       await save(settings.copyWith(allDayReminderMinute: minute));
     }
 
     Future<void> pickDigestTime() async {
-      final minute = await pickTime(
+      final minute = await pickTodoTime(
+        context,
         digestMinute ?? TodoSettings.defaultDigestMinute,
       );
       if (minute == null || save == null) return;

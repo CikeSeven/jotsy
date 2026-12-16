@@ -3,6 +3,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../../widgets/expressive_button_group.dart';
 import 'todo_count_stepper.dart';
 import 'todo_labels.dart';
@@ -51,7 +52,7 @@ class _CustomRepeatSheetState extends State<_CustomRepeatSheet> {
 
   Future<void> _pickUntil() async {
     final anchor = _rule.anchor;
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate:
           _rule.until ?? DateTime(anchor.year, anchor.month + 1, anchor.day),

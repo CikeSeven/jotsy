@@ -7,9 +7,10 @@ import '../../../app/theme/app_radii.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../utils/date_picker_range.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../viewmodels/anniversary_rule.dart';
 
-/// 编辑页的日期选择行：点按打开系统日期选择器。
+/// 编辑页的日期选择行：点按打开共用日期选择器。
 ///
 /// 显示公历日期与星期，下方附农历日期（中文界面总是显示；英文界面只在
 /// 选了农历每年时显示，那时农历才决定以后落在哪天）。外观与输入框同一套
@@ -28,12 +29,11 @@ class AnniversaryDateField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context) async {
     final l10n = context.l10n;
-    final picked = await showDatePicker(
+    final picked = await showAppDatePicker(
       context: context,
       initialDate: date,
       firstDate: DatePickerRange.firstDate,
       lastDate: DatePickerRange.lastDate,
-      locale: Localizations.localeOf(context),
       helpText: l10n.anniversaryFieldDate,
       cancelText: l10n.commonCancel,
       confirmText: l10n.commonConfirm,

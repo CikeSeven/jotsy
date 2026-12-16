@@ -1,33 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
+import '../glass/ios_liquid_glass_surface.dart';
+import 'ios_system_modal.dart';
 
 /// 全应用打开模态底部面板的唯一入口（`test/ui/widgets/app_modal_source_test.dart`
 /// 源码检查兜底：本目录之外不得直接调用 `showModalBottomSheet`）。
 ///
-/// 输入：与 [showModalBottomSheet] 同名同义的参数（只收仓库实际用到的那些，
-/// 原样透传）；输出：面板关闭时的返回值。材质取自调用处的
-/// `AppGlass.of(context).isGlass(AppGlassComponent.sheets)`：
+/// 输入、返回值与 [showModalBottomSheet] 一致。打开时读取 iOS 原生玻璃开关；
+/// 不支持、未启用或高对比度下按原有设置使用经典面板或 Flutter 玻璃。
+/// 有完整 [iosSheet] 配置时由 UIKit 呈现。自定义 Flutter 内容保留路由的
+/// 拖动、滚动和安全区，键盘留白仍由调用方负责。
 ///
-/// - 经典：原样调用 [showModalBottomSheet]，行为与像素和接入前完全相同；
-/// - 玻璃：面板本身（BottomSheet 的 Material）改为透明、无投影、不画 SDK
-///   拖动条，[builder] 的内容外面包一块 [AppGlassSurface]（总是模糊——面板
-///   下面是页面内容，不模糊上面的文字没法读），圆角只取主题面板形状的上方
-///   两角。原本会显示拖动条时，在玻璃**里面**顶部按 SDK `_DragHandle` 的
-///   尺寸、颜色与上下间距自己画一个：SDK 的拖动条画在 BottomSheet 的
-///   Material 上、玻璃之外，会被玻璃盖住或浮在玻璃外面。拖动手势仍由
-///   BottomSheet 本身负责（整块面板可拖），与经典一致。
-///
-/// 路由仍是 [ModalBottomSheetRoute]：入场是位移（`_BottomSheetLayoutWithSizeListener`
-/// 按动画值摆放），没有 Opacity / FadeTransition 祖先，玻璃的背景模糊可以
-/// 正常采样页面；`isScrollControlled`、`useSafeArea`、`constraints`、键盘避让
-/// （调用方自己按 viewInsets 留白）与 [DraggableScrollableSheet] 内容都不受
-/// 影响——玻璃只是包在内容外面、随内容尺寸伸缩。
-/// 若传入 [canDismiss]，当其值为 false 时动态锁定点击蒙层、下拉拖拽关闭与拖动条，
-/// 用于写库提交等不可中途打断的阶段（Flutter 底部面板的拖拽关闭直接调用
-/// `Navigator.pop`，不受 `PopScope.canPop` 约束）。
+/// [canDismiss] 为 false 时锁定蒙层、拖动关闭与拖动条。SDK 的拖动关闭直调
+/// `Navigator.pop`，单靠 `PopScope.canPop` 拦不住。
 Future<T?> showAppModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -44,31 +33,14 @@ Future<T?> showAppModalBottomSheet<T>({
   AnimationStyle? sheetAnimationStyle,
   bool? requestFocus,
   ValueListenable<bool>? canDismiss,
+  IosSheet<T>? iosSheet,
 }) {
-  final glass = AppGlass.of(context);
-  if (!glass.isGlass(AppGlassComponent.sheets)) {
-    if (canDismiss == null) {
-      return showModalBottomSheet<T>(
-        context: context,
-        builder: builder,
-        constraints: constraints,
-        barrierColor: barrierColor,
-        barrierLabel: barrierLabel,
-        isScrollControlled: isScrollControlled,
-        useRootNavigator: useRootNavigator,
-        isDismissible: isDismissible,
-        enableDrag: enableDrag,
-        showDragHandle: showDragHandle,
-        useSafeArea: useSafeArea,
-        routeSettings: routeSettings,
-        sheetAnimationStyle: sheetAnimationStyle,
-        requestFocus: requestFocus,
-      );
-    }
-    return _pushDismissLockedBottomSheet<T>(
+  final native = IosLiquidGlassScope.enabledForOverlay(context);
+  final flutterGlass = AppGlass.of(context).isGlass(AppGlassComponent.sheets);
+  if (!native && !flutterGlass && canDismiss == null) {
+    return showModalBottomSheet<T>(
       context: context,
       builder: builder,
-      canDismiss: canDismiss,
       constraints: constraints,
       barrierColor: barrierColor,
       barrierLabel: barrierLabel,
@@ -83,159 +55,78 @@ Future<T?> showAppModalBottomSheet<T>({
       requestFocus: requestFocus,
     );
   }
-  final sheetTheme = Theme.of(context).bottomSheetTheme;
-  // 与 BottomSheet 判断要不要画拖动条的口径一致：调用方显式给出时以它为准，
-  // 否则可拖且主题打开拖动条时才画。
-  final handle =
-      showDragHandle ?? (enableDrag && (sheetTheme.showDragHandle ?? false));
-  final radius = appSheetTopRadius(
-    sheetTheme.shape,
-    Directionality.of(context),
-  );
-  Widget glassBuilder(BuildContext sheetContext) => AppGlassSurface(
-    component: AppGlassComponent.sheets,
-    blur: AppGlassBlur.always,
-    borderRadius: radius,
-    // 内容放进 Builder：builder 拿到的 context 在玻璃之内，自定义底色时
-    // 读到的是玻璃换过前景色的主题。
-    child: !handle
-        ? Builder(builder: builder)
-        : canDismiss == null
-        ? Stack(
-            alignment: Alignment.topCenter,
-            children: <Widget>[
-              const AppGlassSheetDragHandle(),
-              Padding(
-                // 与 BottomSheet 给拖动条让出的高度一致（SDK 同样用
-                // kMinInteractiveDimension）。
-                padding: const EdgeInsets.only(top: kMinInteractiveDimension),
-                child: Builder(builder: builder),
-              ),
-            ],
-          )
-        : ValueListenableBuilder<bool>(
-            valueListenable: canDismiss,
-            child: Builder(builder: builder),
-            builder: (BuildContext _, bool allowed, Widget? content) => allowed
-                ? Stack(
-                    alignment: Alignment.topCenter,
-                    children: <Widget>[
-                      const AppGlassSheetDragHandle(),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: kMinInteractiveDimension,
-                        ),
-                        child: content,
-                      ),
-                    ],
-                  )
-                : content!,
-          ),
-  );
 
-  if (canDismiss != null) {
-    return _pushDismissLockedBottomSheet<T>(
-      context: context,
-      builder: glassBuilder,
-      canDismiss: canDismiss,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      showDragHandle: false,
-      constraints: constraints,
-      barrierColor: barrierColor,
-      barrierLabel: barrierLabel,
-      isScrollControlled: isScrollControlled,
-      useRootNavigator: useRootNavigator,
-      isDismissible: isDismissible,
-      enableDrag: enableDrag,
-      useSafeArea: useSafeArea,
-      routeSettings: routeSettings,
-      sheetAnimationStyle: sheetAnimationStyle,
-      requestFocus: requestFocus,
-    );
-  }
-
-  return showModalBottomSheet<T>(
-    context: context,
-    // 面板底色、投影与拖动条都交给玻璃：留着 Material 的底色会在玻璃下面
-    // 再垫一层不透明表面（双层表面），模糊也就看不出来。
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    showDragHandle: false,
-    constraints: constraints,
-    barrierColor: barrierColor,
-    barrierLabel: barrierLabel,
-    isScrollControlled: isScrollControlled,
-    useRootNavigator: useRootNavigator,
-    isDismissible: isDismissible,
-    enableDrag: enableDrag,
-    useSafeArea: useSafeArea,
-    routeSettings: routeSettings,
-    sheetAnimationStyle: sheetAnimationStyle,
-    requestFocus: requestFocus,
-    builder: glassBuilder,
-  );
-}
-
-Future<T?> _pushDismissLockedBottomSheet<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-  required ValueListenable<bool> canDismiss,
-  Color? backgroundColor,
-  double? elevation,
-  BoxConstraints? constraints,
-  Color? barrierColor,
-  String? barrierLabel,
-  required bool isScrollControlled,
-  required bool useRootNavigator,
-  required bool isDismissible,
-  required bool enableDrag,
-  bool? showDragHandle,
-  required bool useSafeArea,
-  RouteSettings? routeSettings,
-  AnimationStyle? sheetAnimationStyle,
-  bool? requestFocus,
-}) {
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
-  return navigator.push(
-    _DismissibleModalBottomSheetRoute<T>(
-      builder: builder,
-      canDismiss: canDismiss,
-      capturedThemes: InheritedTheme.capture(
-        from: context,
-        to: navigator.context,
-      ),
-      isScrollControlled: isScrollControlled,
-      barrierLabel: barrierLabel ?? localizations.scrimLabel,
-      barrierOnTapHint: localizations.scrimOnTapHint(
-        localizations.bottomSheetLabel,
-      ),
-      backgroundColor: backgroundColor,
-      elevation: elevation,
-      constraints: constraints,
-      isDismissible: isDismissible,
-      modalBarrierColor:
-          barrierColor ?? Theme.of(context).bottomSheetTheme.modalBarrierColor,
-      enableDrag: enableDrag,
-      showDragHandle: showDragHandle,
-      settings: routeSettings,
-      useSafeArea: useSafeArea,
-      sheetAnimationStyle: sheetAnimationStyle,
-      requestFocus: requestFocus,
+  final theme = Theme.of(context);
+  final motion = !native
+      ? sheetAnimationStyle
+      : ExpressiveMotion.reduceMotion(context)
+      ? AnimationStyle.noAnimation
+      : sheetAnimationStyle ??
+            const AnimationStyle(
+              duration: ExpressiveMotion.long,
+              reverseDuration: ExpressiveMotion.medium,
+              curve: ExpressiveMotion.containerSpring,
+              reverseCurve: ExpressiveMotion.effects,
+            );
+  final route = _AppModalBottomSheetRoute<T>(
+    builder: builder,
+    nativeOnOpen: native,
+    flutterGlass: flutterGlass,
+    canDismiss: canDismiss,
+    capturedThemes: InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
     ),
+    isScrollControlled: isScrollControlled,
+    barrierLabel: barrierLabel ?? localizations.scrimLabel,
+    barrierOnTapHint: localizations.scrimOnTapHint(
+      localizations.bottomSheetLabel,
+    ),
+    constraints: constraints,
+    isDismissible: isDismissible,
+    modalBarrierColor:
+        barrierColor ??
+        (native
+            ? theme.colorScheme.scrim.withValues(
+                alpha: theme.brightness == Brightness.light ? 0.12 : 0.2,
+              )
+            : theme.bottomSheetTheme.modalBarrierColor),
+    enableDrag: enableDrag,
+    showDragHandle: showDragHandle,
+    settings: routeSettings,
+    useSafeArea: useSafeArea,
+    sheetAnimationStyle: motion,
+    requestFocus: requestFocus,
   );
+  if (native &&
+      iosSheet != null &&
+      canDismiss == null &&
+      isDismissible &&
+      enableDrag &&
+      barrierColor == null) {
+    return presentIosSheet<T>(
+      navigator: navigator,
+      sheet: iosSheet,
+      fallback: () =>
+          context.mounted ? navigator.push(route) : Future<T?>.value(),
+      settings: routeSettings,
+      requestFocus: requestFocus,
+    );
+  }
+  return navigator.push(route);
 }
 
-class _DismissibleModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
-  _DismissibleModalBottomSheetRoute({
+class _AppModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _AppModalBottomSheetRoute({
     required super.builder,
+    required this.nativeOnOpen,
+    required this.flutterGlass,
     required this.canDismiss,
     super.capturedThemes,
     super.barrierLabel,
     super.barrierOnTapHint,
-    super.backgroundColor,
-    super.elevation,
     super.constraints,
     super.modalBarrierColor,
     super.isDismissible = true,
@@ -248,11 +139,119 @@ class _DismissibleModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.requestFocus,
   });
 
-  final ValueListenable<bool> canDismiss;
+  final bool nativeOnOpen;
+  final bool flutterGlass;
+  final ValueListenable<bool>? canDismiss;
+  bool get _allowed => canDismiss?.value ?? true;
+
+  // 高对比度可以在面板打开后改变。让 SDK 构造 BottomSheet 时同步切换底色、
+  // 投影、拖动条与内容，回退到经典时不另仿一套 Material，也不重推路由。
+  bool _native = false;
+  bool get _glass => _native || flutterGlass;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    _native = nativeOnOpen && AppGlass.of(context).translucent;
+    return super.buildPage(context, animation, secondaryAnimation);
+  }
+
+  @override
+  Color? get backgroundColor =>
+      _glass ? Colors.transparent : super.backgroundColor;
+
+  @override
+  double? get elevation => _glass ? 0 : super.elevation;
+
+  @override
+  bool? get showDragHandle =>
+      _glass || !_allowed ? false : super.showDragHandle;
+
+  // SDK 在显隐拖动条时会插拔 Stack，材质切换也会改变内容的祖先。每条路由
+  // 只创建一个前景，跨外壳移植，保留输入焦点、组字、滚动位置与业务状态。
+  late final _content = Builder(
+    key: GlobalKey(debugLabel: 'appSheetContent'),
+    builder: super.builder,
+  );
+
+  @override
+  WidgetBuilder get builder => _buildSheet;
+
+  Widget _buildSheet(BuildContext context) {
+    Widget child = _content;
+    if (canDismiss != null) {
+      // DraggableScrollableSheet 缩到最小时会绕过 enableDrag 直接触发
+      // BottomSheet.onClosing；只吞掉锁定时的关闭通知，不干扰内部滚动。
+      child = NotificationListener<DraggableScrollableNotification>(
+        onNotification: (notice) =>
+            !_allowed &&
+            notice.shouldCloseOnMinExtent &&
+            notice.extent == notice.minExtent,
+        child: child,
+      );
+    }
+    if (!_glass) return child;
+
+    final theme = Theme.of(context).bottomSheetTheme;
+    final radius = appSheetTopRadius(theme.shape, Directionality.of(context));
+    final handle =
+        super.showDragHandle ?? (enableDrag && (theme.showDragHandle ?? false));
+    if (_allowed && handle) {
+      child = Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          AppGlassSheetDragHandle(native: _native, canDismiss: canDismiss),
+          Padding(
+            padding: const EdgeInsets.only(top: kMinInteractiveDimension),
+            child: child,
+          ),
+        ],
+      );
+    }
+    if (_native) {
+      final surface = IosLiquidGlassSurface(
+        cornerRadius: radius.topLeft.x,
+        topCornersOnly: true,
+        child: child,
+      );
+      if (sheetAnimationStyle?.curve != ExpressiveMotion.containerSpring) {
+        return surface;
+      }
+      // 位移必须停在屏幕底边。只在上行落稳时向上轻弹，避免整块过冲露出底缝；
+      // 下拉跟手、关闭和减少动画不经过这层拉伸。
+      return AnimatedBuilder(
+        animation: animation!,
+        child: surface,
+        builder: (context, child) {
+          final a = animation!;
+          final stretch =
+              controller!.isAnimating && a.status == AnimationStatus.forward
+              ? ExpressiveMotion.sheetLanding
+                    .transform(a.value)
+                    .clamp(1.0, 1.03)
+              : 1.0;
+          return Transform.scale(
+            alignment: Alignment.bottomCenter,
+            scaleY: stretch,
+            child: child,
+          );
+        },
+      );
+    }
+    return AppGlassSurface(
+      component: AppGlassComponent.sheets,
+      blur: AppGlassBlur.always,
+      borderRadius: radius,
+      child: child,
+    );
+  }
 
   void _onCanDismissChanged() {
     if (!isActive) return;
-    if (!canDismiss.value &&
+    if (!_allowed &&
         isCurrent &&
         controller != null &&
         controller!.value < 1.0) {
@@ -266,23 +265,20 @@ class _DismissibleModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   @override
   void install() {
     super.install();
-    canDismiss.addListener(_onCanDismissChanged);
+    canDismiss?.addListener(_onCanDismissChanged);
   }
 
   @override
   void dispose() {
-    canDismiss.removeListener(_onCanDismissChanged);
+    canDismiss?.removeListener(_onCanDismissChanged);
     super.dispose();
   }
 
   @override
-  bool get isDismissible => super.isDismissible && canDismiss.value;
+  bool get isDismissible => super.isDismissible && _allowed;
 
   @override
-  bool get enableDrag => super.enableDrag && canDismiss.value;
-
-  @override
-  bool? get showDragHandle => canDismiss.value ? super.showDragHandle : false;
+  bool get enableDrag => super.enableDrag && _allowed;
 }
 
 /// 玻璃面板的圆角：只取主题面板形状的上方两角（面板贴着屏幕底边，下方
@@ -298,16 +294,17 @@ BorderRadius appSheetTopRadius(ShapeBorder? shape, TextDirection direction) {
   return const BorderRadius.vertical(top: Radius.circular(28));
 }
 
-/// 画在玻璃面板里面的拖动条，尺寸、颜色、上下间距与语义都照搬 SDK 的
-/// `_DragHandle`：48×48 的可点区域里居中一条（主题尺寸，缺省 32×4）全圆角
-/// 小条；读屏可点按关闭。
-///
-/// 颜色：主题的 `dragHandleColor`（缺省 onSurfaceVariant）。玻璃用自定义
-/// 底色时改取玻璃里换过的 onSurfaceVariant——主题里的颜色是按实色面板烤
-/// 好的，叠在用户的颜色上可能看不清。悬停态不单独处理：主题给的是普通
-/// 颜色而不是 WidgetStateColor，SDK 那里悬停同样不变色。
+/// 在玻璃内保留 SDK 的拖动条尺寸与 48dp 触控区域。原生材质使用随明暗
+/// 调整的前景叠色，不受 Flutter 自定义玻璃底色影响。
 class AppGlassSheetDragHandle extends StatelessWidget {
-  const AppGlassSheetDragHandle({super.key});
+  const AppGlassSheetDragHandle({
+    super.key,
+    this.native = false,
+    this.canDismiss,
+  });
+
+  final bool native;
+  final ValueListenable<bool>? canDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -318,37 +315,53 @@ class AppGlassSheetDragHandle extends StatelessWidget {
       sheetTheme.dragHandleColor,
       const <WidgetState>{},
     );
-    final color = AppGlass.of(context).customTint
+    final color = native
+        ? theme.colorScheme.onSurface.withValues(
+            alpha: theme.brightness == Brightness.dark ? 0.48 : 0.38,
+          )
+        : AppGlass.of(context).customTint
         ? theme.colorScheme.onSurfaceVariant
         : themed ?? theme.colorScheme.onSurfaceVariant;
+    final bar = SizedBox(
+      width: size.width < kMinInteractiveDimension
+          ? kMinInteractiveDimension
+          : size.width,
+      height: size.height < kMinInteractiveDimension
+          ? kMinInteractiveDimension
+          : size.height,
+      child: Center(
+        child: Container(
+          width: size.width,
+          height: size.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(size.height / 2),
+            color: color,
+          ),
+        ),
+      ),
+    );
+
+    void close() {
+      // 锁可能在触点按下后、当前帧重建前生效。
+      if ((canDismiss?.value ?? true) &&
+          (ModalRoute.isCurrentOf(context) ?? false)) {
+        Navigator.of(context).pop();
+      }
+    }
+
     return Semantics(
       label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       container: true,
       button: true,
-      // SDK 的拖动条点按即 BottomSheet.onClosing：面板路由在栈顶时关闭。
-      onTap: () {
-        if (ModalRoute.of(context)?.isCurrent ?? false) {
-          Navigator.of(context).pop();
-        }
-      },
-      child: SizedBox(
-        width: size.width < kMinInteractiveDimension
-            ? kMinInteractiveDimension
-            : size.width,
-        height: size.height < kMinInteractiveDimension
-            ? kMinInteractiveDimension
-            : size.height,
-        child: Center(
-          child: Container(
-            width: size.width,
-            height: size.height,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(size.height / 2),
-              color: color,
-            ),
-          ),
-        ),
-      ),
+      onTap: close,
+      child: native
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: close,
+              child: bar,
+            )
+          : bar,
     );
   }
 }

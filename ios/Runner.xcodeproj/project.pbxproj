@@ -17,6 +17,9 @@
 		7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000200000002 /* LocalBackupFolder.swift */; };
 		7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */; };
 		7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */; };
+		7E5A7B122F11001A00000001 /* IosModalPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001A00000002 /* IosModalPresenter.swift */; };
+		7E5A7B122F11001B00000001 /* IosDateTimeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001B00000002 /* IosDateTimeController.swift */; };
+		7E5A7B122F11001C00000001 /* IosChoicesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001C00000002 /* IosChoicesController.swift */; };
 		7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */; };
 		7E5A7B122F11000B00000001 /* IosLiquidGlassButtonItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */; };
 		7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */; };
@@ -68,6 +71,9 @@
 		7E5A7B122F11000200000002 /* LocalBackupFolder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocalBackupFolder.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SystemCalendarBridge.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassChannel.swift; sourceTree = "<group>"; };
+		7E5A7B122F11001A00000002 /* IosModalPresenter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosModalPresenter.swift; sourceTree = "<group>"; };
+		7E5A7B122F11001B00000002 /* IosDateTimeController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosDateTimeController.swift; sourceTree = "<group>"; };
+		7E5A7B122F11001C00000002 /* IosChoicesController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosChoicesController.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassButtons.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassButtonItem.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassMenu.swift; sourceTree = "<group>"; };
@@ -183,6 +189,9 @@
 				7E5A7B122F11000200000002 /* LocalBackupFolder.swift */,
 				7E5A7B122F11000300000002 /* SystemCalendarBridge.swift */,
 				7E5A7B122F11000400000002 /* IosLiquidGlassChannel.swift */,
+				7E5A7B122F11001A00000002 /* IosModalPresenter.swift */,
+				7E5A7B122F11001B00000002 /* IosDateTimeController.swift */,
+				7E5A7B122F11001C00000002 /* IosChoicesController.swift */,
 				7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */,
 				7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */,
 				7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */,
@@ -436,6 +445,9 @@
 				7E5A7B122F11000200000001 /* LocalBackupFolder.swift in Sources */,
 				7E5A7B122F11000300000001 /* SystemCalendarBridge.swift in Sources */,
 				7E5A7B122F11000400000001 /* IosLiquidGlassChannel.swift in Sources */,
+				7E5A7B122F11001A00000001 /* IosModalPresenter.swift in Sources */,
+				7E5A7B122F11001B00000001 /* IosDateTimeController.swift in Sources */,
+				7E5A7B122F11001C00000001 /* IosChoicesController.swift in Sources */,
 				7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */,
 				7E5A7B122F11000B00000001 /* IosLiquidGlassButtonItem.swift in Sources */,
 				7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */,

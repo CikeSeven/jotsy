@@ -39,6 +39,9 @@ class ExpressiveMenuSurface extends StatelessWidget {
       ? colors.surfaceContainerLowest.withValues(alpha: 0.82)
       : colors.surfaceContainerHighest.withValues(alpha: 0.84);
 
+  static Color solidColor(ColorScheme colors) =>
+      Color.alphaBlend(tintOf(colors), colors.surface);
+
   /// 描边：亮色压在白底上要深一点才看得出轮廓。
   static Color borderOf(ColorScheme colors) => colors.outlineVariant.withValues(
     alpha: colors.brightness == Brightness.light ? 0.6 : 0.5,
@@ -76,10 +79,9 @@ class ExpressiveMenuSurface extends StatelessWidget {
   Widget _buildSurface(BuildContext context, double progress, Widget child) {
     final colors = Theme.of(context).colorScheme;
     final solid = solidOf(context);
-    final tint = tintOf(colors);
     return GlassSurface(
       borderRadius: borderRadius,
-      fill: solid ? Color.alphaBlend(tint, colors.surface) : tint,
+      fill: solid ? solidColor(colors) : tintOf(colors),
       blurSigma: blurSigma,
       blur: !solid,
       border: BorderSide(color: borderOf(colors)),

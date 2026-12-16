@@ -14070,10 +14070,10 @@ abstract class AppLocalizations {
   /// **'iOS Liquid Glass'**
   String get settingsIosLiquidGlass;
 
-  /// Explains which bars and buttons use the iOS system style and how to restore all tab bar customization options.
+  /// Explains which controls and overlays use the iOS system style and how to restore tab bar customization.
   ///
   /// In en, this message translates to:
-  /// **'Use the iOS style for the tab bar, create button, top bar buttons, and floating toolbars. Turn this off to restore all tab bar customization options.'**
+  /// **'Use the iOS style for the tab bar, create button, top bar buttons, floating toolbars, and supported sheets, dialogs, and menus. Turn this off to restore all tab bar customization options.'**
   String get settingsIosLiquidGlassHint;
 
   /// Shown if the device could not save the Liquid Glass preference.

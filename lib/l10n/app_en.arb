@@ -11214,9 +11214,9 @@
   "@settingsIosLiquidGlass": {
     "description": "Device appearance switch for native iOS Liquid Glass components."
   },
-  "settingsIosLiquidGlassHint": "Use the iOS style for the tab bar, create button, top bar buttons, and floating toolbars. Turn this off to restore all tab bar customization options.",
+  "settingsIosLiquidGlassHint": "Use the iOS style for the tab bar, create button, top bar buttons, floating toolbars, and supported sheets, dialogs, and menus. Turn this off to restore all tab bar customization options.",
   "@settingsIosLiquidGlassHint": {
-    "description": "Explains which bars and buttons use the iOS system style and how to restore all tab bar customization options."
+    "description": "Explains which controls and overlays use the iOS system style and how to restore tab bar customization."
   },
   "settingsIosLiquidGlassSaveFailed": "Couldn’t save the Liquid Glass setting. Try again.",
   "@settingsIosLiquidGlassSaveFailed": {

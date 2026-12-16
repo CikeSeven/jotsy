@@ -8,8 +8,8 @@ import 'expressive_menu_selection.dart';
 import 'expressive_menu_surface.dart';
 
 /// 一块菜单面板的内容（主菜单或二级菜单）：可滚动的一列菜单行，背后是滑动的
-/// 高亮胶囊，最外面是这块面板唯一的点按 / 跟手滑选手势层。玻璃底由
-/// [ExpressiveMenuGlass] 单独画（形变时按面板矩形裁出），这里只管内容。
+/// 高亮胶囊，最外面是这块面板唯一的点按 / 跟手滑选手势层。材质由布局
+/// 单独绘制，内容的透明度与模糊不影响背景采样。
 ///
 /// - 宽度：取内容固有宽度，夹在 [minWidth]–[maxWidth]（160–288；二级菜单至少
 ///   与主菜单同宽，由布局经约束给出），超过可用宽度时再收窄。
@@ -23,6 +23,7 @@ class ExpressiveMenuPanel extends StatefulWidget {
     super.key,
     required this.showScrollbar,
     required this.children,
+    this.nativeGlass = false,
     this.ready,
     this.jelly,
     this.scrollController,
@@ -35,6 +36,7 @@ class ExpressiveMenuPanel extends StatefulWidget {
   static const double defaultMaxWidth = 288;
 
   final bool showScrollbar;
+  final bool nativeGlass;
   final List<Widget> children;
   final bool Function()? ready;
   final ExpressiveMenuJelly? jelly;
@@ -102,8 +104,10 @@ class _ExpressiveMenuPanelState extends State<ExpressiveMenuPanel>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final header = widget.header;
+    // UIKit 的透底随页面内容变化，略加强滑选胶囊，选中项本身仍只靠主色和对勾。
+    final dark = colors.brightness == Brightness.dark;
     final maskColor = colors.onSurface.withValues(
-      alpha: colors.brightness == Brightness.dark ? 0.10 : 0.06,
+      alpha: widget.nativeGlass ? (dark ? 0.14 : 0.10) : (dark ? 0.10 : 0.06),
     );
     final content = Listener(
       behavior: HitTestBehavior.opaque,
@@ -178,13 +182,15 @@ class ExpressiveMenuGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final solid = ExpressiveMenuSurface.solidOf(context);
-    final tint = ExpressiveMenuSurface.tintOf(colors);
+    final fill = solid
+        ? ExpressiveMenuSurface.solidColor(colors)
+        : ExpressiveMenuSurface.tintOf(colors);
     return IgnorePointer(
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: motion,
           builder: (BuildContext context, Widget? child) => GlassSurface(
-            fill: solid ? Color.alphaBlend(tint, colors.surface) : tint,
+            fill: fill,
             blurSigma: ExpressiveMenuSurface.blurSigma,
             blur: !solid,
             progress: motion.containerAlpha,

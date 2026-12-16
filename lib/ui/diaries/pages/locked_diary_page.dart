@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/floating_top_bar/floating_action_island.dart';
@@ -264,7 +265,7 @@ class _LockedDiaryContent extends ConsumerWidget {
   ) async {
     final now = DateTime.now();
     final current = diary.capsuleUnlockAt ?? now.add(const Duration(days: 1));
-    final pickedDate = await showDatePicker(
+    final pickedDate = await showAppDatePicker(
       context: context,
       initialDate: current.isAfter(now)
           ? current
@@ -276,15 +277,10 @@ class _LockedDiaryContent extends ConsumerWidget {
     if (pickedDate == null || !context.mounted) {
       return;
     }
-    final pickedTime = await showTimePicker(
+    final pickedTime = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(current),
-      builder: (BuildContext context, Widget? child) {
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
+      force24Hour: true,
     );
     if (pickedTime == null || !context.mounted) {
       return;

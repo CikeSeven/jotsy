@@ -7870,7 +7870,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsIosLiquidGlassHint =>
-      'ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバーに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。';
+      'ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバー、一部のシートやダイアログ、メニューに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。';
 
   @override
   String get settingsIosLiquidGlassSaveFailed =>

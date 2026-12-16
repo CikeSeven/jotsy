@@ -11214,9 +11214,9 @@
   "@settingsIosLiquidGlass": {
     "description": "Device appearance switch for native iOS Liquid Glass components."
   },
-  "settingsIosLiquidGlassHint": "ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバーに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。",
+  "settingsIosLiquidGlassHint": "ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバー、一部のシートやダイアログ、メニューに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。",
   "@settingsIosLiquidGlassHint": {
-    "description": "Explains which bars and buttons use the iOS system style and how to restore all tab bar customization options."
+    "description": "Explains which controls and overlays use the iOS system style and how to restore tab bar customization."
   },
   "settingsIosLiquidGlassSaveFailed": "Liquid Glass の設定を保存できませんでした。もう一度お試しください。",
   "@settingsIosLiquidGlassSaveFailed": {

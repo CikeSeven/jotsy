@@ -9,7 +9,7 @@ import '../../app_surface/widgets/on_glass.dart';
 import '../../settings/providers/ios_liquid_glass_provider.dart';
 import 'glass_reveal.dart';
 
-/// 浮岛和悬浮工具栏共用原生材质门控。无 ProviderScope 的独立组件不访问
+/// 浮岛、悬浮工具栏与弹层共用原生材质门控。无 ProviderScope 的独立组件不访问
 /// 本机设置；能力探测迟到或用户改变开关时由同一个 provider 通知刷新。
 class IosLiquidGlassScope extends InheritedWidget {
   const IosLiquidGlassScope._({required this.native, required super.child});
@@ -21,6 +21,15 @@ class IosLiquidGlassScope extends InheritedWidget {
       AppGlass.of(context).translucent &&
       context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
           null;
+
+  /// 弹层在入栈前就要选择路由与遮罩，不能等到 builder 里才决定。只读打开时的
+  /// 偏好，避免异步探测迟到时重挂已经在输入的内容；下一次打开会读取最新值。
+  static bool enabledForOverlay(BuildContext context) =>
+      _canWatch(context) &&
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(iosLiquidGlassEnabledProvider);
 
   /// 已有 WidgetRef 的入场动画与实际外壳使用同一判断。
   static bool watch(BuildContext context, WidgetRef ref) =>
@@ -52,11 +61,15 @@ class IosLiquidGlassSurface extends StatelessWidget {
   const IosLiquidGlassSurface({
     super.key,
     this.cornerRadius,
+    this.topCornersOnly = false,
     this.backgroundBuilder,
     required this.child,
-  });
+  }) : assert(!topCornersOnly || cornerRadius != null);
 
   final double? cornerRadius;
+
+  /// 面板贴住底边，原生材质与 Flutter 内容都只裁上沿，避免底部露出两块遮罩。
+  final bool topCornersOnly;
 
   /// 工具栏在前景布局后选择交互式按钮组或原有的被动外壳，二者不叠加。
   final Widget Function(BuildContext, Widget)? backgroundBuilder;
@@ -70,9 +83,13 @@ class IosLiquidGlassSurface extends StatelessWidget {
     final passive = IgnorePointer(
       child: ExcludeSemantics(
         child: UiKitView(
-          key: ValueKey((dark, radius)),
+          key: ValueKey((dark, radius, topCornersOnly)),
           viewType: 'jotsy/ios_liquid_glass_island',
-          creationParams: {'dark': dark, 'cornerRadius': ?radius},
+          creationParams: {
+            'dark': dark,
+            'cornerRadius': ?radius,
+            if (topCornersOnly) 'topCornersOnly': true,
+          },
           creationParamsCodec: const StandardMessageCodec(),
           hitTestBehavior: PlatformViewHitTestBehavior.transparent,
         ),
@@ -103,7 +120,9 @@ class IosLiquidGlassSurface extends StatelessWidget {
           shape: radius == null
               ? const StadiumBorder()
               : RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(radius),
+                  borderRadius: topCornersOnly
+                      ? BorderRadius.vertical(top: Radius.circular(radius))
+                      : BorderRadius.circular(radius),
                 ),
           clipBehavior: Clip.antiAlias,
           child: Opacity(

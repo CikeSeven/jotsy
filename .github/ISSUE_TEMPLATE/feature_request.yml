@@ -1,0 +1,80 @@
+name: ✨ 功能建议 / Feature Request
+description: 提出新功能想法或现有体验的改进建议 / Propose a new feature or UX improvement
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        > **提交前请先阅读 / Please Read Before Submitting**
+        >
+        > - **先查重**：请先在 [已有 Issues](https://github.com/CikeSeven/jotsy/issues) 搜索；若已有相同建议，请在原帖下点赞（👍）或补充场景，勿重复开帖。
+        > - **一帖一事、写完再发**：每个 Issue 只聚焦**一个**独立且明确的建议；多个不相关的想法请分开提交，请勿发半成品到评论区补写。
+        > - **简洁理性**：请用清晰、有条理的文字说明使用痛点与方案；**拒绝语音转文字式的口水长文、情绪化反问/吐槽，或只甩一堆其他应用截图却不说明具体需求**。
+        > - **尊重项目定位**：Jotsy 是**免费、开源、离线优先、本地存储**的个人日记应用，维护者会根据项目定位与维护成本决定是否采纳。不符合上述规范的 Issue **将被直接关闭**。
+        >
+        > *Search existing issues first. Keep one focused, complete proposal per issue in a concise and respectful tone. Jotsy is an offline-first, local-only journaling app; non-compliant or rant-style issues will be closed directly.*
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: 涉及模块 / Related Area
+      description: 选择与本建议最相关的功能模块 / Select the closest area
+      options:
+        - 日记编辑与正文 / Editor & Content
+        - 列表、阅读与搜索 / List, Preview & Search
+        - 日记本与标签 / Notebooks & Tags
+        - 日历、纪念日与待办打卡 / Calendar, Anniversaries & Todos
+        - 媒体画廊与附件 / Media Gallery & Attachments
+        - 外观主题与卡片样式 / Appearance & Themes
+        - AI 助手 / AI Assistant
+        - 备份、同步与导入导出 / Backup, Sync & Import/Export
+        - 桌面小组件 / Home Widgets
+        - 桌面端体验（Windows / Linux）/ Desktop Experience
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点 / Use Case & Problem
+      description: 你具体在什么使用场景下遇到了不便？现有设置或功能为什么无法满足？（请直奔主题，勿用情绪化吐槽代替描述） / What concrete problem are you running into, and why do existing options fall short?
+      placeholder: 例如：在编辑已有日记时点击正文里的单张图片，当前无法左右滑动查看同篇日记中的其他图片，需要退出编辑再点开。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案 / Proposed Solution
+      description: 简明扼要地说明你希望如何交互或实现；如有参考截图，请说明具体参考哪一点，不要只发截图 / Describe the behavior you want. If attaching reference screenshots, explain specifically what to reference.
+      placeholder: |-
+        建议：...
+        交互细节或边界情况：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案与影响考量（选填）/ Alternatives & Trade-offs (Optional)
+      description: 是否考虑过其他替代做法？对隐私、离线可用性、现有用户习惯或复杂度有何潜在影响？ / Any workarounds or trade-offs (privacy, offline-first, complexity, existing workflows)?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission Checklist
+      description: 以下各项均须如实确认 / All items below are required.
+      options:
+        - label: 我已搜索 [已有 Issues](https://github.com/CikeSeven/jotsy/issues)，确认没有重复建议 / I have searched existing issues for duplicates.
+          required: true
+        - label: 本 Issue 只聚焦**一个**独立建议且内容完整（无半成品、不在评论区补完正文、未混杂多个无关需求） / This issue focuses on one single, complete proposal.
+          required: true
+        - label: 内容已整理得简洁有条理，保持理性尊重的沟通语气（非口水化吐槽或情绪化反问） / My wording is concise, structured, and respectful (no rants or condescending tone).
+          required: true
+        - label: 我理解 Jotsy 是免费开源、本地优先的应用，接受维护者基于项目定位与维护成本做出取舍，或直接关闭不合规范的 Issue / I understand the maintainer may decline proposals outside project scope or close non-compliant issues.
+          required: true

@@ -387,6 +387,60 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('h1 and h2 are medium weight, h3–h6 bold, and an inline bold '
+      'run inside h1 still renders bold', (tester) async {
+    final controller = DiaryEditorController.fromContent(
+      _document([
+        for (var level = 1; level <= 6; level++)
+          _block('heading', 'h$level', data: {'level': level}),
+        {
+          'type': 'heading',
+          'data': {
+            'level': 1,
+            'delta': [
+              {'insert': 'plain '},
+              {
+                'insert': 'strong',
+                'attributes': {'bold': true},
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    await pump(tester, controller);
+
+    FontWeight? weightOf(String text, {String? run}) {
+      FontWeight? weight;
+      _paragraph(tester, text).text.visitChildren((span) {
+        final matches = run == null || (span is TextSpan && span.text == run);
+        if (matches && span.style?.fontWeight != null) {
+          weight = span.style!.fontWeight;
+        }
+        return weight == null;
+      });
+      return weight;
+    }
+
+    for (var level = 1; level <= 6; level++) {
+      expect(
+        weightOf('h$level'),
+        level <= 2 ? FontWeight.w500 : FontWeight.w700,
+        reason: 'h$level',
+      );
+    }
+    // 标题降成 Medium 后，标题里手动加粗的字仍要比标题本身粗，看得出强调。
+    expect(weightOf('plain strong', run: 'plain '), FontWeight.w500);
+    expect(weightOf('plain strong', run: 'strong'), FontWeight.w700);
+    // 默认正文 16sp 时 h1 不超过日记标题（headlineSmall 24sp，#605）。
+    expect(
+      DiaryTypography.defaultFontSize * kDiaryHeadingScales.first,
+      lessThanOrEqualTo(24),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('placeholders match the page, the caret line and headings', (
     tester,
   ) async {

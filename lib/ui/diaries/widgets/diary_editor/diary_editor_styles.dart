@@ -84,16 +84,31 @@ TextStyle diaryEditorBodyStyle(
   );
 }
 
+/// 标题字重（h1–h6）：h1、h2 字号已拉开层级，用 Medium 免得大字粗体显得
+/// 笨重（#605）；h3 起字号接近正文，靠 Bold 才认得出是标题。
+///
+/// 不用 w600：内置 HarmonyOS Sans 只有 400 / 500 / 700，600 会按 CSS 字重
+/// 匹配落到 Bold，等于没变。只带常规与粗体的导入字体里 500 会落到常规，
+/// 这时 h1、h2 只靠字号区分。
+const List<FontWeight> kDiaryHeadingWeights = [
+  FontWeight.w500,
+  FontWeight.w500,
+  FontWeight.w700,
+  FontWeight.w700,
+  FontWeight.w700,
+  FontWeight.w700,
+];
+
 /// 标题的字号与字重（[level] 为 1–6）。上游标题块在块样式之后还会叠一层
 /// 自己的默认字号（32 / 28 / 24 / 18…，不随正文字号变化），所以除了块样式，
 /// 标题块的 `textStyleBuilder` 也必须交给这里，否则倍数被上游覆盖。
-TextStyle diaryHeadingTextStyle(DiaryTextAppearance appearance, int level) =>
-    TextStyle(
-      fontSize:
-          appearance.typography.fontSize *
-          kDiaryHeadingScales[level.clamp(1, 6) - 1],
-      fontWeight: FontWeight.w700,
-    );
+TextStyle diaryHeadingTextStyle(DiaryTextAppearance appearance, int level) {
+  final index = level.clamp(1, 6) - 1;
+  return TextStyle(
+    fontSize: appearance.typography.fontSize * kDiaryHeadingScales[index],
+    fontWeight: kDiaryHeadingWeights[index],
+  );
+}
 
 /// 标题上方的留白（h1–h6），与前文拉开层次；文档第一块不加。
 const List<double> _headingTopSpacing = [18, 14, 10, 8, 8, 8];
@@ -108,7 +123,8 @@ bool _isFirstBlock(af.Node node) =>
 
 /// 文字块的间距与字形：
 /// - 段落：上下 3dp，段后再加用户的段间距；
-/// - 标题：上方按级别留白（文档第一块除外）、下方 4dp，字重 700、行高 1.3；
+/// - 标题：上方按级别留白（文档第一块除外）、下方 4dp，字重见
+///   [kDiaryHeadingWeights]、行高 1.3；
 /// - 列表与待办：上下各 2dp 再补回半个行距（[DiaryMarkerMetrics.halfLeading]），
 ///   相邻两项的间距 = 一个整行 + 4dp，随行距设置变化，又不比项内换行更挤；
 /// - 引用：上下 4dp，默认文字色为 `onSurfaceVariant`（不在块级压色，改由

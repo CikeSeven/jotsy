@@ -110,7 +110,7 @@ class NotebooksSectionSliver extends StatelessWidget {
                 duration: duration,
                 curve: ExpressiveMotion.effects,
                 padding: EdgeInsetsDirectional.only(
-                  start: row.indent * notebookTreeIndentStep,
+                  start: notebookTreeIndentWidth(row.indent),
                   bottom: AppSpacing.s,
                 ),
                 // 智能日记本的篇数由规则现算，只让这一行订阅它的计数。

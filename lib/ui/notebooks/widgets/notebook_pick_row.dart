@@ -54,7 +54,7 @@ class NotebookPickRow extends StatelessWidget {
   final int? count;
   final bool showCheck;
 
-  /// 缩进级数，每级 [notebookTreeIndentStep]。
+  /// 缩进级数，绘制时经 [notebookTreeIndentWidth] 换算并封顶。
   final int indent;
 
   /// 子本的展开 / 收起；没有列出来的子本时为 null。
@@ -197,7 +197,7 @@ class NotebookPickRow extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsetsDirectional.only(
-        start: indent * notebookTreeIndentStep,
+        start: notebookTreeIndentWidth(indent),
         bottom: 8,
       ),
       child: ExpressiveStateBlend(

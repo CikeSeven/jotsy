@@ -16,7 +16,7 @@ Notebooks let you file diaries into separate books. A diary can be in several no
 ## Creating a notebook
 Tap "＋ New notebook" on the shelf, or "+" at the top right of the management page. You can set the name, description, icon, color and cover (5 layouts, 4 textures, an image of your own or one picked "From diaries"), plus:
 - Type: **Regular** (you pick the entries) or **Smart** (collects entries automatically by tags, mood, date, keyword, media, weather, location, cover and pin; up to 12 rules, with "Match all" or "Match any"; you can "Start from an example").
-- Parent notebook: put it inside another notebook as a sub-notebook, up to three levels. Opening the parent also shows the sub-notebook's entries. Smart notebooks can't hold sub-notebooks. You can also tap "New" in the parent's header, or use "More → New sub-notebook" on the management page.
+- Parent notebook: put it inside another notebook as a sub-notebook (no depth limit). Opening the parent also shows the sub-notebook's entries. Smart notebooks can't hold sub-notebooks. You can also tap "New" in the parent's header, or use "More → New sub-notebook" on the management page.
 - Privacy (regular only): Normal, Hide from All entries, or Lock.
 - Writing goal (regular only): a number of entries per day, week or month; progress shows on the header, with no reminders.
 - Default order and Template for new entries.

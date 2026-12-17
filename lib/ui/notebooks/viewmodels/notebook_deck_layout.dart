@@ -53,6 +53,14 @@ class NotebookDeckLayout {
   static const double topPadding = pileStep * pileLayers;
   static const double bottomPadding = 12;
   static const double indentStep = 16;
+
+  /// 视觉缩进的上限级数：逻辑层数不限，但窄屏卡组宽约 300dp，超过该级后
+  /// 不再继续右移，避免卡片被挤扁或越过面板右缘。
+  static const int maxVisualDepth = 4;
+
+  static double indentFor(int depth) =>
+      depth.clamp(0, maxVisualDepth) * indentStep;
+
   static const double revealLift = 40;
   static const double spreadNear = 0.35;
   static const double groupGap = 8;

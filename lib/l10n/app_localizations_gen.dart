@@ -11661,13 +11661,13 @@ abstract class AppLocalizations {
   /// Note under the editor's parent notebook group.
   ///
   /// In en, this message translates to:
-  /// **'Its entries also show up when you open the parent. Up to three levels; smart notebooks can sit inside another notebook but can\'t hold sub-notebooks.'**
+  /// **'Its entries also show up when you open the parent. Smart notebooks can sit inside another notebook, but can\'t hold sub-notebooks.'**
   String get notebookParentFooter;
 
   /// Parent picker sheet note when nothing but "None" can be chosen.
   ///
   /// In en, this message translates to:
-  /// **'No notebook can hold this one: up to three levels, and smart notebooks can\'t hold sub-notebooks'**
+  /// **'No notebook can hold this one: smart notebooks can\'t hold sub-notebooks'**
   String get notebookParentPickerEmpty;
 
   /// Editor privacy group note: the parent is hidden, so this notebook is hidden too.

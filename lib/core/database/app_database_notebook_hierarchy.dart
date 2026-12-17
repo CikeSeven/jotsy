@@ -7,9 +7,7 @@ part of 'app_database.dart';
 /// - 有效上级：`parent_id` 指向的本子存在、是手动本（只有手动本能当上级，
 ///   只认列里的原始值），且沿上级链往上不会绕回自己；否则当作顶层。成环时
 ///   环上的每一本都当作顶层，挂在环下面的仍跟着各自的上级；
-/// - 层数：顶层为第 1 层，最多 [kNotebookMaxDepth] 层。超出层数只会来自批量
-///   写入（备份合并），由 [AppDatabase.repairNotebookHierarchy] 改回顶层；
-///   这里照实计算层数，不替它改结构；
+/// - 层数：顶层为第 1 层，不设层数上限；
 /// - 子本顺序：同一上级下的子本按输入列表的先后（调用方传书架顺序）；
 /// - 私密继承：一本的生效可见性取它自己与全部有效上级里最严格的一档
 ///   （locked > hidden > normal），与 SQL 的私密日记本口径一致；智能本自己
@@ -103,15 +101,6 @@ class NotebookHierarchy {
   /// 层数：顶层为 1。
   int depthOf(String id) => ancestorsOf(id).length + 1;
 
-  /// 以它为根的子树有几层（没有子本为 1）。
-  int heightOf(String id) {
-    var height = 1;
-    for (final child in childrenOf(id)) {
-      height = max(height, heightOf(child) + 1);
-    }
-    return height;
-  }
-
   /// 全部子孙，深度优先、按输入顺序（自己不在其中）。
   List<String> descendantsOf(String id) {
     final result = <String>[];
@@ -146,8 +135,7 @@ class NotebookHierarchy {
   /// 把 [childId]（null 表示一本新建的本子）放到 [parentId] 下（null 为
   /// 顶层）是否合法；不合法时返回原因，合法返回 null。
   ///
-  /// 上级须存在、是手动本、不是它自己或它的子孙，且放过去之后整棵子树不超过
-  /// [kNotebookMaxDepth] 层。
+  /// 上级须存在、是手动本，且不是它自己或它的子孙。
   NotebookParentProblem? problemFor(String? childId, String? parentId) {
     if (parentId == null) return null;
     final parent = _rows[parentId];
@@ -157,40 +145,17 @@ class NotebookHierarchy {
         (childId == parentId || descendantsOf(childId).contains(parentId))) {
       return NotebookParentProblem.cycle;
     }
-    final height = childId == null || !contains(childId)
-        ? 1
-        : heightOf(childId);
-    if (depthOf(parentId) + height > kNotebookMaxDepth) {
-      return NotebookParentProblem.tooDeep;
-    }
     return null;
   }
 
   /// 需要修复的本子 → 修复后的上级：原始 `parent_id` 不是有效上级（指向不存在
-  /// 或非手动的本子、成环），或超出层数的，一律改回顶层（null）。
-  Map<String, String?> get repairs {
-    final result = <String, String?>{};
-    for (final id in _order) {
-      final raw = _rows[id]!.parentId;
-      if (raw != null && _parents[id] != raw) result[id] = null;
-    }
-    // 超出层数：从上往下处理，上级改回顶层后下面的层数随之变浅，只断开
-    // 真正放不下的那一层。
-    final repaired = NotebookHierarchy(<NotebookRow>[
-      for (final id in _order)
-        result.containsKey(id)
-            ? _rows[id]!.copyWith(parentId: const Value<String?>(null))
-            : _rows[id]!,
-    ]);
-    for (final id in repaired.depthFirst) {
-      if (repaired.depthOf(id) > kNotebookMaxDepth &&
-          repaired.depthOf(repaired.parentOf(id)!) == kNotebookMaxDepth) {
-        result[id] = null;
-      }
-    }
-    return result;
-  }
+  /// 或非手动的本子、成环）的，一律改回顶层（null）。
+  Map<String, String?> get repairs => <String, String?>{
+    for (final id in _order)
+      if (_rows[id]!.parentId != null && _parents[id] != _rows[id]!.parentId)
+        id: null,
+  };
 }
 
 /// [NotebookHierarchy.problemFor] 的结果。
-enum NotebookParentProblem { missing, notManual, cycle, tooDeep }
+enum NotebookParentProblem { missing, notManual, cycle }

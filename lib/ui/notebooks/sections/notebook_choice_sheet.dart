@@ -124,7 +124,7 @@ class _NotebookChoiceSheet extends StatelessWidget {
                 return ListTile(
                   key: ValueKey<String>('notebook_choice_${notebook.id}'),
                   contentPadding: EdgeInsetsDirectional.only(
-                    start: 24 + row.indent * notebookTreeIndentStep,
+                    start: 24 + notebookTreeIndentWidth(row.indent),
                     end: 16,
                   ),
                   leading: FaIcon(iconOf(notebook), size: 16),

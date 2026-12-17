@@ -243,4 +243,55 @@ void main() {
       isTrue,
     );
   });
+
+  group('deep nesting rows and visual indent clamping', () {
+    test(
+      'keeps exact logical indents for folding while capping visual width',
+      () {
+        final deepTree = NotebookTree(<NotebookRow>[
+          _row('L1', order: 0),
+          _row('L2', parent: 'L1', order: 1),
+          _row('L3', parent: 'L2', order: 2),
+          _row('L4', parent: 'L3', order: 3),
+          _row('L5', parent: 'L4', order: 4),
+          _row('L6', parent: 'L5', order: 5),
+          _row('L7', parent: 'L6', order: 6),
+        ]);
+        final rows = notebookTreeRows(deepTree);
+        expect(_flat(rows), <(String, int)>[
+          ('L1', 0),
+          ('L2', 1),
+          ('L3', 2),
+          ('L4', 3),
+          ('L5', 4),
+          ('L6', 5),
+          ('L7', 6),
+        ]);
+        // 超过视觉上限的层级仍按真实逻辑缩进折叠，L5 收起时会藏起 L6 与 L7。
+        final foldAtL5 = notebookRowsFold(rows, <String>{'L5'});
+        expect(foldAtL5.parents, <String>{'L1', 'L2', 'L3', 'L4', 'L5', 'L6'});
+        expect(foldAtL5.folded, <String>{'L6', 'L7'});
+        expect(notebookRowAncestors(rows, 'L7'), <String>[
+          'L1',
+          'L2',
+          'L3',
+          'L4',
+          'L5',
+          'L6',
+        ]);
+
+        expect(notebookTreeIndentWidth(0), 0);
+        expect(notebookTreeIndentWidth(1), notebookTreeIndentStep);
+        expect(
+          notebookTreeIndentWidth(notebookTreeMaxVisualIndent),
+          notebookTreeMaxVisualIndent * notebookTreeIndentStep,
+        );
+        expect(
+          notebookTreeIndentWidth(notebookTreeMaxVisualIndent + 3),
+          notebookTreeMaxVisualIndent * notebookTreeIndentStep,
+        );
+        expect(notebookTreeIndentWidth(10, step: 16), 4 * 16);
+      },
+    );
+  });
 }

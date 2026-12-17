@@ -463,7 +463,7 @@ class _NotebookCheckTile extends StatelessWidget {
     final toggle = this.toggle;
     return ListTile(
       contentPadding: EdgeInsetsDirectional.only(
-        start: 24 + row.indent * notebookTreeIndentStep,
+        start: 24 + notebookTreeIndentWidth(row.indent),
         end: 12,
       ),
       title: Text(row.notebook.name),

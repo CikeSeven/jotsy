@@ -4,15 +4,17 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
+import '../../widgets/desktop_horizontal_scroll.dart';
 import '../providers/notebook_providers.dart';
 import '../viewmodels/notebook_view.dart';
 
 /// 子本头部卡片名称上方的上级路径：“旅行 › 2025 ›”，每一级可点，点按经
 /// [onOpen] 回到那一本（由日记页切换范围，往上走不需要验证）。
 ///
-/// 层级只读 `notebookTreeProvider`（顶层本子没有上级，什么也不画）。最多
-/// 三层，路径最多两级；名称过长时各级按比例省略，不折行。
-class NotebookBreadcrumb extends ConsumerWidget {
+/// 层级只读 `notebookTreeProvider`（顶层本子没有上级，什么也不画）。两级以内
+/// 整行按比例省略、不折行；超过两级（嵌套较深）时改为横向滚动，自动定位到
+/// 末端露出离当前本子最近的直接上级，避免窄屏挤压或溢出。
+class NotebookBreadcrumb extends ConsumerStatefulWidget {
   const NotebookBreadcrumb({
     super.key,
     required this.notebook,
@@ -23,11 +25,44 @@ class NotebookBreadcrumb extends ConsumerWidget {
   final ValueChanged<String> onOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotebookBreadcrumb> createState() => _NotebookBreadcrumbState();
+}
+
+class _NotebookBreadcrumbState extends ConsumerState<NotebookBreadcrumb> {
+  static const double _scrollableCrumbMaxWidth = 160;
+
+  final ScrollController _scrollController = ScrollController();
+
+  /// 上一次安排滚到末端时的祖先路径键；路径不变时重绘不打断用户手动左滑。
+  String? _lastTrailKey;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToEndIfNeeded(String trailKey) {
+    if (_lastTrailKey == trailKey) return;
+    _lastTrailKey = trailKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      if (maxExtent > 0) {
+        _scrollController.jumpTo(maxExtent);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ancestors =
-        ref.watch(notebookTreeProvider)?.ancestorsOf(notebook.id) ??
+        ref.watch(notebookTreeProvider)?.ancestorsOf(widget.notebook.id) ??
         const <NotebookView>[];
-    if (ancestors.isEmpty) return const SizedBox.shrink();
+    if (ancestors.isEmpty) {
+      _lastTrailKey = null;
+      return const SizedBox.shrink();
+    }
     final scheme = Theme.of(context).colorScheme;
     // 分隔符画在每一级之后（最后一个指向下面的名称），读作“这本在哪里”。
     Widget separator() => Padding(
@@ -38,22 +73,60 @@ class NotebookBreadcrumb extends ConsumerWidget {
         color: scheme.onSurfaceVariant,
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Row(
+    final scrollable = ancestors.length > 2;
+    if (scrollable) {
+      _scrollToEndIfNeeded(
+        ancestors.map((NotebookView ancestor) => ancestor.id).join('/'),
+      );
+    } else {
+      _lastTrailKey = null;
+    }
+
+    final Widget content;
+    if (scrollable) {
+      content = DesktopHorizontalScroll(
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              for (final ancestor in ancestors) ...<Widget>[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: _scrollableCrumbMaxWidth,
+                  ),
+                  child: _Crumb(
+                    key: ValueKey<String>('notebook_crumb_${ancestor.id}'),
+                    notebook: ancestor,
+                    onTap: () => widget.onOpen(ancestor.id),
+                  ),
+                ),
+                separator(),
+              ],
+            ],
+          ),
+        ),
+      );
+    } else {
+      content = Row(
         children: <Widget>[
           for (final ancestor in ancestors) ...<Widget>[
             Flexible(
               child: _Crumb(
                 key: ValueKey<String>('notebook_crumb_${ancestor.id}'),
                 notebook: ancestor,
-                onTap: () => onOpen(ancestor.id),
+                onTap: () => widget.onOpen(ancestor.id),
               ),
             ),
             separator(),
           ],
         ],
-      ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: content,
     );
   }
 }

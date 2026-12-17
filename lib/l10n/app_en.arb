@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "Its entries also show up when you open the parent. Up to three levels; smart notebooks can sit inside another notebook but can't hold sub-notebooks.",
+  "notebookParentFooter": "Its entries also show up when you open the parent. Smart notebooks can sit inside another notebook, but can't hold sub-notebooks.",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "No notebook can hold this one: up to three levels, and smart notebooks can't hold sub-notebooks",
+  "notebookParentPickerEmpty": "No notebook can hold this one: smart notebooks can't hold sub-notebooks",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },

@@ -45,6 +45,9 @@ void main() {
   Finder inGrid(Finder finder) =>
       find.descendant(of: find.byType(NotebookChildrenGrid), matching: finder);
 
+  Finder inActions(Finder finder) =>
+      find.descendant(of: find.byType(NotebookHeaderActions), matching: finder);
+
   Finder headerTitle(String name) => find.descendant(
     of: find.byType(NotebookHeaderCard),
     matching: find.text(name),
@@ -111,11 +114,12 @@ void main() {
       findsOneWidget,
     );
 
-    // 再进一层，面包屑为“旅行 › 2025”；最深一层不再有“新建子本”。
+    // 再进一层，面包屑为“旅行 › 2025”；第 3 层手动本仍可在动作行“新建子本”。
     await tester.tap(inGrid(find.text('东京')));
     await h.settleAll();
     expect(scopeId(tester), tokyo);
     expect(find.byType(NotebookChildrenGrid), findsNothing);
+    expect(inActions(find.text('新建子本')), findsOneWidget);
     final crumbs = find.byType(NotebookBreadcrumb);
     expect(find.descendant(of: crumbs, matching: find.text('旅行')), findsOne);
     expect(find.descendant(of: crumbs, matching: find.text('2025')), findsOne);
@@ -169,9 +173,6 @@ void main() {
     },
   );
 
-  Finder inActions(Finder finder) =>
-      find.descendant(of: find.byType(NotebookHeaderActions), matching: finder);
-
   testWidgets('a notebook without children offers the first one in its '
       'action row', (tester) async {
     late String reading;
@@ -195,11 +196,17 @@ void main() {
     await h.unmount();
   });
 
-  testWidgets('once children exist only the grid offers a new one', (
-    tester,
-  ) async {
-    final h = await pumpHome(tester, seed: seedTravel);
-    // 有子本的父本：入口只在子本网格的标题行；最深一层两处都没有。
+  testWidgets('once children exist only the grid offers a new one, and smart '
+      'notebooks never offer one', (tester) async {
+    final h = await pumpHome(
+      tester,
+      seed: (h) async {
+        await seedTravel(h);
+        await h.notebook('智能子本', parentId: year, kind: NotebookKind.smart);
+      },
+    );
+    // 有子本的父本：入口只在子本网格的标题行；第 3 层手动叶子本在动作行仍可建子本；
+    // 智能日记本两处都没有。
     await pickFromDeck(h, '旅行');
     expect(inActions(find.text('新建子本')), findsNothing);
     expect(inGrid(find.text('新建子本')), findsOneWidget);
@@ -207,9 +214,70 @@ void main() {
     await h.settleAll();
     await tester.tap(inGrid(find.text('东京')));
     await h.settleAll();
+    expect(inActions(find.text('新建子本')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await h.settleAll();
+    await tester.tap(inGrid(find.text('智能子本')));
+    await h.settleAll();
     expect(find.text('新建子本'), findsNothing);
     await h.unmount();
   });
+
+  testWidgets(
+    'deeply nested breadcrumb scrolls horizontally without overflow on narrow screens',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ids = <String>[];
+      const names = <String>[
+        '一级旅行总览',
+        '二级亚洲地区',
+        '三级日本行程',
+        '四级关东地区',
+        '五级东京都内',
+        '六级浅草寺游记',
+      ];
+      final h = await pumpHome(
+        tester,
+        seed: (h) async {
+          String? parentId;
+          for (final name in names) {
+            parentId = await h.notebook(name, parentId: parentId);
+            ids.add(parentId);
+          }
+          await h.diary('浅草晴天', notebookIds: <String>[ids.last]);
+        },
+      );
+      await pickFromDeck(h, names.first);
+      for (final name in names.skip(1)) {
+        await tester.tap(inGrid(find.text(name)));
+        await h.settleAll();
+      }
+      expect(scopeId(tester), ids.last);
+      expect(find.text('浅草晴天'), findsOneWidget);
+      expect(inActions(find.text('新建子本')), findsOneWidget);
+
+      final crumbs = find.byType(NotebookBreadcrumb);
+      expect(
+        find.descendant(
+          of: crumbs,
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
+      // 自动停在末端，直接上级立即可见并可点按返回。
+      await tester.tap(
+        find.descendant(of: crumbs, matching: find.text(names[4])),
+      );
+      await h.settleAll();
+      expect(scopeId(tester), ids[4]);
+      expect(tester.takeException(), isNull);
+      await h.unmount();
+    },
+  );
 
   testWidgets('many children fold into two rows and expand in place', (
     tester,

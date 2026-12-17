@@ -62,10 +62,6 @@ SyncPlan planSync({
   return planner.buildPlan();
 }
 
-/// 日记本最多嵌套的层数，与 `kNotebookMaxDepth`（`app_database_notebook_schema
-/// .dart`，Drift 库的一部分，纯 Dart 的规划器引用不到）一致，测试兜底。
-const int kSyncNotebookMaxDepth = 3;
-
 /// 内置模板 id 的前缀，与 `builtInDiaryTemplateIdPrefix` 一致（测试兜底）：
 /// 模板顺序列表只含用户模板。
 const String kSyncBuiltInTemplatePrefix = 'builtin.';

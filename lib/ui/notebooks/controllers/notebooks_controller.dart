@@ -52,7 +52,7 @@ class NotebooksController {
       database.reorderNotebooks(manualOrder);
 
   /// 把 [notebookId] 放到 [parentId] 下（null 为放回书架顶层），排在新上级的
-  /// 子本最后。不合法（成环、超过三层、上级不是手动本或已不存在）时数据库层
+  /// 子本最后。不合法（成环、上级不是手动本或已不存在）时数据库层
   /// 抛 [ArgumentError]，由调用方提示。
   Future<void> move(String notebookId, String? parentId) =>
       database.moveNotebook(notebookId, parentId);

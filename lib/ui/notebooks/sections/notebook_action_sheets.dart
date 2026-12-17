@@ -200,7 +200,7 @@ Future<NotebookView?> showNotebookMergeTargetSheet(
                   key: ValueKey<String>('notebook_merge_${notebook.id}'),
                   titleAlignment: ListTileTitleAlignment.center,
                   contentPadding: EdgeInsetsDirectional.only(
-                    start: AppSpacing.xl + row.indent * notebookTreeIndentStep,
+                    start: AppSpacing.xl + notebookTreeIndentWidth(row.indent),
                     end: toggle == null ? AppSpacing.xl : AppSpacing.m,
                     top: AppSpacing.xs,
                     bottom: AppSpacing.xs,

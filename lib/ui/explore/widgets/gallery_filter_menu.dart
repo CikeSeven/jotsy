@@ -122,7 +122,7 @@ class _GalleryNotebookFilterMenuState extends State<GalleryNotebookFilterMenu> {
             // 按纵向范围认行，缩进那一段照样点得到。
             itemBuilder: (context, row, toggle) => Padding(
               padding: EdgeInsetsDirectional.only(
-                start: _indentStep * row.indent,
+                start: notebookTreeIndentWidth(row.indent, step: _indentStep),
               ),
               child: _item(
                 GalleryNotebookOf(row.notebook.id),

@@ -84,6 +84,9 @@ void main() {
   group('management page', () {
     Finder row(String id) => find.byKey(ValueKey<String>('notebook_row_$id'));
 
+    double height(WidgetTester tester, String id) =>
+        tester.getSize(row(id)).height;
+
     Future<DiaryDraftsHarness> openManager(
       WidgetTester tester, {
       FakeDeviceAuth? auth,
@@ -204,25 +207,84 @@ void main() {
       await h.unmount();
     });
 
-    testWidgets('the deepest level offers no new sub-notebook', (tester) async {
-      late String deepest;
-      final h = await openManager(
-        tester,
-        seed: (h) async {
-          await seedTree(h);
-          deepest = await h.notebook('东京', parentId: year);
-        },
-      );
-      await tester.tap(
-        find.descendant(of: row(deepest), matching: find.byTooltip('更多操作')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(ListTile, '新建子日记本'), findsNothing);
-      expect(find.widgetWithText(ListTile, '移动到…'), findsOneWidget);
-      await tester.tapAt(const Offset(5, 5));
-      await h.settleAll();
-      await h.unmount();
-    });
+    testWidgets(
+      'deep manual notebooks still offer new sub-notebook, while smart ones do not',
+      (tester) async {
+        late String third;
+        late String smart;
+        final h = await openManager(
+          tester,
+          seed: (h) async {
+            await seedTree(h);
+            third = await h.notebook('东京', parentId: year);
+            smart = await h.notebook(
+              '智能子本',
+              parentId: year,
+              kind: NotebookKind.smart,
+            );
+          },
+        );
+        await tester.tap(
+          find.descendant(of: row(third), matching: find.byTooltip('更多操作')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(ListTile, '新建子日记本'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, '移动到…'), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await h.settleAll();
+
+        await tester.tap(
+          find.descendant(of: row(smart), matching: find.byTooltip('更多操作')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(ListTile, '新建子日记本'), findsNothing);
+        expect(find.widgetWithText(ListTile, '移动到…'), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await h.settleAll();
+        await h.unmount();
+      },
+    );
+
+    testWidgets(
+      'deep nesting clamps visual indentation while keeping per-level folding',
+      (tester) async {
+        final ids = <String>[];
+        final h = await openManager(
+          tester,
+          seed: (h) async {
+            String? parentId;
+            for (var i = 1; i <= 7; i++) {
+              parentId = await h.notebook('第$i层', parentId: parentId);
+              ids.add(parentId);
+            }
+          },
+        );
+        double left(String id) => tester
+            .getTopLeft(
+              find
+                  .descendant(of: row(id), matching: find.byType(Material))
+                  .first,
+            )
+            .dx;
+        final baseLeft = left(ids[0]);
+        expect(left(ids[1]) - baseLeft, 20);
+        expect(left(ids[4]) - baseLeft, 80);
+        // 视觉缩进在第 5 层（indent 4）封顶，第 6、7 层不再继续挤窄。
+        expect(left(ids[5]) - baseLeft, 80);
+        expect(left(ids[6]) - baseLeft, 80);
+
+        // 逻辑层级仍区分清楚：收起第 5 层只藏起第 6、7 层。
+        await tester.tap(
+          find.byKey(ValueKey<String>('notebook_toggle_${ids[4]}')),
+        );
+        await h.settleAll();
+        expect(height(tester, ids[4]), greaterThan(0));
+        expect(height(tester, ids[5]), 0);
+        expect(height(tester, ids[6]), 0);
+        expect(tester.takeException(), isNull);
+        await h.unmount();
+      },
+    );
 
     testWidgets('move to puts a child back on the shelf', (tester) async {
       final h = await openManager(tester);
@@ -258,9 +320,6 @@ void main() {
       expect(find.text('已移到「2025」下'), findsOneWidget);
       await h.unmount();
     });
-
-    double height(WidgetTester tester, String id) =>
-        tester.getSize(row(id)).height;
 
     /// 按住 [start] 拖动 [dy]（分 20 步），松手后等数据库与动画。
     Future<void> drag(
@@ -575,43 +634,58 @@ void main() {
       await h.unmount();
     });
 
-    testWidgets('editing offers no parent that would break the depth limit', (
-      tester,
-    ) async {
-      final h = await pumpLauncher(
-        tester,
-        seedTree,
-        (context) => unawaited(
-          Navigator.of(
-            context,
-          ).push(NotebookEditorPage.route(notebookId: travel)),
-        ),
-      );
-      await tester.scrollUntilVisible(
-        parentTile,
-        200,
-        scrollable: scrollable(),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(parentTile);
-      await h.settleAll();
-      // 旅行有子本（两层高）：只能放进顶层的本子，不能放进自己的子本。
-      expect(
-        find.byKey(ValueKey<String>('notebook_parent_$reading')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(ValueKey<String>('notebook_parent_$year')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(ValueKey<String>('notebook_parent_$travel')),
-        findsNothing,
-      );
-      await tester.tapAt(const Offset(5, 5));
-      await h.settleAll();
-      await h.unmount();
-    });
+    testWidgets(
+      'editing excludes self and descendants but allows deep manual parents',
+      (tester) async {
+        late String readingChild;
+        late String readingGrandchild;
+        final h = await pumpLauncher(
+          tester,
+          (h) async {
+            await seedTree(h);
+            readingChild = await h.notebook('文学', parentId: reading);
+            readingGrandchild = await h.notebook('小说', parentId: readingChild);
+          },
+          (context) => unawaited(
+            Navigator.of(
+              context,
+            ).push(NotebookEditorPage.route(notebookId: travel)),
+          ),
+        );
+        await tester.scrollUntilVisible(
+          parentTile,
+          200,
+          scrollable: scrollable(),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(parentTile);
+        await h.settleAll();
+        // 旅行不能放进自己或自己的子本（防环），但可以放进任意更深的手动本下。
+        expect(
+          find.byKey(ValueKey<String>('notebook_parent_$reading')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey<String>('notebook_parent_$readingChild')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey<String>('notebook_parent_$readingGrandchild')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey<String>('notebook_parent_$year')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(ValueKey<String>('notebook_parent_$travel')),
+          findsNothing,
+        );
+        await tester.tapAt(const Offset(5, 5));
+        await h.settleAll();
+        await h.unmount();
+      },
+    );
   });
 
   testWidgets('the add-to picker indents children under their parent', (

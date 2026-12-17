@@ -77,23 +77,28 @@ void main() {
       );
     });
 
-    test('nesting stops at three levels', () async {
+    test('nesting allows arbitrary depth and moving subtrees deeper', () async {
       final a = await notebook('A');
       final b = await notebook('B', parentId: a);
       final c = await notebook('C', parentId: b);
-      await expectLater(
-        notebook('D', parentId: c),
-        throwsA(isA<ArgumentError>()),
-      );
-      // 带着子本的 B 也放不进别的第二层下面。
+      final d = await notebook('D', parentId: c);
+      final e = await notebook('E', parentId: d);
+      var shelf = await tree();
+      expect(shelf[d]!.depth, 4);
+      expect(shelf[e]!.depth, 5);
+      expect(shelf[e]!.canHaveChildren, isTrue);
+
+      // 带着子本的子树也能移进更深的手动本下面。
       final other = await notebook('X');
       final otherChild = await notebook('Y', parentId: other);
-      await expectLater(
-        db.moveNotebook(b, otherChild),
-        throwsA(isA<ArgumentError>()),
-      );
-      expect(await parentOf(b), a);
-      expect(await parentOf(c), b);
+      final otherLeaf = await notebook('Z', parentId: otherChild);
+      await db.moveNotebook(b, otherLeaf);
+      shelf = await tree();
+      expect(await parentOf(b), otherLeaf);
+      expect(shelf[b]!.depth, 4);
+      expect(shelf[c]!.depth, 5);
+      expect(shelf[d]!.depth, 6);
+      expect(shelf[e]!.depth, 7);
     });
 
     test('moving under its own descendant is rejected', () async {
@@ -385,12 +390,12 @@ void main() {
 
   group('repair', () {
     test(
-      'broken links, cycles and too deep chains go back to top level',
+      'broken links and cycles go back to top level while deep chains stay intact',
       () async {
         final a = await notebook('A');
         final b = await notebook('B', parentId: a);
         final c = await notebook('C', parentId: b);
-        final d = await notebook('D');
+        final d = await notebook('D', parentId: c);
         final e = await notebook('E');
         final orphan = await notebook('孤');
         final smart = await notebook('智', kind: NotebookKind.smart);
@@ -398,14 +403,13 @@ void main() {
         Future<void> raw(String id, String parent) =>
             (db.update(db.notebooks)..where((t) => t.notebookId.equals(id)))
                 .write(NotebooksCompanion(parentId: Value(parent)));
-        await raw(d, c); // 第四层
         await raw(e, e); // 指向自己
         await raw(orphan, 'missing');
         await raw(underSmart, smart);
 
         final repaired = await db.repairNotebookHierarchy();
-        expect(repaired, 4);
-        expect(await parentOf(d), isNull);
+        expect(repaired, 3);
+        expect(await parentOf(d), c); // 深层链完整保留
         expect(await parentOf(e), isNull);
         expect(await parentOf(orphan), isNull);
         expect(await parentOf(underSmart), isNull);

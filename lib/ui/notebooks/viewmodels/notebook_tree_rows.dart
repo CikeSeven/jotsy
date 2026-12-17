@@ -171,3 +171,13 @@ notebookInheritedPrivacy(
 
 /// 树形列表每深一层的缩进（管理页、选本面板、上级选择面板等共用）。
 const double notebookTreeIndentStep = 20;
+
+/// 树形列表视觉缩进的上限级数：逻辑层数不限，但渲染时最多缩进到这一级，
+/// 避免深层嵌套在窄屏上把标题与行尾按钮挤没。
+const int notebookTreeMaxVisualIndent = 4;
+
+/// 把树形列表的逻辑缩进级数 [indent] 换算为左侧缩进像素。
+double notebookTreeIndentWidth(
+  int indent, {
+  double step = notebookTreeIndentStep,
+}) => indent.clamp(0, notebookTreeMaxVisualIndent) * step;

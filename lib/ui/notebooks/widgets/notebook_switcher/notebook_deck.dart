@@ -405,7 +405,7 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
 
   Widget _buildCard(_DeckItem item, double width) {
     final entry = item.entry;
-    final indent = entry.depth * NotebookDeckLayout.indentStep;
+    final indent = NotebookDeckLayout.indentFor(entry.depth);
     final cardWidth = math.max(
       120.0,
       width - indent - NotebookDeckCard.paperRoom,
@@ -574,7 +574,7 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
       final dealRaw = ((reveal - dealStart) / 0.5).clamp(0.0, 1.0);
       final deal = Curves.easeOutCubic.transform(dealRaw);
       final childWidth = context.getChildSize(i)?.width ?? width;
-      final indent = entry.depth * NotebookDeckLayout.indentStep;
+      final indent = NotebookDeckLayout.indentFor(entry.depth);
       var dx =
           indent + (current ? 12 : 0) + 6 * lift + 16 * pull - 40 * (1 - deal);
       if (key == _shakeKey && shakeT > 0 && shakeT < 1) {

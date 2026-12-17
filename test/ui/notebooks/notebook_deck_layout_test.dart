@@ -234,5 +234,18 @@ void main() {
         -1,
       );
     });
+
+    test('indentFor caps deep nesting at maxVisualDepth', () {
+      expect(NotebookDeckLayout.indentFor(0), 0);
+      expect(NotebookDeckLayout.indentFor(1), NotebookDeckLayout.indentStep);
+      expect(
+        NotebookDeckLayout.indentFor(NotebookDeckLayout.maxVisualDepth),
+        NotebookDeckLayout.maxVisualDepth * NotebookDeckLayout.indentStep,
+      );
+      expect(
+        NotebookDeckLayout.indentFor(NotebookDeckLayout.maxVisualDepth + 5),
+        NotebookDeckLayout.maxVisualDepth * NotebookDeckLayout.indentStep,
+      );
+    });
   });
 }

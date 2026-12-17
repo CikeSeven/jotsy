@@ -12,8 +12,8 @@ import 'sync_planner_fixtures.dart';
 /// 不合法的精确断开；与数据库层的实现对拍。
 void main() {
   test('规划器里的常量与数据库 / 设置层一致', () {
-    expect(kSyncNotebookMaxDepth, kNotebookMaxDepth);
     expect(kSyncBuiltInTemplatePrefix, builtInDiaryTemplateIdPrefix);
+    expect(kSyncFormatVersion, 12);
   });
 
   String? parentIn(SyncWrite? write) =>
@@ -87,15 +87,41 @@ void main() {
     );
   });
 
-  test('超过三层：只断开放不下的那一层', () {
+  test('超过三层的深层嵌套在同步后完整保留', () {
     final (a, b) = both([
       notebookRecord('n1'),
       notebookRecord('n2', parentId: 'n1'),
       notebookRecord('m1'),
       notebookRecord('m2', parentId: 'm1'),
     ]);
-    // a 把 m1 挂到 n2 下（a 看来合法：m 树两层 + n2 在第 2 层 = 4 层？不，a
-    // 这边 m1 还没有子本——模拟 b 同时给 m1 加了子本）。
+    // a 把 m1 挂到 n2 下，b 同时在 m2 下新增第 5 层 m3：两边合并后共 5 层，
+    // 不限层数，全部保留。
+    a
+      ..put(notebookRecord('m1', parentId: 'n2', updatedAt: 2000))
+      ..commit(2000);
+    b
+      ..put(notebookRecord('m3', parentId: 'm2', updatedAt: 2000))
+      ..commit(2000);
+    final plan = planBetween(a, b).plan;
+    applyBoth(a, b, plan);
+    expect(a.manifest.toJson(), b.manifest.toJson());
+    String? parent(String id) =>
+        (a.records[notebookKey(id)]!.facets[SyncFacet.definition]!
+                as Map)['parentId']
+            as String?;
+    expect(parent('n2'), 'n1');
+    expect(parent('m1'), 'n2');
+    expect(parent('m2'), 'm1');
+    expect(parent('m3'), 'm2');
+  });
+
+  test('新增子本的上级被另一侧删除：子本断开回顶层', () {
+    final (a, b) = both([
+      notebookRecord('n1'),
+      notebookRecord('n2', parentId: 'n1'),
+      notebookRecord('m1'),
+      notebookRecord('m2', parentId: 'm1'),
+    ]);
     a
       ..remove(notebookKey('m2'))
       ..put(notebookRecord('m1', parentId: 'n2', updatedAt: 2000))

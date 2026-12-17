@@ -8,9 +8,14 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart'
     show AlignmentDirectional, BoxConstraints;
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_media.dart'
+    show DiaryBlockMediaKind, diaryBlockMediaOf;
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart'
     show
         diaryLongImageShouldFold,
+        kDiaryBlockImage,
+        kDiaryBlockUnknownEmbed,
+        kDiaryBlockValueKey,
         kDiaryImageLongFullKey,
         kDiaryImageThumbnailKey;
 
@@ -125,6 +130,39 @@ bool diaryImageFoldsLongImage(af.Node node, {required bool foldLongImages}) =>
       node.attributes[kDiaryImageLongFullKey],
       foldLongImages: foldLongImages,
     );
+
+/// 按文档顺序提取活文档里的全部正文图片来源（含并排小图、折叠块 / 列表等嵌套
+/// 块内图片与旧版未知嵌入中的图片），不去重，由看图入口统一去空、去重并定位。
+List<String> diaryDocumentImageSources(af.Document document) {
+  final sources = <String>[];
+  void visit(af.Node node) {
+    final type = node.type;
+    if (type == kDiaryBlockUnknownEmbed) {
+      final value = node.attributes[kDiaryBlockValueKey];
+      if (value is Map) {
+        for (final entry in value.entries) {
+          final media = diaryBlockMediaOf(entry.key, entry.value);
+          if (media?.kind == DiaryBlockMediaKind.image && media?.path != null) {
+            sources.add(media!.path!);
+          }
+        }
+      }
+    } else if (type == kDiaryBlockImage) {
+      final media = diaryBlockMediaOf(type, node.attributes);
+      if (media?.path != null) {
+        sources.add(media!.path!);
+      }
+    }
+    for (final child in node.children) {
+      visit(child);
+    }
+  }
+
+  for (final child in document.root.children) {
+    visit(child);
+  }
+  return sources;
+}
 
 double? _parseLength(Object? raw) {
   if (raw == null) return null;

@@ -15,6 +15,7 @@ import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
 import '../controllers/diary_editor_scroll_metrics.dart';
+import '../controllers/diary_image_embed_actions.dart';
 import '../controllers/diary_mind_map_editing.dart';
 import '../controllers/diary_markdown_source.dart';
 import '../controllers/diary_scroll_position_capture.dart';
@@ -639,6 +640,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       onClearCover: _controller.clearBodyImageCover,
     );
     _contentController.imageCoverActions = _imageCoverActions;
+    _contentController.imageViewerCoverSource = _controller.currentCoverSource;
     _readingExport = DiaryPreviewExportController(
       onHint: _controller._showHint,
     );

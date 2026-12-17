@@ -63,6 +63,7 @@ class EditDiaryController {
     _state._contentController.dispose();
     _state._contentController = nextController;
     _state._contentController.imageCoverActions = _state._imageCoverActions;
+    _state._contentController.imageViewerCoverSource = currentCoverSource;
     _state._contentController.addListener(onCreateDraftInputChanged);
     _state._readingQuoteAnnotations.attachEditor(nextController);
     _state._readingToc.updateEditorController(nextController);

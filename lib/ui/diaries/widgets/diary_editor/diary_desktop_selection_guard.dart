@@ -31,6 +31,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../../core/services/app_platform.dart';
+import '../../controllers/diary_editor_controller.dart';
+
 /// 桌面端单击连击升级为双击 / 三击的最大允许位移（逻辑像素）。
 const double kDiaryDesktopDoubleTapSlop = kTouchSlop;
 
@@ -91,6 +94,15 @@ class _DiarySelectionGestureGuardState
   final Set<int> _downPointers = <int>{};
   int? _lastPrimaryDownPointer;
 
+  /// 只读桌面端在主键按住、拖选或右键菜单首帧挂载期间临时保留折叠选区的释放
+  /// 句柄，防止控制器微任务中途清空选区导致上游 `_resetPanState()` 中断拖选或
+  /// `_clearContextMenu()` 立刻收起右键菜单（#567）。
+  final Map<int, VoidCallback> _pointerCaretHolds = <int, VoidCallback>{};
+  final Map<int, Set<VoidCallback>> _dragHoldsByPointer =
+      <int, Set<VoidCallback>>{};
+  final Set<VoidCallback> _activeDragHolds = <VoidCallback>{};
+  final Set<VoidCallback> _pendingSecondaryHolds = <VoidCallback>{};
+
   /// 若上一次触发了双击选词且按压尚未抬起，记录该指针 id；抬起即转为陈旧锚点。
   int? _wordAnchorPointer;
 
@@ -113,6 +125,7 @@ class _DiarySelectionGestureGuardState
   void didUpdateWidget(DiarySelectionGestureGuard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.editorState, widget.editorState)) {
+      _releaseAllCaretHolds();
       _resetTapStreak();
       _downPointers.clear();
       _lastPrimaryDownPointer = null;
@@ -123,11 +136,31 @@ class _DiarySelectionGestureGuardState
 
   @override
   void dispose() {
+    _releaseAllCaretHolds();
     _detachGlobalRoute();
     _tapResetTimer?.cancel();
     _tapResetTimer = null;
     _downPointers.clear();
     super.dispose();
+  }
+
+  void _releaseAllCaretHolds() {
+    final pointerHolds = _pointerCaretHolds.values.toList(growable: false);
+    _pointerCaretHolds.clear();
+    for (final release in pointerHolds) {
+      release();
+    }
+    _dragHoldsByPointer.clear();
+    final dragHolds = _activeDragHolds.toList(growable: false);
+    _activeDragHolds.clear();
+    for (final release in dragHolds) {
+      release();
+    }
+    final secondaryHolds = _pendingSecondaryHolds.toList(growable: false);
+    _pendingSecondaryHolds.clear();
+    for (final release in secondaryHolds) {
+      release();
+    }
   }
 
   void _attachGlobalRoute() {
@@ -151,13 +184,6 @@ class _DiarySelectionGestureGuardState
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    final isPrimary =
-        event.kind != PointerDeviceKind.mouse ||
-        event.buttons == kPrimaryMouseButton;
-    if (isPrimary) {
-      _downPointers.add(event.pointer);
-      _lastPrimaryDownPointer = event.pointer;
-    }
     final inBody = widget.isOffsetInBody;
     if (inBody != null && !inBody(event.position)) {
       _resetTapStreak();
@@ -166,6 +192,21 @@ class _DiarySelectionGestureGuardState
       final state = widget.editorState;
       if (!state.isDisposed && state.selection != null) {
         state.updateSelectionWithReason(null);
+      }
+      return;
+    }
+    final isPrimary =
+        event.kind != PointerDeviceKind.mouse ||
+        event.buttons == kPrimaryMouseButton;
+    if (isPrimary) {
+      _downPointers.add(event.pointer);
+      _lastPrimaryDownPointer = event.pointer;
+      if (AppPlatform.isDesktop &&
+          !widget.editorState.editable &&
+          event.kind != PointerDeviceKind.touch) {
+        _pointerCaretHolds.remove(event.pointer)?.call();
+        _pointerCaretHolds[event.pointer] =
+            DiaryEditorController.holdReadOnlyCaret(widget.editorState);
       }
     }
   }
@@ -176,6 +217,15 @@ class _DiarySelectionGestureGuardState
 
   void _markPointerReleased(int pointer) {
     _downPointers.remove(pointer);
+    _pointerCaretHolds.remove(pointer)?.call();
+    final dragHolds = _dragHoldsByPointer
+        .remove(pointer)
+        ?.toList(growable: false);
+    if (dragHolds != null) {
+      for (final release in dragHolds) {
+        release();
+      }
+    }
     if (_wordAnchorPointer == pointer) {
       _wordAnchorPointer = null;
       _hasStaleWordAnchor = true;
@@ -263,9 +313,39 @@ class _DiarySelectionGestureGuardState
     detector.onTapDown?.call(details);
   }
 
+  /// 桌面端右键按下：只读正文右键未选中文字时，上游先写入折叠选区再插入
+  /// `OverlayEntry`（菜单在下帧才挂载）。这里在首帧挂载完成前先兜住折叠选区，
+  /// 避免微任务提前把选区清成 null 导致 `_clearContextMenu()` 立刻销毁菜单；
+  /// 菜单挂载后由 `_DiaryEditorContextMenuState` 接力持有至关闭（#567）。
+  void _handleDesktopSecondaryTapDown(
+    SelectionGestureDetector detector,
+    TapDownDetails details,
+  ) {
+    VoidCallback? releasePending;
+    if (AppPlatform.isDesktop && !widget.editorState.editable) {
+      releasePending = DiaryEditorController.holdReadOnlyCaret(
+        widget.editorState,
+      );
+      _pendingSecondaryHolds.add(releasePending);
+    }
+    try {
+      detector.onSecondaryTapDown?.call(details);
+    } finally {
+      if (releasePending != null) {
+        final release = releasePending;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_pendingSecondaryHolds.remove(release)) {
+            release();
+          }
+        });
+      }
+    }
+  }
+
   /// 桌面拖选起手前清理陈旧的双击词锚点与点击连击，再返回修正首包坐标的 Drag。
   Drag? _handleDesktopDragStart(
     SelectionGestureDetector detector,
+    _GuardedDesktopMultiDragRecognizer recognizer,
     Offset initialPosition,
   ) {
     _resetTapStreak();
@@ -274,16 +354,57 @@ class _DiarySelectionGestureGuardState
       _wordAnchorPointer = null;
       _clearUpstreamSelectionService();
     }
-    return _DesktopSelectionDrag(
-      initialPosition: initialPosition,
-      onStart: detector.onPanStart,
-      onUpdate: detector.onPanUpdate,
-      onEnd: (DragEndDetails details) {
-        _wordAnchorPointer = null;
-        _hasStaleWordAnchor = false;
-        detector.onPanEnd?.call(details);
-      },
-    );
+    final releaseDragHold =
+        AppPlatform.isDesktop && !widget.editorState.editable
+        ? DiaryEditorController.holdReadOnlyCaret(widget.editorState)
+        : null;
+    final pointer = recognizer.startingPointer ?? _lastPrimaryDownPointer;
+    late final VoidCallback finishDrag;
+    var finished = false;
+    finishDrag = () {
+      if (finished) return;
+      finished = true;
+      _wordAnchorPointer = null;
+      _hasStaleWordAnchor = false;
+      recognizer.untrackDragRelease(finishDrag);
+      if (pointer != null) {
+        final holds = _dragHoldsByPointer[pointer];
+        holds?.remove(finishDrag);
+        if (holds != null && holds.isEmpty) {
+          _dragHoldsByPointer.remove(pointer);
+        }
+      }
+      _activeDragHolds.remove(finishDrag);
+      releaseDragHold?.call();
+    };
+    if (releaseDragHold != null) {
+      _activeDragHolds.add(finishDrag);
+      recognizer.trackDragRelease(finishDrag);
+      if (pointer != null) {
+        _dragHoldsByPointer
+            .putIfAbsent(pointer, () => <VoidCallback>{})
+            .add(finishDrag);
+      }
+    }
+
+    try {
+      return _DesktopSelectionDrag(
+        initialPosition: initialPosition,
+        onStart: detector.onPanStart,
+        onUpdate: detector.onPanUpdate,
+        onEnd: (DragEndDetails details) {
+          try {
+            detector.onPanEnd?.call(details);
+          } finally {
+            finishDrag();
+          }
+        },
+        onCancel: finishDrag,
+      );
+    } catch (_) {
+      finishDrag();
+      rethrow;
+    }
   }
 
   void _clearSelectionSafely() {
@@ -315,6 +436,7 @@ class _DiarySelectionGestureGuardState
         restrictDesktopDragDevices: widget.restrictDesktopDragDevices,
         allowBodyPointer: _allowBodyPointer,
         onDesktopTapDown: _handleDesktopTapDown,
+        onDesktopSecondaryTapDown: _handleDesktopSecondaryTapDown,
         onDesktopDragStart: _handleDesktopDragStart,
         child: widget.child,
       ),
@@ -332,6 +454,7 @@ class _DesktopSelectionDrag extends Drag {
     this.onStart,
     this.onUpdate,
     this.onEnd,
+    this.onCancel,
   }) {
     onStart?.call(DragStartDetails(globalPosition: initialPosition));
   }
@@ -340,6 +463,7 @@ class _DesktopSelectionDrag extends Drag {
   final GestureDragStartCallback? onStart;
   final GestureDragUpdateCallback? onUpdate;
   final GestureDragEndCallback? onEnd;
+  final VoidCallback? onCancel;
   bool _isFirstUpdate = true;
 
   @override
@@ -365,6 +489,11 @@ class _DesktopSelectionDrag extends Drag {
   void end(DragEndDetails details) {
     onEnd?.call(details);
   }
+
+  @override
+  void cancel() {
+    onCancel?.call();
+  }
 }
 
 class _GuardedDesktopMultiDragRecognizer
@@ -372,6 +501,18 @@ class _GuardedDesktopMultiDragRecognizer
   _GuardedDesktopMultiDragRecognizer({super.supportedDevices});
 
   bool Function(Offset global)? allowPointerAt;
+  int? _startingPointer;
+  final Set<VoidCallback> _activeDragReleases = <VoidCallback>{};
+
+  int? get startingPointer => _startingPointer;
+
+  void trackDragRelease(VoidCallback release) {
+    _activeDragReleases.add(release);
+  }
+
+  void untrackDragRelease(VoidCallback release) {
+    _activeDragReleases.remove(release);
+  }
 
   @override
   bool isPointerAllowed(PointerDownEvent event) {
@@ -380,6 +521,29 @@ class _GuardedDesktopMultiDragRecognizer
       return false;
     }
     return super.isPointerAllowed(event);
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    final previous = _startingPointer;
+    _startingPointer = pointer;
+    try {
+      super.acceptGesture(pointer);
+    } finally {
+      _startingPointer = previous;
+    }
+  }
+
+  @override
+  void dispose() {
+    // 识别器被替换销毁时 MultiDragGestureRecognizer.dispose() 直接丢弃指针状态，
+    // 不会触发 Drag.end/cancel；在此兜底释放全部活跃拖选保留句柄，避免泄漏（#567）。
+    final pending = _activeDragReleases.toList(growable: false);
+    _activeDragReleases.clear();
+    for (final release in pending) {
+      release();
+    }
+    super.dispose();
   }
 }
 
@@ -399,7 +563,11 @@ class _GuardedDesktopTapRecognizer extends TapGestureRecognizer {
 typedef _DesktopTapHandler =
     void Function(SelectionGestureDetector detector, TapDownDetails details);
 typedef _DesktopDragStartHandler =
-    Drag? Function(SelectionGestureDetector detector, Offset initialPosition);
+    Drag? Function(
+      SelectionGestureDetector detector,
+      _GuardedDesktopMultiDragRecognizer recognizer,
+      Offset initialPosition,
+    );
 
 class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
   const _SelectionGesturePatchHost({
@@ -408,6 +576,7 @@ class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
     required this.restrictDesktopDragDevices,
     required this.allowBodyPointer,
     required this.onDesktopTapDown,
+    required this.onDesktopSecondaryTapDown,
     required this.onDesktopDragStart,
     required super.child,
   });
@@ -417,6 +586,7 @@ class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
   final bool restrictDesktopDragDevices;
   final bool Function(Offset global) allowBodyPointer;
   final _DesktopTapHandler onDesktopTapDown;
+  final _DesktopTapHandler onDesktopSecondaryTapDown;
   final _DesktopDragStartHandler onDesktopDragStart;
 
   @override
@@ -428,6 +598,7 @@ class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
         restrictDesktopDragDevices: restrictDesktopDragDevices,
         allowBodyPointer: allowBodyPointer,
         onDesktopTapDown: onDesktopTapDown,
+        onDesktopSecondaryTapDown: onDesktopSecondaryTapDown,
         onDesktopDragStart: onDesktopDragStart,
       );
 
@@ -447,6 +618,7 @@ class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
       ..restrictDesktopDragDevices = restrictDesktopDragDevices
       ..allowBodyPointer = allowBodyPointer
       ..onDesktopTapDown = onDesktopTapDown
+      ..onDesktopSecondaryTapDown = onDesktopSecondaryTapDown
       ..onDesktopDragStart = onDesktopDragStart;
     if (configChanged || renderObject.needsReapply) {
       renderObject.markNeedsLayout();
@@ -462,6 +634,7 @@ class _SelectionGesturePatchRender extends RenderProxyBox {
     required this.restrictDesktopDragDevices,
     required this.allowBodyPointer,
     required this.onDesktopTapDown,
+    required this.onDesktopSecondaryTapDown,
     required this.onDesktopDragStart,
   });
 
@@ -471,6 +644,7 @@ class _SelectionGesturePatchRender extends RenderProxyBox {
   bool restrictDesktopDragDevices;
   bool Function(Offset global) allowBodyPointer;
   _DesktopTapHandler onDesktopTapDown;
+  _DesktopTapHandler onDesktopSecondaryTapDown;
   _DesktopDragStartHandler onDesktopDragStart;
 
   RawGestureDetectorState? _lastDetector;
@@ -549,7 +723,7 @@ class _SelectionGesturePatchRender extends RenderProxyBox {
                 instance.supportedDevices = devices;
                 instance.allowPointerAt = (Offset pos) => allowBodyPointer(pos);
                 instance.onStart = (Offset initial) =>
-                    onDesktopDragStart(desktop, initial);
+                    onDesktopDragStart(desktop, instance, initial);
               },
             );
         return;
@@ -563,7 +737,8 @@ class _SelectionGesturePatchRender extends RenderProxyBox {
                 instance.allowPointerAt = (Offset pos) => allowBodyPointer(pos);
                 instance.onTapDown = (TapDownDetails details) =>
                     onDesktopTapDown(desktop, details);
-                instance.onSecondaryTapDown = desktop.onSecondaryTapDown;
+                instance.onSecondaryTapDown = (TapDownDetails details) =>
+                    onDesktopSecondaryTapDown(desktop, details);
               },
             );
         return;

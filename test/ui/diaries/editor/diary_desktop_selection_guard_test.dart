@@ -906,4 +906,181 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+
+  testWidgets(
+    'replacing gesture recognizers mid-drag on theme or text scale change releases drag caret holds so context menu keeps working after scrolling away (#567)',
+    (tester) async {
+      final longText = <String>[
+        for (var i = 0; i < 60; i++) '第$i段用于验证拖选中途重建识别器后不泄漏折叠选区保留句柄的正文内容',
+      ].join('\n');
+      final controller = DiaryEditorController.fromContent(
+        longText,
+        readOnly: true,
+      );
+      final scroll = ScrollController();
+      final brightness = ValueNotifier<Brightness>(Brightness.light);
+      final textScale = ValueNotifier<double>(1.0);
+      addTearDown(() {
+        brightness.dispose();
+        textScale.dispose();
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [diaryCodeBlockStyleProvider.overrideWith(_CodeStyle.new)],
+          child: ValueListenableBuilder<Brightness>(
+            valueListenable: brightness,
+            builder: (BuildContext context, Brightness mode, _) {
+              return ValueListenableBuilder<double>(
+                valueListenable: textScale,
+                builder: (BuildContext context, double scale, _) {
+                  final mq = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+                    child: MaterialApp(
+                      theme: expressiveTestTheme(mode),
+                      locale: const Locale('zh'),
+                      localizationsDelegates: const [
+                        ...AppLocalizations.localizationsDelegates,
+                        af.AppFlowyEditorLocalizations.delegate,
+                      ],
+                      supportedLocales: AppLocalizations.supportedLocales,
+                      home: Scaffold(
+                        body: DiaryPreviewBody(
+                          controller: controller,
+                          appearance: const DiaryTextAppearance(
+                            typography: DiaryTypography(),
+                          ),
+                          textSelection: true,
+                          onOpenImage: (_, _) {},
+                          scrollController: scroll,
+                          sliverPage: const DiarySliverPageConfig(
+                            bodyHorizontalPadding: 24,
+                            bodyTopPadding: 20,
+                            bodyBottomPadding: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Map<Type, GestureRecognizerFactory> selectionGestures() {
+        for (final element
+            in find
+                .descendant(
+                  of: find.byType(af.AppFlowyEditor),
+                  matching: find.byType(RawGestureDetector),
+                )
+                .evaluate()) {
+          final gestures = (element.widget as RawGestureDetector).gestures;
+          if (gestures.containsKey(ImmediateMultiDragGestureRecognizer)) {
+            return gestures;
+          }
+        }
+        fail(
+          'Expected desktop RawGestureDetector with ImmediateMultiDragGestureRecognizer',
+        );
+      }
+
+      // 1. 在首段按下鼠标并微移 4dp（仍在首字符内，启动 _DesktopSelectionDrag 且选区折叠）。
+      final beforeGestures = selectionGestures();
+      final start = _cursorRect(
+        controller,
+        af.Position(path: [0], offset: 0),
+      ).centerLeft;
+      final pointer = TestPointer(140, PointerDeviceKind.mouse);
+      tester.binding.handlePointerEvent(pointer.down(start));
+      await tester.pump(const Duration(milliseconds: 16));
+      tester.binding.handlePointerEvent(
+        pointer.move(start + const Offset(4, 0)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.selection, isNotNull);
+      expect(controller.selection!.isCollapsed, isTrue);
+
+      // 2. 保持按住期间切换明暗主题并改变文字缩放，触发 RawGestureDetector 替换并销毁旧识别器。
+      brightness.value = Brightness.dark;
+      textScale.value = 1.2;
+      await tester.pumpAndSettle();
+      expect(identical(beforeGestures, selectionGestures()), isFalse);
+
+      // 3. 松开鼠标：所有只读折叠选区保留句柄必须归零，旧折叠选区立即清理。
+      tester.binding.handlePointerEvent(pointer.up());
+      await tester.pumpAndSettle();
+      expect(controller.selection, isNull);
+
+      // 4. 滚到文末使原第 0 段离开缓存区，在当前可见段落右键应正常弹出菜单。
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final visiblePoint = _charCenter(controller, 59, 4);
+      final rightClick = TestPointer(141, PointerDeviceKind.mouse);
+      tester.binding.handlePointerEvent(
+        rightClick.down(visiblePoint, buttons: kSecondaryMouseButton),
+      );
+      tester.binding.handlePointerEvent(rightClick.up());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppTextContextMenuPanel),
+          matching: find.text('全选'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(controller.selection, isNull);
+      expect(tester.takeException(), isNull);
+      await _unmount(tester, controller, scroll);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'Android readonly preview does not engage desktop pointer caret holds for external mouse or stylus (#567)',
+    (tester) async {
+      final controller = DiaryEditorController.fromContent(
+        '移动端只读正文不启用桌面保留句柄',
+        readOnly: true,
+      );
+      final scroll = await _pumpSliverReader(tester, controller);
+
+      final point = _charCenter(controller, 0, 3);
+      for (final (id, kind) in <(int, PointerDeviceKind)>[
+        (150, PointerDeviceKind.mouse),
+        (151, PointerDeviceKind.stylus),
+      ]) {
+        final pointer = TestPointer(id, kind);
+        tester.binding.handlePointerEvent(
+          pointer.down(point, buttons: kPrimaryMouseButton),
+        );
+        // 模拟按下期间落入折叠选区：非桌面端不进入保留句柄，微任务仍立即清掉。
+        controller.select(
+          af.Selection.collapsed(af.Position(path: [0], offset: 3)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          controller.selection,
+          isNull,
+          reason:
+              'Android must not hold readonly collapsed selections while $kind is down',
+        );
+        tester.binding.handlePointerEvent(pointer.up());
+        await tester.pumpAndSettle();
+      }
+
+      expect(tester.takeException(), isNull);
+      await _unmount(tester, controller, scroll);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

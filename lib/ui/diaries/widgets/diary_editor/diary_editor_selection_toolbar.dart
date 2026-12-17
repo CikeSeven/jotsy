@@ -428,7 +428,9 @@ class _DiaryEditorContextMenuState extends State<_DiaryEditorContextMenu> {
     super.initState();
     // 只读正文右键菜单开着期间暂不清理折叠选区，免得上游 `_updateSelection`
     // 误以为选区被外部清空而立刻调用 `_clearContextMenu()` 销毁菜单（#567）。
-    _releaseCaretHold = widget.controller.acquireReadOnlyCaretHold();
+    if (AppPlatform.isDesktop) {
+      _releaseCaretHold = widget.controller.acquireReadOnlyCaretHold();
+    }
     // 菜单开着时上游让正文失焦；焦点移到菜单上，开着期间的按键不落到正文或
     // 页面。Esc / ↑ / ↓ / Enter 由 AppTextContextMenuPanel 的早期按键处理器
     // 在分发给焦点之前拦下（Esc 收起菜单并返回 handled，不会落到页面——编辑页

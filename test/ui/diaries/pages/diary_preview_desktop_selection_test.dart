@@ -173,150 +173,157 @@ void main() {
         });
         final settings = await SettingsService.create();
         final db = AppDatabase.forTesting(NativeDatabase.memory());
-        final nbId = await db.createNotebook(name: '工作笔记');
-        final d2 = await db.createDiary(
-          title: '第二篇日记标题',
-          contentDocJson: _paragraphDoc('第二篇正文内容验证桌面选择复制'),
-          contentText: '第二篇正文内容验证桌面选择复制',
-          metadataJson: '{}',
-        );
-        final d1 = await db.createDiary(
-          title: '第一篇日记标题',
-          contentDocJson: _paragraphDoc('第一篇正文内容验证桌面选择复制'),
-          contentText: '第一篇正文内容验证桌面选择复制',
-          metadataJson: '{}',
-        );
-        await db.addDiariesToNotebook(nbId, <String>[d1, d2]);
-
-        final theme = expressiveTestTheme(brightness);
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              appDatabaseProvider.overrideWithValue(db),
-              settingsServiceProvider.overrideWith((ref) async => settings),
-            ],
-            child: MaterialApp(
-              theme: theme,
-              locale: const Locale('zh'),
-              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-                ...AppLocalizations.localizationsDelegates,
-                af.AppFlowyEditorLocalizations.delegate,
-              ],
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: DiariesPage(pageBackgroundColor: theme.colorScheme.surface),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
         final mouse = _DesktopMouse(tester);
-        // 1. 选择日记本。
-        await mouse.click(tester.getCenter(find.byType(NotebookSwitcherChip)));
-        await mouse.click(tester.getCenter(find.text('工作笔记').last));
+        try {
+          final nbId = await db.createNotebook(name: '工作笔记');
+          final d2 = await db.createDiary(
+            title: '第二篇日记标题',
+            contentDocJson: _paragraphDoc('第二篇正文内容验证桌面选择复制'),
+            contentText: '第二篇正文内容验证桌面选择复制',
+            metadataJson: '{}',
+          );
+          final d1 = await db.createDiary(
+            title: '第一篇日记标题',
+            contentDocJson: _paragraphDoc('第一篇正文内容验证桌面选择复制'),
+            contentText: '第一篇正文内容验证桌面选择复制',
+            metadataJson: '{}',
+          );
+          await db.addDiariesToNotebook(nbId, <String>[d1, d2]);
 
-        // 2. 点击第一篇日记，慢速逐帧拖选并右键复制。
-        await mouse.click(
-          tester.getCenter(
-            find
-                .ancestor(
-                  of: find.text('第一篇日记标题'),
-                  matching: find.byType(DiaryCard),
-                )
-                .first,
-          ),
-        );
-        final p1 = _firstVisibleParagraphRect(
-          tester,
-          within: find.byType(DiaryDetailPane),
-        );
-        await mouse.slowDrag(
-          Offset(p1.left + 4, p1.center.dy),
-          Offset(p1.left + 120, p1.center.dy),
-        );
-        await mouse.rightClick(Offset(p1.left + 48, p1.center.dy));
-        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-        await mouse.click(
-          tester.getCenter(
-            find.descendant(
-              of: find.byType(AppTextContextMenuPanel),
-              matching: find.text('复制'),
+          final theme = expressiveTestTheme(brightness);
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                appDatabaseProvider.overrideWithValue(db),
+                settingsServiceProvider.overrideWith((ref) async => settings),
+              ],
+              child: MaterialApp(
+                theme: theme,
+                locale: const Locale('zh'),
+                localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                  ...AppLocalizations.localizationsDelegates,
+                  af.AppFlowyEditorLocalizations.delegate,
+                ],
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: DiariesPage(
+                  pageBackgroundColor: theme.colorScheme.surface,
+                ),
+              ),
             ),
-          ),
-        );
-        expect(copied, contains('第一篇'));
+          );
+          await tester.pumpAndSettle();
 
-        // 3. 点击第二篇日记，慢速逐帧拖选并右键复制。
-        await mouse.click(
-          tester.getCenter(
-            find
-                .ancestor(
-                  of: find.text('第二篇日记标题'),
-                  matching: find.byType(DiaryCard),
-                )
-                .first,
-          ),
-        );
-        final p2 = _firstVisibleParagraphRect(
-          tester,
-          within: find.byType(DiaryDetailPane),
-        );
-        await mouse.slowDrag(
-          Offset(p2.left + 4, p2.center.dy),
-          Offset(p2.left + 120, p2.center.dy),
-        );
-        final editor2 = tester.widget<DiaryEditor>(
-          find.descendant(
-            of: find.byType(DiaryDetailPane),
-            matching: find.byType(DiaryEditor),
-          ),
-        );
-        expect(editor2.controller.selection, isNotNull);
-        expect(editor2.controller.selection!.isCollapsed, isFalse);
+          // 1. 选择日记本。
+          await mouse.click(
+            tester.getCenter(find.byType(NotebookSwitcherChip)),
+          );
+          await mouse.click(tester.getCenter(find.text('工作笔记').last));
 
-        copied = null;
-        await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
-        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-        await mouse.click(
-          tester.getCenter(
-            find.descendant(
-              of: find.byType(AppTextContextMenuPanel),
-              matching: find.text('复制'),
+          // 2. 点击第一篇日记，慢速逐帧拖选并右键复制。
+          await mouse.click(
+            tester.getCenter(
+              find
+                  .ancestor(
+                    of: find.text('第一篇日记标题'),
+                    matching: find.byType(DiaryCard),
+                  )
+                  .first,
             ),
-          ),
-        );
-        expect(copied, contains('第二篇'));
-
-        // 4. 在第二篇未选字时直接右键 -> 全选 -> 右键复制同样可用。
-        await mouse.click(Offset(p2.left + 4, p2.bottom + 40));
-        expect(editor2.controller.selection, isNull);
-        await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
-        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-        await mouse.click(
-          tester.getCenter(
-            find.descendant(
-              of: find.byType(AppTextContextMenuPanel),
-              matching: find.text('全选'),
+          );
+          final p1 = _firstVisibleParagraphRect(
+            tester,
+            within: find.byType(DiaryDetailPane),
+          );
+          await mouse.slowDrag(
+            Offset(p1.left + 4, p1.center.dy),
+            Offset(p1.left + 120, p1.center.dy),
+          );
+          await mouse.rightClick(Offset(p1.left + 48, p1.center.dy));
+          expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+          await mouse.click(
+            tester.getCenter(
+              find.descendant(
+                of: find.byType(AppTextContextMenuPanel),
+                matching: find.text('复制'),
+              ),
             ),
-          ),
-        );
-        copied = null;
-        await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
-        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-        await mouse.click(
-          tester.getCenter(
-            find.descendant(
-              of: find.byType(AppTextContextMenuPanel),
-              matching: find.text('复制'),
-            ),
-          ),
-        );
-        expect(copied, '第二篇正文内容验证桌面选择复制');
-        expect(tester.takeException(), isNull);
+          );
+          expect(copied, contains('第一篇'));
 
-        mouse.dispose();
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(Duration.zero);
-        await db.close();
+          // 3. 点击第二篇日记，慢速逐帧拖选并右键复制。
+          await mouse.click(
+            tester.getCenter(
+              find
+                  .ancestor(
+                    of: find.text('第二篇日记标题'),
+                    matching: find.byType(DiaryCard),
+                  )
+                  .first,
+            ),
+          );
+          final p2 = _firstVisibleParagraphRect(
+            tester,
+            within: find.byType(DiaryDetailPane),
+          );
+          await mouse.slowDrag(
+            Offset(p2.left + 4, p2.center.dy),
+            Offset(p2.left + 120, p2.center.dy),
+          );
+          final editor2 = tester.widget<DiaryEditor>(
+            find.descendant(
+              of: find.byType(DiaryDetailPane),
+              matching: find.byType(DiaryEditor),
+            ),
+          );
+          expect(editor2.controller.selection, isNotNull);
+          expect(editor2.controller.selection!.isCollapsed, isFalse);
+
+          copied = null;
+          await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
+          expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+          await mouse.click(
+            tester.getCenter(
+              find.descendant(
+                of: find.byType(AppTextContextMenuPanel),
+                matching: find.text('复制'),
+              ),
+            ),
+          );
+          expect(copied, contains('第二篇'));
+
+          // 4. 在第二篇未选字时直接右键 -> 全选 -> 右键复制同样可用。
+          await mouse.click(Offset(p2.left + 4, p2.bottom + 40));
+          expect(editor2.controller.selection, isNull);
+          await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
+          expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+          await mouse.click(
+            tester.getCenter(
+              find.descendant(
+                of: find.byType(AppTextContextMenuPanel),
+                matching: find.text('全选'),
+              ),
+            ),
+          );
+          copied = null;
+          await mouse.rightClick(Offset(p2.left + 48, p2.center.dy));
+          expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+          await mouse.click(
+            tester.getCenter(
+              find.descendant(
+                of: find.byType(AppTextContextMenuPanel),
+                matching: find.text('复制'),
+              ),
+            ),
+          );
+          expect(copied, '第二篇正文内容验证桌面选择复制');
+          expect(tester.takeException(), isNull);
+        } finally {
+          mouse.dispose();
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(Duration.zero);
+          await db.close();
+          await tester.pump(Duration.zero);
+        }
       }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
@@ -332,101 +339,103 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final settings = await SettingsService.create();
       final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final nbId = await db.createNotebook(name: '旅行随笔');
-      final d1 = await db.createDiary(
-        title: '第一站',
-        contentDocJson: _paragraphDoc('第一站正文测试文字'),
-        contentText: '第一站正文测试文字',
-        metadataJson: '{}',
-      );
-      final d2 = await db.createDiary(
-        title: '第二站',
-        contentDocJson: _paragraphDoc('第二站正文测试文字'),
-        contentText: '第二站正文测试文字',
-        metadataJson: '{}',
-      );
-      await db.addDiariesToNotebook(nbId, <String>[d1, d2]);
       final mouse = _DesktopMouse(tester);
-      addTearDown(() async {
+      try {
+        final nbId = await db.createNotebook(name: '旅行随笔');
+        final d1 = await db.createDiary(
+          title: '第一站',
+          contentDocJson: _paragraphDoc('第一站正文测试文字'),
+          contentText: '第一站正文测试文字',
+          metadataJson: '{}',
+        );
+        final d2 = await db.createDiary(
+          title: '第二站',
+          contentDocJson: _paragraphDoc('第二站正文测试文字'),
+          contentText: '第二站正文测试文字',
+          metadataJson: '{}',
+        );
+        await db.addDiariesToNotebook(nbId, <String>[d1, d2]);
+
+        final theme = expressiveTestTheme(Brightness.light);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              settingsServiceProvider.overrideWith((ref) async => settings),
+            ],
+            child: MaterialApp(
+              theme: theme,
+              locale: const Locale('zh'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: NotebookContentsPage(notebookId: nbId),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await mouse.click(tester.getCenter(find.text('第一站')));
+        expect(find.byType(DiaryPreviewPager), findsOneWidget);
+
+        final page1 = find.byKey(
+          PageStorageKey<String>('diary_preview_page_$d1'),
+        );
+        final p1 = _firstVisibleParagraphRect(tester, within: page1);
+        await mouse.slowDrag(
+          Offset(p1.left + 4, p1.center.dy),
+          Offset(p1.left + 100, p1.center.dy),
+        );
+        await mouse.rightClick(Offset(p1.left + 40, p1.center.dy));
+        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+        await mouse.click(
+          tester.getCenter(
+            find.descendant(
+              of: find.byType(AppTextContextMenuPanel),
+              matching: find.text('复制'),
+            ),
+          ),
+        );
+        expect(copied, contains('第一站'));
+
+        // 经桌面悬停翻页按钮切到第二篇。
+        await mouse.hover(const Offset(640, 400));
+        final nextBtn = find.descendant(
+          of: find.byKey(const ValueKey<String>('desktop-page-next')),
+          matching: find.byType(IconButton),
+        );
+        await mouse.click(tester.getCenter(nextBtn));
+
+        final page2 = find.byKey(
+          PageStorageKey<String>('diary_preview_page_$d2'),
+        );
+        final p2 = _firstVisibleParagraphRect(tester, within: page2);
+        await mouse.slowDrag(
+          Offset(p2.left + 4, p2.center.dy),
+          Offset(p2.left + 100, p2.center.dy),
+        );
+        copied = null;
+        await mouse.rightClick(Offset(p2.left + 40, p2.center.dy));
+        expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
+        await mouse.click(
+          tester.getCenter(
+            find.descendant(
+              of: find.byType(AppTextContextMenuPanel),
+              matching: find.text('复制'),
+            ),
+          ),
+        );
+        expect(copied, contains('第二站'));
+        expect(tester.takeException(), isNull);
+      } finally {
         mouse.dispose();
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(Duration.zero);
         await db.close();
-      });
-
-      final theme = expressiveTestTheme(Brightness.light);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            settingsServiceProvider.overrideWith((ref) async => settings),
-          ],
-          child: MaterialApp(
-            theme: theme,
-            locale: const Locale('zh'),
-            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-              ...AppLocalizations.localizationsDelegates,
-              af.AppFlowyEditorLocalizations.delegate,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: NotebookContentsPage(notebookId: nbId),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await mouse.click(tester.getCenter(find.text('第一站')));
-      expect(find.byType(DiaryPreviewPager), findsOneWidget);
-
-      final page1 = find.byKey(
-        PageStorageKey<String>('diary_preview_page_$d1'),
-      );
-      final p1 = _firstVisibleParagraphRect(tester, within: page1);
-      await mouse.slowDrag(
-        Offset(p1.left + 4, p1.center.dy),
-        Offset(p1.left + 100, p1.center.dy),
-      );
-      await mouse.rightClick(Offset(p1.left + 40, p1.center.dy));
-      expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-      await mouse.click(
-        tester.getCenter(
-          find.descendant(
-            of: find.byType(AppTextContextMenuPanel),
-            matching: find.text('复制'),
-          ),
-        ),
-      );
-      expect(copied, contains('第一站'));
-
-      // 经桌面悬停翻页按钮切到第二篇。
-      await mouse.hover(const Offset(640, 400));
-      final nextBtn = find.descendant(
-        of: find.byKey(const ValueKey<String>('desktop-page-next')),
-        matching: find.byType(IconButton),
-      );
-      await mouse.click(tester.getCenter(nextBtn));
-
-      final page2 = find.byKey(
-        PageStorageKey<String>('diary_preview_page_$d2'),
-      );
-      final p2 = _firstVisibleParagraphRect(tester, within: page2);
-      await mouse.slowDrag(
-        Offset(p2.left + 4, p2.center.dy),
-        Offset(p2.left + 100, p2.center.dy),
-      );
-      copied = null;
-      await mouse.rightClick(Offset(p2.left + 40, p2.center.dy));
-      expect(find.byType(AppTextContextMenuPanel), findsOneWidget);
-      await mouse.click(
-        tester.getCenter(
-          find.descendant(
-            of: find.byType(AppTextContextMenuPanel),
-            matching: find.text('复制'),
-          ),
-        ),
-      );
-      expect(copied, contains('第二站'));
-      expect(tester.takeException(), isNull);
+        await tester.pump(Duration.zero);
+      }
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

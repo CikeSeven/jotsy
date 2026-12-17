@@ -1,0 +1,53 @@
+name: 💬 使用咨询 / Question
+description: 询问功能用法、数据迁移、同步或配置问题 / Ask a question about usage, migration, backup, or settings
+title: "[Question] "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        > **提问前请先查看 / Before Asking**
+        >
+        > - 常见使用问题（数据迁移、定位与天气、卸载数据说明、iOS 计划、桌面版限制等）请先查阅 [README 常见问题](https://github.com/CikeSeven/jotsy#-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)（[English FAQ](https://github.com/CikeSeven/jotsy/blob/main/docs/README.en.md#-faq)）。
+        > - 日常交流或轻量使用求助推荐前往 **QQ 交流群：678136434** 或 [Telegram 交流群](https://t.me/+qt-CPQQk0OM2ZGNl)。
+        > - **请勿使用本模板提交 Bug 或功能建议**，请返回选择对应模板；一次只问一个明确问题，写完再发，保持礼貌沟通。
+        >
+        > *Please check the README FAQ or join the [Telegram group](https://t.me/+qt-CPQQk0OM2ZGNl) first. Do not use this form for bug reports or feature requests. Ask one clear, complete question per issue.*
+
+  - type: input
+    id: version
+    attributes:
+      label: Jotsy 版本与平台 / App Version & Platform
+      description: 可在「设置 › 关于」查看版本号，并注明 Android / Windows / Linux / Check Settings › About and include your OS
+      placeholder: 例如 / e.g. 1.8.0+38 · Android 15
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你想咨询的问题 / Your Question
+      description: 请具体说明你的使用目标、涉及的功能或设置项，以及已经尝试过的操作 / Describe what you are trying to do, where you got stuck, and what you have tried
+      placeholder: 我想实现 ...，在「设置 › ...」中尝试了 ...，但遇到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充截图或说明（选填）/ Additional Context or Screenshots (Optional)
+      description: 如有界面截图或提示信息，可直接拖拽上传 / Drag & drop relevant screenshots or messages here
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission Checklist
+      description: 以下各项均须如实确认 / All items below are required.
+      options:
+        - label: 我已查阅 [README 常见问题](https://github.com/CikeSeven/jotsy#-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98) 并搜索过 [已有 Issues](https://github.com/CikeSeven/jotsy/issues)，未找到答案 / I checked the FAQ and searched existing issues first.
+          required: true
+        - label: 确认这是一个明确、完整的使用咨询（而非 Bug 反馈或功能建议），一帖一问且语气友善 / This is a single, complete usage question (not a bug or feature request) written respectfully.
+          required: true

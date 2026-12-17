@@ -218,6 +218,7 @@ Jotsy 没有账号体系，也没有自己的服务器。日记保存在应用�
 
 - 遇到 Bug 或想提建议，欢迎提交 [Issue](https://github.com/CikeSeven/jotsy/issues)
 - QQ 交流群：678136434
+- Telegram 交流群：https://t.me/+qt-CPQQk0OM2ZGNl
 
 ## ☕ 支持开发者
 

@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 常见问题 / FAQ
+    url: https://github.com/CikeSeven/jotsy#-%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98
+    about: 数据迁移、定位与天气、iOS 计划、桌面端功能差异等常见说明 / Check the README FAQ before opening an issue.
+  - name: 🚀 最新版本与更新日志 / Releases & Changelog
+    url: https://github.com/CikeSeven/jotsy/releases
+    about: 反馈问题前请确认是否已更新至最新版本 / Please verify whether your issue is already resolved in the latest release.
+  - name: ✈️ Telegram 交流群 / Telegram Group
+    url: https://t.me/+qt-CPQQk0OM2ZGNl
+    about: 日常交流、轻量答疑或随手讨论请前往 Telegram 群组，请勿在 Issue 区发水贴 / Join the Telegram group for casual discussion and quick help.
+  - name: 💬 QQ 交流群（678136434）/ QQ Group
+    url: https://github.com/CikeSeven/jotsy#-%E5%8F%8D%E9%A6%88%E4%B8%8E%E4%BA%A4%E6%B5%81
+    about: 日常交流、轻量答疑或随手讨论也可前往 QQ 群 678136434 / You can also join QQ group 678136434 for casual discussion.

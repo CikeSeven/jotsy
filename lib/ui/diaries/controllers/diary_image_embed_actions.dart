@@ -13,13 +13,24 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/widgets/image_viewer_export_controller.dart';
 
-/// 正文图片菜单（`showDiaryImageOptions`）的动作：调整大小、小图显示、删除、
-/// 复制、保存。
+/// 正文图片菜单（`showDiaryImageOptions`）的动作：收集看图列表、调整大小、
+/// 小图显示、删除、复制、保存。
 ///
 /// 输入：正文控制器与图片 embed 在文档中的位置（点按时取 `node.documentOffset`，
 /// 不依赖光标停在图片上）。副作用：改写正文（大小、小图、删除）、写系统剪贴板、
 /// 把原图存进相册。界面（菜单、滑条、提示）由调用方负责。
 abstract final class DiaryImageEmbedActions {
+  /// 收集当前编辑器可供看图页左右切换的全部图片来源：显式封面（若有）在前，
+  /// 其后按文档顺序排列活文档里的全部正文图片（不去重，由看图入口统一去空、
+  /// 去重并定位）。
+  static List<String> viewerImageSources(DiaryEditorController controller) {
+    final cover = controller.imageViewerCoverSource?.call()?.trim();
+    return <String>[
+      if (cover != null && cover.isNotEmpty) cover,
+      ...diaryDocumentImageSources(controller.document),
+    ];
+  }
+
   /// 确认缩放后一次写入宽高（只作显示上限）。仅调宽度时 [height] 为 null，
   /// 原样保留原有高度设置；保持原选区，避免面板关闭时重新请求键盘；拖动期间的
   /// 预览只在图片块内改变约束。

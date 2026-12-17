@@ -156,6 +156,11 @@ class DiaryEditorController extends ChangeNotifier {
   /// 正文保持 null（菜单里不显示这一项）。
   DiaryImageCoverActions? imageCoverActions;
 
+  /// 当前页面的显式封面来源（由日记编辑页与发布页挂接；模板编辑页与无封面
+  /// 场景保持 null）。正文图片菜单点“查看”打开看图页时排在正文图片之前，
+  /// 与预览页（`DiaryPreviewViewData.images`）保持同一顺序。
+  String? Function()? imageViewerCoverSource;
+
   /// 正文排版设置的全局首行缩进字数（`DiaryTypography.firstLineIndent`，0 为
   /// 不缩进）。显示本会话的 `DiaryEditor` 每次构建时写入，与它画段落用的是
   /// 同一份排版；工具栏「缩进 / 取消缩进」据此判断按下后段落会不会变、取消

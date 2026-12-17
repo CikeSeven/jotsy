@@ -14,8 +14,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_image_embed_actions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_source.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_dialogs.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
-import 'package:node_diary/ui/widgets/image_viewer_page.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
 /// 点按正文图片弹出的菜单：查看、显示为小图 / 恢复正常显示（长图提供“完整显示”
@@ -24,7 +24,8 @@ import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 ///
 /// 取代上游 `ImageOptionsMenu`：上游的“缩放”打开它自带的 PhotoView 页面，
 /// 长图在那里只是一条细线，也绕开了看图页的统一入口；这里的“查看”经
-/// [openImageViewer] 打开（长图按屏宽竖向滚动）。小图与长图完整展示切换均为
+/// [openDiaryPreviewImages] 传入当前显式封面（若有）与活文档里的全部正文
+/// 图片，定位到当前图并支持左右切换（与预览页同一口径，长图按屏宽竖向滚动）。小图与长图完整展示切换均为
 /// 一次事务一步撤销（[DiaryImageEmbedActions.setThumbnail] /
 /// [DiaryImageEmbedActions.setLongImageFull]），小图时不提供调整大小，完整
 /// 展示的长图只调宽度。设为封面仅在日记编辑页挂接了
@@ -73,12 +74,10 @@ Future<void> showDiaryImageOptions(
   }
   switch (picked.action) {
     case _ImageAction.view:
-      unawaited(
-        openImageViewer(
-          context,
-          items: <ImageViewerItem>[ImageViewerItem(source: source)],
-          initialIndex: 0,
-        ),
+      openDiaryPreviewImages(
+        context,
+        sources: DiaryImageEmbedActions.viewerImageSources(controller),
+        initialSource: source,
       );
     case _ImageAction.longFull:
       DiaryImageEmbedActions.setLongImageFull(

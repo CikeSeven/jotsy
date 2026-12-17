@@ -8,11 +8,11 @@ import '../../../widgets/app_modal/app_dialog.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../../widgets/image_viewer_page.dart';
 
-/// 从预览页打开看图页。
+/// 从预览页或编辑页打开看图页。
 ///
-/// [sources] 是本篇的全部图片来源（封面在前，可能重复），这里去空、去重后
-/// 定位到 [initialSource]；不在列表里时把它放到最前。[hero] 为点按处抓取的
-/// 共享元素，所有权随之转交看图页；没有可看的图片时就地释放。
+/// [sources] 是本篇的全部图片来源（显式封面在前，其后为正文图片，可能重复），
+/// 这里去空、去重后定位到 [initialSource]；不在列表里时把它放到最前。[hero]
+/// 为点按处抓取的共享元素，所有权随之转交看图页；没有可看的图片时就地释放。
 void openDiaryPreviewImages(
   BuildContext context, {
   required List<String> sources,

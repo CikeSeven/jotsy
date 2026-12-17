@@ -20,6 +20,7 @@ class PublishDiaryPreview extends ConsumerStatefulWidget {
   const PublishDiaryPreview({
     super.key,
     required this.draft,
+    this.readCover,
     this.scrollController,
     this.leadingSlivers = const <Widget>[],
     this.trailingSlivers = const <Widget>[],
@@ -28,6 +29,10 @@ class PublishDiaryPreview extends ConsumerStatefulWidget {
   });
 
   final NewDiaryDraft draft;
+
+  /// 读取当前最新封面（如发布页底部面板刚更换封面后，正文点“查看”打开看图页
+  /// 时能包含最新封面）；省略时回退到 [draft.cover]。
+  final String? Function()? readCover;
 
   /// 提供时通过 `DiarySliverPageBuilder` 真虚拟化正文，并与 [leadingSlivers] /
   /// [trailingSlivers] 共享同一 `CustomScrollView`；省略时退回普通 `Column`（供单测直接嵌套）。
@@ -51,9 +56,12 @@ class _PublishDiaryPreviewState extends ConsumerState<PublishDiaryPreview> {
     _controller = DiaryEditorController.fromContent(
       widget.draft.contentDocJson,
       readOnly: true,
-    );
+    )..imageViewerCoverSource = _currentCoverSource;
     _hasVisibleContent = _controller.hasContent;
   }
+
+  String? _currentCoverSource() =>
+      widget.readCover?.call() ?? widget.draft.cover;
 
   @override
   void dispose() {

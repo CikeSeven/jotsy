@@ -12719,7 +12719,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      '端末内に保存され、完全バックアップに含まれます。振り返りは LAN 同期の対象となり、チャットと AI の感想は同期されません。';
+      '端末内に保存され、完全バックアップに含まれます。振り返りと AI の感想は LAN 同期の対象となり、チャットは同期されません。';
 
   @override
   String get aiPrivacyClearRecords => 'すべての AI の記録を消去';
@@ -19693,6 +19693,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lanSyncItemAiRecaps => 'AI 振り返り';
+
+  @override
+  String get lanSyncItemAiReplies => 'AI の感想';
 
   @override
   String get aiPromptMemoryGuide =>

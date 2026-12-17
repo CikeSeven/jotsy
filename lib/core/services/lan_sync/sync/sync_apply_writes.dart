@@ -154,6 +154,13 @@ _PreparedWrite _prepareWrite(
         write,
         (db) => db.syncWriteAiRecap(columns.toCompanion()),
       );
+    case SyncEntity.aiReply:
+      if (record == null) return op((db) => db.syncDeleteAiReply(id));
+      final columns = SyncAiReplyColumns.fromRecord(record);
+      return _PreparedWrite(
+        write,
+        (db) => db.syncWriteAiReply(columns.toCompanion()),
+      );
     case SyncEntity.draft:
       if (record == null) return op((db) => db.syncDeleteDraft(id));
       final columns = SyncDraftColumns.fromRecord(record, dataRoot: dataRoot);

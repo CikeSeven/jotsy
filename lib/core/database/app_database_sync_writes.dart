@@ -356,7 +356,7 @@ mixin _AppDatabaseSyncWrites
   ///
   /// 回顾生成后不可编辑，正常只会新增；同一 `resultId` 已存在且为 `recap`
   /// 时照原值覆盖；若撞上同表非 `recap` 行（如异常数据中的 `reply`），拒绝
-  /// 覆写并返回 false，避免破坏不同步的读后回应或因唯一约束回滚整批。
+  /// 覆写并返回 false，避免破坏同表读后回应或因唯一约束回滚整批。
   Future<bool> syncWriteAiRecap(AiResultsCompanion row) async {
     final existing = await (select(
       aiResults,
@@ -377,6 +377,38 @@ mixin _AppDatabaseSyncWrites
       (delete(aiResults)..where(
             (t) =>
                 t.resultId.equals(resultId) & t.kind.equals(AiResultKind.recap),
+          ))
+          .go();
+
+  /// 按业务 id 插入或按原值更新 AI 读后回应（只操作 `kind = 'reply'` 的行）。
+  ///
+  /// 读后回应生成后不可编辑，正常只会新增；同一 `resultId` 已存在且为
+  /// `reply` 时照原值覆盖；若所属日记不存在（例如日记写入因前置条件被跳过）
+  /// 或撞上同表非 `reply` 行（如异常数据中的 `recap`），拒绝写入并返回
+  /// false，避免落入孤儿行、破坏同表回顾或因唯一约束回滚整批。
+  Future<bool> syncWriteAiReply(AiResultsCompanion row) async {
+    final diaryId = row.diaryId.value;
+    if (diaryId == null || diaryId.isEmpty) return false;
+    if (await _syncDiaryLocalId(diaryId) == null) return false;
+    final existing = await (select(
+      aiResults,
+    )..where((t) => t.resultId.equals(row.resultId.value))).getSingleOrNull();
+    if (existing == null) {
+      await into(aiResults).insert(row);
+      return true;
+    }
+    if (existing.kind != AiResultKind.reply) return false;
+    await (update(
+      aiResults,
+    )..where((t) => t.id.equals(existing.id))).write(row);
+    return true;
+  }
+
+  /// 删除一条 AI 读后回应（限定 `kind = 'reply'`，绝不误删回顾）。
+  Future<void> syncDeleteAiReply(String resultId) =>
+      (delete(aiResults)..where(
+            (t) =>
+                t.resultId.equals(resultId) & t.kind.equals(AiResultKind.reply),
           ))
           .go();
 

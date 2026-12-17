@@ -9,6 +9,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/controllers/ai_reply_flow.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/ai_replies_section.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_preview_extras.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_sheet.dart';
 
 import '../../support/diary_drafts_harness.dart';
@@ -247,4 +248,136 @@ void main() {
       },
     );
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'read-only mode shows synced reflections without provider, hides ask/regenerate, and still supports undo delete in $brightness',
+      (tester) async {
+        final h = await setUpHarness(tester);
+        // AI 总开关开启，但不配置服务商（模拟接收同步数据的另一台设备）。
+        final diaryId = await seedDiary(h);
+        await tester.runAsync(
+          () => h.database.addAiResult(
+            kind: AiResultKind.reply,
+            diaryId: diaryId,
+            content: '另一台设备同步来的读后回应',
+            metaJson: '{"personaName":"倾听者","personaEmoji":"🫶"}',
+          ),
+        );
+        await h.pump(
+          Theme(
+            data: expressiveTestTheme(brightness),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: AiRepliesSection(
+                  diaryId: diaryId,
+                  textColor: expressiveTestTheme(
+                    brightness,
+                  ).colorScheme.onSurface,
+                  topSpacing: 28,
+                ),
+              ),
+            ),
+          ),
+          overrides: overrides(),
+        );
+        await tester.pumpAndSettle();
+
+        // 已保存的回应照常展示，但“让 AI 回应…”入口隐藏。
+        expect(find.text('另一台设备同步来的读后回应'), findsOneWidget);
+        expect(find.text(h.l10n.aiRepliesHeading(1)), findsOneWidget);
+        expect(find.text(h.l10n.aiReplyAsk), findsNothing);
+
+        // 打开菜单：保留复制与删除，隐藏“重新生成”。
+        await tester.tap(find.byTooltip('倾听者'));
+        await tester.pumpAndSettle();
+        expect(find.text(h.l10n.aiPanelCopy), findsOneWidget);
+        expect(find.text(h.l10n.aiReplyRegenerate), findsNothing);
+        expect(find.text(h.l10n.commonDelete), findsOneWidget);
+
+        // 删除最后一条回应：区块收缩至零高度，且撤销提示条仍可靠弹出并恢复。
+        await tester.tap(find.text(h.l10n.commonDelete));
+        await h.settle();
+        await tester.pumpAndSettle();
+        expect(find.text('另一台设备同步来的读后回应'), findsNothing);
+        expect(tester.getSize(find.byType(AiRepliesSection)).height, 0);
+        expect(find.text(h.l10n.commonUndo), findsOneWidget);
+
+        await tester.tap(find.text(h.l10n.commonUndo));
+        await h.settle();
+        await tester.pumpAndSettle();
+        expect(find.text('另一台设备同步来的读后回应'), findsOneWidget);
+        await h.unmount();
+      },
+    );
+  }
+
+  testWidgets(
+    'read-only mode collapses to zero height when diary has no reflections, and DiaryPreviewExtras gates by AI switch and privacy',
+    (tester) async {
+      final h = await setUpHarness(tester);
+      final diaryId = await seedDiary(h);
+      final diary = (await tester.runAsync(
+        () => h.database.getDiaryWithTagsByDiaryId(diaryId),
+      ))!.diary;
+
+      String? repliesFor;
+      bool? canAsk;
+      await h.pump(
+        Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) {
+              repliesFor = DiaryPreviewExtras.aiRepliesFor(ref, diary);
+              canAsk = DiaryPreviewExtras.aiReplyAvailable(ref, diary);
+              return AiRepliesSection(
+                diaryId: diaryId,
+                textColor: Colors.black87,
+                topSpacing: 28,
+              );
+            },
+          ),
+        ),
+        overrides: overrides(),
+      );
+      await tester.pumpAndSettle();
+
+      // AI 总开关开启但未配服务商：允许挂载回应区以只读显示，但不可生成；无回应时不占位。
+      expect(repliesFor, diaryId);
+      expect(canAsk, isFalse);
+      expect(find.text(h.l10n.aiReplyAsk), findsNothing);
+      expect(tester.getSize(find.byType(AiRepliesSection)).height, 0);
+
+      // 关闭 AI 功能总开关后，连挂载资格也为 null。
+      await h.settings.setAppFeaturesRaw('{"ai":false}');
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(repliesFor, isNull);
+      expect(canAsk, isFalse);
+
+      // 重新开启 AI 总开关，将日记归入私密日记本且未允许私密日记使用 AI 时同样为 null。
+      await h.settings.setAppFeaturesRaw('{"ai":true}');
+      final privateBook = (await tester.runAsync(
+        () => h.database.createNotebook(
+          name: '私密',
+          visibility: NotebookVisibility.hidden,
+        ),
+      ))!;
+      await tester.runAsync(
+        () => h.database.addDiariesToNotebook(privateBook, <String>[diaryId]),
+      );
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(repliesFor, isNull);
+      expect(canAsk, isFalse);
+
+      // 允许对私密日记使用 AI 后，私密日记也恢复只读挂载资格。
+      await h.settings.setAiPrefsRaw('{"privacy":{"allowPrivate":true}}');
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(repliesFor, diaryId);
+      expect(canAsk, isFalse);
+
+      await h.unmount();
+    },
+  );
 }

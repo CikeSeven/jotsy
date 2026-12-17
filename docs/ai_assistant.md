@@ -7,7 +7,7 @@
 - **只在用户操作时联网**：每个请求都由一次点按触发；三项默认关闭的自动行为（“进入发布页时自动建议”“发表后自动回应”与“后台自动整理记忆”）中，后台自动流程只发往已经确认过的服务，且未解封时间胶囊不触发自动建议。
 - **私密内容不外流**：多篇上下文只经 `getAiContextDiaries`，它在范围过滤之外**总是**再排除私密日记（私密本自己的范围会把成员放进来），并排除回收站与未解封的时间胶囊；单篇功能（写作、回应、智能填写、图片描述）对私密日记默认不出现入口，用户在 AI 隐私里打开“允许对私密日记使用 AI”后才可以。
 - **密钥只在本机**：服务商配置（含密钥）与用量只存于 `AiProviderStore`，不进备份、不同步。
-- **生成的内容是用户的数据**：回应、回顾、对话与记忆存在 Drift 表里，随完整备份导出 / 恢复 / 合并；其中回顾（`ai_results` 中 `kind = 'recap'`）与记忆（`ai_memories` / `ai_memory_entities`）纳入局域网同步，对话与读后回应不参与同步（与草稿箱同一口径）。
+- **生成的内容是用户的数据**：回应、回顾、对话与记忆存在 Drift 表里，随完整备份导出 / 恢复 / 合并；其中回顾（`ai_results` 中 `kind = 'recap'`）、读后回应（`ai_results` 中 `kind = 'reply'`）与记忆（`ai_memories` / `ai_memory_entities`）纳入局域网同步，对话与消息不参与同步。
 
 ## 2. 代码结构
 
@@ -84,8 +84,9 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | 用量（按月 × 服务商 × 模型的请求数与 token，保留 24 个月） | `app.ai.usage` | 否 | 否 |
 | 偏好（模块开关、人设、写作指令、关于我、输出、隐私、图片、回应、灵感、回顾、对话、记忆） | `app.settings.ai_prefs`（`AiPreferences`，稀疏写入、逐字段容错，与默认相同时删除键） | 是（`aiPrefsRaw`） | 随“同步设置” |
 | 功能开关 | `AppFeatures.ai` | 是 | 界面类开关，随“同步设置” |
-| 对话、消息与读后回应 | Drift `ai_conversations` / `ai_messages` / `ai_results`（`kind = 'reply'`） | 完整备份（日记包不带） | 否 |
+| 对话与消息 | Drift `ai_conversations` / `ai_messages` | 完整备份（日记包不带） | 否 |
 | AI 回顾 | Drift `ai_results`（`kind = 'recap'`） | 完整备份（日记包不带） | 是（格式版本 8） |
+| AI 读后回应 | Drift `ai_results`（`kind = 'reply'`） | 完整备份（日记包不带） | 是（格式版本 12） |
 | AI 记忆与实体 | Drift `ai_memories` / `ai_memory_entities` / `ai_memory_sources` / `ai_memory_log` / `ai_memory_runs` | 完整备份（日记包不带） | 记忆与实体（格式版本 7） |
 | 对话里用户发的图片 | 托管目录 `diary_images/`（与正文、留言图片同一处），路径记在 `ai_messages.images` | 完整备份（整目录） | 否 |
 

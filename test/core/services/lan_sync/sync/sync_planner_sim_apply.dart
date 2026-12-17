@@ -95,6 +95,7 @@ int simApply(SimReplica replica, SyncSidePlan plan) {
           SyncEntity.aiMemoryEntity ||
           SyncEntity.aiMemory ||
           SyncEntity.aiRecap ||
+          SyncEntity.aiReply ||
           SyncEntity.draft ||
           SyncEntity.settings ||
           SyncEntity.prefs:

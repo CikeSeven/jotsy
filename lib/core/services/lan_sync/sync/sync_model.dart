@@ -51,7 +51,12 @@ import 'package:meta/meta.dart';
 /// - 11：留言记录多出 `quote`（正文引用片段与锚点，只在引用评论上出现）。
 ///   没有引用的普通留言与版本 10 的规范值逐字节相同，升级后历史哈希仍有效；
 ///   提升版本让认不出 `quote` 的旧版设备拒绝同步，避免写入时丢掉引用。
-const int kSyncFormatVersion = 11;
+/// - 12：新增 AI 读后回应 `aiReply` 实体（仅同步 `ai_results` 中
+///   `kind = 'reply'` 且有 `diaryId` 的记录；归属于对应日记，日记复活时带回
+///   保留侧原有回应，新增回应不复活已被彻底删除的日记，所属日记最终不存在时
+///   丢弃）。已有记录规范值不变，历史哈希仍有效；提升版本让旧版设备在
+///   `sync.hello` 明确以“版本不同”拒绝、提示升级。
+const int kSyncFormatVersion = 12;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';
@@ -87,8 +92,12 @@ enum SyncEntity {
   /// AI 记忆条目（内嵌排序后的 `sources`，按最后修改时间优先合并）。
   aiMemory,
 
-  /// AI 回顾（仅 `ai_results` 中 `kind = 'recap'` 的记录，不含读后回应）。
+  /// AI 回顾（仅 `ai_results` 中 `kind = 'recap'` 的记录）。
   aiRecap,
+
+  /// AI 读后回应（仅 `ai_results` 中 `kind = 'reply'` 且有 `diaryId` 的记录）。
+  /// 排在 [diary] 之后：写入回应时所属日记已先落库。
+  aiReply,
 
   /// 草稿箱（`diary_drafts` 表）。排在 [tag] 之后：写入草稿时标签表已就位，
   /// 按标签名直接换回本机 `tags.id`。
@@ -122,7 +131,7 @@ abstract final class SyncFacet {
   static const String definition = 'definition';
 
   // membership / comment / template / anniversary / dayMood / todoList / todo /
-  // todoFocus / todoCheckin / aiMemoryEntity / aiMemory / aiRecap
+  // todoFocus / todoCheckin / aiMemoryEntity / aiMemory / aiRecap / aiReply
   static const String main = 'main';
 
   // orderList

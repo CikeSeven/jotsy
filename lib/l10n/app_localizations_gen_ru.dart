@@ -14732,7 +14732,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      'Хранятся локально и входят в полные копии. Итоги синхронизируются по LAN, а чаты и отклики остаются на этом устройстве.';
+      'Хранятся локально и входят в полные копии. Итоги и отклики ИИ синхронизируются по LAN, а чаты остаются на этом устройстве.';
 
   @override
   String get aiPrivacyClearRecords => 'Очистить все данные ИИ';
@@ -23053,6 +23053,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncItemAiRecaps => 'Итоги от ИИ';
+
+  @override
+  String get lanSyncItemAiReplies => 'Отклики ИИ';
 
   @override
   String get aiPromptMemoryGuide =>

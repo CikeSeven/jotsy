@@ -5,6 +5,10 @@
 // 末尾一行“＋ 让 AI 回应…”（先选人设）。每条回应的 ⋮ 菜单：复制、重新
 // 生成、存为留言（留言功能开着时）、删除（可撤销）。
 //
+// 本机未配服务商或关闭读后回应模块（但 AI 总开关开启）时进入只读查看模式：
+// 隐藏“让 AI 回应…”与“重新生成”，没有已保存回应时不占位；有已保存回应时
+// 仍可展开查看、复制、存为留言、查看参考记忆与删除（可撤销）。
+//
 // 数据：已保存的经 `aiRepliesProvider`，进行中的经 `aiReplyJobsProvider`
 // （常驻，离开页面再回来进度还在）。分享长图期间由调用方不显示本区。
 
@@ -43,6 +47,7 @@ class AiRepliesSection extends ConsumerWidget {
     required this.diaryId,
     required this.textColor,
     this.onContinueChat,
+    this.topSpacing = 0,
   });
 
   final String diaryId;
@@ -53,6 +58,9 @@ class AiRepliesSection extends ConsumerWidget {
   /// “继续聊聊”：以这篇为固定上下文、接着这条回应打开对话；对话模块关闭
   /// 时为 null。
   final ValueChanged<AiResultRow>? onContinueChat;
+
+  /// 有可见内容时的顶部间距（页尾排版用；只读模式且无内容时不占位）。
+  final double topSpacing;
 
   Future<void> _ask(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
@@ -71,53 +79,64 @@ class AiRepliesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final canGenerate = ref.watch(aiModuleAvailableProvider(AiModule.reply));
     final rows = ref.watch(aiRepliesProvider(diaryId)).value ?? const [];
     final job = ref.watch(aiReplyJobsProvider.select((jobs) => jobs[diaryId]));
     final count = rows.length;
+    if (!canGenerate && count == 0 && job == null) {
+      return const SizedBox.shrink();
+    }
     return AnimatedSize(
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
       curve: ExpressiveMotion.effects,
       alignment: Alignment.topCenter,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (count > 0 || job != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                l10n.aiRepliesHeading(count),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: textColor.withValues(alpha: 0.7),
+      child: Padding(
+        padding: EdgeInsets.only(top: topSpacing),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (count > 0 || job != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  l10n.aiRepliesHeading(count),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: textColor.withValues(alpha: 0.7),
+                  ),
                 ),
               ),
-            ),
-          for (final row in rows)
-            _ReplyCard(
-              key: ValueKey<String>(row.resultId),
-              row: row,
-              textColor: textColor,
-              onRegenerate: () => unawaited(
-                requestAiReply(
-                  context,
-                  ref,
-                  diaryId: diaryId,
-                  personaId: row.personaId,
-                ),
+            for (final row in rows)
+              _ReplyCard(
+                key: ValueKey<String>(row.resultId),
+                row: row,
+                textColor: textColor,
+                onRegenerate: canGenerate
+                    ? () => unawaited(
+                        requestAiReply(
+                          context,
+                          ref,
+                          diaryId: diaryId,
+                          personaId: row.personaId,
+                        ),
+                      )
+                    : null,
+                onDelete: () => unawaited(deleteAiReply(context, ref, row)),
+                onContinueChat: onContinueChat,
               ),
-              onContinueChat: onContinueChat,
-            ),
-          if (job != null) _JobCard(job: job, textColor: textColor),
-          if (job != null)
-            ListenableBuilder(
-              listenable: job.run,
-              builder: (BuildContext context, Widget? _) =>
-                  _buildAskButton(context, ref, disabled: job.run.running),
-            )
-          else
-            _buildAskButton(context, ref, disabled: false),
-        ],
+            if (job != null) _JobCard(job: job, textColor: textColor),
+            if (canGenerate)
+              if (job != null)
+                ListenableBuilder(
+                  listenable: job.run,
+                  builder: (BuildContext context, Widget? _) =>
+                      _buildAskButton(context, ref, disabled: job.run.running),
+                )
+              else
+                _buildAskButton(context, ref, disabled: false),
+          ],
+        ),
       ),
     );
   }
@@ -212,13 +231,15 @@ class _ReplyCard extends ConsumerStatefulWidget {
     super.key,
     required this.row,
     required this.textColor,
-    required this.onRegenerate,
+    required this.onDelete,
+    this.onRegenerate,
     this.onContinueChat,
   });
 
   final AiResultRow row;
   final Color textColor;
-  final VoidCallback onRegenerate;
+  final VoidCallback onDelete;
+  final VoidCallback? onRegenerate;
   final ValueChanged<AiResultRow>? onContinueChat;
 
   @override
@@ -294,11 +315,12 @@ class _ReplyCardState extends ConsumerState<_ReplyCard> {
                   ),
                   child: Text(l10n.aiPanelCopy),
                 ),
-                ExpressiveMenuItem(
-                  leadingIcon: const FaIcon(FontAwesomeIcons.arrowsRotate),
-                  onPressed: widget.onRegenerate,
-                  child: Text(l10n.aiReplyRegenerate),
-                ),
+                if (widget.onRegenerate != null)
+                  ExpressiveMenuItem(
+                    leadingIcon: const FaIcon(FontAwesomeIcons.arrowsRotate),
+                    onPressed: widget.onRegenerate!,
+                    child: Text(l10n.aiReplyRegenerate),
+                  ),
                 if (comments && row.diaryId != null)
                   ExpressiveMenuItem(
                     leadingIcon: const FaIcon(FontAwesomeIcons.comment),
@@ -308,7 +330,7 @@ class _ReplyCardState extends ConsumerState<_ReplyCard> {
                 ExpressiveMenuItem(
                   leadingIcon: const FaIcon(FontAwesomeIcons.trashCan),
                   destructive: true,
-                  onPressed: () => unawaited(deleteAiReply(context, ref, row)),
+                  onPressed: widget.onDelete,
                   child: Text(l10n.commonDelete),
                 ),
               ],

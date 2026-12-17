@@ -4,8 +4,8 @@ part of 'sync_planner.dart';
 ///
 /// 复活 = 只有一侧有、缺失一侧有墓碑却仍保留的记录（在场一侧删除之后改过）。
 /// 复活的日记 / 日记本把它们在保留一侧的从属一并带回：
-/// - 日记 → 它在保留一侧的成员关系、留言、引用它的纪念日与待办关联（tags
-///   分面随记录本身）；
+/// - 日记 → 它在保留一侧的成员关系、留言、AI 读后回应、引用它的纪念日与
+///   待办关联（tags 分面随记录本身）；
 /// - 日记本 → 它在保留一侧的成员关系、书序列表（`_lists`）、子本的
 ///   `parentId`（`_notebooks`）；
 /// - 待办清单 → 它在保留一侧的待办（应用里删清单会连同其中的待办一起删）；
@@ -17,8 +17,9 @@ part of 'sync_planner.dart';
 /// 留言指向的日记若判为删除，改判为复活（[reviveByComments]）；给已被对方
 /// 删除的打卡记了新的一次同理（[reviveByCheckins]），否则这次记录会随打卡
 /// 不存在而丢掉。成员关系、
-/// 书序列表、待办的改动不复活日记 / 日记本 / 清单（规格只列了留言），成员
-/// 关系与书序随日记 / 日记本不存在而丢弃，待办移到收集箱（`_lists`）。
+/// 书序列表、待办与 AI 读后回应的改动不复活日记 / 日记本 / 清单（规格只列了
+/// 留言与打卡记录），成员关系、书序与 AI 读后回应随日记 / 日记本不存在而丢弃，
+/// 待办移到收集箱（`_lists`）。
 extension _Revive on _Planner {
   /// 保留下来的留言（值已知、不是两侧原样）指向判为删除的日记时，复活该日记。
   void reviveByComments() {
@@ -50,8 +51,8 @@ extension _Revive on _Planner {
     }
   }
 
-  /// 复活记录在保留一侧的从属：改判成员关系、留言、清单里的待办、打卡记录
-  /// 与纪念日 / 待办的日记关联。
+  /// 复活记录在保留一侧的从属：改判成员关系、留言、AI 读后回应、清单里的
+  /// 待办、打卡记录与纪念日 / 待办的日记关联。
   void reviveDependents() {
     final diaries = _revivedIds(SyncEntity.diary);
     final notebooks = _revivedIds(SyncEntity.notebook);
@@ -95,8 +96,10 @@ extension _Revive on _Planner {
       final revivedDiaries = diaries[side]!;
       if (revivedDiaries.isEmpty) continue;
       for (final key in keys) {
-        if (key.entity == SyncEntity.comment && deletedFrom[key] == side) {
-          // 被一并删除的留言：要读出所属日记才知道是不是复活日记的。
+        if ((key.entity == SyncEntity.comment ||
+                key.entity == SyncEntity.aiReply) &&
+            deletedFrom[key] == side) {
+          // 被一并删除的留言 / AI 读后回应：要读出所属日记才知道是不是复活日记的。
           final value = record(side, key)?.facets;
           final diaryId = _field(value, SyncFacet.main, 'diaryId');
           if (revivedDiaries.contains(diaryId)) _undelete(key, side);

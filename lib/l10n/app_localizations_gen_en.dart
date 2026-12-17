@@ -14216,7 +14216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      'Stored locally and included in full backups. Recaps sync over LAN; chats and reflections stay on this device.';
+      'Stored locally and included in full backups. Recaps and reflections sync over LAN; chats stay on this device.';
 
   @override
   String get aiPrivacyClearRecords => 'Clear all AI records';
@@ -22202,6 +22202,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanSyncItemAiRecaps => 'AI recaps';
+
+  @override
+  String get lanSyncItemAiReplies => 'AI reflections';
 
   @override
   String get aiPromptMemoryGuide =>

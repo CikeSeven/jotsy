@@ -162,6 +162,7 @@ LanSyncItemKind lanSyncItemKindOf(SyncEntity entity) {
     SyncEntity.aiMemoryEntity ||
     SyncEntity.aiMemory => LanSyncItemKind.aiMemory,
     SyncEntity.aiRecap => LanSyncItemKind.aiRecaps,
+    SyncEntity.aiReply => LanSyncItemKind.aiReplies,
     SyncEntity.draft => LanSyncItemKind.drafts,
     SyncEntity.settings || SyncEntity.prefs => LanSyncItemKind.settings,
   };

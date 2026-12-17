@@ -192,6 +192,7 @@ class NotebookDeckCard extends ConsumerWidget {
                   badge: badge,
                   pinned: notebook?.isPinned ?? false,
                   current: current,
+                  compact: width < NotebookDeckLayout.compactBandWidth,
                   entry: entry,
                   onToggle: onToggle,
                 ),
@@ -264,6 +265,7 @@ class _Band extends StatelessWidget {
     required this.badge,
     required this.pinned,
     required this.current,
+    required this.compact,
     required this.entry,
     required this.onToggle,
   });
@@ -276,6 +278,7 @@ class _Band extends StatelessWidget {
   final NotebookBadge? badge;
   final bool pinned;
   final bool current;
+  final bool compact;
   final NotebookDeckEntry entry;
   final VoidCallback? onToggle;
 
@@ -284,10 +287,14 @@ class _Band extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final icon = this.icon;
+    final trailingGap = compact ? 4.0 : 6.0;
     // 名称、篇数与状态已经合进卡片自己的读屏说明；只有子本角标是独立的
     // 按钮，留在语义树里。
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 10),
+      padding: EdgeInsetsDirectional.only(
+        start: compact ? 10 : 12,
+        end: compact ? 8 : 10,
+      ),
       child: Row(
         children: <Widget>[
           if (icon != null)
@@ -314,7 +321,7 @@ class _Band extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 8 : 12),
           Expanded(
             child: ExcludeSemantics(
               child: Column(
@@ -345,7 +352,7 @@ class _Band extends StatelessWidget {
           ),
           if (pinned)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6),
+              padding: EdgeInsetsDirectional.only(start: trailingGap),
               child: FaIcon(
                 FontAwesomeIcons.thumbtack,
                 size: 11,
@@ -354,22 +361,23 @@ class _Band extends StatelessWidget {
             ),
           if (badge != null)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6),
+              padding: EdgeInsetsDirectional.only(start: trailingGap),
               child: NotebookStateBadge(badge: badge!),
             ),
           if (entry.childCount > 0)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6),
+              padding: EdgeInsetsDirectional.only(start: trailingGap),
               child: _ChildrenToggle(
                 count: entry.childCount,
                 expanded: entry.expanded,
+                compact: compact,
                 accent: accent,
                 onTap: onToggle,
               ),
             ),
           if (current)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6),
+              padding: EdgeInsetsDirectional.only(start: trailingGap),
               child: SizedBox.square(
                 dimension: 22,
                 child: DecoratedBox(
@@ -399,12 +407,14 @@ class _ChildrenToggle extends StatelessWidget {
   const _ChildrenToggle({
     required this.count,
     required this.expanded,
+    required this.compact,
     required this.accent,
     required this.onTap,
   });
 
   final int count;
   final bool expanded;
+  final bool compact;
   final DiaryTemplateAccentColors accent;
   final VoidCallback? onTap;
 
@@ -433,7 +443,10 @@ class _ChildrenToggle extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 6 : 8,
+                vertical: 4,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -442,7 +455,7 @@ class _ChildrenToggle extends StatelessWidget {
                     size: 10,
                     color: accent.onContainer,
                   ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: compact ? 3 : 4),
                   Text(
                     '$count',
                     style: theme.textTheme.labelSmall?.copyWith(

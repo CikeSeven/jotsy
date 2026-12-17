@@ -116,38 +116,50 @@ class _NotebookChoiceSheet extends StatelessWidget {
                 trailing: check(leadSelected),
                 onTap: () => choose(null),
               ),
-            NotebookFoldableRows(
-              rows: rows,
-              reveal: <String>{?selectedId},
-              itemBuilder: (context, row, toggle) {
-                final notebook = row.notebook;
-                return ListTile(
-                  key: ValueKey<String>('notebook_choice_${notebook.id}'),
-                  contentPadding: EdgeInsetsDirectional.only(
-                    start: 24 + notebookTreeIndentWidth(row.indent),
-                    end: 16,
-                  ),
-                  leading: FaIcon(iconOf(notebook), size: 16),
-                  title: Text(
-                    notebook.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (toggle != null)
-                        NotebookTreeToggleButton(
-                          key: ValueKey<String>(
-                            'notebook_choice_toggle_${notebook.id}',
-                          ),
-                          toggle: toggle,
-                          compact: true,
-                        ),
-                      check(notebook.id == selectedId),
-                    ],
-                  ),
-                  onTap: () => choose(notebook.id),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final maxIndent = notebookMaxRowIndent(rows);
+                return NotebookFoldableRows(
+                  rows: rows,
+                  reveal: <String>{?selectedId},
+                  itemBuilder: (context, row, toggle) {
+                    final notebook = row.notebook;
+                    return ListTile(
+                      key: ValueKey<String>('notebook_choice_${notebook.id}'),
+                      contentPadding: EdgeInsetsDirectional.only(
+                        start:
+                            24 +
+                            notebookTreeIndentWidth(
+                              row.indent,
+                              availableWidth: constraints.maxWidth,
+                              reservedWidth: 212,
+                              maxIndentInList: maxIndent,
+                            ),
+                        end: 16,
+                      ),
+                      leading: FaIcon(iconOf(notebook), size: 16),
+                      title: Text(
+                        notebook.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (toggle != null)
+                            NotebookTreeToggleButton(
+                              key: ValueKey<String>(
+                                'notebook_choice_toggle_${notebook.id}',
+                              ),
+                              toggle: toggle,
+                              compact: true,
+                            ),
+                          check(notebook.id == selectedId),
+                        ],
+                      ),
+                      onTap: () => choose(notebook.id),
+                    );
+                  },
                 );
               },
             ),

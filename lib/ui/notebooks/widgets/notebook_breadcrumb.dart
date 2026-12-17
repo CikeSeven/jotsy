@@ -30,11 +30,21 @@ class NotebookBreadcrumb extends ConsumerStatefulWidget {
 
 class _NotebookBreadcrumbState extends ConsumerState<NotebookBreadcrumb> {
   static const double _scrollableCrumbMaxWidth = 160;
+  static const double _endSnapTolerance = 1.0;
 
   final ScrollController _scrollController = ScrollController();
 
   /// 上一次安排滚到末端时的祖先路径键；路径不变时重绘不打断用户手动左滑。
   String? _lastTrailKey;
+
+  /// 是否应紧贴末端露出直接上级：路径刚切换时为 true；用户主动往左滑动离
+  /// 开末端后变为 false，滑回末端再变回 true；窗口缩窄导致滚动范围变大时
+  /// 据此决定是否继续跟到新末端。
+  bool _pinnedToEnd = true;
+
+  /// 避免程序自己 `jumpTo` 末端时被 `ScrollUpdateNotification` 误判为用户滚动。
+  bool _syncingToEnd = false;
+  bool _endJumpScheduled = false;
 
   @override
   void dispose() {
@@ -42,16 +52,55 @@ class _NotebookBreadcrumbState extends ConsumerState<NotebookBreadcrumb> {
     super.dispose();
   }
 
+  void _scheduleJumpToEnd() {
+    if (_endJumpScheduled) return;
+    _endJumpScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _endJumpScheduled = false;
+      if (!mounted || !_pinnedToEnd || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      final maxExtent = position.maxScrollExtent;
+      if ((maxExtent - position.pixels).abs() <= 0.5) return;
+      _syncingToEnd = true;
+      try {
+        _scrollController.jumpTo(maxExtent);
+      } finally {
+        _syncingToEnd = false;
+      }
+    });
+  }
+
   void _scrollToEndIfNeeded(String trailKey) {
     if (_lastTrailKey == trailKey) return;
     _lastTrailKey = trailKey;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final maxExtent = _scrollController.position.maxScrollExtent;
-      if (maxExtent > 0) {
-        _scrollController.jumpTo(maxExtent);
-      }
-    });
+    _pinnedToEnd = true;
+    _scheduleJumpToEnd();
+  }
+
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.horizontal) return false;
+    if (_syncingToEnd) return true;
+    if (notification is ScrollUpdateNotification ||
+        notification is ScrollEndNotification) {
+      final metrics = notification.metrics;
+      _pinnedToEnd =
+          metrics.maxScrollExtent <= 0 ||
+          (metrics.maxScrollExtent - metrics.pixels) <= _endSnapTolerance;
+    }
+    return true;
+  }
+
+  bool _handleScrollMetrics(ScrollMetricsNotification notification) {
+    if (notification.metrics.axis != Axis.horizontal) return false;
+    // 窗口缩窄或内容重排导致可滚范围增大时，原本停在末端的继续贴到新末端；
+    // 用户已经主动左滑的则保持当前位置不动。
+    if (_pinnedToEnd &&
+        (notification.metrics.maxScrollExtent - notification.metrics.pixels)
+                .abs() >
+            0.5) {
+      _scheduleJumpToEnd();
+    }
+    return true;
   }
 
   @override
@@ -61,6 +110,7 @@ class _NotebookBreadcrumbState extends ConsumerState<NotebookBreadcrumb> {
         const <NotebookView>[];
     if (ancestors.isEmpty) {
       _lastTrailKey = null;
+      _pinnedToEnd = true;
       return const SizedBox.shrink();
     }
     final scheme = Theme.of(context).colorScheme;
@@ -80,30 +130,37 @@ class _NotebookBreadcrumbState extends ConsumerState<NotebookBreadcrumb> {
       );
     } else {
       _lastTrailKey = null;
+      _pinnedToEnd = true;
     }
 
     final Widget content;
     if (scrollable) {
-      content = DesktopHorizontalScroll(
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: <Widget>[
-              for (final ancestor in ancestors) ...<Widget>[
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: _scrollableCrumbMaxWidth,
-                  ),
-                  child: _Crumb(
-                    key: ValueKey<String>('notebook_crumb_${ancestor.id}'),
-                    notebook: ancestor,
-                    onTap: () => widget.onOpen(ancestor.id),
-                  ),
-                ),
-                separator(),
-              ],
-            ],
+      content = NotificationListener<ScrollMetricsNotification>(
+        onNotification: _handleScrollMetrics,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _handleScroll,
+          child: DesktopHorizontalScroll(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final ancestor in ancestors) ...<Widget>[
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _scrollableCrumbMaxWidth,
+                      ),
+                      child: _Crumb(
+                        key: ValueKey<String>('notebook_crumb_${ancestor.id}'),
+                        notebook: ancestor,
+                        onTap: () => widget.onOpen(ancestor.id),
+                      ),
+                    ),
+                    separator(),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       );

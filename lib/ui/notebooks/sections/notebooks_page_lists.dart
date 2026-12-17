@@ -74,6 +74,12 @@ class NotebooksSectionSliver extends StatelessWidget {
   /// 松手，参数为未修正的插入位置（`SliverReorderableList.onReorderEnd`）。
   final ValueChanged<int> onReorderEnd;
 
+  /// 管理页一行除标题外的固定占用（手柄 48 + 小封面 + 间距 12 + 更多 48 +
+  /// 尾缝 4 + 描边）加上标题最小可读宽度 64dp；有子本的行额外多一颗 48dp
+  /// 折叠按钮。据此按可用宽度动态收紧缩进，避免 320dp 窄屏把标题压没。
+  static const double _reservedWithoutToggle = 220;
+  static const double _reservedWithToggle = 268;
+
   @override
   Widget build(BuildContext context) {
     final duration = ExpressiveMotion.duration(
@@ -81,56 +87,75 @@ class NotebooksSectionSliver extends StatelessWidget {
       ExpressiveMotion.medium,
     );
     final glass = AppGlass.of(context).isGlass(AppGlassComponent.cards);
+    final maxIndent = notebookMaxRowIndent(rows);
+    final reservedWidth = childCounts.isNotEmpty
+        ? _reservedWithToggle
+        : _reservedWithoutToggle;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-      sliver: SliverReorderableList(
-        itemCount: rows.length,
-        onReorderItem: onReorder,
-        // 拿起条目即生效的瞬间给一次触觉（手柄立即拖动，整行在长按之后）。
-        onReorderStart: (int index) {
-          unawaited(HapticFeedback.mediumImpact());
-          onReorderStart(index);
-        },
-        onReorderEnd: onReorderEnd,
-        proxyDecorator: cardRowReorderProxyDecorator,
-        itemBuilder: (BuildContext context, int index) {
-          final row = rows[index];
-          final notebook = row.notebook;
-          final hidden = folded.contains(notebook.id);
-          final childCount = childCounts[notebook.id] ?? 0;
-          return ListItemPresence(
-            key: ValueKey<String>('notebook_row_${notebook.id}'),
-            visible: !collapsing.contains(notebook.id) && !hidden,
-            appearing: appearing.contains(notebook.id),
-            duration: duration,
-            glass: glass,
-            child: ExcludeFocus(
-              excluding: hidden,
-              child: AnimatedPadding(
+      sliver: SliverLayoutBuilder(
+        builder: (BuildContext context, constraints) {
+          final availableWidth = constraints.crossAxisExtent;
+          return SliverReorderableList(
+            itemCount: rows.length,
+            onReorderItem: onReorder,
+            // 拿起条目即生效的瞬间给一次触觉（手柄立即拖动，整行在长按之后）。
+            onReorderStart: (int index) {
+              unawaited(HapticFeedback.mediumImpact());
+              onReorderStart(index);
+            },
+            onReorderEnd: onReorderEnd,
+            proxyDecorator: cardRowReorderProxyDecorator,
+            itemBuilder: (BuildContext context, int index) {
+              final row = rows[index];
+              final notebook = row.notebook;
+              final hidden = folded.contains(notebook.id);
+              final childCount = childCounts[notebook.id] ?? 0;
+              return ListItemPresence(
+                key: ValueKey<String>('notebook_row_${notebook.id}'),
+                visible: !collapsing.contains(notebook.id) && !hidden,
+                appearing: appearing.contains(notebook.id),
                 duration: duration,
-                curve: ExpressiveMotion.effects,
-                padding: EdgeInsetsDirectional.only(
-                  start: notebookTreeIndentWidth(row.indent),
-                  bottom: AppSpacing.s,
-                ),
-                // 智能日记本的篇数由规则现算，只让这一行订阅它的计数。
-                child: Consumer(
-                  builder: (BuildContext context, WidgetRef ref, Widget? _) =>
-                      NotebookManageRow(
-                        notebook: notebook,
-                        count: watchNotebookDisplayCount(ref, notebook, counts),
-                        childCount: childCount,
-                        expanded: !collapsed.contains(notebook.id),
-                        index: index,
-                        onTap: () => onTap(notebook),
-                        onMore: () => onMore(notebook),
-                        onToggle: childCount == 0
-                            ? null
-                            : () => onToggle(notebook),
+                glass: glass,
+                child: ExcludeFocus(
+                  excluding: hidden,
+                  child: AnimatedPadding(
+                    duration: duration,
+                    curve: ExpressiveMotion.effects,
+                    padding: EdgeInsetsDirectional.only(
+                      start: notebookTreeIndentWidth(
+                        row.indent,
+                        availableWidth: availableWidth,
+                        reservedWidth: reservedWidth,
+                        maxIndentInList: maxIndent,
                       ),
+                      bottom: AppSpacing.s,
+                    ),
+                    // 智能日记本的篇数由规则现算，只让这一行订阅它的计数。
+                    child: Consumer(
+                      builder:
+                          (BuildContext context, WidgetRef ref, Widget? _) =>
+                              NotebookManageRow(
+                                notebook: notebook,
+                                count: watchNotebookDisplayCount(
+                                  ref,
+                                  notebook,
+                                  counts,
+                                ),
+                                childCount: childCount,
+                                expanded: !collapsed.contains(notebook.id),
+                                index: index,
+                                onTap: () => onTap(notebook),
+                                onMore: () => onMore(notebook),
+                                onToggle: childCount == 0
+                                    ? null
+                                    : () => onToggle(notebook),
+                              ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           );
         },
       ),

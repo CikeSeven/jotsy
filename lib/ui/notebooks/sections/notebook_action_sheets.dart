@@ -192,32 +192,44 @@ Future<NotebookView?> showNotebookMergeTargetSheet(
                   ),
                 ),
               ),
-            NotebookFoldableRows(
-              rows: candidates,
-              itemBuilder: (context, row, toggle) {
-                final notebook = row.notebook;
-                return ListTile(
-                  key: ValueKey<String>('notebook_merge_${notebook.id}'),
-                  titleAlignment: ListTileTitleAlignment.center,
-                  contentPadding: EdgeInsetsDirectional.only(
-                    start: AppSpacing.xl + notebookTreeIndentWidth(row.indent),
-                    end: toggle == null ? AppSpacing.xl : AppSpacing.m,
-                    top: AppSpacing.xs,
-                    bottom: AppSpacing.xs,
-                  ),
-                  leading: NotebookCoverTile.miniFromView(notebook),
-                  title: Text(
-                    notebook.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    l10n.notebookEntryCount(counts[notebook.id] ?? 0),
-                  ),
-                  trailing: toggle == null
-                      ? null
-                      : NotebookTreeToggleButton(toggle: toggle),
-                  onTap: () => Navigator.of(sheetContext).pop(notebook),
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final maxIndent = notebookMaxRowIndent(candidates);
+                return NotebookFoldableRows(
+                  rows: candidates,
+                  itemBuilder: (context, row, toggle) {
+                    final notebook = row.notebook;
+                    return ListTile(
+                      key: ValueKey<String>('notebook_merge_${notebook.id}'),
+                      titleAlignment: ListTileTitleAlignment.center,
+                      contentPadding: EdgeInsetsDirectional.only(
+                        start:
+                            AppSpacing.xl +
+                            notebookTreeIndentWidth(
+                              row.indent,
+                              availableWidth: constraints.maxWidth,
+                              reservedWidth: 236,
+                              maxIndentInList: maxIndent,
+                            ),
+                        end: toggle == null ? AppSpacing.xl : AppSpacing.m,
+                        top: AppSpacing.xs,
+                        bottom: AppSpacing.xs,
+                      ),
+                      leading: NotebookCoverTile.miniFromView(notebook),
+                      title: Text(
+                        notebook.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        l10n.notebookEntryCount(counts[notebook.id] ?? 0),
+                      ),
+                      trailing: toggle == null
+                          ? null
+                          : NotebookTreeToggleButton(toggle: toggle),
+                      onTap: () => Navigator.of(sheetContext).pop(notebook),
+                    );
+                  },
                 );
               },
             ),

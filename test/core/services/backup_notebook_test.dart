@@ -9,8 +9,11 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/backup_constants.dart';
 import 'package:node_diary/core/services/backup_import_models.dart';
 import 'package:node_diary/core/services/backup_payload.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_scan.dart';
 import 'package:node_diary/core/services/data_archive_service.dart';
 import 'package:node_diary/core/services/diary_media_cleanup_service.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_media_index.dart';
+import 'package:node_diary/ui/notebooks/viewmodels/notebook_tree.dart';
 import 'package:path/path.dart' as p;
 
 import '../../support/backup_test_fixture.dart';
@@ -618,4 +621,123 @@ BEGIN SELECT RAISE(ABORT, 'forced notebook failure'); END;
       await fixture.expectCurrentDataIntact();
     });
   }
+
+  group('deep nesting format version and privacy protection', () {
+    test('stays at v1 up to three levels across full backup, package and '
+        'incremental snapshot', () async {
+      final a = await db.createNotebook(
+        name: 'A',
+        visibility: NotebookVisibility.locked,
+      );
+      final b = await db.createNotebook(name: 'B', parentId: a);
+      final c = await db.createNotebook(name: 'C', parentId: b);
+      final dId = await diary(db, '三层里的日记');
+      await db.addDiariesToNotebook(c, [dId]);
+
+      final full = await fixture.capturePayload();
+      expect(full['formatVersion'], backupFormatVersion);
+
+      final pkg = await BackupPayload.captureDiaries(
+        database: db,
+        diaryIds: [dId],
+      );
+      expect(pkg.json['formatVersion'], backupFormatVersion);
+
+      final scan = await IncrementalLocalScan.capture(
+        database: db,
+        settingsService: fixture.settings,
+        mediaIndex: SyncMediaIndex(
+          stateDir: fixture.temporary,
+          dataRoot: fixture.documents,
+        ),
+        dataRoot: fixture.documents,
+        temporary: fixture.temporary,
+      );
+      addTearDown(scan.dispose);
+      final incJson =
+          jsonDecode(
+                utf8.decode(gzip.decode(await scan.payloadFile.readAsBytes())),
+              )
+              as Map<String, dynamic>;
+      expect(incJson['formatVersion'], backupFormatVersion);
+      expect(BackupPayload.fromJson(incJson).notebooks, hasLength(3));
+    });
+
+    test('bumps to v2 when nested beyond three levels and preserves inherited '
+        'locked privacy across full and incremental paths', () async {
+      final a = await db.createNotebook(
+        name: 'A',
+        visibility: NotebookVisibility.locked,
+      );
+      final b = await db.createNotebook(name: 'B', parentId: a);
+      final c = await db.createNotebook(name: 'C', parentId: b);
+      final d = await db.createNotebook(name: 'D', parentId: c);
+      final secretDiary = await diary(db, '深层私密日记');
+      await db.addDiariesToNotebook(d, [secretDiary]);
+      final pkgA = await diary(db, 'A篇');
+      final pkgB = await diary(db, 'B篇');
+      final pkgC = await diary(db, 'C篇');
+      await db.addDiariesToNotebook(a, [pkgA]);
+      await db.addDiariesToNotebook(b, [pkgB]);
+      await db.addDiariesToNotebook(c, [pkgC]);
+
+      final full = await fixture.capturePayload();
+      expect(full['formatVersion'], backupFormatVersionDeepNotebooks);
+      // 模拟旧版只认 v1 的解析门禁：v2 不等于 v1，旧版会直接拒绝导入。
+      expect(full['formatVersion'], isNot(backupFormatVersion));
+
+      // 日记包同时包含 4 层链条时也提升为 v2。
+      final deepPkg = await BackupPayload.captureDiaries(
+        database: db,
+        diaryIds: [pkgA, pkgB, pkgC, secretDiary],
+      );
+      expect(deepPkg.json['formatVersion'], backupFormatVersionDeepNotebooks);
+
+      // 网盘 / 本地增量备份快照载荷同样写入 v2，新版可正常解析。
+      final scan = await IncrementalLocalScan.capture(
+        database: db,
+        settingsService: fixture.settings,
+        mediaIndex: SyncMediaIndex(
+          stateDir: fixture.temporary,
+          dataRoot: fixture.documents,
+        ),
+        dataRoot: fixture.documents,
+        temporary: fixture.temporary,
+      );
+      addTearDown(scan.dispose);
+      final incJson =
+          jsonDecode(
+                utf8.decode(gzip.decode(await scan.payloadFile.readAsBytes())),
+              )
+              as Map<String, dynamic>;
+      expect(incJson['formatVersion'], backupFormatVersionDeepNotebooks);
+      expect(BackupPayload.fromJson(incJson).notebooks, hasLength(4));
+
+      // 新版在覆盖恢复、合并与合并并覆盖三种方式下都保持第 4 层与继承上锁。
+      for (final mode in [
+        BackupImportMode.replaceAll,
+        BackupImportMode.merge,
+        BackupImportMode.mergeOverwrite,
+      ]) {
+        await switchDocuments('target_${mode.name}');
+        await importPayload(full, mode);
+        final shelf = NotebookTree(await db.getNotebooks());
+        expect(shelf[d]!.parentId, c, reason: mode.name);
+        expect(shelf[d]!.depth, 4, reason: mode.name);
+        expect(
+          shelf[d]!.effectiveVisibility,
+          NotebookVisibility.locked,
+          reason: mode.name,
+        );
+        final allVisible = await db
+            .watchDiaries(scope: DiaryListScope.all)
+            .first;
+        expect(
+          allVisible.map((row) => row.diary.diaryId),
+          isNot(contains(secretDiary)),
+          reason: mode.name,
+        );
+      }
+    });
+  });
 }

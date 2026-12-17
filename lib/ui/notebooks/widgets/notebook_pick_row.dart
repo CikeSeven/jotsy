@@ -38,6 +38,7 @@ class NotebookPickRow extends StatelessWidget {
     this.count,
     this.showCheck = true,
     this.indent = 0,
+    this.maxIndent,
     this.toggle,
     this.chapters = const <NotebookChapter>[],
     this.selectedChapterId,
@@ -54,8 +55,11 @@ class NotebookPickRow extends StatelessWidget {
   final int? count;
   final bool showCheck;
 
-  /// 缩进级数，绘制时经 [notebookTreeIndentWidth] 换算并封顶。
+  /// 缩进级数，绘制时经 [notebookTreeIndentWidth] 按可用宽度换算并封顶。
   final int indent;
+
+  /// 所在列表里的最大逻辑缩进级数，用于窄屏等比收紧步长时保持各层对齐。
+  final int? maxIndent;
 
   /// 子本的展开 / 收起；没有列出来的子本时为 null。
   final NotebookRowToggle? toggle;
@@ -195,49 +199,62 @@ class NotebookPickRow extends StatelessWidget {
         ),
       ),
     );
-    return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: notebookTreeIndentWidth(indent),
-        bottom: 8,
-      ),
-      child: ExpressiveStateBlend(
-        active: active && (showCheck || showChapters),
-        builder: (context, t, child) => Material(
-          color: Color.lerp(
-            notebookPickRowColor(context),
-            accent.container.withValues(alpha: isLight ? 0.72 : 0.6),
-            t,
-          ),
-          borderRadius: BorderRadius.circular(12),
-          child: child,
+    final card = ExpressiveStateBlend(
+      active: active && (showCheck || showChapters),
+      builder: (context, t, child) => Material(
+        color: Color.lerp(
+          notebookPickRowColor(context),
+          accent.container.withValues(alpha: isLight ? 0.72 : 0.6),
+          t,
         ),
-        child: supportsChapters
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  mainRow,
-                  AnimatedSize(
-                    duration: ExpressiveMotion.duration(
-                      context,
-                      ExpressiveMotion.fast,
-                    ),
-                    curve: ExpressiveMotion.effects,
-                    alignment: Alignment.topCenter,
-                    child: showChapters
-                        ? NotebookPickChapterStrip(
-                            notebookId: notebook.id,
-                            accent: accent,
-                            chapters: chapters,
-                            selectedChapterId: selectedChapterId,
-                            allowNoneSelected: allowNoChapterHighlight,
-                            onSelect: onSelectChapter,
-                          )
-                        : const SizedBox(width: double.infinity),
+        borderRadius: BorderRadius.circular(12),
+        child: child,
+      ),
+      child: supportsChapters
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                mainRow,
+                AnimatedSize(
+                  duration: ExpressiveMotion.duration(
+                    context,
+                    ExpressiveMotion.fast,
                   ),
-                ],
-              )
-            : mainRow,
+                  curve: ExpressiveMotion.effects,
+                  alignment: Alignment.topCenter,
+                  child: showChapters
+                      ? NotebookPickChapterStrip(
+                          notebookId: notebook.id,
+                          accent: accent,
+                          chapters: chapters,
+                          selectedChapterId: selectedChapterId,
+                          allowNoneSelected: allowNoChapterHighlight,
+                          onSelect: onSelectChapter,
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            )
+          : mainRow,
+    );
+    if (indent <= 0) {
+      return Padding(padding: const EdgeInsets.only(bottom: 8), child: card);
+    }
+    // 固定件（内边距 24 + 图标圆 32 + 缝 12 + 折叠 44 + 勾选 26）+ 最小标题 64dp。
+    final reservedWidth = showCheck ? 202.0 : 176.0;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) => Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: notebookTreeIndentWidth(
+            indent,
+            availableWidth: constraints.maxWidth,
+            reservedWidth: reservedWidth,
+            maxIndentInList: maxIndent,
+          ),
+          bottom: 8,
+        ),
+        child: card,
       ),
     );
   }

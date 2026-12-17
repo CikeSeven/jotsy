@@ -138,6 +138,7 @@ class NotebookParentPickerSheet extends ConsumerWidget {
                   builder: (context, ref, _) => NotebookPickRow(
                     notebook: notebook,
                     indent: row.indent,
+                    maxIndent: notebookMaxRowIndent(rows),
                     count: watchNotebookDisplayCount(ref, notebook, counts),
                     state: notebook.id == selectedParentId
                         ? NotebookPickState.all

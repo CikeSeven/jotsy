@@ -54,12 +54,67 @@ class NotebookDeckLayout {
   static const double bottomPadding = 12;
   static const double indentStep = 16;
 
-  /// 视觉缩进的上限级数：逻辑层数不限，但窄屏卡组宽约 300dp，超过该级后
-  /// 不再继续右移，避免卡片被挤扁或越过面板右缘。
+  /// 视觉缩进的上限级数：逻辑层数不限，超过该级后不再继续右移。
   static const int maxVisualDepth = 4;
 
-  static double indentFor(int depth) =>
-      depth.clamp(0, maxVisualDepth) * indentStep;
+  /// 单张卡顶条内为标题预留的最小可读宽度。
+  static const double minTitleWidth = 48;
+
+  /// 卡宽小于该阈值时，顶条采用紧凑间距以在超窄屏（如 320dp）保住标题空间。
+  static const double compactBandWidth = 236;
+
+  /// 按卡片状态估算顶条固定件 + 最小标题宽度（保守上界，杜绝横向溢出）。
+  static double minCardWidth({
+    required bool hasPinned,
+    required bool hasBadge,
+    required int childCount,
+    required bool isCurrent,
+    double textScale = 1,
+    bool compact = false,
+  }) {
+    // 边框(4) + 顶条左右内边距(12+10 / 10+8) + 图标圆(36) + 图标与标题缝(12 / 8)。
+    var fixed = compact ? 66.0 : 74.0;
+    final gap = compact ? 4.0 : 6.0;
+    if (hasPinned) fixed += gap + 12;
+    if (hasBadge) fixed += gap + 22;
+    if (childCount > 0) {
+      final digits = '$childCount'.length;
+      final toggleBase = compact ? 37.0 : 44.0;
+      fixed += gap + toggleBase + digits * 9.0 * textScale.clamp(1.0, 2.0);
+    }
+    if (isCurrent) fixed += gap + 22;
+    return fixed + minTitleWidth;
+  }
+
+  /// 计算 [depth] 层的视觉缩进像素。
+  ///
+  /// 常规宽度下保持每层 [indentStep]（最多 [maxVisualDepth] 级）；当卡组可用
+  /// 宽度 [availableWidth] 不足以容纳最深卡片的最小宽度 [requiredCardWidth]
+  /// 时，将总缩进动态收紧到 `availableWidth - reservedRight - requiredCardWidth`
+  /// 并按 [maxDepthInDeck] 等比分配，确保同列层级仍单调递增且不溢出。
+  static double indentFor(
+    int depth, {
+    double? availableWidth,
+    double reservedRight = 0,
+    double requiredCardWidth = 0,
+    int? maxDepthInDeck,
+  }) {
+    final clamped = depth.clamp(0, maxVisualDepth);
+    if (clamped == 0) return 0;
+    final ideal = clamped * indentStep;
+    if (availableWidth == null) return ideal;
+    final maxBudget = math.max(
+      0.0,
+      availableWidth - reservedRight - requiredCardWidth,
+    );
+    final peakDepth = (maxDepthInDeck ?? maxVisualDepth).clamp(
+      1,
+      maxVisualDepth,
+    );
+    final peakIdeal = peakDepth * indentStep;
+    if (maxBudget >= peakIdeal) return ideal;
+    return maxBudget * (clamped / peakDepth);
+  }
 
   static const double revealLift = 40;
   static const double spreadNear = 0.35;

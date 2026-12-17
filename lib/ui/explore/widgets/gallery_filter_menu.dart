@@ -111,30 +111,47 @@ class _GalleryNotebookFilterMenuState extends State<GalleryNotebookFilterMenu> {
         ),
         if (widget.rows.isNotEmpty) ...<Widget>[
           const ExpressiveMenuDivider(),
-          NotebookFoldableRows(
-            rows: widget.rows,
-            reveal: <String>{
-              if (widget.selected case GalleryNotebookOf(:final notebookId))
-                notebookId,
-            },
-            // 缩进整行内容（图标与名称一起）：缩进放进 22 的图标格里会把
-            // 图标挤到文字上。行尾的箭头与对勾不缩进，上下对齐成一列；面板
-            // 按纵向范围认行，缩进那一段照样点得到。
-            itemBuilder: (context, row, toggle) => Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: notebookTreeIndentWidth(row.indent, step: _indentStep),
-              ),
-              child: _item(
-                GalleryNotebookOf(row.notebook.id),
-                Text(
-                  row.notebook.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          Builder(
+            builder: (BuildContext context) {
+              // ExpressiveMenuPanel 外层使用 IntrinsicWidth 测宽，内部不能套
+              // LayoutBuilder；按菜单可见上限估算可用宽，避免窄屏深层挤压标题。
+              final menuWidth = (MediaQuery.sizeOf(context).width - 32).clamp(
+                180.0,
+                280.0,
+              );
+              final maxIndent = notebookMaxRowIndent(widget.rows);
+              return NotebookFoldableRows(
+                rows: widget.rows,
+                reveal: <String>{
+                  if (widget.selected case GalleryNotebookOf(:final notebookId))
+                    notebookId,
+                },
+                // 缩进整行内容（图标与名称一起）：缩进放进 22 的图标格里会把
+                // 图标挤到文字上。行尾的箭头与对勾不缩进，上下对齐成一列；面板
+                // 按纵向范围认行，缩进那一段照样点得到。
+                itemBuilder: (context, row, toggle) => Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: notebookTreeIndentWidth(
+                      row.indent,
+                      step: _indentStep,
+                      availableWidth: menuWidth,
+                      reservedWidth: 184,
+                      maxIndentInList: maxIndent,
+                    ),
+                  ),
+                  child: _item(
+                    GalleryNotebookOf(row.notebook.id),
+                    Text(
+                      row.notebook.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    icon: FaIcon(row.notebook.icon.data),
+                    toggle: toggle,
+                  ),
                 ),
-                icon: FaIcon(row.notebook.icon.data),
-                toggle: toggle,
-              ),
-            ),
+              );
+            },
           ),
         ],
       ],

@@ -19,6 +19,7 @@ import '../../sections/notebook_action_flows.dart';
 import '../../sections/notebook_action_sheets.dart';
 import '../../viewmodels/notebook_deck_entries.dart';
 import '../../viewmodels/notebook_deck_layout.dart';
+import '../../viewmodels/notebook_labels.dart';
 import 'notebook_deck_card.dart';
 import 'notebook_deck_viewport.dart';
 
@@ -401,11 +402,58 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
     }
   }
 
+  double _textScale = 1;
+
+  /// 计算当前卡组内各层子卡共享的动态缩进规格（同列各层按剩余空间等比
+  /// 收紧，避免窄屏下标题被挤成 0 或横向溢出）。
+  ({double requiredCardWidth, int maxDepth}) _indentSpec(double width) {
+    final compact =
+        width - NotebookDeckCard.paperRoom <
+        NotebookDeckLayout.compactBandWidth;
+    var requiredCardWidth = 0.0;
+    var maxDepth = 0;
+    for (final item in _items) {
+      final entry = item.entry;
+      if (entry.depth <= 0) continue;
+      if (entry.depth > maxDepth) maxDepth = entry.depth;
+      final notebook = entry.notebook;
+      final hasBadge =
+          notebook != null &&
+          notebookBadgeFor(notebook.kind, notebook.effectiveVisibility) != null;
+      final need = NotebookDeckLayout.minCardWidth(
+        hasPinned: notebook?.isPinned ?? false,
+        hasBadge: hasBadge,
+        childCount: entry.childCount,
+        isCurrent: !item.leaving && widget.isCurrent(entry),
+        textScale: _textScale,
+        compact: compact,
+      );
+      if (need > requiredCardWidth) requiredCardWidth = need;
+    }
+    return (requiredCardWidth: requiredCardWidth, maxDepth: maxDepth);
+  }
+
+  double _indentOf(
+    int depth,
+    double width,
+    ({double requiredCardWidth, int maxDepth}) spec,
+  ) => NotebookDeckLayout.indentFor(
+    depth,
+    availableWidth: width,
+    reservedRight: NotebookDeckCard.paperRoom,
+    requiredCardWidth: spec.requiredCardWidth,
+    maxDepthInDeck: spec.maxDepth == 0 ? null : spec.maxDepth,
+  );
+
   // ==================== 构建与绘制 ====================
 
-  Widget _buildCard(_DeckItem item, double width) {
+  Widget _buildCard(
+    _DeckItem item,
+    double width,
+    ({double requiredCardWidth, int maxDepth}) indentSpec,
+  ) {
     final entry = item.entry;
-    final indent = NotebookDeckLayout.indentFor(entry.depth);
+    final indent = _indentOf(entry.depth, width, indentSpec);
     final cardWidth = math.max(
       120.0,
       width - indent - NotebookDeckCard.paperRoom,
@@ -522,6 +570,7 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
     final rtl = _rtl;
     final sign = rtl ? -1.0 : 1.0;
     final shakeT = _shake.value;
+    final indentSpec = _indentSpec(width);
 
     // 绘制顺序：按条目顺序，子本一律画在上级之前——展开时从上级底下抽出、
     // 收起时滑回它底下；展开的上级整张露出、子本排在它下面（见
@@ -574,7 +623,7 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
       final dealRaw = ((reveal - dealStart) / 0.5).clamp(0.0, 1.0);
       final deal = Curves.easeOutCubic.transform(dealRaw);
       final childWidth = context.getChildSize(i)?.width ?? width;
-      final indent = NotebookDeckLayout.indentFor(entry.depth);
+      final indent = _indentOf(entry.depth, width, indentSpec);
       var dx =
           indent + (current ? 12 : 0) + 6 * lift + 16 * pull - 40 * (1 - deal);
       if (key == _shakeKey && shakeT > 0 && shakeT < 1) {
@@ -613,12 +662,14 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
   @override
   Widget build(BuildContext context) {
     _rtl = Directionality.of(context) == TextDirection.rtl;
+    _textScale = MediaQuery.textScalerOf(context).scale(1);
     return Focus(
       focusNode: _focus,
       onKeyEvent: _handleKey,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final width = constraints.maxWidth;
+          final indentSpec = _indentSpec(width);
           return Scrollable(
             controller: _scroll,
             axisDirection: AxisDirection.down,
@@ -648,7 +699,8 @@ class _NotebookDeckState extends ConsumerState<NotebookDeck>
                       ]),
                     ),
                     children: <Widget>[
-                      for (final item in _items) _buildCard(item, width),
+                      for (final item in _items)
+                        _buildCard(item, width, indentSpec),
                     ],
                   ),
                 ),

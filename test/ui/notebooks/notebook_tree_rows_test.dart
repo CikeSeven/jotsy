@@ -291,6 +291,47 @@ void main() {
           notebookTreeMaxVisualIndent * notebookTreeIndentStep,
         );
         expect(notebookTreeIndentWidth(10, step: 16), 4 * 16);
+        expect(notebookMaxRowIndent(rows), 6);
+
+        // 320dp 窄屏（可用 288dp，预留 268dp 给固定件与最小标题宽）：缩进总预算
+        // 收紧到 20dp，按 1..4 级等比缩放，超过 4 级仍封顶在 20dp。
+        expect(
+          notebookTreeIndentWidth(
+            1,
+            availableWidth: 288,
+            reservedWidth: 268,
+            maxIndentInList: 6,
+          ),
+          closeTo(5, 1e-9),
+        );
+        expect(
+          notebookTreeIndentWidth(
+            4,
+            availableWidth: 288,
+            reservedWidth: 268,
+            maxIndentInList: 6,
+          ),
+          closeTo(20, 1e-9),
+        );
+        expect(
+          notebookTreeIndentWidth(
+            6,
+            availableWidth: 288,
+            reservedWidth: 268,
+            maxIndentInList: 6,
+          ),
+          closeTo(20, 1e-9),
+        );
+        // 400dp 常规宽度（预算 100dp >= 80dp）：保持完整 20dp/层。
+        expect(
+          notebookTreeIndentWidth(
+            4,
+            availableWidth: 368,
+            reservedWidth: 268,
+            maxIndentInList: 6,
+          ),
+          80,
+        );
       },
     );
   });

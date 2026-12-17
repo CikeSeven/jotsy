@@ -235,7 +235,7 @@ void main() {
       );
     });
 
-    test('indentFor caps deep nesting at maxVisualDepth', () {
+    test('indentFor caps deep nesting and scales down on narrow widths', () {
       expect(NotebookDeckLayout.indentFor(0), 0);
       expect(NotebookDeckLayout.indentFor(1), NotebookDeckLayout.indentStep);
       expect(
@@ -246,6 +246,31 @@ void main() {
         NotebookDeckLayout.indentFor(NotebookDeckLayout.maxVisualDepth + 5),
         NotebookDeckLayout.maxVisualDepth * NotebookDeckLayout.indentStep,
       );
+
+      // 320dp 窄屏（卡组可用宽 236dp，预留 8dp 纸边）：按最宽卡片需求压缩每层
+      // 缩进，保证层级仍单调递增且为标题留足可读宽度。
+      final need = NotebookDeckLayout.minCardWidth(
+        hasPinned: false,
+        hasBadge: true,
+        childCount: 1,
+        isCurrent: true,
+        compact: true,
+      );
+      final indents = <double>[
+        for (var depth = 0; depth <= 5; depth++)
+          NotebookDeckLayout.indentFor(
+            depth,
+            availableWidth: 236,
+            reservedRight: 8,
+            requiredCardWidth: need,
+            maxDepthInDeck: 5,
+          ),
+      ];
+      expect(indents[0], 0);
+      expect(indents[1], greaterThan(0));
+      expect(indents[4], greaterThan(indents[3]));
+      expect(indents[5], indents[4]);
+      expect(236 - 8 - indents[4], greaterThanOrEqualTo(need));
     });
   });
 }

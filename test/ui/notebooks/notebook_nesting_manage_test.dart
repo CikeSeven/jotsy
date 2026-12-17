@@ -90,12 +90,19 @@ void main() {
     Future<DiaryDraftsHarness> openManager(
       WidgetTester tester, {
       FakeDeviceAuth? auth,
+      Size? surfaceSize,
+      Brightness brightness = Brightness.light,
       Future<void> Function(DiaryDraftsHarness h)? seed,
     }) async {
       final h = await DiaryDraftsHarness.create(tester);
+      if (surfaceSize != null) {
+        tester.view.physicalSize = surfaceSize;
+        tester.view.devicePixelRatio = 1;
+      }
       await (seed ?? seedTree)(h);
       await h.pump(
         const NotebooksPage(),
+        brightness: brightness,
         overrides: [
           deviceAuthServiceProvider.overrideWithValue(auth ?? FakeDeviceAuth()),
         ],
@@ -285,6 +292,55 @@ void main() {
         await h.unmount();
       },
     );
+
+    for (final width in <double>[320, 360]) {
+      for (final brightness in Brightness.values) {
+        testWidgets(
+          'deep management rows preserve readable titles at ${width.toInt()}dp '
+          '(${brightness.name})',
+          (tester) async {
+            final ids = <String>[];
+            final h = await openManager(
+              tester,
+              surfaceSize: Size(width, 900),
+              brightness: brightness,
+              seed: (h) async {
+                String? parentId;
+                for (var i = 1; i <= 7; i++) {
+                  parentId = await h.notebook('第$i层长标题日记本', parentId: parentId);
+                  ids.add(parentId);
+                }
+              },
+            );
+            expect(
+              MediaQuery.sizeOf(
+                tester.element(find.byType(NotebooksPage)),
+              ).width,
+              width,
+            );
+            double left(String id) => tester
+                .getTopLeft(
+                  find
+                      .descendant(of: row(id), matching: find.byType(Material))
+                      .first,
+                )
+                .dx;
+            // 各层缩进仍严格递增并在第 5 层封顶。
+            expect(left(ids[1]), greaterThan(left(ids[0])));
+            expect(left(ids[4]), greaterThan(left(ids[3])));
+            expect(left(ids[5]), closeTo(left(ids[4]), 0.01));
+            // 第 5 层带子本的标题保留足够可读宽度（至少 56dp），不溢出。
+            final fifthTitle = find.descendant(
+              of: row(ids[4]),
+              matching: find.text('第5层长标题日记本'),
+            );
+            expect(tester.getSize(fifthTitle).width, greaterThanOrEqualTo(56));
+            expect(tester.takeException(), isNull);
+            await h.unmount();
+          },
+        );
+      }
+    }
 
     testWidgets('move to puts a child back on the shelf', (tester) async {
       final h = await openManager(tester);

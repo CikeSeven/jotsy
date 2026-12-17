@@ -78,8 +78,8 @@ void main() {
     final styled = pdfTextRun(commands, 'Styled');
     final link = pdfTextRun(commands, 'Link');
     final body = pdfTextRun(commands, 'Body');
-    // 二级标题为正文字号的 1.45 倍（与编辑器同一字阶），整行加粗。
-    expect(plain.size, closeTo(12 * 1.45, 0.001));
+    // 二级标题为正文字号乘与编辑器同一组倍数，整行加粗。
+    expect(plain.size, closeTo(12 * kDiaryHeadingScales[1], 0.001));
     expect(styled.size, plain.size);
     expect(link.size, plain.size);
     expect(body.size, 12);
@@ -110,7 +110,10 @@ void main() {
     ], fonts: await pdfAsciiFonts());
     final commands = pdfPageCommands(bytes);
     expect(pdfTextRun(commands, 'First').size, 12);
-    expect(pdfTextRun(commands, 'Second').size, closeTo(12 * 1.2, 0.001));
+    expect(
+      pdfTextRun(commands, 'Second').size,
+      closeTo(12 * kDiaryHeadingScales[2], 0.001),
+    );
     expect(pdfTextRun(commands, 'Body').size, 12);
   });
 

@@ -49,12 +49,7 @@ extension _Responder on LanSyncSession {
     _settingsIncluded = _syncSettings && theirs.syncSettings;
 
     _setStage(LanSyncStage.comparing);
-    final snapshot = await _keepAlive(() async {
-      await _context.flushAll();
-      return _context.state.refreshCheckpoint(
-        includeSettings: _settingsIncluded,
-      );
-    });
+    final snapshot = await _refreshCheckpoint();
     _checkpoint();
     await _serve(snapshot);
   }

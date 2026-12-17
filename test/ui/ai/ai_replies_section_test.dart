@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/ai/ai_failure.dart';
 import 'package:node_diary/core/services/ai/ai_models.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/controllers/ai_reply_flow.dart';
+import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
+import 'package:node_diary/ui/ai/models/ai_preferences.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/ai_replies_section.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_preview_extras.dart';
@@ -376,6 +379,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(repliesFor, diaryId);
       expect(canAsk, isFalse);
+
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'disabling reply module hides job retry buttons and blocks requestAiReply',
+    (tester) async {
+      final h = await setUpHarness(tester);
+      await tester.runAsync(() => seedFakeAiProvider(store));
+      final diaryId = await seedDiary(h);
+      var shouldFail = true;
+      late BuildContext capturedContext;
+      late WidgetRef capturedRef;
+      final failingOverrides = <Override>[
+        aiProviderStoreProvider.overrideWith((ref) async => store),
+        aiServiceProvider.overrideWith(
+          (ref) async => fakeAiService(
+            store,
+            reply: (_) {
+              if (shouldFail) {
+                throw const AiException(
+                  AiFailureKind.badRequest,
+                  detail: 'bad request',
+                );
+              }
+              return '成功回应';
+            },
+            requests: requests,
+          ),
+        ),
+      ];
+
+      await h.pump(
+        Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) {
+              capturedContext = context;
+              capturedRef = ref;
+              return SingleChildScrollView(
+                child: AiRepliesSection(
+                  diaryId: diaryId,
+                  textColor: Colors.black87,
+                ),
+              );
+            },
+          ),
+        ),
+        overrides: failingOverrides,
+      );
+      await tester.pumpAndSettle();
+
+      // 触发一次请求并使其失败，留下失败的任务卡片。
+      await tester.tap(find.text(h.l10n.aiReplyAsk));
+      await h.settle();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(h.l10n.aiPersonaFriendName));
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(1));
+      expect(find.text(h.l10n.commonRetry), findsOneWidget);
+
+      // 关闭读后回应模块后：失败卡不再显示“重试”，直接调 requestAiReply 也不会重发。
+      shouldFail = false;
+      await saveAiPreferences(
+        h.settings,
+        const AiPreferences(disabledModules: <AiModule>{AiModule.reply}),
+      );
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(find.text(h.l10n.commonRetry), findsNothing);
+      expect(find.text(h.l10n.aiReplyDismiss), findsOneWidget);
+
+      await requestAiReply(capturedContext, capturedRef, diaryId: diaryId);
+      await h.settle();
+      expect(requests, hasLength(1));
+
+      // 同样验证已停止的任务卡在模块关闭时隐藏重试按钮。
+      final job = capturedRef.read(aiReplyJobsProvider)[diaryId]!;
+      job.run.stop();
+      await tester.pumpAndSettle();
+      expect(find.text(h.l10n.aiReplyStopped), findsNothing);
 
       await h.unmount();
     },

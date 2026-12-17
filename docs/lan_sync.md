@@ -251,7 +251,7 @@ class SyncManifest {
 |---|---|---|---|
 | 1 | I→R | `sync.hello` | `f` 同步格式版本、`app` 应用版本、`entities` 实体名（排序，不含 settings；含 prefs）、`settings` 是否开启“同步设置”、`restored` 本方对对方的 `restoredPending`、`auto` 是否自动同步、`port` 本方 TCP 服务端现在监听的端口（可选，没在监听时省略；旧版本不带、收到时忽略，所以不提升版本） |
 | 1′ | R→I | `sync.hello` 或 `sync.reject{reason}` | 同上（无 `auto`）。R 依次判定：`f` 或实体集合不同 → `version`；R 有编辑页或正与别的设备同步 → `busy`；`auto` 而 R 关了全局 / 这台设备的自动同步、或这台设备还有未处理的“需要确认” → `declined`。拒绝后关闭。I 同样比较，不同即 `abort{incompatibleVersion}`。`untrusted` 在握手里（`hs.reject`），不在这里 |
-| 2 | 双方 | — | `flushAll()` → `refreshCheckpoint(includeSettings: 两边 settings 都为 true)` |
+| 2 | 双方 | — | 等撤销窗口结束（超时即 `abort{deferred}`）→ `flushAll()` → `refreshCheckpoint(includeSettings: 两边 settings 都为 true)` |
 | 3 | I→R / R→I | `sync.manifest.get` / `sync.manifest{blob, size}` + 数据块 | gzip JSON `{manifest, tombstones:[键…], renames:{旧名:{to,t}}}`，≤ 64 MiB |
 | 4 | I→R / R→I | `sync.history.get{history:[键…]}` 或 `{tombstones:[键…]}` / `sync.history{history, tombstones}` | 状态文件同一 JSON 形态（`syncEncodeHistory` / `syncEncodeTombstones`）；每条请求 ≤ 2000 键，没有历史的键不出现在应答里（I 记为“问过、没有”） |
 | 4′ | I→R / R→I | `sync.records.get{keys}` / `sync.records{records:[{k,f}…], more}` | 每条请求 ≤ 2000 键；应答按 JSON 大小分段（每段约 4 MiB，单条记录超过时独占一段），`more:false` 为最后一段 |
@@ -285,7 +285,7 @@ class SyncManifest {
    - 暂存目录在 `apply` 结束时（成功、失败、推迟）一律删除；进程中途退出留下的由 `SyncMediaStaging.sweepStale`（服务启动时调用）清掉超过 24 小时的。
 3. 还原列值（反向列值类）在开事务之前做完：结构不对的记录记为 `invalidRecord` 跳过，不让一条坏记录使整批（以及之后每一次同步）回滚。然后在 `DataArchiveService.runSerialized` 中开**单个** Drift 事务：
    - 读行（`readSyncRows`）并经 `SyncLocalState.observeRows` 算出当前清单（哈希缓存命中时很便宜）；
-   - 先逐条比对**全部**前置条件：写入的 `expected` 与当前分面哈希完全相同（null = 必须不存在），改名的 `tag:from` 哈希等于 `expected` 且 `tag:to` 不存在；不符的记入 `skipped`（下次同步再处理）；
+   - 先逐条比对**全部**前置条件：写入的 `expected` 与当前分面哈希完全相同（null = 必须不存在），改名的 `tag:from` 哈希等于 `expected` 且 `tag:to` 不存在；不符的记入 `skipped`（下次同步再处理）；若某篇日记的删除因前置条件不符被跳过，同批中所属该日记的 `aiReply` 删除一并跳过（`precondition`），留待下一轮日记复活时重新规划；
    - 原地改名：更新那一行的 `name` 与颜色，本地 id 不变（编辑器与 `tagOrderRaw` 持有本地 id）；
    - 其余写入按计划顺序执行，**顺序列表放到最后**：计划按键排序，`orderList:templates` 排在模板写入之前，照原顺序执行时新模板还没插入、重排后会被当作“列表里没有的现有项”排到末尾；重排只看行是否存在，挪到最后与计划的结果相同（这是写入层对 §4.6 第 1 条“按 writes 的顺序写”的执行细节，规划器不变）；
    - 按原值写入列（业务 id ↔ 本地 id 换算；时间、标志原样，不刷新 `updatedAt`）。日记的标签按名称**精确**匹配（不去空白：规范名就是库里的原名），缺的以中性色 `0xFF9E9E9E` 建出，颜色随后由同一计划里 `tag:` 记录的写入定下（那条被跳过时留着中性色，下次同步照常合并颜色）；已有标签的颜色只由 tag 记录改动；
@@ -306,7 +306,7 @@ class SyncManifest {
 
 - **阻塞者**：编辑页与发布页（`DebouncedAutoSaveController`）、纪念日编辑页、日记本编辑页与心情符号页（`EditingSessionBlocker`）、模板编辑页、留言编辑面板、目录页与日记本管理页的拖动排序（`ReorderEditingGuard`：从拿起到新顺序写完，落回原位即结束）。待办与清单的编辑界面同理：握着可编辑内存副本、整份写回的（如待办详情、清单编辑）登记为阻塞者；逐项即时写库的操作（勾选完成、拖动只改一行的 `sortOrder`）不必。登记期间不发起自动同步，对方的会话请求以 `busy` 拒绝；手动同步提示“请先关闭正在编辑的页面”。
 - **冲刷者**：预览页待办自动保存（`DiaryTodoAutoSaveController`）。会话开始时 `flushAll()`；写入后由 `notifyDataReplaced` 让其文档重新读取。
-- **撤销窗口**：带按钮（撤销）的 `showTrackedSnackBar` 显示期间自动计数（`beginUndoWindow`，随提示关闭结束）；同步写入前等待清零，超时即推迟（§6 第 1 步）。
+- **撤销窗口**：带按钮（撤销）的 `showTrackedSnackBar` 显示期间及点“撤销”后的异步恢复写库期间自动计数（`beginUndoWindow`）；同步刷新检查点前与写入前均等待清零，超时即推迟为 `deferred`（§5.3 第 2 步、§6 第 1 步），避免未撤销完成前产出删除墓碑或被同步写入覆盖。
 - **写入后失效**：`syncedDataRefreshProvider`（`lib/app/synced_data_refresh.dart`，`NodeDiaryApp` 常驻监听）收到 `dataReplaced` 时失效一次性读取的 provider：`diaryDetailProvider` 族、`diaryNotebooksProvider` 族、`diaryPreviewBacklinksProvider` 族（预览页的反向链接）、`userDiaryTemplatesSnapshotProvider`、`tagListProvider`（自定义顺序取自设置、只在标签表推送时套用）。实时查询（`watch…`）由 Drift 自动刷新，设置类 Notifier 经 `SettingsService` 的通知刷新；新增一次性读取同步数据的 provider 必须加进它的清单。
 
 ## 8. 安全与隐私

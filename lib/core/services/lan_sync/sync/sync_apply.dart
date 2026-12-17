@@ -297,12 +297,14 @@ class SyncApplier {
     //    前置条件与写入看到的是同一份状态；写完再读一次行，提交后的库就是它。
     final settingsService = settings;
     final outcome = await database.transaction(() async {
+      final rowsBefore = await database.readSyncRows();
       final current = await state.observeRows(
-        await database.readSyncRows(),
+        rowsBefore,
         settingsCaptured: _capture(withSettings, fontRefs),
       );
       return _runWrites(
         database,
+        rowsBefore: rowsBefore,
         current: current.manifest,
         renames: renames,
         writes: prepared,

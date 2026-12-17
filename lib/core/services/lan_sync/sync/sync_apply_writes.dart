@@ -242,6 +242,7 @@ class _WriteOutcome {
 ///    现有项”排到末尾。重排只看行是否存在，挪到最后与计划的结果相同。
 Future<_WriteOutcome> _runWrites(
   AppDatabase db, {
+  required SyncRawSnapshot rowsBefore,
   required SyncManifest current,
   required List<_PreparedRename> renames,
   required List<_PreparedWrite> writes,
@@ -259,12 +260,37 @@ Future<_WriteOutcome> _runWrites(
     }
   }
   final accepted = <_PreparedWrite>[];
+  final skippedDiaryDeletes = <String>{};
   for (final write in writes) {
     if (_syncHashesMatch(write.write.expected, current[write.key])) {
       accepted.add(write);
     } else {
       skipped.add(SyncApplySkip(write.key, SyncSkipReason.precondition));
+      if (write.key.entity == SyncEntity.diary && write.write.record == null) {
+        skippedDiaryDeletes.add(write.key.id);
+      }
     }
+  }
+  if (skippedDiaryDeletes.isNotEmpty) {
+    // 所属日记的删除因前置条件不符被跳过（例如规划后、写库前本机编辑或置顶
+    // 了该日记）：一并跳过该日记关联 AI 读后回应的删除，留待下一轮同步日记
+    // 复活时重新规划，避免日记保留而回应提前丢失。
+    final replyDiaryById = <String, String>{
+      for (final reply in rowsBefore.aiReplies) reply.resultId: reply.diaryId,
+    };
+    final kept = <_PreparedWrite>[];
+    for (final write in accepted) {
+      if (write.key.entity == SyncEntity.aiReply &&
+          write.write.record == null &&
+          skippedDiaryDeletes.contains(replyDiaryById[write.key.id])) {
+        skipped.add(SyncApplySkip(write.key, SyncSkipReason.precondition));
+        continue;
+      }
+      kept.add(write);
+    }
+    accepted
+      ..clear()
+      ..addAll(kept);
   }
 
   for (final rename in renamed) {

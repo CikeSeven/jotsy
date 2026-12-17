@@ -125,7 +125,12 @@ class AiRepliesSection extends ConsumerWidget {
                 onDelete: () => unawaited(deleteAiReply(context, ref, row)),
                 onContinueChat: onContinueChat,
               ),
-            if (job != null) _JobCard(job: job, textColor: textColor),
+            if (job != null)
+              _JobCard(
+                job: job,
+                textColor: textColor,
+                canGenerate: canGenerate,
+              ),
             if (canGenerate)
               if (job != null)
                 ListenableBuilder(
@@ -398,10 +403,15 @@ class _ReplyCardState extends ConsumerState<_ReplyCard> {
 }
 
 class _JobCard extends ConsumerWidget {
-  const _JobCard({required this.job, required this.textColor});
+  const _JobCard({
+    required this.job,
+    required this.textColor,
+    required this.canGenerate,
+  });
 
   final AiReplyJob job;
   final Color textColor;
+  final bool canGenerate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -471,8 +481,11 @@ class _JobCard extends ConsumerWidget {
                         ],
                       ),
                     if (run.status == AiRunStatus.failed && run.error != null)
-                      AiErrorView(error: run.error!, onRetry: retry),
-                    if (run.status == AiRunStatus.stopped)
+                      AiErrorView(
+                        error: run.error!,
+                        onRetry: canGenerate ? retry : null,
+                      ),
+                    if (run.status == AiRunStatus.stopped && canGenerate)
                       TextButton(
                         onPressed: retry,
                         child: Text(l10n.aiReplyStopped),

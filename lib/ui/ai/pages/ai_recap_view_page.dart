@@ -12,6 +12,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/editing_session_registry.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
@@ -182,23 +183,38 @@ class AiRecapViewPage extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
     final database = ref.read(appDatabaseProvider);
-    final removed = await database.deleteAiResult(row.resultId);
-    if (removed == null || !context.mounted) return;
-    // 提示条在应用级的 ScaffoldMessenger 上，返回上一页后仍在。
-    unawaited(
-      HomeHintVisibilityScope.showTrackedSnackBar(
-        context: context,
-        snackBar: SnackBar(
-          persist: false,
-          content: Text(l10n.aiRecapDeleted),
-          action: SnackBarAction(
-            label: l10n.commonUndo,
-            onPressed: () => unawaited(database.restoreAiResult(removed)),
+    final preLease = EditingSessionRegistry.instance.beginUndoWindow();
+    try {
+      final removed = await database.deleteAiResult(row.resultId);
+      if (removed == null || !context.mounted) return;
+      // 提示条在应用级的 ScaffoldMessenger 上，返回上一页后仍在；撤销写库完成
+      // 前继续持有撤销窗口，防止同步在写回前刷新检查点产出墓碑。
+      unawaited(
+        HomeHintVisibilityScope.showTrackedSnackBar(
+          context: context,
+          snackBar: SnackBar(
+            persist: false,
+            content: Text(l10n.aiRecapDeleted),
+            action: SnackBarAction(
+              label: l10n.commonUndo,
+              onPressed: () {
+                final writeLease = EditingSessionRegistry.instance
+                    .beginUndoWindow();
+                unawaited(
+                  database
+                      .restoreAiResult(removed)
+                      .whenComplete(writeLease.end),
+                );
+              },
+            ),
           ),
         ),
-      ),
-    );
-    if (context.mounted) Navigator.of(context).maybePop();
+      );
+      preLease.end();
+      if (context.mounted) Navigator.of(context).maybePop();
+    } finally {
+      preLease.end();
+    }
   }
 }
 

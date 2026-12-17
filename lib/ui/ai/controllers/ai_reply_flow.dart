@@ -20,6 +20,7 @@ import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/ai/ai_service.dart';
 import '../../../core/services/ai/ai_vision.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/editing_session_registry.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
@@ -210,6 +211,10 @@ Future<void> requestAiReply(
   String? personaId,
 }) async {
   final l10n = context.l10n;
+  if (!ref.read(aiFeatureEnabledProvider) ||
+      !ref.read(aiPreferencesProvider).isModuleEnabled(AiModule.reply)) {
+    return;
+  }
   if (!await aiDiaryAllowed(ref, diaryId)) {
     if (context.mounted) _hint(context, l10n.aiPanelPrivateBlocked);
     return;
@@ -340,26 +345,42 @@ Future<void> startAutoAiReply(
 }
 
 /// 删除一条回应，提示条带撤销。
+///
+/// 删除写库前到提示条登记窗口、以及点“撤销”后恢复写库提交完成前全程持有
+/// 撤销窗口租约，避免局域网同步在中间刷新检查点误写删除墓碑。
 Future<void> deleteAiReply(
   BuildContext context,
   WidgetRef ref,
   AiResultRow row,
 ) async {
   final database = ref.read(appDatabaseProvider);
-  final removed = await database.deleteAiResult(row.resultId);
-  if (removed == null || !context.mounted) return;
-  final l10n = context.l10n;
-  await HomeHintVisibilityScope.showTrackedSnackBar(
-    context: context,
-    snackBar: SnackBar(
-      persist: false,
-      content: Text(l10n.aiReplyDeleted),
-      action: SnackBarAction(
-        label: l10n.commonUndo,
-        onPressed: () => unawaited(database.restoreAiResult(removed)),
+  final preLease = EditingSessionRegistry.instance.beginUndoWindow();
+  try {
+    final removed = await database.deleteAiResult(row.resultId);
+    if (removed == null || !context.mounted) return;
+    final l10n = context.l10n;
+    final shown = HomeHintVisibilityScope.showTrackedSnackBar(
+      context: context,
+      snackBar: SnackBar(
+        persist: false,
+        content: Text(l10n.aiReplyDeleted),
+        action: SnackBarAction(
+          label: l10n.commonUndo,
+          onPressed: () {
+            final writeLease = EditingSessionRegistry.instance
+                .beginUndoWindow();
+            unawaited(
+              database.restoreAiResult(removed).whenComplete(writeLease.end),
+            );
+          },
+        ),
       ),
-    ),
-  );
+    );
+    preLease.end();
+    await shown;
+  } finally {
+    preLease.end();
+  }
 }
 
 /// 回应卡片上显示的人设（按保存时的名称快照，人设删了也认得出）。

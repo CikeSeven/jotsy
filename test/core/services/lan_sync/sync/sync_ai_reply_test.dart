@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_session.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_apply.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_canonical_ai_reply.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_manifest_builder.dart';
@@ -9,6 +10,7 @@ import 'package:node_diary/core/services/lan_sync/sync/sync_model.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_plan.dart';
 
 import '../../../../support/lan_sync_two_devices.dart';
+import '../lan_sync_session_harness.dart';
 
 /// AI 读后回应局域网同步（格式版本 12）：
 /// - 规范记录往返（完整字段、可空字段、损坏 JSON 保留原文、非法结构拒收）；
@@ -623,6 +625,258 @@ void main() {
       final keptRecap = (await recapsOf(b))['collide-id']!;
       expect(keptRecap.kind, AiResultKind.recap);
       expect(keptRecap.content, '本地回顾不能被回应覆写');
+    });
+
+    test('日记删除因前置条件被跳过时，关联回应（含原有与新增）一并跳过并在下轮随日记恢复', () async {
+      final diaryId = await seedDiary(a, '置顶保住的日记');
+      final oldReplyId = await a.db.addAiResult(
+        kind: AiResultKind.reply,
+        diaryId: diaryId,
+        content: '原有读后回应',
+        now: DateTime.utc(2026, 11, 20, 9),
+      );
+      await converge();
+
+      // A 彻底删除日记（连带删 oldReplyId），B 新增一条回应。
+      await a.db.hardDeleteDiary(diaryId);
+      final newReplyId = await b.db.addAiResult(
+        kind: AiResultKind.reply,
+        diaryId: diaryId,
+        content: 'B 新增的读后回应',
+        now: DateTime.utc(2026, 11, 20, 12),
+      );
+
+      // 规划完成：计划要求 B 删除日记以及两条回应。
+      final plan = await planLanSyncRound(a, b);
+      expect(
+        plan.remote.writes.where((w) => w.record == null).map((w) => w.key),
+        containsAll(<SyncKey>[
+          SyncKey(SyncEntity.diary, diaryId),
+          SyncKey(SyncEntity.aiReply, oldReplyId),
+          SyncKey(SyncEntity.aiReply, newReplyId),
+        ]),
+      );
+
+      // 计划生成后、写库前，B 置顶了这篇日记。
+      await b.db.pinDiary(diaryId);
+
+      // B 执行写库：日记删除前置条件不符被跳过，两条关联回应的删除随之跳过。
+      final applied = await b.applier.apply(plan.remote);
+      expect(applied.status, SyncApplyStatus.applied);
+      expect(
+        applied.skipped,
+        containsAll(<SyncApplySkip>[
+          SyncApplySkip(
+            SyncKey(SyncEntity.diary, diaryId),
+            SyncSkipReason.precondition,
+          ),
+          SyncApplySkip(
+            SyncKey(SyncEntity.aiReply, oldReplyId),
+            SyncSkipReason.precondition,
+          ),
+          SyncApplySkip(
+            SyncKey(SyncEntity.aiReply, newReplyId),
+            SyncSkipReason.precondition,
+          ),
+        ]),
+      );
+      expect(await diaryIdsOf(b), <String>{diaryId});
+      expect(
+        (await repliesOf(b)).keys,
+        unorderedEquals(<String>[oldReplyId, newReplyId]),
+      );
+
+      // 下一轮完整同步后：日记在两端恢复并保持置顶，原有和新增两条回应全部保留。
+      await converge();
+      for (final d in [a, b]) {
+        expect(await diaryIdsOf(d), <String>{diaryId});
+        final diaryRow = (await d.db.getDiaryWithTagsByDiaryId(diaryId))!.diary;
+        expect(diaryRow.isPinned, isTrue);
+        expect(
+          (await repliesOf(d)).keys,
+          unorderedEquals(<String>[oldReplyId, newReplyId]),
+        );
+      }
+    });
+
+    test('两端同秒新增回应，同步后 watchAiRepliesForDiary 展示顺序完全一致', () async {
+      final diaryId = await seedDiary(a, '同秒回应排序');
+      await converge();
+
+      final sameSecond = DateTime.utc(2026, 11, 20, 12, 0, 0);
+      // 刻意让 A 先插入字典序较大的 resultId，B 先插入较小的 resultId，
+      // 确保两端本地自增 id 顺序相反。
+      await a.db
+          .into(a.db.aiResults)
+          .insert(
+            AiResultsCompanion.insert(
+              resultId: 'reply-z',
+              kind: AiResultKind.reply,
+              diaryId: Value<String?>(diaryId),
+              content: '来自 A 的回应',
+              createdAt: sameSecond,
+            ),
+          );
+      await b.db
+          .into(b.db.aiResults)
+          .insert(
+            AiResultsCompanion.insert(
+              resultId: 'reply-a',
+              kind: AiResultKind.reply,
+              diaryId: Value<String?>(diaryId),
+              content: '来自 B 的回应',
+              createdAt: sameSecond,
+            ),
+          );
+
+      await converge();
+      final orderA = (await a.db.watchAiRepliesForDiary(diaryId).first)
+          .map((r) => r.resultId)
+          .toList();
+      final orderB = (await b.db.watchAiRepliesForDiary(diaryId).first)
+          .map((r) => r.resultId)
+          .toList();
+      expect(orderA, <String>['reply-a', 'reply-z']);
+      expect(orderB, orderA);
+    });
+  });
+
+  group('撤销窗口与真实会话并发', () {
+    test('A 删除后在撤销窗口内 B 发起同步，A 点撤销并完成写库后，本轮与下轮同步两端均保留回应', () async {
+      final clock = LanSyncTestClock();
+      final regA = EditingSessionRegistry.forTesting();
+      final regB = EditingSessionRegistry.forTesting();
+      final a = await LanSyncTestDevice.create(
+        'undo-a',
+        clock: clock,
+        registry: regA,
+      );
+      final b = await LanSyncTestDevice.create(
+        'undo-b',
+        clock: clock,
+        registry: regB,
+      );
+      addTearDown(() async {
+        await a.dispose();
+        await b.dispose();
+      });
+
+      final diaryId = await a.db.createDiary(
+        title: '撤销窗口日记',
+        contentDocJson: '[{"insert":"正文\\n"}]',
+        contentText: '正文',
+        metadataJson: '{}',
+      );
+      final replyId = await a.db.addAiResult(
+        kind: AiResultKind.reply,
+        diaryId: diaryId,
+        content: '珍贵的读后回应',
+        now: DateTime.utc(2026, 11, 20, 10),
+      );
+      final init = await runSession(b, a, clock);
+      expect(init.initiatorResult.failure, isNull);
+      expect(init.responderResult.failure, isNull);
+      expect(await b.db.watchAiRepliesForDiary(diaryId).first, hasLength(1));
+
+      // A 删除回应并开启撤销窗口（模拟弹出撤销 SnackBar）。
+      final snackLease = regA.beginUndoWindow();
+      final removed = (await a.db.deleteAiResult(replyId))!;
+
+      // B 立即发起同步：A 作为响应方在刷新检查点前等待撤销窗口关闭。
+      final sessionFuture = runSession(b, a, clock);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      // 用户点击撤销：同步申请恢复写库租约、关闭 SnackBar 窗口、异步写回并释放租约。
+      final writeLease = regA.beginUndoWindow();
+      snackLease.end();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await a.db.restoreAiResult(removed);
+      writeLease.end();
+
+      final duringUndo = await sessionFuture;
+      expect(duringUndo.initiatorResult.failure, isNull);
+      expect(duringUndo.responderResult.failure, isNull);
+      expect(
+        (await a.db.watchAiRepliesForDiary(diaryId).first).map(
+          (r) => r.resultId,
+        ),
+        <String>[replyId],
+      );
+      expect(
+        (await b.db.watchAiRepliesForDiary(diaryId).first).map(
+          (r) => r.resultId,
+        ),
+        <String>[replyId],
+      );
+
+      // 再次同步：B 未获得删除墓碑，两端依然保留该回应。
+      final nextRound = await runSession(b, a, clock);
+      expect(nextRound.initiatorResult.failure, isNull);
+      expect(nextRound.responderResult.failure, isNull);
+      expect(
+        (await a.db.watchAiRepliesForDiary(diaryId).first).map(
+          (r) => r.resultId,
+        ),
+        <String>[replyId],
+      );
+      expect(
+        (await b.db.watchAiRepliesForDiary(diaryId).first).map(
+          (r) => r.resultId,
+        ),
+        <String>[replyId],
+      );
+    });
+
+    test('撤销窗口超时未关闭时同步推迟（deferred），不向对方传播删除墓碑', () async {
+      final clock = LanSyncTestClock();
+      final regA = EditingSessionRegistry.forTesting();
+      final regB = EditingSessionRegistry.forTesting();
+      final a = await LanSyncTestDevice.create(
+        'undo-timeout-a',
+        clock: clock,
+        registry: regA,
+        undoWaitTimeout: const Duration(milliseconds: 120),
+      );
+      final b = await LanSyncTestDevice.create(
+        'undo-timeout-b',
+        clock: clock,
+        registry: regB,
+      );
+      addTearDown(() async {
+        await a.dispose();
+        await b.dispose();
+      });
+
+      final diaryId = await a.db.createDiary(
+        title: '超时推迟日记',
+        contentDocJson: '[{"insert":"正文\\n"}]',
+        contentText: '正文',
+        metadataJson: '{}',
+      );
+      final replyId = await a.db.addAiResult(
+        kind: AiResultKind.reply,
+        diaryId: diaryId,
+        content: '不应被过早删除的回应',
+        now: DateTime.utc(2026, 11, 20, 10),
+      );
+      await runSession(b, a, clock);
+
+      final lease = regA.beginUndoWindow();
+      final removed = (await a.db.deleteAiResult(replyId))!;
+      final deferredRun = await runSession(b, a, clock);
+      expect(deferredRun.responderResult.failure, LanSyncFailure.deferred);
+      expect(deferredRun.initiatorResult.failure, LanSyncFailure.deferred);
+      // B 上回应未被删，也没有写墓碑。
+      expect(await b.db.watchAiRepliesForDiary(diaryId).first, hasLength(1));
+
+      // 撤销恢复并结束窗口后再次同步，两端仍完整保留。
+      await a.db.restoreAiResult(removed);
+      lease.end();
+      final afterRestore = await runSession(b, a, clock);
+      expect(afterRestore.initiatorResult.failure, isNull);
+      expect(afterRestore.responderResult.failure, isNull);
+      expect(await a.db.watchAiRepliesForDiary(diaryId).first, hasLength(1));
+      expect(await b.db.watchAiRepliesForDiary(diaryId).first, hasLength(1));
     });
   });
 }

@@ -344,6 +344,31 @@ class LanSyncSession {
     }
   }
 
+  /// 等撤销窗口关闭、冲刷常驻自动保存后再刷新本机检查点（规格 §5.3、§7）。
+  ///
+  /// 为什么在刷新检查点前就等撤销窗口：用户在撤销提示显示期间点“撤销”会
+  /// 把已删记录写回库里；若不等窗口（含撤销写库）结束就刷新检查点，会先把
+  /// 这条记录记成删除墓碑并传给对方，导致对方删除并生成墓碑，下一轮同步再
+  /// 把用户撤销恢复的记录永久删掉。等待期间按 keepAlive 定时发 ping，并在
+  /// 取消或对方中止时立刻退出。
+  Future<SyncLocalSnapshot> _refreshCheckpoint() => _keepAlive(() async {
+    final undoReady = await Future.any<bool>(<Future<bool>>[
+      _context.applier.registry.waitForUndoWindows(
+        timeout: _context.applier.undoWaitTimeout,
+      ),
+      _inbox.whenStopped.then<bool>((_) {
+        _inbox.throwIfStopped();
+        return false;
+      }),
+    ]);
+    _checkpoint();
+    if (!undoReady) {
+      throw const _SessionStop(LanSyncFailure.deferred);
+    }
+    await _context.flushAll();
+    return _context.state.refreshCheckpoint(includeSettings: _settingsIncluded);
+  });
+
   void _setStage(LanSyncStage stage) {
     if (_progress.value.stage.index >= stage.index) return;
     _trace?.stage(stage);

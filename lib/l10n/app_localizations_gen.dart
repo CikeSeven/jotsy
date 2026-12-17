@@ -22665,7 +22665,7 @@ abstract class AppLocalizations {
   /// Body of the clear-records dialog.
   ///
   /// In en, this message translates to:
-  /// **'Every chat, reflection and recap is deleted from this device. This can\'t be undone. Your diary entries are not affected.'**
+  /// **'Every chat, reflection and recap will be deleted and this can\'t be undone. Chats are only deleted on this device, while removing reflections and recaps will sync to paired devices over LAN. Your diary entries are not affected.'**
   String get aiPrivacyClearRecordsBody;
 
   /// Snackbar after clearing AI records.

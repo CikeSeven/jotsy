@@ -12541,7 +12541,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiPrivacyClearRecordsBody =>
-      '所有对话、读后回应与回顾都会从这台设备删除，不能撤销。日记本身不受影响。';
+      '所有对话、读后回应与回顾都会被删除，不能撤销。对话仅从这台设备删除，读后回应与回顾的删除会经局域网同步传播到已配对设备。日记本身不受影响。';
 
   @override
   String get aiPrivacyClearRecordsDone => '已清除全部 AI 记录';

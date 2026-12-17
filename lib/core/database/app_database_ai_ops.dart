@@ -387,7 +387,8 @@ WHERE rn = 1
     return id;
   }
 
-  /// 某篇日记的读后回应，按时间旧 → 新。
+  /// 某篇日记的读后回应，按时间旧 → 新；同秒内按跨设备稳定的业务
+  /// `resultId` 排序，避免同步后各端展示顺序不一致。
   Stream<List<AiResultRow>> watchAiRepliesForDiary(String diaryId) {
     return (select(aiResults)
           ..where(
@@ -396,7 +397,7 @@ WHERE rn = 1
           )
           ..orderBy(<OrderClauseGenerator<$AiResultsTable>>[
             (t) => OrderingTerm.asc(t.createdAt),
-            (t) => OrderingTerm.asc(t.id),
+            (t) => OrderingTerm.asc(t.resultId),
           ]))
         .watch();
   }

@@ -12740,7 +12740,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiPrivacyClearRecordsBody =>
-      'すべてのチャット、AI の感想、振り返りがこのデバイスから削除されます。この操作は元に戻せません。日記そのものには影響しません。';
+      'すべてのチャット、AI の感想、振り返りが削除され、元に戻せません。チャットはこのデバイスからのみ削除され、AI の感想と振り返りの削除は LAN 同期でペアリング済みデバイスにも反映されます。日記そのものには影響しません。';
 
   @override
   String get aiPrivacyClearRecordsDone => 'AI の記録を消去しました';

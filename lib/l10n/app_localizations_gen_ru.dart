@@ -27701,4 +27701,102 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get logRecordingFileError =>
       'Нет доступа к файлу журнала. Повторите попытку.';
+
+  @override
+  String get settingsSearchTooltip => 'Поиск настроек';
+
+  @override
+  String get settingsSearchHint => 'Поиск настроек и функций';
+
+  @override
+  String get settingsSearchEmptyTip =>
+      'Ищите по названию, разделу или описанию. Несколько слов разделяйте пробелом';
+
+  @override
+  String get settingsSearchGroupMore => 'Ещё';
+
+  @override
+  String get settingsSearchCommonTitle => 'Быстрый доступ';
+
+  @override
+  String settingsSearchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count настройки',
+      many: '$count настроек',
+      few: '$count настройки',
+      one: '$count настройка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSearchNoResults => 'Подходящие настройки не найдены';
+
+  @override
+  String get settingsSearchNoResultsDetail =>
+      'Попробуйте другой запрос или сбросьте фильтр по разделу';
+
+  @override
+  String get settingsSearchInAllCategories => 'Искать во всех настройках';
+
+  @override
+  String settingsSearchRemoveCategory(String category) {
+    return 'Снять фильтр «$category»';
+  }
+
+  @override
+  String get settingsSearchThemeMode => 'Режим темы';
+
+  @override
+  String get settingsSearchThemeColor => 'Цвет темы';
+
+  @override
+  String get settingsSearchDarkModeKeywords =>
+      'тёмная светлая ночная системная тема оформление';
+
+  @override
+  String get settingsSearchThemeColorKeywords =>
+      'палитра акцентный цвет монохром серый чёрный белый';
+
+  @override
+  String get settingsSearchBackgroundKeywords =>
+      'обои фон изображение фото размытие стекло матовое прозрачность';
+
+  @override
+  String get settingsSearchBackupKeywords =>
+      'резервная копия восстановление архив zip пароль шифрование облако WebDAV OneDrive';
+
+  @override
+  String get settingsSearchExportImportKeywords =>
+      'экспорт импорт PDF Word EPUB Markdown HTML CSV';
+
+  @override
+  String get settingsSearchDayStartKeywords =>
+      'начало дня полночь ночь 24 часа 30 часов граница суток';
+
+  @override
+  String get settingsSearchSecurityKeywords =>
+      'блокировка пароль пин-код графический ключ отпечаток биометрия приватность скриншот';
+
+  @override
+  String get settingsSearchTypographyKeywords =>
+      'шрифт размер интервал межстрочный отступ абзац';
+
+  @override
+  String get settingsSearchNavBarKeywords =>
+      'панель навигации вкладки боковая порядок стартовая скрывать';
+
+  @override
+  String get settingsSearchSyncKeywords =>
+      'синхронизация локальная сеть Wi-Fi QR сопряжение устройство';
+
+  @override
+  String get settingsSearchAiKeywords =>
+      'ИИ чат агент модель API ключ персона память промпт';
+
+  @override
+  String get settingsSearchMcpKeywords =>
+      'MCP сервер HTTP токен порт локальный API';
 }

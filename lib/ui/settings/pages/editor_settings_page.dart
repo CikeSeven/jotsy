@@ -7,6 +7,7 @@ import 'package:node_diary/ui/widgets/app_top_bar.dart';
 
 import '../../../core/services/app_service.dart';
 import '../../widgets/form_width.dart';
+import '../widgets/settings_spotlight.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
 
@@ -36,6 +37,9 @@ class EditorSettingsPage extends ConsumerWidget {
             builder: (BuildContext context, BoxConstraints constraints) {
               final side = FormWidth.extra(constraints.maxWidth);
               return ListView(
+                scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+                  context,
+                ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
                   SettingsEditorSection(settingsAsync: settingsAsync),

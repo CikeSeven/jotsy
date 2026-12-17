@@ -7,7 +7,9 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/widgets/color_palette_families.dart';
 import '../../widgets/app_modal/app_dialog.dart';
+import '../models/settings_spotlight_ids.dart';
 import '../widgets/settings_card_group.dart';
+import '../widgets/settings_spotlight.dart';
 import '../../widgets/palette_color_picker.dart';
 
 /// 外观页的「主题」与「界面」两组。
@@ -34,76 +36,78 @@ class SettingsThemeSection extends StatelessWidget {
           builder: (BuildContext context, ThemeMode mode, Widget? child) {
             return ValueListenableBuilder<Color>(
               valueListenable: settingsService.themeSeedColorNotifier,
-              builder:
-                  (BuildContext context, Color themeSeedColor, Widget? child) {
-                    return ValueListenableBuilder<double>(
-                      valueListenable: settingsService.fontScaleNotifier,
-                      builder:
-                          (
-                            BuildContext context,
-                            double fontScale,
-                            Widget? child,
-                          ) {
-                            final selection = resolveColorPaletteSelection(
-                              initialColor: themeSeedColor.toARGB32(),
-                              fallbackFamilyIndex: _fallbackFamilyIndex,
-                              fallbackColorIndex: _fallbackColorIndex,
-                              preserveUnknownColor: false,
-                              families: kThemeColorPaletteFamilies,
-                            );
-                            final selectedFamily =
-                                kThemeColorPaletteFamilies[selection
-                                    .familyIndex];
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+              builder: (BuildContext context, Color themeSeedColor, Widget? child) {
+                return ValueListenableBuilder<double>(
+                  valueListenable: settingsService.fontScaleNotifier,
+                  builder:
+                      (BuildContext context, double fontScale, Widget? child) {
+                        final selection = resolveColorPaletteSelection(
+                          initialColor: themeSeedColor.toARGB32(),
+                          fallbackFamilyIndex: _fallbackFamilyIndex,
+                          fallbackColorIndex: _fallbackColorIndex,
+                          preserveUnknownColor: false,
+                          families: kThemeColorPaletteFamilies,
+                        );
+                        final selectedFamily =
+                            kThemeColorPaletteFamilies[selection.familyIndex];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            SettingsCardGroup(
+                              title: l10n.settingsThemeGroup,
                               children: <Widget>[
-                                SettingsCardGroup(
-                                  title: l10n.settingsThemeGroup,
-                                  children: <Widget>[
-                                    Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: _ThemeModeButtons(
-                                        mode: mode,
-                                        onChanged: settingsService.setThemeMode,
-                                      ),
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.appearanceThemeMode,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: _ThemeModeButtons(
+                                      mode: mode,
+                                      onChanged: settingsService.setThemeMode,
                                     ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: PaletteColorPicker(
-                                        selectedColor: themeSeedColor,
-                                        selectedFamilyIndex:
-                                            selection.familyIndex,
-                                        selectedColorIndex:
-                                            selection.colorIndex,
-                                        selectedFamily: selectedFamily,
-                                        families: kThemeColorPaletteFamilies,
-                                        onSelectFamily: (int familyIndex) {
-                                          settingsService.setThemeSeedColor(
-                                            kThemeColorPaletteFamilies[familyIndex]
-                                                .colors[0],
-                                          );
-                                        },
-                                        onSelectColor:
-                                            settingsService.setThemeSeedColor,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                                const SizedBox(height: 16),
-                                SettingsCardGroup(
-                                  title: l10n.settingsInterfaceGroup,
-                                  children: <Widget>[
-                                    _FontScaleSelector(
-                                      selectedScale: fontScale,
-                                      onChanged: settingsService.setFontScale,
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.appearanceThemeColor,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: PaletteColorPicker(
+                                      selectedColor: themeSeedColor,
+                                      selectedFamilyIndex:
+                                          selection.familyIndex,
+                                      selectedColorIndex: selection.colorIndex,
+                                      selectedFamily: selectedFamily,
+                                      families: kThemeColorPaletteFamilies,
+                                      onSelectFamily: (int familyIndex) {
+                                        settingsService.setThemeSeedColor(
+                                          kThemeColorPaletteFamilies[familyIndex]
+                                              .colors[0],
+                                        );
+                                      },
+                                      onSelectColor:
+                                          settingsService.setThemeSeedColor,
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ],
-                            );
-                          },
-                    );
-                  },
+                            ),
+                            const SizedBox(height: 16),
+                            SettingsCardGroup(
+                              title: l10n.settingsInterfaceGroup,
+                              children: <Widget>[
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.appearanceFontScale,
+                                  child: _FontScaleSelector(
+                                    selectedScale: fontScale,
+                                    onChanged: settingsService.setFontScale,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                );
+              },
             );
           },
         );

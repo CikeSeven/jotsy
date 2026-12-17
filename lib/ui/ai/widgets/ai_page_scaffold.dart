@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/form_width.dart';
 import 'ai_tap_outside_unfocus.dart';
@@ -51,7 +52,13 @@ class AiPageScaffold extends StatelessWidget {
         final padding = EdgeInsets.fromLTRB(side, 12, side, 32);
         final builder = bodyBuilder;
         if (builder != null) return builder(context, padding);
-        return ListView(padding: padding, children: children);
+        return ListView(
+          scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+            context,
+          ),
+          padding: padding,
+          children: children,
+        );
       },
     );
     Widget page = AppPageBackground(

@@ -21,9 +21,14 @@ import '../widgets/style_editor/style_editor_scaffold.dart';
 /// 状态与写入由 [DiaryCodeBlockStyleEditorController] 负责，改动即时生效；
 /// 右上角“重置”回到默认样式并提供撤销。
 class DiaryCodeBlockStylePage extends StatefulWidget {
-  const DiaryCodeBlockStylePage({super.key, required this.settingsService});
+  const DiaryCodeBlockStylePage({
+    super.key,
+    required this.settingsService,
+    this.initialTabIndex = 0,
+  });
 
   final SettingsService settingsService;
+  final int initialTabIndex;
 
   @override
   State<DiaryCodeBlockStylePage> createState() =>
@@ -65,6 +70,7 @@ class _DiaryCodeBlockStylePageState extends State<DiaryCodeBlockStylePage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: _reset,
+      initialIndex: widget.initialTabIndex,
       tabs: <String>[
         l10n.codeBlockStyleTabTheme,
         l10n.codeBlockStyleTabDisplay,

@@ -34025,5 +34025,111 @@
   "logRecordingFileError": "ログファイルにアクセスできません。もう一度お試しください。",
   "@logRecordingFileError": {
     "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
+  },
+  "settingsSearchTooltip": "設定を検索",
+  "@settingsSearchTooltip": {
+    "description": "Tooltip for the search button in the settings header."
+  },
+  "settingsSearchHint": "設定や機能を検索",
+  "@settingsSearchHint": {
+    "description": "Placeholder text in the settings search input field."
+  },
+  "settingsSearchEmptyTip": "設定名・グループ・説明で検索でき、スペース区切りで複数語に対応します",
+  "@settingsSearchEmptyTip": {
+    "description": "Helper hint shown on the settings search idle screen."
+  },
+  "settingsSearchGroupMore": "その他",
+  "@settingsSearchGroupMore": {
+    "description": "Category chip label for the trailing settings group (AI, MCP, About)."
+  },
+  "settingsSearchCommonTitle": "よく使う設定",
+  "@settingsSearchCommonTitle": {
+    "description": "Section header for quick-access settings shown when the search input is empty."
+  },
+  "settingsSearchResultCount": "{count} 件の設定",
+  "@settingsSearchResultCount": {
+    "description": "Summary label showing the number of matching settings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSearchNoResults": "一致する設定が見つかりません",
+  "@settingsSearchNoResults": {
+    "description": "Empty state title when a settings search yields no matches."
+  },
+  "settingsSearchNoResultsDetail": "別のキーワードを試すか、カテゴリ絞り込みを解除してください",
+  "@settingsSearchNoResultsDetail": {
+    "description": "Empty state detail when a settings search yields no matches."
+  },
+  "settingsSearchInAllCategories": "すべての設定から検索",
+  "@settingsSearchInAllCategories": {
+    "description": "Action button to clear the active category filter when no results are found."
+  },
+  "settingsSearchRemoveCategory": "「{category}」の絞り込みを解除",
+  "@settingsSearchRemoveCategory": {
+    "description": "Semantics label for the remove icon on an active category filter chip.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSearchThemeMode": "テーマモード",
+  "@settingsSearchThemeMode": {
+    "description": "Searchable setting entry title for light/dark/system theme mode."
+  },
+  "settingsSearchThemeColor": "テーマカラー",
+  "@settingsSearchThemeColor": {
+    "description": "Searchable setting entry title for theme seed color palette."
+  },
+  "settingsSearchDarkModeKeywords": "ダーク ライト 夜間 システム 外観",
+  "@settingsSearchDarkModeKeywords": {
+    "description": "Additional search keywords for theme mode."
+  },
+  "settingsSearchThemeColorKeywords": "カラー パレット モノクロ 白黒 配色",
+  "@settingsSearchThemeColorKeywords": {
+    "description": "Additional search keywords for theme color."
+  },
+  "settingsSearchBackgroundKeywords": "壁紙 写真 背景画像 ぼかし ガラス すりガラス 透明",
+  "@settingsSearchBackgroundKeywords": {
+    "description": "Additional search keywords for background and glass material settings."
+  },
+  "settingsSearchBackupKeywords": "バックアップ 復元 ZIP パスワード 暗号化 クラウド WebDAV OneDrive",
+  "@settingsSearchBackupKeywords": {
+    "description": "Additional search keywords for backup and restore settings."
+  },
+  "settingsSearchExportImportKeywords": "書き出し エクスポート インポート 取り込み PDF Word EPUB Markdown HTML CSV",
+  "@settingsSearchExportImportKeywords": {
+    "description": "Additional search keywords for diary export and third-party import."
+  },
+  "settingsSearchDayStartKeywords": "日付変更 深夜 24時間 30時間 一日の始まり",
+  "@settingsSearchDayStartKeywords": {
+    "description": "Additional search keywords for day start hour settings."
+  },
+  "settingsSearchSecurityKeywords": "ロック パスコード パターン 指紋 顔認証 生体認証 プライバシー スクリーンショット",
+  "@settingsSearchSecurityKeywords": {
+    "description": "Additional search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchTypographyKeywords": "フォント 書体 文字サイズ 行間 字間 段落 インデント",
+  "@settingsSearchTypographyKeywords": {
+    "description": "Additional search keywords for diary typography settings."
+  },
+  "settingsSearchNavBarKeywords": "ナビゲーションバー タブバー サイドバー ホーム 並び替え 非表示",
+  "@settingsSearchNavBarKeywords": {
+    "description": "Additional search keywords for navigation bar style and behavior."
+  },
+  "settingsSearchSyncKeywords": "同期 LAN Wi-Fi QR ペアリング デバイス",
+  "@settingsSearchSyncKeywords": {
+    "description": "Additional search keywords for LAN sync settings."
+  },
+  "settingsSearchAiKeywords": "AI チャット エージェント モデル API キー ペルソナ メモリ プロンプト",
+  "@settingsSearchAiKeywords": {
+    "description": "Additional search keywords for AI assistant settings."
+  },
+  "settingsSearchMcpKeywords": "MCP サーバー HTTP トークン ポート ローカル API",
+  "@settingsSearchMcpKeywords": {
+    "description": "Additional search keywords for local MCP server settings."
   }
 }

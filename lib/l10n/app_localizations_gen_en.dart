@@ -26684,4 +26684,100 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get logRecordingFileError =>
       'Could not access the log file. Please try again.';
+
+  @override
+  String get settingsSearchTooltip => 'Search settings';
+
+  @override
+  String get settingsSearchHint => 'Search settings, features, or options';
+
+  @override
+  String get settingsSearchEmptyTip =>
+      'Search by setting name, section, or keyword. Separate multiple words with spaces.';
+
+  @override
+  String get settingsSearchGroupMore => 'More';
+
+  @override
+  String get settingsSearchCommonTitle => 'Quick access';
+
+  @override
+  String settingsSearchResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count settings',
+      one: '1 setting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSearchNoResults => 'No matching settings';
+
+  @override
+  String get settingsSearchNoResultsDetail =>
+      'Try another keyword, or clear the category filter to search everything.';
+
+  @override
+  String get settingsSearchInAllCategories => 'Search all settings';
+
+  @override
+  String settingsSearchRemoveCategory(String category) {
+    return 'Remove $category filter';
+  }
+
+  @override
+  String get settingsSearchThemeMode => 'Theme mode';
+
+  @override
+  String get settingsSearchThemeColor => 'Theme color';
+
+  @override
+  String get settingsSearchDarkModeKeywords =>
+      'dark night light system theme appearance';
+
+  @override
+  String get settingsSearchThemeColorKeywords =>
+      'accent palette seed monochrome gray black white color';
+
+  @override
+  String get settingsSearchBackgroundKeywords =>
+      'wallpaper photo image blur glass frosted transparent backdrop';
+
+  @override
+  String get settingsSearchBackupKeywords =>
+      'backup restore zip password encrypt cloud webdav onedrive baidu aliyun 123';
+
+  @override
+  String get settingsSearchExportImportKeywords =>
+      'export import pdf word docx epub markdown html csv dayone flomo';
+
+  @override
+  String get settingsSearchDayStartKeywords =>
+      'day start midnight late night 24 30 hour boundary';
+
+  @override
+  String get settingsSearchSecurityKeywords =>
+      'lock passcode pin pattern fingerprint face biometric privacy screenshot security';
+
+  @override
+  String get settingsSearchTypographyKeywords =>
+      'font typeface size line height letter spacing paragraph indent pangu';
+
+  @override
+  String get settingsSearchNavBarKeywords =>
+      'tab bar bottom bar sidebar home screen order hide scroll entry';
+
+  @override
+  String get settingsSearchSyncKeywords =>
+      'lan wifi qr pair device desktop phone sync';
+
+  @override
+  String get settingsSearchAiKeywords =>
+      'ai chat agent api key openai deepseek gemini claude model prompt persona memory';
+
+  @override
+  String get settingsSearchMcpKeywords =>
+      'mcp server http token port claude cursor local api';
 }

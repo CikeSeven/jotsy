@@ -12,7 +12,9 @@ import 'package:node_diary/ui/diaries/widgets/diary_mobile_toolbar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_typography_metrics_editor.dart';
 import 'package:node_diary/ui/settings/pages/diary_toolbar_order_page.dart';
 import 'package:node_diary/ui/settings/pages/diary_typography_page.dart';
+import '../models/settings_spotlight_ids.dart';
 import '../widgets/settings_card_group.dart';
+import '../widgets/settings_spotlight.dart';
 import 'settings_code_block_style_tile.dart';
 import 'settings_editor_behavior_switches.dart';
 import 'settings_manual_save_switch.dart';
@@ -54,31 +56,71 @@ class SettingsEditorSection extends ConsumerWidget {
                   settings: settingsService,
                   aiWriting: aiWriting,
                 ),
-                SettingsToolbarSizeTile(settings: settingsService),
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorToolbarSize,
+                  child: SettingsToolbarSizeTile(settings: settingsService),
+                ),
                 // 桌面没有软键盘，编辑页工具栏一直显示，这个开关没有意义。
                 if (!AppPlatform.isDesktop)
-                  _ToolbarAlwaysVisibleSwitch(settings: settingsService),
+                  SettingsSpotlightTarget(
+                    id: SettingsSpotlightIds.editorToolbarAlwaysVisible,
+                    child: _ToolbarAlwaysVisibleSwitch(
+                      settings: settingsService,
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
             SettingsCardGroup(
               title: l10n.settingsEditorBehaviorGroup,
               children: <Widget>[
-                SettingsOpenInEditorSwitch(settingsService: settingsService),
-                SettingsRememberScrollPositionSwitch(
-                  settingsService: settingsService,
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorOpenInEditor,
+                  child: SettingsOpenInEditorSwitch(
+                    settingsService: settingsService,
+                  ),
                 ),
-                SettingsPublishOnLeaveSwitch(settingsService: settingsService),
-                SettingsExpandPublishPanelSwitch(
-                  settingsService: settingsService,
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorRememberScroll,
+                  child: SettingsRememberScrollPositionSwitch(
+                    settingsService: settingsService,
+                  ),
                 ),
-                SettingsManualSaveSwitch(settingsService: settingsService),
-                SettingsDefaultMediaThumbnailSwitch(
-                  settingsService: settingsService,
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorPublishOnLeave,
+                  child: SettingsPublishOnLeaveSwitch(
+                    settingsService: settingsService,
+                  ),
+                ),
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorExpandPublishPanel,
+                  child: SettingsExpandPublishPanelSwitch(
+                    settingsService: settingsService,
+                  ),
+                ),
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorManualSave,
+                  child: SettingsManualSaveSwitch(
+                    settingsService: settingsService,
+                  ),
+                ),
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorDefaultThumbnail,
+                  child: SettingsDefaultMediaThumbnailSwitch(
+                    settingsService: settingsService,
+                  ),
                 ),
                 if (AppPlatform.supportsAutoLocation)
-                  SettingsAutoLocationSwitch(settingsService: settingsService),
-                _DayPhotoSuggestionsSwitch(settings: settingsService),
+                  SettingsSpotlightTarget(
+                    id: SettingsSpotlightIds.editorAutoLocation,
+                    child: SettingsAutoLocationSwitch(
+                      settingsService: settingsService,
+                    ),
+                  ),
+                SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.editorDayPhotoSuggestions,
+                  child: _DayPhotoSuggestionsSwitch(settings: settingsService),
+                ),
               ],
             ),
           ],

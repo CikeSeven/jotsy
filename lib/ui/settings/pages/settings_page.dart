@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
@@ -8,7 +11,9 @@ import '../../home/widgets/home_bar/home_top_bar_surface.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/form_width.dart';
 import '../../widgets/page_header.dart';
+import '../../widgets/primary_shortcut.dart';
 import '../sections/settings_home_groups.dart';
+import 'settings_search_page.dart';
 
 // 设置首页有两种外壳，内容（[_SettingsGroupList]）相同，由导航栏样式里的
 // “设置入口”决定用哪一种（`HomeBarBehavior.settingsPlacement`）：
@@ -58,7 +63,16 @@ class SettingsPage extends StatelessWidget {
         ),
         // 页头不随 720 的分组列内收：首页各 Tab 的标题在任何宽度下都距
         // 左缘 16，切换 Tab 时停在同一位置（#308）。
-        PageHeader(title: context.l10n.settingsTitle),
+        PageHeader(
+          title: context.l10n.settingsTitle,
+          actions: <Widget>[
+            IconButton(
+              tooltip: context.l10n.settingsSearchTooltip,
+              onPressed: () => unawaited(openSettingsSearchPage(context)),
+              icon: const FaIcon(FontAwesomeIcons.magnifyingGlass, size: 18),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -74,25 +88,45 @@ class SettingsRoutePage extends StatelessWidget {
     final l10n = context.l10n;
     // 设置区域的背景画在 Scaffold 外面；页面底色经 Builder 从背景组件之下
     // 读（有背景时透明，没有时就是原来的页面底色）。
-    return AppPageBackground(
-      area: AppBackgroundArea.settings,
-      child: Builder(
-        builder: (BuildContext context) => Scaffold(
-          backgroundColor: AppPageBackdrop.pageColorOf(context),
-          appBar: AppTopBar(
-            contentMaxWidth: FormWidth.maxWidth,
-            title: Text(l10n.settingsTitle),
-            leading: IconButton(
-              tooltip: l10n.commonBack,
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
-            ),
-          ),
-          // 底部让出系统手势条，最后一组完整露出。
-          body: Builder(
-            builder: (BuildContext context) => _SettingsGroupList(
-              top: 12,
-              bottom: 24 + MediaQuery.paddingOf(context).bottom,
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        primaryShortcut(LogicalKeyboardKey.keyF): () =>
+            unawaited(openSettingsSearchPage(context)),
+      },
+      child: Focus(
+        autofocus: true,
+        includeSemantics: false,
+        child: AppPageBackground(
+          area: AppBackgroundArea.settings,
+          child: Builder(
+            builder: (BuildContext context) => Scaffold(
+              backgroundColor: AppPageBackdrop.pageColorOf(context),
+              appBar: AppTopBar(
+                contentMaxWidth: FormWidth.maxWidth,
+                title: Text(l10n.settingsTitle),
+                leading: IconButton(
+                  tooltip: l10n.commonBack,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
+                ),
+                actions: <Widget>[
+                  IconButton(
+                    tooltip: l10n.settingsSearchTooltip,
+                    onPressed: () => unawaited(openSettingsSearchPage(context)),
+                    icon: const FaIcon(
+                      FontAwesomeIcons.magnifyingGlass,
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
+              // 底部让出系统手势条，最后一组完整露出。
+              body: Builder(
+                builder: (BuildContext context) => _SettingsGroupList(
+                  top: 12,
+                  bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                ),
+              ),
             ),
           ),
         ),

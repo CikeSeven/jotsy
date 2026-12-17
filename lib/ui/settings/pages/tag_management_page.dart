@@ -19,6 +19,8 @@ import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/expressive_reorder_proxy.dart';
 import '../../widgets/list_item_presence.dart';
 import '../controllers/tag_cleanup.dart';
+import '../models/settings_spotlight_ids.dart';
+import '../widgets/settings_spotlight.dart';
 import '../widgets/tag_management_tile.dart';
 import '../../widgets/form_width.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
@@ -442,14 +444,17 @@ class _TagFilterMemorySwitch extends StatelessWidget {
       builder: (BuildContext context, bool enabled, Widget? child) {
         return LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) =>
-              SwitchListTile(
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: FormWidth.gutter(constraints.maxWidth),
+              SettingsSpotlightTarget(
+                id: SettingsSpotlightIds.tagFilterMemory,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: FormWidth.gutter(constraints.maxWidth),
+                  ),
+                  value: enabled,
+                  title: Text(l10n.settingsTagMemory),
+                  subtitle: Text(l10n.settingsTagMemorySubtitle),
+                  onChanged: onChanged,
                 ),
-                value: enabled,
-                title: Text(l10n.settingsTagMemory),
-                subtitle: Text(l10n.settingsTagMemorySubtitle),
-                onChanged: onChanged,
               ),
         );
       },

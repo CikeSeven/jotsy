@@ -28,10 +28,12 @@ class ExploreLayoutPage extends StatefulWidget {
     super.key,
     required this.settingsService,
     this.focus,
+    this.initialTabIndex = 0,
   });
 
   final SettingsService settingsService;
   final ExploreModuleId? focus;
+  final int initialTabIndex;
 
   static Route<void> route({
     required SettingsService settingsService,
@@ -76,7 +78,7 @@ class _ExploreLayoutPageState extends State<ExploreLayoutPage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: _reset,
-      initialIndex: widget.focus == null ? 0 : 1,
+      initialIndex: widget.focus == null ? widget.initialTabIndex : 1,
       tabs: <String>[
         l10n.exploreLayoutTabPresets,
         l10n.exploreLayoutTabCards,

@@ -81,7 +81,11 @@ class DiaryDraftsHarness {
   }
 
   /// [overrides] 追加在公共 override 之后（如假的相册）。
-  Future<void> pump(Widget home, {List<Override> overrides = const []}) async {
+  Future<void> pump(
+    Widget home, {
+    List<Override> overrides = const [],
+    Brightness brightness = Brightness.light,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -91,7 +95,7 @@ class DiaryDraftsHarness {
           ...overrides,
         ],
         child: MaterialApp(
-          theme: expressiveTestTheme(Brightness.light),
+          theme: expressiveTestTheme(brightness),
           locale: const Locale('zh'),
           localizationsDelegates: const [
             ...AppLocalizations.localizationsDelegates,

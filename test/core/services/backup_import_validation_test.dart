@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/backup_constants.dart';
 
 import '../../support/backup_test_fixture.dart';
 
@@ -84,7 +85,8 @@ void main() {
   test(
     'unsupported versions retain the current database, draft and media',
     () async {
-      final payload = fixture.emptyPayload()..['formatVersion'] = 2;
+      final payload = fixture.emptyPayload()
+        ..['formatVersion'] = backupFormatVersionDeepNotebooks + 1;
       await expectLater(
         fixture.import(await fixture.writeZip(payload)),
         throwsA(isA<FormatException>()),

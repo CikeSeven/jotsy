@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "没有上级日记本，放在书架顶层。"
   },
-  "notebookParentFooter": "打开上级时也会看到这本里的日记。最多三层；智能日记本可以放在别的本子下，但不能再放子本。",
+  "notebookParentFooter": "打开上级时也会看到这本里的日记。智能日记本可以放在别的本子下，但不能再放子本。",
   "@notebookParentFooter": {
     "description": "编辑页“上级日记本”分组下方的说明。"
   },
-  "notebookParentPickerEmpty": "没有能放进去的日记本：最多三层，智能日记本不能放子本",
+  "notebookParentPickerEmpty": "没有能放进去的日记本：智能日记本不能放子本",
   "@notebookParentPickerEmpty": {
     "description": "上级选择面板里除了“无”之外没有可选的日记本时的说明。"
   },

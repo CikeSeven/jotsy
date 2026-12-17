@@ -6367,11 +6367,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notebookParentNone => '无（放在书架上）';
 
   @override
-  String get notebookParentFooter =>
-      '打开上级时也会看到这本里的日记。最多三层；智能日记本可以放在别的本子下，但不能再放子本。';
+  String get notebookParentFooter => '打开上级时也会看到这本里的日记。智能日记本可以放在别的本子下，但不能再放子本。';
 
   @override
-  String get notebookParentPickerEmpty => '没有能放进去的日记本：最多三层，智能日记本不能放子本';
+  String get notebookParentPickerEmpty => '没有能放进去的日记本：智能日记本不能放子本';
 
   @override
   String notebookParentPrivacyHidden(String name) {

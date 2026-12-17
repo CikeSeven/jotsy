@@ -238,8 +238,8 @@ void main() {
   );
 
   testWidgets(
-    'max-depth leaf notebook only offers its parents, hides the entry when '
-    'every parent is closed, and disables it when empty',
+    'deep leaf notebook still offers parents and creating a child, and disables '
+    'transfer when empty',
     (tester) async {
       final h = await DiaryDraftsHarness.create(tester);
       final level1 = await h.notebook('一级');
@@ -259,7 +259,7 @@ void main() {
       final closedLeaf = await h.notebook('叶子', parentId: closedMid);
       await h.diary('孤叶', notebookIds: <String>[closedLeaf]);
 
-      // 第 3 层最深叶子本：不能建子本，只能转回两级上级。
+      // 第 3 层手动叶子本：不限层数，既可新建子本也可转回两级上级。
       await h.pump(NotebookContentsPage(notebookId: level3));
       await h.settleAll();
       await tester.tap(
@@ -272,10 +272,10 @@ void main() {
       await tester.tap(find.text('转移章节…').last);
       await h.settleAll();
       expect(find.text('上级日记本'), findsOneWidget);
-      expect(find.text('子日记本'), findsNothing);
+      expect(find.text('子日记本'), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('notebook_transfer_create_child')),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
         find.byKey(ValueKey<String>('notebook_transfer_target_$level1')),
@@ -288,10 +288,10 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await h.settleAll();
 
-      // 上级全都合上了的叶子本：没有可转的目标，入口隐藏。
+      // 上级全都合上了的手动叶子本：仍可经“新建子日记本”转出，入口显示。
       await h.pump(NotebookContentsPage(notebookId: closedLeaf));
       await h.settleAll();
-      expect(find.byTooltip('转移目录'), findsNothing);
+      expect(find.byTooltip('转移目录'), findsOneWidget);
 
       // 空目录的顶层本：顶栏显示按钮但禁用。
       await h.pump(NotebookContentsPage(notebookId: level1));

@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "親日記帳を開くと、この日記帳の日記も表示されます。最大3階層まで。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。",
+  "notebookParentFooter": "親日記帳を開くと、この日記帳の日記も表示されます。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "移動できる日記帳がありません（最大3階層まで、スマート日記帳にはサブ日記帳を入れられません）",
+  "notebookParentPickerEmpty": "移動できる日記帳がありません（スマート日記帳にはサブ日記帳を入れられません）",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },

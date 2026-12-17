@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "Записи из этого блокнота видны и при открытии родительского. Не более трёх уровней; умный блокнот можно вложить в другой, но в него нельзя вкладывать блокноты.",
+  "notebookParentFooter": "Записи из этого блокнота видны и при открытии родительского. Умный блокнот можно вложить в другой, но в него нельзя вкладывать блокноты.",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "Некуда вложить: допускается не более трёх уровней, а в умные блокноты нельзя вкладывать другие",
+  "notebookParentPickerEmpty": "Некуда вложить: в умные блокноты нельзя вкладывать другие",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },

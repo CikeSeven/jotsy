@@ -233,6 +233,7 @@ class PublishNotebookPickerPage extends ConsumerWidget {
                       key: ValueKey<String>('publish_notebook_$id'),
                       notebook: row.notebook,
                       indent: row.indent,
+                      maxIndent: notebookMaxRowIndent(rows),
                       count: counts[id] ?? 0,
                       state: selected
                           ? NotebookPickState.all

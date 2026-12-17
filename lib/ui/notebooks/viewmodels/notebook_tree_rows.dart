@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
@@ -171,3 +173,42 @@ notebookInheritedPrivacy(
 
 /// 树形列表每深一层的缩进（管理页、选本面板、上级选择面板等共用）。
 const double notebookTreeIndentStep = 20;
+
+/// 树形列表视觉缩进的上限级数：逻辑层数不限，但渲染时最多缩进到这一级。
+const int notebookTreeMaxVisualIndent = 4;
+
+/// 树形列表各行里最大的逻辑缩进级数；列表为空时为 0。
+int notebookMaxRowIndent(Iterable<NotebookTreeRow> rows) {
+  var maxIndent = 0;
+  for (final row in rows) {
+    if (row.indent > maxIndent) maxIndent = row.indent;
+  }
+  return maxIndent;
+}
+
+/// 把树形列表的逻辑缩进级数 [indent] 换算为左侧缩进像素。
+///
+/// 给出 [availableWidth] 与 [reservedWidth]（行内固定件 + 最小标题可读宽度）
+/// 时，将总缩进限制在 `availableWidth - reservedWidth` 内，并按
+/// [maxIndentInList] 等比分配步长，确保窄屏（如 320dp）下标题仍有足够空间
+/// 且同列层级仍单调递增。
+double notebookTreeIndentWidth(
+  int indent, {
+  double step = notebookTreeIndentStep,
+  double? availableWidth,
+  double reservedWidth = 0,
+  int? maxIndentInList,
+}) {
+  final clamped = indent.clamp(0, notebookTreeMaxVisualIndent);
+  if (clamped == 0) return 0;
+  final ideal = clamped * step;
+  if (availableWidth == null) return ideal;
+  final maxBudget = math.max(0.0, availableWidth - reservedWidth);
+  final peakLevel = (maxIndentInList ?? notebookTreeMaxVisualIndent).clamp(
+    1,
+    notebookTreeMaxVisualIndent,
+  );
+  final peakIdeal = peakLevel * step;
+  if (maxBudget >= peakIdeal) return ideal;
+  return maxBudget * (clamped / peakLevel);
+}

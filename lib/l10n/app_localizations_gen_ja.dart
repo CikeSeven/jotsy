@@ -6475,11 +6475,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notebookParentFooter =>
-      '親日記帳を開くと、この日記帳の日記も表示されます。最大3階層まで。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。';
+      '親日記帳を開くと、この日記帳の日記も表示されます。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。';
 
   @override
   String get notebookParentPickerEmpty =>
-      '移動できる日記帳がありません（最大3階層まで、スマート日記帳にはサブ日記帳を入れられません）';
+      '移動できる日記帳がありません（スマート日記帳にはサブ日記帳を入れられません）';
 
   @override
   String notebookParentPrivacyHidden(String name) {

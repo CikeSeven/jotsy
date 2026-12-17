@@ -31,8 +31,8 @@ void main() {
   Map<String, Object?> mainOf(SyncRecord record) =>
       record.facets[SyncFacet.main]! as Map<String, Object?>;
 
-  test('format version is bumped to 11', () {
-    expect(kSyncFormatVersion, 11);
+  test('format version is at least 11', () {
+    expect(kSyncFormatVersion, greaterThanOrEqualTo(11));
   });
 
   test('a plain comment omits quote field', () {

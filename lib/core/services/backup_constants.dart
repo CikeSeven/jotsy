@@ -10,7 +10,21 @@ const backupPayloadFileName = 'backup_data.json';
 /// “覆盖全部”恢复；日记包若沿用同名文件，旧版导入会清空本机、只剩包内几篇
 /// 日记。换名后旧版以“缺少 backup_data.json”拒绝，不触碰任何数据。
 const diaryPackagePayloadFileName = 'diary_package.json';
+
+/// 旧版应用兼容的基础备份格式版本（日记本嵌套 ≤ [backupLegacyNotebookMaxDepth] 层）。
 const backupFormatVersion = 1;
+
+/// 含超过 [backupLegacyNotebookMaxDepth] 层日记本嵌套时的备份格式版本。
+///
+/// 旧版只接受 v1 且其 `repairNotebookHierarchy` 会把第 4 层及以上拆回顶层，
+/// 丢失从上级继承的隐藏 / 上锁状态，导致私密日记曝光；提升为 v2 后旧版会在
+/// 解析阶段直接拒绝导入（覆盖完整备份、日记包及网盘 / 本地增量快照），新版
+/// 同时接受 v1 与 v2。
+const backupFormatVersionDeepNotebooks = 2;
+
+/// 旧版应用支持的日记本最大嵌套层数；超过该层数时备份载荷写入
+/// [backupFormatVersionDeepNotebooks]。
+const backupLegacyNotebookMaxDepth = 3;
 const backupMediaDirectories = [
   'diary_covers',
   DiaryMediaStorageService.imagesDirectoryName,

@@ -413,8 +413,7 @@ class CreateNotebookTool extends AiTool {
 
   @override
   String get description =>
-      'Create a manual notebook, optionally inside another manual notebook '
-      '(at most 3 levels deep).';
+      'Create a manual notebook, optionally inside another manual notebook.';
 
   @override
   AiObjectSchema get schema => const AiObjectSchema(
@@ -441,9 +440,7 @@ class CreateNotebookTool extends AiTool {
     if (parentId != null) {
       final parent = await aiOpenManualNotebook(context, parentId);
       if (!parent.canHaveChildren) {
-        throw const AiToolFailure(
-          'That notebook cannot have sub-notebooks (too deep).',
-        );
+        throw const AiToolFailure('That notebook cannot have sub-notebooks.');
       }
     }
     final String id;

@@ -7071,11 +7071,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notebookParentFooter =>
-      'Its entries also show up when you open the parent. Up to three levels; smart notebooks can sit inside another notebook but can\'t hold sub-notebooks.';
+      'Its entries also show up when you open the parent. Smart notebooks can sit inside another notebook, but can\'t hold sub-notebooks.';
 
   @override
   String get notebookParentPickerEmpty =>
-      'No notebook can hold this one: up to three levels, and smart notebooks can\'t hold sub-notebooks';
+      'No notebook can hold this one: smart notebooks can\'t hold sub-notebooks';
 
   @override
   String notebookParentPrivacyHidden(String name) {

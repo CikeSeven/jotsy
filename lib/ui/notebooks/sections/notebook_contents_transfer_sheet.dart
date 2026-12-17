@@ -205,6 +205,7 @@ class _NotebookTransferTargetSheet extends ConsumerWidget {
           count: watchNotebookDisplayCount(ref, notebook, counts),
           showCheck: false,
           indent: row.indent,
+          maxIndent: notebookMaxRowIndent(rows),
           toggle: toggle,
           onTap: () => Navigator.of(context).pop(notebook),
         );

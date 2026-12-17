@@ -38,7 +38,7 @@
 ### 2.1 基本类型（`sync_model.dart`）
 
 ```dart
-const int kSyncFormatVersion = 9;
+const int kSyncFormatVersion = 12;
 
 enum SyncEntity { diary, tag, notebook, membership, orderList, comment, template, anniversary, dayMood, todoList, todo, todoFocus, todoCheckin, aiMemoryEntity, aiMemory, aiRecap, draft, settings, prefs }
 
@@ -187,7 +187,7 @@ class SyncManifest {
 - 顺序列表恰好是最终集合：书架 = 全部最终日记本；我的模板 = 全部最终用户模板（不含 `builtin.*`）；书序 = 这本最终手动本的最终成员。先按 4.1 / 4.2 定出底（复活日记本的书序以保留一侧为准；判为删除但日记本最终仍是手动本的，以在场一侧的列表为底），去掉不在集合里的 id、去重，再补上缺的：新冲突副本插在原日记之后（同一原日记的多份按 id 排序），其余按 id 排序追加到末尾。两侧原样、且最终集合与两侧现有集合（由清单的键算出，不必读值）都相同的列表不动。
 
 ### 4.4 日记本层级
-在最终日记本集合上按 `NotebookHierarchy`（`lib/core/database/app_database_notebook_hierarchy.dart`）口径校验——它基于 Drift 的 `NotebookRow`，纯 Dart 的规划器按同一规则重写，测试与 `NotebookHierarchy.repairs` 对拍：上级须存在、为手动本、不是自己；成环时环上的每一本都断开；之后层数超过 `kNotebookMaxDepth` 且上级恰在最深一层的断开（只断开放不下的那一层，下面的跟着上移）。结果与遍历顺序无关；断开即把 `parentId` 精确写成 null。只在有日记本不是两侧原样时校验（两侧原样的读本机记录）；复活日记本的子本先按保留一侧恢复 `parentId` 再校验。
+在最终日记本集合上按 `NotebookHierarchy`（`lib/core/database/app_database_notebook_hierarchy.dart`）口径校验——它基于 Drift 的 `NotebookRow`，纯 Dart 的规划器按同一规则重写，测试与 `NotebookHierarchy.repairs` 对拍：上级须存在、为手动本、不是自己；成环时环上的每一本都断开；嵌套层数不设上限（格式版本 12）。结果与遍历顺序无关；断开即把 `parentId` 精确写成 null。只在有日记本不是两侧原样时校验（两侧原样的读本机记录）；复活日记本的子本先按保留一侧恢复 `parentId` 再校验。
 
 ### 4.5 需要用户确认的情况（规划器只报告，会话层决定）
 - **删除保护**：任一侧将彻底删除的日记数 > max(20, 该侧日记总数的 10%)（总数 = 该侧清单里的日记数）。

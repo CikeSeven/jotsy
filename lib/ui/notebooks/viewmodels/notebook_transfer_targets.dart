@@ -51,9 +51,8 @@ class NotebookTransferTargets {
   bool get isEmpty => ancestors.isEmpty && descendants.isEmpty;
 }
 
-/// 当前日记本是否在目录页提供“转移目录”：须是手动本，且还能新建子本或已经
-/// 有可选的上级 / 子孙（第 3 层叶子本不能建子本，但能转回上级；上级都合上
-/// 了时入口隐藏）。
+/// 当前日记本是否在目录页提供“转移目录”：须是手动本（手动本都能新建子本作为
+/// 转移目标；若未来另有不能建子本的情况，仍允许转给未合上的上级 / 子孙）。
 bool canTransferNotebookContents(NotebookView notebook, NotebookTree? tree) {
   if (!notebook.isManual) return false;
   if (notebook.canHaveChildren) return true;

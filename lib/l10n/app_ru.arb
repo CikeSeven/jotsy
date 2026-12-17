@@ -34108,9 +34108,17 @@
   "@settingsSearchDayStartKeywords": {
     "description": "Additional search keywords for day start hour settings."
   },
-  "settingsSearchSecurityKeywords": "блокировка пароль пин-код графический ключ отпечаток биометрия приватность скриншот",
+  "settingsSearchSecurityKeywords": "блокировка пароль пин-код графический ключ приватность безопасность",
   "@settingsSearchSecurityKeywords": {
-    "description": "Additional search keywords for app lock, passcode, and privacy settings."
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "отпечаток лицо биометрия",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "скриншот снимок экрана запись экрана",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
   },
   "settingsSearchTypographyKeywords": "шрифт размер интервал межстрочный отступ абзац",
   "@settingsSearchTypographyKeywords": {

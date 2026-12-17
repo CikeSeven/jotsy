@@ -25,10 +25,12 @@ class SettingsSpotlightScope extends StatefulWidget {
       .dependOnInheritedWidgetOfExactType<_SettingsSpotlightInherited>()
       ?.controller;
 
-  /// 当页面带着搜索定位目标打开时，适当扩大列表预建范围，确保位于页面下方的
-  /// 目标项能首帧挂载并平滑滚入视口；普通进入页面返回 null（沿用默认行为）。
+  /// 当页面带着搜索定位目标打开时，扩大列表预建范围以覆盖长设置页（即使在
+  /// 窄屏大字号下也能首帧挂载深层目标项并平滑滚入视口），使用有限大值避免
+  /// `RenderViewportBase` 计算 `infinity - infinity` 产生 NaN；普通进入页面
+  /// 返回 null（沿用默认行为）。
   static ScrollCacheExtent? scrollCacheExtentOf(BuildContext context) =>
-      _maybeOf(context) != null ? const ScrollCacheExtent.pixels(2400) : null;
+      _maybeOf(context) != null ? const ScrollCacheExtent.pixels(100000) : null;
 
   @override
   State<SettingsSpotlightScope> createState() => _SettingsSpotlightScopeState();
@@ -136,15 +138,17 @@ class _SettingsSpotlightHighlightState
     extends State<_SettingsSpotlightHighlight>
     with SingleTickerProviderStateMixin {
   final RouteEntranceWaiter _entranceWaiter = RouteEntranceWaiter();
-  AnimationController? _glow;
+  late final AnimationController _glow = AnimationController(
+    vsync: this,
+    duration: ExpressiveMotion.tocGlowIn,
+    reverseDuration: ExpressiveMotion.tocGlowOut,
+  );
   Timer? _holdTimer;
-  bool _claimed = false;
 
   @override
   void initState() {
     super.initState();
     if (widget.controller.claim(widget.id)) {
-      _claimed = true;
       _entranceWaiter.schedule(this, _runSpotlight);
     }
   }
@@ -153,7 +157,7 @@ class _SettingsSpotlightHighlightState
   void dispose() {
     _holdTimer?.cancel();
     _entranceWaiter.dispose();
-    _glow?.dispose();
+    _glow.dispose();
     super.dispose();
   }
 
@@ -164,30 +168,35 @@ class _SettingsSpotlightHighlightState
       context,
       ExpressiveMotion.standard,
     );
+    // 目标块很高（如整张设置分组卡）时顶对齐露出标题；常规单行项置于视口偏上。
+    final viewportHeight = Scrollable.maybeOf(
+      context,
+    )?.position.viewportDimension;
+    final renderBox = context.findRenderObject() as RenderBox?;
+    final alignment =
+        viewportHeight != null &&
+            renderBox != null &&
+            renderBox.hasSize &&
+            renderBox.size.height > viewportHeight * 0.65
+        ? 0.0
+        : 0.28;
     await Scrollable.ensureVisible(
       context,
-      alignment: 0.28,
+      alignment: alignment,
       duration: scrollDuration,
       curve: ExpressiveMotion.spatial,
     );
     if (!mounted) return;
 
-    final controller = AnimationController(
-      vsync: this,
-      duration: ExpressiveMotion.tocGlowIn,
-      reverseDuration: ExpressiveMotion.tocGlowOut,
-    );
-    setState(() => _glow = controller);
-
     if (reduced) {
-      controller.value = 1;
+      _glow.value = 1;
       _holdTimer = Timer(ExpressiveMotion.tocGlowHold, () {
-        if (mounted) controller.value = 0;
+        if (mounted) _glow.value = 0;
       });
       return;
     }
 
-    await controller.animateTo(
+    await _glow.animateTo(
       1,
       duration: ExpressiveMotion.tocGlowIn,
       curve: ExpressiveMotion.effects,
@@ -196,7 +205,7 @@ class _SettingsSpotlightHighlightState
     _holdTimer = Timer(ExpressiveMotion.tocGlowHold, () {
       if (!mounted) return;
       unawaited(
-        controller.animateBack(
+        _glow.animateBack(
           0,
           duration: ExpressiveMotion.tocGlowOut,
           curve: ExpressiveMotion.exit,
@@ -207,8 +216,6 @@ class _SettingsSpotlightHighlightState
 
   @override
   Widget build(BuildContext context) {
-    final glow = _glow;
-    if (!_claimed || glow == null) return widget.child;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final fillAlpha = widget.foreground
@@ -217,24 +224,20 @@ class _SettingsSpotlightHighlightState
     final color = theme.colorScheme.primaryContainer.withValues(
       alpha: fillAlpha,
     );
-    return AnimatedBuilder(
-      animation: glow,
-      builder: (BuildContext context, Widget? child) {
-        final alpha = glow.value.clamp(0.0, 1.0);
-        if (alpha <= 0.001) return child!;
-        final painter = _SpotlightPainter(
-          color: color.withValues(alpha: color.a * alpha),
-          borderColor: theme.colorScheme.primary.withValues(
-            alpha: (dark ? 0.45 : 0.34) * alpha,
-          ),
-          radius: widget.borderRadius,
-        );
-        return CustomPaint(
-          painter: widget.foreground ? null : painter,
-          foregroundPainter: widget.foreground ? painter : null,
-          child: child,
-        );
-      },
+    final borderColor = theme.colorScheme.primary.withValues(
+      alpha: dark ? 0.45 : 0.34,
+    );
+    // CustomPaint 始终保留在子树外层、由 CustomPainter(repaint: _glow) 驱动重绘，
+    // 动画起止都不增删包装节点，避免内部输入框重新挂载而丢失焦点与编辑状态。
+    final painter = _SpotlightPainter(
+      animation: _glow,
+      color: color,
+      borderColor: borderColor,
+      radius: widget.borderRadius,
+    );
+    return CustomPaint(
+      painter: widget.foreground ? null : painter,
+      foregroundPainter: widget.foreground ? painter : null,
       child: widget.child,
     );
   }
@@ -242,28 +245,34 @@ class _SettingsSpotlightHighlightState
 
 class _SpotlightPainter extends CustomPainter {
   const _SpotlightPainter({
+    required this.animation,
     required this.color,
     required this.borderColor,
     required this.radius,
-  });
+  }) : super(repaint: animation);
 
+  final Animation<double> animation;
   final Color color;
   final Color borderColor;
   final double radius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
+    final alpha = animation.value.clamp(0.0, 1.0);
+    if (alpha <= 0.001 || size.isEmpty) return;
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
       rect.deflate(2),
       Radius.circular(radius),
     );
-    canvas.drawRRect(rrect, Paint()..color = color);
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = color.withValues(alpha: color.a * alpha),
+    );
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = borderColor
+        ..color = borderColor.withValues(alpha: borderColor.a * alpha)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
@@ -271,6 +280,7 @@ class _SpotlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpotlightPainter oldDelegate) =>
+      oldDelegate.animation != animation ||
       oldDelegate.color != color ||
       oldDelegate.borderColor != borderColor ||
       oldDelegate.radius != radius;

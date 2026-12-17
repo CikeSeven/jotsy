@@ -26759,7 +26759,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSearchSecurityKeywords =>
-      'lock passcode pin pattern fingerprint face biometric privacy screenshot security';
+      'lock passcode pin pattern privacy security';
+
+  @override
+  String get settingsSearchBiometricKeywords =>
+      'fingerprint face touch id face id biometric';
+
+  @override
+  String get settingsSearchSecureScreenKeywords =>
+      'screenshot screen capture block screenshots';
 
   @override
   String get settingsSearchTypographyKeywords =>

@@ -43,7 +43,10 @@ abstract final class SettingsSpotlightIds {
   static const String tagFilterMemory = 'tags.filter_memory';
 
   // 待办设置
+  static const String todoShowCompleted = 'todo.show_completed';
   static const String todoDefaultView = 'todo.default_view';
+  static const String todoRepeatLead = 'todo.repeat_lead';
+  static const String todoDefaultList = 'todo.default_list';
   static const String todoSmartParse = 'todo.smart_parse';
   static const String todoSwipeActions = 'todo.swipe_actions';
   static const String todoReminders = 'todo.reminders';

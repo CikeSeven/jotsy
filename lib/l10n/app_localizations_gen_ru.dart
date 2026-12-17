@@ -27778,7 +27778,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsSearchSecurityKeywords =>
-      'блокировка пароль пин-код графический ключ отпечаток биометрия приватность скриншот';
+      'блокировка пароль пин-код графический ключ приватность безопасность';
+
+  @override
+  String get settingsSearchBiometricKeywords => 'отпечаток лицо биометрия';
+
+  @override
+  String get settingsSearchSecureScreenKeywords =>
+      'скриншот снимок экрана запись экрана';
 
   @override
   String get settingsSearchTypographyKeywords =>

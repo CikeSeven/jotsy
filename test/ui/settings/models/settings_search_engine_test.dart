@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/settings/controllers/settings_search_catalog.dart';
 import 'package:node_diary/ui/settings/models/settings_search_engine.dart';
 import 'package:node_diary/ui/settings/models/settings_search_entry.dart';
+import 'package:node_diary/ui/settings/models/settings_spotlight_ids.dart';
 
 void main() {
   const androidCaps = SettingsSearchPlatformCaps(
@@ -19,6 +20,9 @@ void main() {
     supportsCalendarIcsExport: false,
     supportsNotificationVisibility: true,
     supportsCustomDataDirectory: false,
+    supportsMediaCompression: true,
+    supportsDeviceAuth: true,
+    supportsBiometricOnly: true,
     supportsScreenOffLock: true,
     supportsIdleLock: false,
     supportsSecureScreen: true,
@@ -36,6 +40,9 @@ void main() {
     supportsCalendarIcsExport: true,
     supportsNotificationVisibility: false,
     supportsCustomDataDirectory: true,
+    supportsMediaCompression: false,
+    supportsDeviceAuth: false,
+    supportsBiometricOnly: false,
     supportsScreenOffLock: false,
     supportsIdleLock: true,
     supportsSecureScreen: false,
@@ -46,13 +53,36 @@ void main() {
     isAndroid: false,
     supportsHomeWidgets: false,
     supportsLanSync: false,
-    supportsMcp: false,
-    supportsAutoLocation: true,
+    supportsMcp: true,
+    supportsAutoLocation: false,
     supportsReminders: true,
     supportsSystemCalendarSync: true,
     supportsCalendarIcsExport: false,
     supportsNotificationVisibility: false,
     supportsCustomDataDirectory: false,
+    supportsMediaCompression: false,
+    supportsDeviceAuth: true,
+    supportsBiometricOnly: true,
+    supportsScreenOffLock: false,
+    supportsIdleLock: false,
+    supportsSecureScreen: false,
+  );
+
+  const webCaps = SettingsSearchPlatformCaps(
+    isDesktop: false,
+    isAndroid: false,
+    supportsHomeWidgets: false,
+    supportsLanSync: false,
+    supportsMcp: false,
+    supportsAutoLocation: false,
+    supportsReminders: false,
+    supportsSystemCalendarSync: false,
+    supportsCalendarIcsExport: false,
+    supportsNotificationVisibility: false,
+    supportsCustomDataDirectory: false,
+    supportsMediaCompression: false,
+    supportsDeviceAuth: false,
+    supportsBiometricOnly: false,
     supportsScreenOffLock: false,
     supportsIdleLock: false,
     supportsSecureScreen: false,
@@ -258,11 +288,180 @@ void main() {
           platform: iosCaps,
         ).map((e) => e.id).toSet();
         expect(iosIds.contains('lan_sync'), isFalse);
-        expect(iosIds.contains('mcp_settings'), isFalse);
-        expect(iosIds.contains('feature_mcp'), isFalse);
+        expect(iosIds.contains('mcp_settings'), isTrue);
+        expect(iosIds.contains('feature_mcp'), isTrue);
+        expect(iosIds.contains('editor_auto_location'), isFalse);
         expect(iosIds.contains('home_widgets'), isFalse);
+        expect(iosIds.contains('app_lock_secure_screen'), isFalse);
+
+        final webIds = buildSettingsSearchCatalog(
+          l10n: l10n,
+          features: allFeaturesOn,
+          platform: webCaps,
+        ).map((e) => e.id).toSet();
+        expect(webIds.contains('mcp_settings'), isFalse);
+        expect(webIds.contains('feature_mcp'), isFalse);
       },
     );
+
+    test(
+      'filters platform-specific app lock and storage keywords accurately',
+      () {
+        final zh = lookupAppLocalizations(const Locale('zh'));
+        final en = lookupAppLocalizations(const Locale('en'));
+
+        final linuxZh = buildSettingsSearchCatalog(
+          l10n: zh,
+          features: allFeaturesOn,
+          platform: linuxCaps,
+        );
+        final linuxEn = buildSettingsSearchCatalog(
+          l10n: en,
+          features: allFeaturesOn,
+          platform: linuxCaps,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxZh, query: '防截屏'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxZh, query: '指纹'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxZh, query: '面容'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxZh, query: '锁屏'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxEn, query: 'screenshot'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxEn, query: 'fingerprint'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: linuxZh, query: '密码'),
+          isNotEmpty,
+        );
+        final linuxMethod = linuxZh.firstWhere(
+          (e) => e.id == 'app_lock_method',
+        );
+        expect(linuxMethod.subtitle, zh.appLockMethodPasscode);
+
+        final androidZh = buildSettingsSearchCatalog(
+          l10n: zh,
+          features: allFeaturesOn,
+          platform: androidCaps,
+        );
+        final secureHits = SettingsSearchEngine.search(
+          entries: androidZh,
+          query: '防截屏',
+        );
+        expect(secureHits.first.entry.id, 'app_lock_secure_screen');
+        final bioHits = SettingsSearchEngine.search(
+          entries: androidZh,
+          query: '指纹',
+        );
+        expect(bioHits.any((m) => m.entry.id == 'app_lock_method'), isTrue);
+
+        final iosZh = buildSettingsSearchCatalog(
+          l10n: zh,
+          features: allFeaturesOn,
+          platform: iosCaps,
+        );
+        expect(
+          SettingsSearchEngine.search(entries: iosZh, query: '防截屏'),
+          isEmpty,
+        );
+        expect(
+          SettingsSearchEngine.search(
+            entries: iosZh,
+            query: '指纹',
+          ).any((m) => m.entry.id == 'app_lock_method'),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'maps each to-do display setting to its own entry and spotlight target',
+      () {
+        final zh = lookupAppLocalizations(const Locale('zh'));
+        final catalog = buildSettingsSearchCatalog(
+          l10n: zh,
+          features: allFeaturesOn,
+          platform: androidCaps,
+        );
+
+        final showCompleted = SettingsSearchEngine.search(
+          entries: catalog,
+          query: '显示已完成',
+        );
+        expect(showCompleted, isNotEmpty);
+        expect(showCompleted.first.entry.id, 'todo_show_completed');
+        expect(
+          showCompleted.first.entry.destination.spotlightId,
+          SettingsSpotlightIds.todoShowCompleted,
+        );
+
+        final defaultView = SettingsSearchEngine.search(
+          entries: catalog,
+          query: zh.todoSettingsDefaultView,
+        );
+        expect(defaultView.first.entry.id, 'todo_default_view');
+        expect(
+          defaultView.first.entry.destination.spotlightId,
+          SettingsSpotlightIds.todoDefaultView,
+        );
+
+        final repeatLead = SettingsSearchEngine.search(
+          entries: catalog,
+          query: '重复待办',
+        );
+        expect(repeatLead.first.entry.id, 'todo_repeat_lead');
+        expect(
+          repeatLead.first.entry.destination.spotlightId,
+          SettingsSpotlightIds.todoRepeatLead,
+        );
+
+        final defaultList = SettingsSearchEngine.search(
+          entries: catalog,
+          query: zh.todoSettingsDefaultList,
+        );
+        expect(defaultList.first.entry.id, 'todo_default_list');
+        expect(
+          defaultList.first.entry.destination.spotlightId,
+          SettingsSpotlightIds.todoDefaultList,
+        );
+      },
+    );
+
+    testWidgets(
+      'SettingsSearchPlatformCaps.current matches androidCaps on Android',
+      (tester) async {
+        expect(SettingsSearchPlatformCaps.current(), androidCaps);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'SettingsSearchPlatformCaps.current matches linuxCaps on Linux',
+      (tester) async {
+        expect(SettingsSearchPlatformCaps.current(), linuxCaps);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
+
+    testWidgets('SettingsSearchPlatformCaps.current matches iosCaps on iOS', (
+      tester,
+    ) async {
+      expect(SettingsSearchPlatformCaps.current(), iosCaps);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     test('merges overlapping highlight ranges case-insensitively', () {
       final ranges = SettingsSearchEngine.matchRanges(

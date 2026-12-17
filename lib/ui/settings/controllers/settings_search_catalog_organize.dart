@@ -79,19 +79,48 @@ List<SettingsSearchEntry> buildSettingsSearchOrganizeEntries(
         isTopLevel: true,
       ),
       SettingsSearchEntry(
+        id: 'todo_show_completed',
+        category: SettingsSearchCategory.organize,
+        icon: FontAwesomeIcons.circleCheck,
+        title: l10n.todoShowCompleted,
+        breadcrumb: <String>[organize, todoTitle],
+        destination: const SettingsSearchDestination(
+          SettingsSearchDestinationKind.todoSettings,
+          spotlightId: SettingsSpotlightIds.todoShowCompleted,
+        ),
+      ),
+      SettingsSearchEntry(
         id: 'todo_default_view',
         category: SettingsSearchCategory.organize,
         icon: FontAwesomeIcons.solidSun,
         title: l10n.todoSettingsDefaultView,
         breadcrumb: <String>[organize, todoTitle],
-        keywords: <String>[
-          l10n.todoShowCompleted,
-          l10n.todoSettingsRepeatLead,
-          l10n.todoSettingsDefaultList,
-        ],
         destination: const SettingsSearchDestination(
           SettingsSearchDestinationKind.todoSettings,
           spotlightId: SettingsSpotlightIds.todoDefaultView,
+        ),
+      ),
+      SettingsSearchEntry(
+        id: 'todo_repeat_lead',
+        category: SettingsSearchCategory.organize,
+        icon: FontAwesomeIcons.eye,
+        title: l10n.todoSettingsRepeatLead,
+        breadcrumb: <String>[organize, todoTitle],
+        subtitle: l10n.todoSettingsRepeatLeadHint,
+        destination: const SettingsSearchDestination(
+          SettingsSearchDestinationKind.todoSettings,
+          spotlightId: SettingsSpotlightIds.todoRepeatLead,
+        ),
+      ),
+      SettingsSearchEntry(
+        id: 'todo_default_list',
+        category: SettingsSearchCategory.organize,
+        icon: FontAwesomeIcons.inbox,
+        title: l10n.todoSettingsDefaultList,
+        breadcrumb: <String>[organize, todoTitle],
+        destination: const SettingsSearchDestination(
+          SettingsSearchDestinationKind.todoSettings,
+          spotlightId: SettingsSpotlightIds.todoDefaultList,
         ),
       ),
       SettingsSearchEntry(

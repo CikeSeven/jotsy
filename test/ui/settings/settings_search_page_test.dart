@@ -1,17 +1,27 @@
-import 'package:flutter/foundation.dart';
+import 'package:appflowy_editor/appflowy_editor.dart' as quill;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/ai/pages/settings/ai_settings_page.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_settings.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
+import 'package:node_diary/ui/settings/models/settings_spotlight_ids.dart';
 import 'package:node_diary/ui/settings/pages/app_surface_page.dart';
+import 'package:node_diary/ui/settings/pages/appearance_page.dart';
 import 'package:node_diary/ui/settings/pages/editor_settings_page.dart';
 import 'package:node_diary/ui/settings/pages/home_bar_style_page.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/ui/settings/pages/settings_search_page.dart';
 import 'package:node_diary/ui/settings/widgets/settings_spotlight.dart';
 import 'package:node_diary/ui/storage/providers/storage_providers.dart';
+import 'package:node_diary/ui/todos/pages/todo_settings_page.dart';
+import 'package:node_diary/ui/widgets/glass/glass_reveal.dart';
+import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 import 'package:node_diary/ui/widgets/search_pill_field.dart';
 
 import '../../support/diary_drafts_harness.dart';
@@ -35,11 +45,45 @@ void main() {
       await h.settings.setAppFeaturesRaw(featuresRaw);
     }
     if (glass) {
+      const glassStyle = AppGlassStyle(mode: AppGlassMode.glass);
       await h.settings.setAppSurfaceRaw(
-        const AppSurfaceSettings(
-          glass: AppGlassStyle(mode: AppGlassMode.glass),
-        ).encode(),
+        const AppSurfaceSettings(glass: glassStyle).encode(),
       );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(h.database),
+            settingsServiceProvider.overrideWith((ref) async => h.settings),
+            diaryMediaCleanupServiceProvider.overrideWithValue(h.mediaCleanup),
+            lanSyncControllerProvider.overrideWithValue(
+              FakeLanSyncController(),
+            ),
+            storageQuickTotalProvider.overrideWith(
+              (ref) async => 2 * 1024 * 1024,
+            ),
+          ],
+          child: MaterialApp(
+            theme: expressiveTestTheme(brightness),
+            locale: const Locale('zh'),
+            localizationsDelegates: const [
+              ...AppLocalizations.localizationsDelegates,
+              quill.AppFlowyEditorLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (BuildContext context, Widget? child) => MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                textScaler: TextScaler.linear(textScale),
+              ),
+              child: AppGlassScope(style: glassStyle, child: child!),
+            ),
+            home: home,
+          ),
+        ),
+      );
+      await h.settle();
+      await tester.pumpAndSettle();
+      return h;
     }
     await h.pump(
       MediaQuery(
@@ -77,9 +121,6 @@ void main() {
   testWidgets('opens settings search from SettingsRoutePage via Ctrl+F', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
     final h = await pumpPage(tester, const SettingsRoutePage());
     expect(find.byTooltip(h.l10n.settingsSearchTooltip), findsOneWidget);
 
@@ -90,7 +131,7 @@ void main() {
 
     expect(find.byType(SettingsSearchPage), findsOneWidget);
     await h.unmount();
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets(
     'searches by pinyin and synonym, remembers recent query, and opens target tab',
@@ -251,9 +292,6 @@ void main() {
   testWidgets(
     'desktop keyboard arrows move focus, Enter opens, and Esc steps back cleanly',
     (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
       final h = await pumpPage(
         tester,
         const SettingsRoutePage(),
@@ -295,6 +333,254 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(SettingsSearchPage), findsNothing);
+      await h.unmount();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets(
+    'locates deep AI output language on 320x640 1.3x and keeps custom input focused through glow',
+    (tester) async {
+      final h = await pumpPage(
+        tester,
+        const SettingsSearchPage(),
+        size: const Size(320, 640),
+        textScale: 1.3,
+        featuresRaw: '{"ai":true}',
+      );
+
+      await tester.enterText(find.byType(TextField), '回答语言');
+      await tester.pumpAndSettle();
+
+      final tile = find.byKey(
+        const ValueKey<String>('settings_search_result_ai_style_prefs'),
+      );
+      expect(tile, findsOneWidget);
+      await tester.tap(tile);
+
+      // 推进过路由转场与滚动，此时微光正在亮起但尚未结束。
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 450));
+
+      expect(find.byType(AiSettingsPage), findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(AiSettingsPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.position.pixels, greaterThan(0));
+
+      final outputLang = find.text(h.l10n.aiOutputLanguage);
+      expect(outputLang, findsOneWidget);
+      final langRect = tester.getRect(outputLang);
+      expect(langRect.top, greaterThanOrEqualTo(0));
+      expect(langRect.bottom, lessThanOrEqualTo(640));
+
+      // 微光结束前切到“自定义”并开始编辑，等待微光彻底结束后焦点与输入内容均保留。
+      await tester.tap(find.text(h.l10n.aiLanguageCustom));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final customInput = find.descendant(
+        of: find.byType(AiSettingsPage),
+        matching: find.byType(TextField),
+      );
+      expect(customInput, findsOneWidget);
+      await tester.tap(customInput);
+      await tester.pump();
+      await tester.enterText(customInput, '日本語');
+      await tester.pump();
+
+      // 此时输入框已获焦；等待微光停留 + 淡出完全结束。
+      final editableBefore = tester.state<EditableTextState>(
+        find.descendant(of: customInput, matching: find.byType(EditableText)),
+      );
+      expect(editableBefore.widget.focusNode.hasFocus, isTrue);
+
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      final editableAfter = tester.state<EditableTextState>(
+        find.descendant(of: customInput, matching: find.byType(EditableText)),
+      );
+      expect(editableAfter.widget.focusNode.hasFocus, isTrue);
+      expect(editableAfter.widget.controller.text, '日本語');
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'fast desktop submit before next frame opens the new query top match',
+    (tester) async {
+      final h = await pumpPage(
+        tester,
+        const SettingsSearchPage(initialQuery: '通用'),
+        size: const Size(1280, 800),
+      );
+
+      // 模拟同帧内替换输入并立刻按回车（尚未经历下一次 build）。
+      final field = tester.widget<TextField>(find.byType(TextField));
+      field.controller!.text = '手动保存';
+      field.onChanged!('手动保存');
+      field.onSubmitted!('手动保存');
+
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(find.byType(EditorSettingsPage), findsOneWidget);
+      expect(find.byType(AppearancePage), findsNothing);
+      await h.unmount();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets(
+    'first arrow up scrolls the last off-screen result into view on desktop',
+    (tester) async {
+      final h = await pumpPage(
+        tester,
+        const SettingsSearchPage(initialQuery: '通用'),
+        size: const Size(1280, 560),
+      );
+
+      final listFinder = find.byType(ListView);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: listFinder, matching: find.byType(Scrollable)),
+      );
+      expect(scrollable.position.pixels, 0);
+      expect(scrollable.position.maxScrollExtent, greaterThan(200));
+
+      // 在顶部首次按 ↑ 跳至末尾项，列表应自动滚到底部让该项完整可见。
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+
+      expect(scrollable.position.pixels, greaterThan(0));
+      final focusedTile = find.byWidgetPredicate(
+        (widget) =>
+            widget is KeyedSubtree &&
+            widget.key is GlobalKey &&
+            widget.child.key is ValueKey<String> &&
+            (widget.child.key! as ValueKey<String>).value.startsWith(
+              'settings_search_result_',
+            ),
+      );
+      expect(focusedTile, findsOneWidget);
+      final tileRect = tester.getRect(focusedTile);
+      final viewportRect = tester.getRect(listFinder);
+      expect(tileRect.top, greaterThanOrEqualTo(viewportRect.top - 1));
+      expect(tileRect.bottom, lessThanOrEqualTo(viewportRect.bottom + 1));
+      await h.unmount();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets('changing search query resets results scroll position to top', (
+    tester,
+  ) async {
+    final h = await pumpPage(
+      tester,
+      const SettingsSearchPage(initialQuery: '通用'),
+      size: const Size(420, 640),
+    );
+
+    final listFinder = find.byType(ListView);
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: listFinder, matching: find.byType(Scrollable)),
+    );
+    await tester.drag(listFinder, const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(scrollable.position.pixels, greaterThan(200));
+
+    await tester.enterText(find.byType(TextField), '外观');
+    await tester.pumpAndSettle();
+
+    expect(scrollable.position.pixels, 0);
+    final topResult = find.byKey(
+      const ValueKey<String>('settings_search_result_appearance'),
+    );
+    expect(topResult, findsOneWidget);
+    final rect = tester.getRect(topResult);
+    final viewport = tester.getRect(listFinder);
+    expect(rect.top, greaterThanOrEqualTo(viewport.top));
+    expect(rect.bottom, lessThanOrEqualTo(viewport.bottom));
+    await h.unmount();
+  });
+
+  testWidgets(
+    'to-do show completed search navigates directly to todoShowCompleted spotlight',
+    (tester) async {
+      final h = await pumpPage(
+        tester,
+        const SettingsSearchPage(),
+        featuresRaw: '{"todos":true}',
+      );
+
+      await tester.enterText(find.byType(TextField), '显示已完成');
+      await tester.pumpAndSettle();
+
+      final tile = find.byKey(
+        const ValueKey<String>('settings_search_result_todo_show_completed'),
+      );
+      expect(tile, findsOneWidget);
+      await tester.tap(tile);
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+
+      expect(find.byType(TodoSettingsPage), findsOneWidget);
+      final scope = tester.widget<SettingsSpotlightScope>(
+        find.byType(SettingsSpotlightScope),
+      );
+      expect(scope.targetId, SettingsSpotlightIds.todoShowCompleted);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'glass mode never wraps GlassSurface in Opacity or FadeTransition during transitions',
+    (tester) async {
+      void expectNoOpacityAncestorOnGlass() {
+        for (final element in find.byType(GlassSurface).evaluate()) {
+          var wrappedInOpacity = false;
+          element.visitAncestorElements((Element ancestor) {
+            final widget = ancestor.widget;
+            if (widget is Opacity ||
+                widget is FadeTransition ||
+                widget is GlassRevealContent) {
+              wrappedInOpacity = true;
+              return false;
+            }
+            return true;
+          });
+          expect(
+            wrappedInOpacity,
+            isFalse,
+            reason:
+                'GlassSurface must not be wrapped in Opacity/FadeTransition',
+          );
+        }
+      }
+
+      final h = await pumpPage(
+        tester,
+        const Scaffold(body: SettingsPage()),
+        glass: true,
+      );
+
+      // 路由转场中段检查。
+      await tester.tap(find.byTooltip(h.l10n.settingsSearchTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(GlassSurface), findsWidgets);
+      expectNoOpacityAncestorOnGlass();
+      await tester.pumpAndSettle();
+
+      // 空闲态 ↔ 搜索结果切换中段检查：玻璃卡片走 GlassRevealTransition。
+      await tester.enterText(find.byType(TextField), '外观');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(GlassRevealTransition), findsWidgets);
+      expect(find.byType(GlassSurface), findsWidgets);
+      expectNoOpacityAncestorOnGlass();
+
+      await tester.pumpAndSettle();
       await h.unmount();
     },
   );

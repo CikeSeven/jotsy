@@ -23477,8 +23477,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSearchDayStartKeywords => '熬夜 跨日 凌晨 24小时 30小时 分界点 新的一天';
 
   @override
-  String get settingsSearchSecurityKeywords =>
-      '锁屏 密码 数字密码 图案 指纹 面容 生物识别 隐私 防截屏 安全';
+  String get settingsSearchSecurityKeywords => '应用锁 密码 数字密码 图案 隐私 安全';
+
+  @override
+  String get settingsSearchBiometricKeywords => '指纹 面容 生物识别';
+
+  @override
+  String get settingsSearchSecureScreenKeywords => '防截屏 截屏 录屏';
 
   @override
   String get settingsSearchTypographyKeywords =>

@@ -120,7 +120,7 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
       breadcrumb: <String>[group],
       keywords: <String>[
         l10n.storageMgmtReclaimable,
-        l10n.storageMgmtCompress,
+        if (caps.supportsMediaCompression) l10n.storageMgmtCompress,
         l10n.storageMgmtSuggestCache,
       ],
       destination: const SettingsSearchDestination(
@@ -154,7 +154,9 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
       breadcrumb: <String>[group, storage],
       subtitle:
           '${l10n.storageMgmtCategoryImages} · ${l10n.storageMgmtCategoryVideos} · ${l10n.storageMgmtCategoryAudio}',
-      keywords: <String>[l10n.storageMgmtCompress],
+      keywords: <String>[
+        if (caps.supportsMediaCompression) l10n.storageMgmtCompress,
+      ],
       destination: const SettingsSearchDestination(
         SettingsSearchDestinationKind.storageMedia,
       ),
@@ -208,6 +210,8 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
       keywords: <String>[
         l10n.settingsAppLock,
         l10n.settingsSearchSecurityKeywords,
+        if (caps.supportsBiometricOnly) l10n.settingsSearchBiometricKeywords,
+        if (caps.supportsSecureScreen) l10n.settingsSearchSecureScreenKeywords,
       ],
       destination: const SettingsSearchDestination(
         SettingsSearchDestinationKind.appLock,
@@ -239,10 +243,15 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
       icon: FontAwesomeIcons.key,
       title: l10n.appLockMethodTitle,
       breadcrumb: <String>[group, appLock],
-      subtitle: '${l10n.appLockMethodSystem} · ${l10n.appLockMethodPasscode}',
+      subtitle: caps.supportsDeviceAuth
+          ? '${l10n.appLockMethodSystem} · ${l10n.appLockMethodPasscode}'
+          : l10n.appLockMethodPasscode,
       keywords: <String>[
         l10n.passcodeChangeTitle,
-        l10n.passcodeBiometric,
+        if (caps.supportsBiometricOnly) ...<String>[
+          l10n.passcodeBiometric,
+          l10n.settingsSearchBiometricKeywords,
+        ],
         l10n.settingsSearchSecurityKeywords,
       ],
       destination: const SettingsSearchDestination(
@@ -258,7 +267,10 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
         title: l10n.appLockSecureScreen,
         breadcrumb: <String>[group, appLock, l10n.appLockPrivacyTitle],
         subtitle: l10n.appLockSecureScreenSubtitle,
-        keywords: <String>[l10n.settingsSearchSecurityKeywords],
+        keywords: <String>[
+          l10n.settingsSearchSecureScreenKeywords,
+          l10n.settingsSearchSecurityKeywords,
+        ],
         destination: const SettingsSearchDestination(
           SettingsSearchDestinationKind.appLock,
           spotlightId: SettingsSpotlightIds.appLockPrivacy,

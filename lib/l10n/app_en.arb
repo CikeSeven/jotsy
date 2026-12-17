@@ -34108,9 +34108,17 @@
   "@settingsSearchDayStartKeywords": {
     "description": "Additional search keywords for day start hour settings."
   },
-  "settingsSearchSecurityKeywords": "lock passcode pin pattern fingerprint face biometric privacy screenshot security",
+  "settingsSearchSecurityKeywords": "lock passcode pin pattern privacy security",
   "@settingsSearchSecurityKeywords": {
-    "description": "Additional search keywords for app lock, passcode, and privacy settings."
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "fingerprint face touch id face id biometric",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "screenshot screen capture block screenshots",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
   },
   "settingsSearchTypographyKeywords": "font typeface size line height letter spacing paragraph indent pangu",
   "@settingsSearchTypographyKeywords": {

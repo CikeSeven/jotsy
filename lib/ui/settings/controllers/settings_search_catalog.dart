@@ -31,6 +31,9 @@ class SettingsSearchPlatformCaps {
     required this.supportsCalendarIcsExport,
     required this.supportsNotificationVisibility,
     required this.supportsCustomDataDirectory,
+    required this.supportsMediaCompression,
+    required this.supportsDeviceAuth,
+    required this.supportsBiometricOnly,
     required this.supportsScreenOffLock,
     required this.supportsIdleLock,
     required this.supportsSecureScreen,
@@ -48,6 +51,9 @@ class SettingsSearchPlatformCaps {
     supportsCalendarIcsExport: AppPlatform.supportsCalendarIcsExport,
     supportsNotificationVisibility: AppPlatform.supportsNotificationVisibility,
     supportsCustomDataDirectory: AppPlatform.supportsCustomDataDirectory,
+    supportsMediaCompression: AppPlatform.supportsMediaCompression,
+    supportsDeviceAuth: AppPlatform.supportsDeviceAuth,
+    supportsBiometricOnly: AppPlatform.supportsBiometricOnly,
     supportsScreenOffLock: AppPlatform.supportsScreenOffLock,
     supportsIdleLock: AppPlatform.supportsIdleLock,
     supportsSecureScreen: AppPlatform.supportsSecureScreen,
@@ -64,9 +70,56 @@ class SettingsSearchPlatformCaps {
   final bool supportsCalendarIcsExport;
   final bool supportsNotificationVisibility;
   final bool supportsCustomDataDirectory;
+  final bool supportsMediaCompression;
+  final bool supportsDeviceAuth;
+  final bool supportsBiometricOnly;
   final bool supportsScreenOffLock;
   final bool supportsIdleLock;
   final bool supportsSecureScreen;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SettingsSearchPlatformCaps &&
+          isDesktop == other.isDesktop &&
+          isAndroid == other.isAndroid &&
+          supportsHomeWidgets == other.supportsHomeWidgets &&
+          supportsLanSync == other.supportsLanSync &&
+          supportsMcp == other.supportsMcp &&
+          supportsAutoLocation == other.supportsAutoLocation &&
+          supportsReminders == other.supportsReminders &&
+          supportsSystemCalendarSync == other.supportsSystemCalendarSync &&
+          supportsCalendarIcsExport == other.supportsCalendarIcsExport &&
+          supportsNotificationVisibility ==
+              other.supportsNotificationVisibility &&
+          supportsCustomDataDirectory == other.supportsCustomDataDirectory &&
+          supportsMediaCompression == other.supportsMediaCompression &&
+          supportsDeviceAuth == other.supportsDeviceAuth &&
+          supportsBiometricOnly == other.supportsBiometricOnly &&
+          supportsScreenOffLock == other.supportsScreenOffLock &&
+          supportsIdleLock == other.supportsIdleLock &&
+          supportsSecureScreen == other.supportsSecureScreen;
+
+  @override
+  int get hashCode => Object.hashAll(<Object>[
+    isDesktop,
+    isAndroid,
+    supportsHomeWidgets,
+    supportsLanSync,
+    supportsMcp,
+    supportsAutoLocation,
+    supportsReminders,
+    supportsSystemCalendarSync,
+    supportsCalendarIcsExport,
+    supportsNotificationVisibility,
+    supportsCustomDataDirectory,
+    supportsMediaCompression,
+    supportsDeviceAuth,
+    supportsBiometricOnly,
+    supportsScreenOffLock,
+    supportsIdleLock,
+    supportsSecureScreen,
+  ]);
 }
 
 /// 构建当前语言、功能开关与平台下全部可搜索的设置项。

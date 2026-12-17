@@ -34108,9 +34108,17 @@
   "@settingsSearchDayStartKeywords": {
     "description": "Additional search keywords for day start hour settings."
   },
-  "settingsSearchSecurityKeywords": "锁屏 密码 数字密码 图案 指纹 面容 生物识别 隐私 防截屏 安全",
+  "settingsSearchSecurityKeywords": "应用锁 密码 数字密码 图案 隐私 安全",
   "@settingsSearchSecurityKeywords": {
-    "description": "Additional search keywords for app lock, passcode, and privacy settings."
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "指纹 面容 生物识别",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "防截屏 截屏 录屏",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
   },
   "settingsSearchTypographyKeywords": "字体 字号 行距 行高 字间距 段间距 首行缩进 盘古之白 中英文空格",
   "@settingsSearchTypographyKeywords": {

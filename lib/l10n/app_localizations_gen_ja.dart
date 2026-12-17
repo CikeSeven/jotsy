@@ -23746,8 +23746,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSearchDayStartKeywords => '日付変更 深夜 24時間 30時間 一日の始まり';
 
   @override
-  String get settingsSearchSecurityKeywords =>
-      'ロック パスコード パターン 指紋 顔認証 生体認証 プライバシー スクリーンショット';
+  String get settingsSearchSecurityKeywords => 'ロック パスコード パターン プライバシー セキュリティ';
+
+  @override
+  String get settingsSearchBiometricKeywords => '指紋 顔認証 生体認証';
+
+  @override
+  String get settingsSearchSecureScreenKeywords => 'スクリーンショット 画面録画 撮影防止';
 
   @override
   String get settingsSearchTypographyKeywords => 'フォント 書体 文字サイズ 行間 字間 段落 インデント';

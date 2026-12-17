@@ -57,13 +57,13 @@ class SettingsSearchTile extends ConsumerWidget {
   Listenable? _liveListenable(WidgetRef ref, SettingsSearchLiveStatus kind) {
     switch (kind) {
       case SettingsSearchLiveStatus.language:
-        return ref.watch(settingsServiceProvider).asData?.value?.localeNotifier;
+        return ref.watch(settingsServiceProvider).asData?.value.localeNotifier;
       case SettingsSearchLiveStatus.appLock:
         return ref
             .watch(settingsServiceProvider)
             .asData
             ?.value
-            ?.appLockEnabledNotifier;
+            .appLockEnabledNotifier;
       case SettingsSearchLiveStatus.lanSync:
         return ref.watch(lanSyncControllerProvider).state;
       case SettingsSearchLiveStatus.mcp:

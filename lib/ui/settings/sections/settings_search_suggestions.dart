@@ -4,6 +4,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../app_surface/widgets/app_page_backdrop.dart';
 import '../../widgets/form_width.dart';
+import '../../widgets/glass/glass_reveal.dart';
 import '../models/settings_search_entry.dart';
 import '../widgets/settings_card_group.dart';
 import '../widgets/settings_search_chip.dart';
@@ -46,41 +47,51 @@ class SettingsSearchSuggestions extends StatelessWidget {
       padding: EdgeInsets.only(top: 8, bottom: 24 + bottomInset),
       children: <Widget>[
         if (recent.isNotEmpty) ...<Widget>[
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: _SuggestionsHeader(
-              icon: FontAwesomeIcons.clockRotateLeft,
-              label: l10n.diarySearchRecentTitle,
-              trailing: TextButton(
-                onPressed: onClearRecent,
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.colorScheme.onSurfaceVariant,
-                  visualDensity: VisualDensity.compact,
-                ),
-                child: Semantics(
-                  label: l10n.diarySearchClearRecent,
-                  excludeSemantics: true,
-                  child: Text(l10n.autoT0130),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          GlassRevealContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                for (final query in recent)
-                  SettingsSearchChip(
-                    key: ValueKey<String>('settings_search_recent_$query'),
-                    label: query,
-                    active: false,
-                    onTap: () => onTapRecent(query),
-                    onRemove: () => onRemoveRecent(query),
-                    removeLabel: l10n.diarySearchRecentRemove(query),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: _SuggestionsHeader(
+                    icon: FontAwesomeIcons.clockRotateLeft,
+                    label: l10n.diarySearchRecentTitle,
+                    trailing: TextButton(
+                      onPressed: onClearRecent,
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: Semantics(
+                        label: l10n.diarySearchClearRecent,
+                        excludeSemantics: true,
+                        child: Text(l10n.autoT0130),
+                      ),
+                    ),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      for (final query in recent)
+                        SettingsSearchChip(
+                          key: ValueKey<String>(
+                            'settings_search_recent_$query',
+                          ),
+                          label: query,
+                          active: false,
+                          onTap: () => onTapRecent(query),
+                          onRemove: () => onRemoveRecent(query),
+                          removeLabel: l10n.diarySearchRecentRemove(query),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -104,15 +115,17 @@ class SettingsSearchSuggestions extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: gutter + 8),
-          child: Text(
-            l10n.settingsSearchEmptyTip,
-            style: AppPageBackdrop.onBackgroundTextStyle(
-              context,
-              theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.45,
+        GlassRevealContent(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: gutter + 8),
+            child: Text(
+              l10n.settingsSearchEmptyTip,
+              style: AppPageBackdrop.onBackgroundTextStyle(
+                context,
+                theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.45,
+                ),
               ),
             ),
           ),

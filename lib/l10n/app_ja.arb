@@ -34108,9 +34108,17 @@
   "@settingsSearchDayStartKeywords": {
     "description": "Additional search keywords for day start hour settings."
   },
-  "settingsSearchSecurityKeywords": "ロック パスコード パターン 指紋 顔認証 生体認証 プライバシー スクリーンショット",
+  "settingsSearchSecurityKeywords": "ロック パスコード パターン プライバシー セキュリティ",
   "@settingsSearchSecurityKeywords": {
-    "description": "Additional search keywords for app lock, passcode, and privacy settings."
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "指紋 顔認証 生体認証",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "スクリーンショット 画面録画 撮影防止",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
   },
   "settingsSearchTypographyKeywords": "フォント 書体 文字サイズ 行間 字間 段落 インデント",
   "@settingsSearchTypographyKeywords": {

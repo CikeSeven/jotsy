@@ -41739,11 +41739,23 @@ abstract class AppLocalizations {
   /// **'day start midnight late night 24 30 hour boundary'**
   String get settingsSearchDayStartKeywords;
 
-  /// Additional search keywords for app lock, passcode, and privacy settings.
+  /// Additional cross-platform search keywords for app lock, passcode, and privacy settings.
   ///
   /// In en, this message translates to:
-  /// **'lock passcode pin pattern fingerprint face biometric privacy screenshot security'**
+  /// **'lock passcode pin pattern privacy security'**
   String get settingsSearchSecurityKeywords;
+
+  /// Additional search keywords for biometric unlock settings on supported platforms.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face touch id face id biometric'**
+  String get settingsSearchBiometricKeywords;
+
+  /// Additional search keywords for screenshot prevention on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'screenshot screen capture block screenshots'**
+  String get settingsSearchSecureScreenKeywords;
 
   /// Additional search keywords for diary typography settings.
   ///

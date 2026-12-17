@@ -223,14 +223,17 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                   SettingsCardGroup(
                     title: l10n.todoSettingsDisplayGroup,
                     children: <Widget>[
-                      SettingsSwitchTile(
-                        title: l10n.todoShowCompleted,
-                        value: settings.showCompleted,
-                        onChanged: service == null
-                            ? null
-                            : (bool value) => unawaited(
-                                save(settings.copyWith(showCompleted: value)),
-                              ),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoShowCompleted,
+                        child: SettingsSwitchTile(
+                          title: l10n.todoShowCompleted,
+                          value: settings.showCompleted,
+                          onChanged: service == null
+                              ? null
+                              : (bool value) => unawaited(
+                                  save(settings.copyWith(showCompleted: value)),
+                                ),
+                        ),
                       ),
                       SettingsSpotlightTarget(
                         id: SettingsSpotlightIds.todoDefaultView,
@@ -243,21 +246,27 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                               : () => unawaited(pickDefaultView()),
                         ),
                       ),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.eye,
-                        title: l10n.todoSettingsRepeatLead,
-                        value: TodoLabels.lead(l10n, settings.repeatLead),
-                        onTap: service == null
-                            ? null
-                            : () => unawaited(pickRepeatLead()),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoRepeatLead,
+                        child: SettingsNavTile(
+                          icon: FontAwesomeIcons.eye,
+                          title: l10n.todoSettingsRepeatLead,
+                          value: TodoLabels.lead(l10n, settings.repeatLead),
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(pickRepeatLead()),
+                        ),
                       ),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.inbox,
-                        title: l10n.todoSettingsDefaultList,
-                        value: defaultListName() ?? l10n.todoViewInbox,
-                        onTap: service == null
-                            ? null
-                            : () => unawaited(pickDefaultList()),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoDefaultList,
+                        child: SettingsNavTile(
+                          icon: FontAwesomeIcons.inbox,
+                          title: l10n.todoSettingsDefaultList,
+                          value: defaultListName() ?? l10n.todoViewInbox,
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(pickDefaultList()),
+                        ),
                       ),
                       SettingsSpotlightTarget(
                         id: SettingsSpotlightIds.todoSmartParse,

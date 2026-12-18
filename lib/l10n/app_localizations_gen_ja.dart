@@ -23684,4 +23684,90 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get logRecordingFileError => 'ログファイルにアクセスできません。もう一度お試しください。';
+
+  @override
+  String get settingsSearchTooltip => '設定を検索';
+
+  @override
+  String get settingsSearchHint => '設定や機能を検索';
+
+  @override
+  String get settingsSearchEmptyTip => '設定名・グループ・説明で検索でき、スペース区切りで複数語に対応します';
+
+  @override
+  String get settingsSearchGroupMore => 'その他';
+
+  @override
+  String get settingsSearchCommonTitle => 'よく使う設定';
+
+  @override
+  String settingsSearchResultCount(int count) {
+    return '$count 件の設定';
+  }
+
+  @override
+  String get settingsSearchNoResults => '一致する設定が見つかりません';
+
+  @override
+  String get settingsSearchNoResultsDetail => '別のキーワードを試すか、カテゴリ絞り込みを解除してください';
+
+  @override
+  String get settingsSearchInAllCategories => 'すべての設定から検索';
+
+  @override
+  String settingsSearchRemoveCategory(String category) {
+    return '「$category」の絞り込みを解除';
+  }
+
+  @override
+  String get settingsSearchThemeMode => 'テーマモード';
+
+  @override
+  String get settingsSearchThemeColor => 'テーマカラー';
+
+  @override
+  String get settingsSearchDarkModeKeywords => 'ダーク ライト 夜間 システム 外観';
+
+  @override
+  String get settingsSearchThemeColorKeywords => 'カラー パレット モノクロ 白黒 配色';
+
+  @override
+  String get settingsSearchBackgroundKeywords => '壁紙 写真 背景画像 ぼかし ガラス すりガラス 透明';
+
+  @override
+  String get settingsSearchBackupKeywords =>
+      'バックアップ 復元 ZIP パスワード 暗号化 クラウド WebDAV OneDrive';
+
+  @override
+  String get settingsSearchExportImportKeywords =>
+      '書き出し エクスポート インポート 取り込み PDF Word EPUB Markdown HTML CSV';
+
+  @override
+  String get settingsSearchDayStartKeywords => '日付変更 深夜 24時間 30時間 一日の始まり';
+
+  @override
+  String get settingsSearchSecurityKeywords => 'ロック パスコード パターン プライバシー セキュリティ';
+
+  @override
+  String get settingsSearchBiometricKeywords => '指紋 顔認証 生体認証';
+
+  @override
+  String get settingsSearchSecureScreenKeywords => 'スクリーンショット 画面録画 撮影防止';
+
+  @override
+  String get settingsSearchTypographyKeywords => 'フォント 書体 文字サイズ 行間 字間 段落 インデント';
+
+  @override
+  String get settingsSearchNavBarKeywords =>
+      'ナビゲーションバー タブバー サイドバー ホーム 並び替え 非表示';
+
+  @override
+  String get settingsSearchSyncKeywords => '同期 LAN Wi-Fi QR ペアリング デバイス';
+
+  @override
+  String get settingsSearchAiKeywords =>
+      'AI チャット エージェント モデル API キー ペルソナ メモリ プロンプト';
+
+  @override
+  String get settingsSearchMcpKeywords => 'MCP サーバー HTTP トークン ポート ローカル API';
 }

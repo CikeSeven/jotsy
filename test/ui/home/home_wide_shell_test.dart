@@ -28,6 +28,7 @@ import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_entrance.dart';
 import 'package:node_diary/ui/explore/pages/explore_page.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
+import 'package:node_diary/ui/settings/pages/settings_search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const Size _desktop = Size(1280, 800);
@@ -427,6 +428,19 @@ void main() {
     await _pressShortcut(tester, LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();
     expect(find.byType(TodoSearchPage), findsOneWidget);
+    expect(find.byType(DiarySearchPage), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('Ctrl+F on the settings tab opens settings search', (
+    tester,
+  ) async {
+    await _pumpHome(tester);
+    await tester.tap(_railItem(_l10n(tester).navSettings));
+    await tester.pumpAndSettle();
+    await _pressShortcut(tester, LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsSearchPage), findsOneWidget);
     expect(find.byType(DiarySearchPage), findsNothing);
     await _unmount(tester);
   });

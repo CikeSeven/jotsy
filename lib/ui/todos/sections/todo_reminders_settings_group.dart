@@ -5,10 +5,12 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/services/app_platform.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_nav_tile.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
 import '../../settings/widgets/settings_reveal.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../models/todo_settings.dart';
 import '../providers/todo_reminder_providers.dart';
 import '../widgets/todo_labels.dart';
@@ -175,13 +177,16 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            SettingsSwitchTile(
-              title: l10n.todoSettingsDigest,
-              subtitle: l10n.todoSettingsDigestSubtitle,
-              value: digestMinute != null,
-              onChanged: save == null
-                  ? null
-                  : (bool on) => unawaited(toggleDigest(on)),
+            SettingsSpotlightTarget(
+              id: SettingsSpotlightIds.todoDigest,
+              child: SettingsSwitchTile(
+                title: l10n.todoSettingsDigest,
+                subtitle: l10n.todoSettingsDigestSubtitle,
+                value: digestMinute != null,
+                onChanged: save == null
+                    ? null
+                    : (bool on) => unawaited(toggleDigest(on)),
+              ),
             ),
             SettingsReveal(
               visible: digestMinute != null,
@@ -207,14 +212,17 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
         ),
         if (systemCalendarSection != null) systemCalendarSection!,
         if (AppPlatform.supportsNotificationVisibility)
-          SettingsSwitchTile(
-            title: l10n.todoSettingsHideContent,
-            value: settings.hideContentOnLockScreen,
-            onChanged: save == null
-                ? null
-                : (bool value) => unawaited(
-                    save(settings.copyWith(hideContentOnLockScreen: value)),
-                  ),
+          SettingsSpotlightTarget(
+            id: SettingsSpotlightIds.todoHideContent,
+            child: SettingsSwitchTile(
+              title: l10n.todoSettingsHideContent,
+              value: settings.hideContentOnLockScreen,
+              onChanged: save == null
+                  ? null
+                  : (bool value) => unawaited(
+                      save(settings.copyWith(hideContentOnLockScreen: value)),
+                    ),
+            ),
           ),
         if (AppPlatform.isAndroid)
           SettingsNavTile(

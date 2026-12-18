@@ -38,70 +38,71 @@ class SettingsLanguageTile extends ConsumerWidget {
           icon: FontAwesomeIcons.language,
           title: l10n.settingsLanguage,
           value: current?.nativeName,
-          onTap: () => _showLanguagePickerDialog(context, settings),
+          onTap: () => showLanguagePickerDialog(context, settings),
         );
       },
     );
   }
+}
 
-  Future<void> _showLanguagePickerDialog(
-    BuildContext context,
-    SettingsService settingsService,
-  ) async {
-    final result = await showAppDialog<String>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        final l10n = dialogContext.l10n;
-        final colorScheme = Theme.of(dialogContext).colorScheme;
-        // 选中底色交给 ListTile 自身绘制（tileColor 经 Ink 画在对话框 Material
-        // 上），外层不再包不透明 Container，否则点击水波纹会被底色盖住。
-        Widget buildOption(String code, String label) {
-          final selected = settingsService.appLocaleCode == code;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: ListTile(
-              selected: selected,
-              tileColor: selected ? colorScheme.secondaryContainer : null,
-              selectedTileColor: colorScheme.secondaryContainer,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              onTap: () => Navigator.of(dialogContext).pop(code),
-              leading: FaIcon(
-                selected ? FontAwesomeIcons.circleDot : FontAwesomeIcons.circle,
-                size: 16,
+/// 弹出界面语言选择对话框，供设置首页“语言”行与设置搜索共用。
+Future<void> showLanguagePickerDialog(
+  BuildContext context,
+  SettingsService settingsService,
+) async {
+  final result = await showAppDialog<String>(
+    context: context,
+    builder: (BuildContext dialogContext) {
+      final l10n = dialogContext.l10n;
+      final colorScheme = Theme.of(dialogContext).colorScheme;
+      // 选中底色交给 ListTile 自身绘制（tileColor 经 Ink 画在对话框 Material
+      // 上），外层不再包不透明 Container，否则点击水波纹会被底色盖住。
+      Widget buildOption(String code, String label) {
+        final selected = settingsService.appLocaleCode == code;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: ListTile(
+            selected: selected,
+            tileColor: selected ? colorScheme.secondaryContainer : null,
+            selectedTileColor: colorScheme.secondaryContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            onTap: () => Navigator.of(dialogContext).pop(code),
+            leading: FaIcon(
+              selected ? FontAwesomeIcons.circleDot : FontAwesomeIcons.circle,
+              size: 16,
+              color: selected
+                  ? colorScheme.onSecondaryContainer
+                  : colorScheme.onSurfaceVariant,
+            ),
+            title: Text(
+              label,
+              style: TextStyle(
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 color: selected
                     ? colorScheme.onSecondaryContainer
-                    : colorScheme.onSurfaceVariant,
-              ),
-              title: Text(
-                label,
-                style: TextStyle(
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.onSurface,
-                ),
+                    : colorScheme.onSurface,
               ),
             ),
-          );
-        }
-
-        return AlertDialog(
-          title: Text(l10n.languageDialogTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              for (final language in appLanguages)
-                buildOption(language.code, language.nativeName),
-            ],
           ),
         );
-      },
-    );
-    if (result == null || result == settingsService.appLocaleCode) {
-      return;
-    }
-    await settingsService.setAppLocaleCode(result);
+      }
+
+      return AlertDialog(
+        title: Text(l10n.languageDialogTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final language in appLanguages)
+              buildOption(language.code, language.nativeName),
+          ],
+        ),
+      );
+    },
+  );
+  if (result == null || result == settingsService.appLocaleCode) {
+    return;
   }
+  await settingsService.setAppLocaleCode(result);
 }

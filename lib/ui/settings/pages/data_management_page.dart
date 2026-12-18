@@ -7,7 +7,9 @@ import 'package:node_diary/ui/widgets/app_top_bar.dart';
 import 'package:node_diary/ui/diaries/pages/diary_export_page.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/local_backup_page.dart';
+import 'package:node_diary/ui/settings/models/settings_spotlight_ids.dart';
 import 'package:node_diary/ui/settings/widgets/settings_card_group.dart';
+import 'package:node_diary/ui/settings/widgets/settings_spotlight.dart';
 
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/action_loading_overlay.dart';
@@ -136,48 +138,56 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                   builder: (BuildContext context, BoxConstraints constraints) {
                     final side = FormWidth.extra(constraints.maxWidth);
                     return ListView(
+                      scrollCacheExtent:
+                          SettingsSpotlightScope.scrollCacheExtentOf(context),
                       padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                       children: <Widget>[
                         SettingsCardGroup(
                           title: context.l10n.dataMgmtBackupGroup,
                           children: <Widget>[
-                            ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
+                            SettingsSpotlightTarget(
+                              id: SettingsSpotlightIds.dataExportBackup,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                leading: const FaIcon(
+                                  FontAwesomeIcons.fileExport,
+                                  size: 16,
+                                ),
+                                title: Text(context.l10n.dataMgmtExport),
+                                subtitle: Text(
+                                  context.l10n.dataMgmtExportSubtitle,
+                                ),
+                                trailing: const FaIcon(
+                                  FontAwesomeIcons.angleRight,
+                                  size: 14,
+                                ),
+                                onTap: _controller.exportAll,
                               ),
-                              leading: const FaIcon(
-                                FontAwesomeIcons.fileExport,
-                                size: 16,
-                              ),
-                              title: Text(context.l10n.dataMgmtExport),
-                              subtitle: Text(
-                                context.l10n.dataMgmtExportSubtitle,
-                              ),
-                              trailing: const FaIcon(
-                                FontAwesomeIcons.angleRight,
-                                size: 14,
-                              ),
-                              onTap: _controller.exportAll,
                             ),
-                            ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
+                            SettingsSpotlightTarget(
+                              id: SettingsSpotlightIds.dataImportBackup,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                leading: const FaIcon(
+                                  FontAwesomeIcons.fileImport,
+                                  size: 16,
+                                ),
+                                title: Text(context.l10n.dataMgmtImport),
+                                subtitle: Text(
+                                  context.l10n.dataMgmtImportSubtitle,
+                                ),
+                                trailing: const FaIcon(
+                                  FontAwesomeIcons.angleRight,
+                                  size: 14,
+                                ),
+                                onTap: _controller.importData,
                               ),
-                              leading: const FaIcon(
-                                FontAwesomeIcons.fileImport,
-                                size: 16,
-                              ),
-                              title: Text(context.l10n.dataMgmtImport),
-                              subtitle: Text(
-                                context.l10n.dataMgmtImportSubtitle,
-                              ),
-                              trailing: const FaIcon(
-                                FontAwesomeIcons.angleRight,
-                                size: 14,
-                              ),
-                              onTap: _controller.importData,
                             ),
                             ListTile(
                               contentPadding: const EdgeInsets.symmetric(
@@ -275,24 +285,27 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                                 );
                               },
                             ),
-                            ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
+                            SettingsSpotlightTarget(
+                              id: SettingsSpotlightIds.dataImportJournal,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 4,
+                                ),
+                                leading: const FaIcon(
+                                  FontAwesomeIcons.rightToBracket,
+                                  size: 16,
+                                ),
+                                title: Text(context.l10n.dataMgmtImportJournal),
+                                subtitle: Text(
+                                  context.l10n.dataMgmtImportJournalSubtitle,
+                                ),
+                                trailing: const FaIcon(
+                                  FontAwesomeIcons.angleRight,
+                                  size: 14,
+                                ),
+                                onTap: _journalImport.importFromApp,
                               ),
-                              leading: const FaIcon(
-                                FontAwesomeIcons.rightToBracket,
-                                size: 16,
-                              ),
-                              title: Text(context.l10n.dataMgmtImportJournal),
-                              subtitle: Text(
-                                context.l10n.dataMgmtImportJournalSubtitle,
-                              ),
-                              trailing: const FaIcon(
-                                FontAwesomeIcons.angleRight,
-                                size: 14,
-                              ),
-                              onTap: _journalImport.importFromApp,
                             ),
                           ],
                         ),

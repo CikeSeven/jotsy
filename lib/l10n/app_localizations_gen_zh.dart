@@ -23414,4 +23414,90 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get logRecordingFileError => '无法读写日志文件，请重试。';
+
+  @override
+  String get settingsSearchTooltip => '搜索设置';
+
+  @override
+  String get settingsSearchHint => '搜索设置、功能或说明';
+
+  @override
+  String get settingsSearchEmptyTip => '支持按名称、分组、说明或拼音搜索，用空格分隔多个词';
+
+  @override
+  String get settingsSearchGroupMore => '更多';
+
+  @override
+  String get settingsSearchCommonTitle => '常用设置';
+
+  @override
+  String settingsSearchResultCount(int count) {
+    return '找到 $count 项设置';
+  }
+
+  @override
+  String get settingsSearchNoResults => '没有找到相关设置';
+
+  @override
+  String get settingsSearchNoResultsDetail => '换个关键词试试，或清除分类筛选查看全部设置';
+
+  @override
+  String get settingsSearchInAllCategories => '在全部设置中搜索';
+
+  @override
+  String settingsSearchRemoveCategory(String category) {
+    return '移除「$category」筛选';
+  }
+
+  @override
+  String get settingsSearchThemeMode => '深浅模式';
+
+  @override
+  String get settingsSearchThemeColor => '主题色';
+
+  @override
+  String get settingsSearchDarkModeKeywords => '暗色 深色 黑夜 夜间 浅色 亮色 跟随系统 护眼';
+
+  @override
+  String get settingsSearchThemeColorKeywords => '配色 色板 种子色 黑白 灰色 颜色';
+
+  @override
+  String get settingsSearchBackgroundKeywords => '壁纸 照片 背景图 模糊 毛玻璃 玻璃 半透明 磨砂';
+
+  @override
+  String get settingsSearchBackupKeywords =>
+      '备份 恢复 压缩包 密码 加密 网盘 云盘 WebDAV 坚果云 OneDrive 百度网盘 阿里云盘 123云盘';
+
+  @override
+  String get settingsSearchExportImportKeywords =>
+      '导出 导入 PDF Word EPUB Markdown 网页 纯文本 CSV 一本日记 素记 吾记 墨记 Day One Flomo';
+
+  @override
+  String get settingsSearchDayStartKeywords => '熬夜 跨日 凌晨 24小时 30小时 分界点 新的一天';
+
+  @override
+  String get settingsSearchSecurityKeywords => '应用锁 密码 数字密码 图案 隐私 安全';
+
+  @override
+  String get settingsSearchBiometricKeywords => '指纹 面容 生物识别';
+
+  @override
+  String get settingsSearchSecureScreenKeywords => '防截屏 截屏 录屏';
+
+  @override
+  String get settingsSearchTypographyKeywords =>
+      '字体 字号 行距 行高 字间距 段间距 首行缩进 盘古之白 中英文空格';
+
+  @override
+  String get settingsSearchNavBarKeywords => '底栏 底部导航 侧边栏 应用首页 启动页 排序 隐藏 设置入口';
+
+  @override
+  String get settingsSearchSyncKeywords => '同步 局域网 扫码 二维码 配对 电脑 手机 多设备';
+
+  @override
+  String get settingsSearchAiKeywords =>
+      '人工智能 对话 智能体 模型 接口 密钥 人设 提示词 记忆 画像 用量 费用';
+
+  @override
+  String get settingsSearchMcpKeywords => 'MCP 服务 令牌 端口 局域网 本地接口 工具';
 }

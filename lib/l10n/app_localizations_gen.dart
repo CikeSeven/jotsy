@@ -41630,6 +41630,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not access the log file. Please try again.'**
   String get logRecordingFileError;
+
+  /// Tooltip for the search button in the settings header.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchTooltip;
+
+  /// Placeholder text in the settings search input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings, features, or options'**
+  String get settingsSearchHint;
+
+  /// Helper hint shown on the settings search idle screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by setting name, section, or keyword. Separate multiple words with spaces.'**
+  String get settingsSearchEmptyTip;
+
+  /// Category chip label for the trailing settings group (AI, MCP, About).
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get settingsSearchGroupMore;
+
+  /// Section header for quick-access settings shown when the search input is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick access'**
+  String get settingsSearchCommonTitle;
+
+  /// Summary label showing the number of matching settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 setting} other{{count} settings}}'**
+  String settingsSearchResultCount(int count);
+
+  /// Empty state title when a settings search yields no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching settings'**
+  String get settingsSearchNoResults;
+
+  /// Empty state detail when a settings search yields no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another keyword, or clear the category filter to search everything.'**
+  String get settingsSearchNoResultsDetail;
+
+  /// Action button to clear the active category filter when no results are found.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all settings'**
+  String get settingsSearchInAllCategories;
+
+  /// Semantics label for the remove icon on an active category filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {category} filter'**
+  String settingsSearchRemoveCategory(String category);
+
+  /// Searchable setting entry title for light/dark/system theme mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme mode'**
+  String get settingsSearchThemeMode;
+
+  /// Searchable setting entry title for theme seed color palette.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme color'**
+  String get settingsSearchThemeColor;
+
+  /// Additional search keywords for theme mode.
+  ///
+  /// In en, this message translates to:
+  /// **'dark night light system theme appearance'**
+  String get settingsSearchDarkModeKeywords;
+
+  /// Additional search keywords for theme color.
+  ///
+  /// In en, this message translates to:
+  /// **'accent palette seed monochrome gray black white color'**
+  String get settingsSearchThemeColorKeywords;
+
+  /// Additional search keywords for background and glass material settings.
+  ///
+  /// In en, this message translates to:
+  /// **'wallpaper photo image blur glass frosted transparent backdrop'**
+  String get settingsSearchBackgroundKeywords;
+
+  /// Additional search keywords for backup and restore settings.
+  ///
+  /// In en, this message translates to:
+  /// **'backup restore zip password encrypt cloud webdav onedrive baidu aliyun 123'**
+  String get settingsSearchBackupKeywords;
+
+  /// Additional search keywords for diary export and third-party import.
+  ///
+  /// In en, this message translates to:
+  /// **'export import pdf word docx epub markdown html csv dayone flomo'**
+  String get settingsSearchExportImportKeywords;
+
+  /// Additional search keywords for day start hour settings.
+  ///
+  /// In en, this message translates to:
+  /// **'day start midnight late night 24 30 hour boundary'**
+  String get settingsSearchDayStartKeywords;
+
+  /// Additional cross-platform search keywords for app lock, passcode, and privacy settings.
+  ///
+  /// In en, this message translates to:
+  /// **'lock passcode pin pattern privacy security'**
+  String get settingsSearchSecurityKeywords;
+
+  /// Additional search keywords for biometric unlock settings on supported platforms.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face touch id face id biometric'**
+  String get settingsSearchBiometricKeywords;
+
+  /// Additional search keywords for screenshot prevention on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'screenshot screen capture block screenshots'**
+  String get settingsSearchSecureScreenKeywords;
+
+  /// Additional search keywords for diary typography settings.
+  ///
+  /// In en, this message translates to:
+  /// **'font typeface size line height letter spacing paragraph indent pangu'**
+  String get settingsSearchTypographyKeywords;
+
+  /// Additional search keywords for navigation bar style and behavior.
+  ///
+  /// In en, this message translates to:
+  /// **'tab bar bottom bar sidebar home screen order hide scroll entry'**
+  String get settingsSearchNavBarKeywords;
+
+  /// Additional search keywords for LAN sync settings.
+  ///
+  /// In en, this message translates to:
+  /// **'lan wifi qr pair device desktop phone sync'**
+  String get settingsSearchSyncKeywords;
+
+  /// Additional search keywords for AI assistant settings.
+  ///
+  /// In en, this message translates to:
+  /// **'ai chat agent api key openai deepseek gemini claude model prompt persona memory'**
+  String get settingsSearchAiKeywords;
+
+  /// Additional search keywords for local MCP server settings.
+  ///
+  /// In en, this message translates to:
+  /// **'mcp server http token port claude cursor local api'**
+  String get settingsSearchMcpKeywords;
 }
 
 class _AppLocalizationsDelegate

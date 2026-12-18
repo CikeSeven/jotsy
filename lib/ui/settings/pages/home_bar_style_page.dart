@@ -24,9 +24,14 @@ import '../widgets/style_editor/style_editor_scaffold.dart';
 /// 改动即时生效；右上角“重置”回到默认外观并提供撤销，栏的行为不受重置
 /// 影响。
 class HomeBarStylePage extends StatefulWidget {
-  const HomeBarStylePage({super.key, required this.settingsService});
+  const HomeBarStylePage({
+    super.key,
+    required this.settingsService,
+    this.initialTabIndex = 0,
+  });
 
   final SettingsService settingsService;
+  final int initialTabIndex;
 
   @override
   State<HomeBarStylePage> createState() => _HomeBarStylePageState();
@@ -74,6 +79,7 @@ class _HomeBarStylePageState extends State<HomeBarStylePage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: _reset,
+      initialIndex: widget.initialTabIndex,
       tabs: <String>[
         l10n.homeBarStyleTabPresets,
         l10n.homeBarStyleTabAppearance,

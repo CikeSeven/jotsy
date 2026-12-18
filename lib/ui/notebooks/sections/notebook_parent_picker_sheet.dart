@@ -36,7 +36,7 @@ class NotebookParentChoice {
 ///
 /// 列出“无（放在书架上）”与能当 [childId]（null 为正在新建的本子）上级的
 /// 日记本：只认 `NotebookTree.parentCandidatesFor`（手动本、不是它自己或它的
-/// 子孙、放过去不超过三层），按树序、子本缩进。[selectedParentId] 为当前的
+/// 子孙），按树序、子本缩进。[selectedParentId] 为当前的
 /// 上级，带勾。点一行即选定返回；面板只负责挑选，写入由调用方完成。
 Future<NotebookParentChoice?> showNotebookParentPickerSheet(
   BuildContext context, {
@@ -138,6 +138,7 @@ class NotebookParentPickerSheet extends ConsumerWidget {
                   builder: (context, ref, _) => NotebookPickRow(
                     notebook: notebook,
                     indent: row.indent,
+                    maxIndent: notebookMaxRowIndent(rows),
                     count: watchNotebookDisplayCount(ref, notebook, counts),
                     state: notebook.id == selectedParentId
                         ? NotebookPickState.all

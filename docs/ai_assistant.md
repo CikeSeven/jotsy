@@ -86,7 +86,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | 功能开关 | `AppFeatures.ai` | 是 | 界面类开关，随“同步设置” |
 | 对话与消息 | Drift `ai_conversations` / `ai_messages` | 完整备份（日记包不带） | 否 |
 | AI 回顾 | Drift `ai_results`（`kind = 'recap'`） | 完整备份（日记包不带） | 是（格式版本 8） |
-| AI 读后回应 | Drift `ai_results`（`kind = 'reply'`） | 完整备份（日记包不带） | 是（格式版本 12） |
+| AI 读后回应 | Drift `ai_results`（`kind = 'reply'`） | 完整备份（日记包不带） | 是（格式版本 13） |
 | AI 记忆与实体 | Drift `ai_memories` / `ai_memory_entities` / `ai_memory_sources` / `ai_memory_log` / `ai_memory_runs` | 完整备份（日记包不带） | 记忆与实体（格式版本 7） |
 | 对话里用户发的图片 | 托管目录 `diary_images/`（与正文、留言图片同一处），路径记在 `ai_messages.images` | 完整备份（整目录） | 否 |
 

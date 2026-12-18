@@ -10,6 +10,7 @@ import 'package:node_diary/core/database/mind_map/mind_map_schema.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_text.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_text_style_options.dart';
 import 'package:node_diary/ui/diaries/providers/diary_typography_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/mind_maps/controllers/mind_map_editing_controller.dart';
@@ -80,8 +81,9 @@ void main() {
     );
 
     for (final (text, size, weight) in <(String, double, FontWeight)>[
-      ('Plan', 20 * 1.45, FontWeight.w700),
-      ('Topic', 20 * 1.1, FontWeight.w600),
+      // 中心主题同正文二级标题、一级主题同四级标题的字号。
+      ('Plan', 20 * kDiaryHeadingScales[1], FontWeight.w700),
+      ('Topic', 20 * kDiaryHeadingScales[3], FontWeight.w600),
       ('Alpha Beta', 20 * 1.2, FontWeight.normal),
       ('Gamma', 20, FontWeight.normal),
     ]) {

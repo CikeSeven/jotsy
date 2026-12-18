@@ -28,8 +28,12 @@ enum DiaryTextAlign {
 }
 
 /// 标题字号相对正文字号的倍数（h1–h6）。随正文字号缩放，不写绝对像素；
-/// 编辑器（`diaryHeadingTextStyle`）与 PDF 导出共用。
-const List<double> kDiaryHeadingScales = [1.75, 1.45, 1.2, 1.1, 1.0, 0.9];
+/// 编辑器（`diaryHeadingTextStyle`）、PDF 导出与思维导图大纲共用。
+///
+/// h1 为 1.5 倍：默认正文 16sp 时正好 24sp，与日记标题（`headlineSmall`）
+/// 同高，不再压过整篇的标题（#605，原 1.75 倍为 28sp）；往下每级约收 10%，
+/// h5 同正文、h6 略小于正文。
+const List<double> kDiaryHeadingScales = [1.5, 1.3, 1.15, 1.05, 1.0, 0.9];
 
 /// 行内字号档位：存在文字的 `size` 属性（见 [kDiaryInlineSize]），正文档不写。
 ///

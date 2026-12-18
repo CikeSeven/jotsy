@@ -27,12 +27,14 @@ class AppSurfacePage extends StatefulWidget {
   const AppSurfacePage({
     super.key,
     required this.settingsService,
+    this.initialTabIndex = 0,
     this.pickImage,
     this.deleteUnreferenced,
     this.resolveImage,
   });
 
   final SettingsService settingsService;
+  final int initialTabIndex;
 
   /// 测试注入：选图、清理与解析文件（缺省经 `AppBackgroundStorageService`）。
   final AppBackgroundImagePicker? pickImage;
@@ -88,6 +90,7 @@ class _AppSurfacePageState extends State<AppSurfacePage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: _reset,
+      initialIndex: widget.initialTabIndex,
       tabs: <String>[l10n.appSurfaceTabBackground, l10n.appSurfaceTabGlass],
       tabViews: () => <Widget>[
         AppSurfaceBackgroundTab(controller: _controller),

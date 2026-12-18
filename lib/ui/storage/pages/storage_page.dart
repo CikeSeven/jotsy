@@ -14,9 +14,11 @@ import '../../app_surface/widgets/app_page_background.dart';
 import '../../ai/controllers/ai_assistant_entry.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
 import '../../settings/pages/app_surface_page.dart';
 import '../../settings/pages/recycle_bin_page.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/delayed_loading_gate.dart';
@@ -220,6 +222,9 @@ class _StoragePageState extends ConsumerState<StoragePage>
       builder: (BuildContext context, double width) {
         final side = FormWidth.extra(width);
         return ListView(
+          scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+            context,
+          ),
           padding: EdgeInsets.fromLTRB(
             side,
             AppSpacing.m,
@@ -250,17 +255,25 @@ class _StoragePageState extends ConsumerState<StoragePage>
               const SizedBox(height: AppSpacing.m),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-                child: StorageLocationCard(
-                  resolution: location,
-                  busy: _busy,
-                  onOpenFolder: () => unawaited(
-                    _locationFlow.openFolder(context, location.activeRoot.path),
+                child: SettingsSpotlightTarget(
+                  id: SettingsSpotlightIds.storageLocation,
+                  foreground: true,
+                  borderRadius: 24,
+                  child: StorageLocationCard(
+                    resolution: location,
+                    busy: _busy,
+                    onOpenFolder: () => unawaited(
+                      _locationFlow.openFolder(
+                        context,
+                        location.activeRoot.path,
+                      ),
+                    ),
+                    onChangeLocation: () =>
+                        run(() => _locationFlow.changeLocation(context)),
+                    onResetDefault: location.isCustomLocation
+                        ? () => run(() => _locationFlow.resetToDefault(context))
+                        : null,
                   ),
-                  onChangeLocation: () =>
-                      run(() => _locationFlow.changeLocation(context)),
-                  onResetDefault: location.isCustomLocation
-                      ? () => run(() => _locationFlow.resetToDefault(context))
-                      : null,
                 ),
               ),
             ],

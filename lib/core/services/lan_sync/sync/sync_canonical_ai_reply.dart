@@ -4,7 +4,7 @@ import '../../../database/app_database.dart';
 import 'sync_canonical_support.dart';
 import 'sync_model.dart';
 
-/// AI 读后回应 ↔ 规范记录（格式版本 12，规格 §2.2 的 `aiReply` 行）。
+/// AI 读后回应 ↔ 规范记录（格式版本 13，规格 §2.2 的 `aiReply` 行）。
 ///
 /// - 只有一个 `main` 分面，仅涵盖 `ai_results` 表中 `kind = 'reply'` 且有
 ///   `diaryId` 的记录（与同表 `kind = 'recap'` 的回顾互相隔离）；

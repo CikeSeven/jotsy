@@ -114,7 +114,10 @@ class BackupPayload {
   factory BackupPayload.fromJson(Map<String, dynamic> decoded) {
     final version = decoded['formatVersion'];
     // 无版本标记时仍严格校验 v1 表结构；明确标记的未知版本不能按空库导入。
-    if (version != null && version != backupFormatVersion) {
+    // 新版同时接受 v1 与 v2（含超过三层日记本嵌套）。
+    if (version != null &&
+        version != backupFormatVersion &&
+        version != backupFormatVersionDeepNotebooks) {
       throw const FormatException('不支持的备份版本');
     }
     final database = decoded['database'];
@@ -586,13 +589,30 @@ class BackupPayload {
     return result;
   }
 
+  /// 根据待导出日记本的实际最大嵌套层数决定备份格式版本：全部在旧版三层
+  /// 上限内时保持 v1 以兼容旧版；存在第 4 层及以上时写入 v2，让旧版直接拒绝
+  /// 导入，避免旧版拆层丢失私密继承。
+  static int formatVersionForNotebooks(Iterable<NotebookRow> notebooks) {
+    final list = notebooks.toList(growable: false);
+    if (list.isEmpty) return backupFormatVersion;
+    final hierarchy = NotebookHierarchy(list);
+    for (final row in list) {
+      if (hierarchy.depthOf(row.notebookId) > backupLegacyNotebookMaxDepth) {
+        return backupFormatVersionDeepNotebooks;
+      }
+    }
+    return backupFormatVersion;
+  }
+
   static Future<Map<String, Object?>> capture({
     required AppDatabase database,
     required SettingsService settingsService,
   }) async {
     // 所有表读取同一个事务快照，避免日记与标签在导出时不同步。
-    final tables = await database.transaction(
-      () async => <String, Object?>{
+    late List<NotebookRow> notebooks;
+    final tables = await database.transaction(() async {
+      notebooks = await database.select(database.notebooks).get();
+      return <String, Object?>{
         'diaries': (await database.select(database.diaries).get())
             .map((row) => row.toJson())
             .toList(),
@@ -611,9 +631,7 @@ class BackupPayload {
         'diaryTemplates': (await database.select(database.diaryTemplates).get())
             .map((row) => row.toJson())
             .toList(),
-        'notebooks': (await database.select(database.notebooks).get())
-            .map((row) => row.toJson())
-            .toList(),
+        'notebooks': notebooks.map((row) => row.toJson()).toList(),
         'diaryNotebooks': (await database.select(database.diaryNotebooks).get())
             .map((row) => row.toJson())
             .toList(),
@@ -663,10 +681,10 @@ class BackupPayload {
         'todoCheckins': (await database.select(database.todoCheckins).get())
             .map((row) => row.toJson())
             .toList(),
-      },
-    );
+      };
+    });
     return {
-      'formatVersion': backupFormatVersion,
+      'formatVersion': formatVersionForNotebooks(notebooks),
       'generatedAt': DateTime.now().toIso8601String(),
       'database': tables,
       'settings': BackupSettings.capture(settingsService),
@@ -737,7 +755,7 @@ class BackupPayload {
       )..where((row) => row.diaryId.isIn(diaries.map((d) => d.diaryId)))).get();
       return (
         json: <String, Object?>{
-          'formatVersion': backupFormatVersion,
+          'formatVersion': formatVersionForNotebooks(notebooks),
           'generatedAt': DateTime.now().toIso8601String(),
           'database': <String, Object?>{
             'diaries': diaries.map((row) => row.toJson()).toList(),

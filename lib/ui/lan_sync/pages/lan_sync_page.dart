@@ -21,6 +21,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../core/services/app_platform.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/delayed_loading_gate.dart';
@@ -162,6 +164,9 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
         final side = FormWidth.gutter(constraints.maxWidth);
         final firstUse = state.peers.isEmpty;
         return ListView(
+          scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+            context,
+          ),
           padding: EdgeInsets.fromLTRB(
             side,
             12,
@@ -209,23 +214,28 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
               onPair: controller.pairWith,
             ),
             const SizedBox(height: 24),
-            ValueListenableBuilder<bool?>(
-              valueListenable: controller.ignoringBatteryOptimizations,
-              builder: (BuildContext context, bool? ignoringBattery, _) =>
-                  LanSyncOptionsSection(
-                    autoSync: state.autoSyncEnabled,
-                    backgroundSync: state.backgroundSyncEnabled,
-                    syncSettings: state.syncSettingsEnabled,
-                    onAutoSyncChanged: controller.setAutoSync,
-                    onBackgroundSyncChanged: controller.setBackgroundSync,
-                    onSyncSettingsChanged: controller.setSyncSettings,
-                    ignoringBatteryOptimizations: ignoringBattery,
-                    onRequestBatteryOptimization: () => unawaited(
-                      controller.requestIgnoreBatteryOptimizations(),
+            SettingsSpotlightTarget(
+              id: SettingsSpotlightIds.lanSyncOptions,
+              foreground: true,
+              borderRadius: 24,
+              child: ValueListenableBuilder<bool?>(
+                valueListenable: controller.ignoringBatteryOptimizations,
+                builder: (BuildContext context, bool? ignoringBattery, _) =>
+                    LanSyncOptionsSection(
+                      autoSync: state.autoSyncEnabled,
+                      backgroundSync: state.backgroundSyncEnabled,
+                      syncSettings: state.syncSettingsEnabled,
+                      onAutoSyncChanged: controller.setAutoSync,
+                      onBackgroundSyncChanged: controller.setBackgroundSync,
+                      onSyncSettingsChanged: controller.setSyncSettings,
+                      ignoringBatteryOptimizations: ignoringBattery,
+                      onRequestBatteryOptimization: () => unawaited(
+                        controller.requestIgnoreBatteryOptimizations(),
+                      ),
+                      onOpenAutoStartSettings: () =>
+                          unawaited(controller.openAutoStartSettings()),
                     ),
-                    onOpenAutoStartSettings: () =>
-                        unawaited(controller.openAutoStartSettings()),
-                  ),
+              ),
             ),
             const SizedBox(height: 16),
             LanSyncFooterLinks(

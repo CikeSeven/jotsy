@@ -12,7 +12,7 @@ import 'package:node_diary/core/services/lan_sync/sync/sync_plan.dart';
 import '../../../../support/lan_sync_two_devices.dart';
 import '../lan_sync_session_harness.dart';
 
-/// AI 读后回应局域网同步（格式版本 12）：
+/// AI 读后回应局域网同步（格式版本 13）：
 /// - 规范记录往返（完整字段、可空字段、损坏 JSON 保留原文、非法结构拒收）；
 /// - 哈希缓存命中与重算；`diary_id` 为空或 null 的脏行不进入同步清单；
 /// - 两台设备各自新增取并集、单条删除经墓碑传播、删除后撤销保留、清空全部 AI 记录传播；
@@ -27,8 +27,8 @@ void main() {
   setUp(EditingSessionRegistry.instance.debugReset);
 
   group('规范记录与边界', () {
-    test('格式版本已提升至 12', () {
-      expect(kSyncFormatVersion, 12);
+    test('格式版本已提升至 13', () {
+      expect(kSyncFormatVersion, 13);
     });
 
     test('完整字段与可空字段往返保持一致并固定 kind=reply 与回顾专属列默认值', () {

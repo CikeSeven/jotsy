@@ -6,8 +6,9 @@ import 'diary_block_selection_container.dart';
 import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
-/// 标题块组件：与上游 `HeadingBlockComponentBuilder` 逐像素一致，仅在文字背后
-/// 挂载 [DiaryHeadingGlowBackdrop]，供标题目录跳转到达时画一次短暂微光（#406）。
+/// 标题块组件：与上游 `HeadingBlockComponentBuilder` 逐像素一致，只有两处
+/// 不同：文字背后挂载 [DiaryHeadingGlowBackdrop]，供标题目录跳转到达时画一次
+/// 短暂微光（#406）；叠标题字阶时保留行内加粗（见 [diaryOverlayHeadingStyle]）。
 ///
 /// 保持 `key: node.key` 挂在顶层块组件上，且 [DiaryHeadingGlowBackdrop] 始终
 /// 留在树里（不发光时 painter 为 null），避免影响光标测量或重挂 `AppFlowyRichText`。
@@ -109,10 +110,12 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
       editorState: editorState,
       textAlign: alignment?.toTextAlign ?? textAlign,
       textSpanDecorator: (textSpan) {
-        var result = textSpan.updateTextStyle(
+        var result = diaryOverlayHeadingStyle(
+          textSpan,
           textStyleWithTextSpan(textSpan: textSpan),
         );
-        result = result.updateTextStyle(
+        result = diaryOverlayHeadingStyle(
+          result,
           widget.textStyleBuilder?.call(level) ?? _defaultTextStyle(level),
         );
         return result;
@@ -193,4 +196,29 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
     final fontSize = fontSizes.elementAtOrNull(level) ?? 18.0;
     return TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold);
   }
+}
+
+/// 把标题字阶叠到每个片段上（同上游 `TextSpan.updateTextStyle`），但片段自己
+/// 比标题更粗时保留片段的字重。
+///
+/// 为什么：上游整层覆盖 `fontWeight`，标题原来统一 Bold 时看不出来；h1、h2
+/// 改用 Medium 后（#605），标题里手动加粗的字会被一起压成 Medium，强调就
+/// 没了。只保留“更粗”：未加粗的片段带的是正文 Regular，照常换成标题字重。
+TextSpan diaryOverlayHeadingStyle(TextSpan span, TextStyle? style) {
+  if (style == null) return span;
+  final own = span.style?.fontWeight;
+  final heading = style.fontWeight;
+  final keepOwn = own != null && heading != null && own.value > heading.value;
+  return span.copyWith(
+    style: span.style?.combine(
+      keepOwn ? style.copyWith(fontWeight: own) : style,
+    ),
+    children: span.children
+        ?.map(
+          (child) => child is TextSpan
+              ? diaryOverlayHeadingStyle(child, style)
+              : child,
+        )
+        .toList(growable: false),
+  );
 }

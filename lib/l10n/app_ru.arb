@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "Записи из этого блокнота видны и при открытии родительского. Не более трёх уровней; умный блокнот можно вложить в другой, но в него нельзя вкладывать блокноты.",
+  "notebookParentFooter": "Записи из этого блокнота видны и при открытии родительского. Умный блокнот можно вложить в другой, но в него нельзя вкладывать блокноты.",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "Некуда вложить: допускается не более трёх уровней, а в умные блокноты нельзя вкладывать другие",
+  "notebookParentPickerEmpty": "Некуда вложить: в умные блокноты нельзя вкладывать другие",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },
@@ -34029,5 +34029,119 @@
   "logRecordingFileError": "Нет доступа к файлу журнала. Повторите попытку.",
   "@logRecordingFileError": {
     "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
+  },
+  "settingsSearchTooltip": "Поиск настроек",
+  "@settingsSearchTooltip": {
+    "description": "Tooltip for the search button in the settings header."
+  },
+  "settingsSearchHint": "Поиск настроек и функций",
+  "@settingsSearchHint": {
+    "description": "Placeholder text in the settings search input field."
+  },
+  "settingsSearchEmptyTip": "Ищите по названию, разделу или описанию. Несколько слов разделяйте пробелом",
+  "@settingsSearchEmptyTip": {
+    "description": "Helper hint shown on the settings search idle screen."
+  },
+  "settingsSearchGroupMore": "Ещё",
+  "@settingsSearchGroupMore": {
+    "description": "Category chip label for the trailing settings group (AI, MCP, About)."
+  },
+  "settingsSearchCommonTitle": "Быстрый доступ",
+  "@settingsSearchCommonTitle": {
+    "description": "Section header for quick-access settings shown when the search input is empty."
+  },
+  "settingsSearchResultCount": "{count, plural, one{{count} настройка} few{{count} настройки} many{{count} настроек} other{{count} настройки}}",
+  "@settingsSearchResultCount": {
+    "description": "Summary label showing the number of matching settings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSearchNoResults": "Подходящие настройки не найдены",
+  "@settingsSearchNoResults": {
+    "description": "Empty state title when a settings search yields no matches."
+  },
+  "settingsSearchNoResultsDetail": "Попробуйте другой запрос или сбросьте фильтр по разделу",
+  "@settingsSearchNoResultsDetail": {
+    "description": "Empty state detail when a settings search yields no matches."
+  },
+  "settingsSearchInAllCategories": "Искать во всех настройках",
+  "@settingsSearchInAllCategories": {
+    "description": "Action button to clear the active category filter when no results are found."
+  },
+  "settingsSearchRemoveCategory": "Снять фильтр «{category}»",
+  "@settingsSearchRemoveCategory": {
+    "description": "Semantics label for the remove icon on an active category filter chip.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSearchThemeMode": "Режим темы",
+  "@settingsSearchThemeMode": {
+    "description": "Searchable setting entry title for light/dark/system theme mode."
+  },
+  "settingsSearchThemeColor": "Цвет темы",
+  "@settingsSearchThemeColor": {
+    "description": "Searchable setting entry title for theme seed color palette."
+  },
+  "settingsSearchDarkModeKeywords": "тёмная светлая ночная системная тема оформление",
+  "@settingsSearchDarkModeKeywords": {
+    "description": "Additional search keywords for theme mode."
+  },
+  "settingsSearchThemeColorKeywords": "палитра акцентный цвет монохром серый чёрный белый",
+  "@settingsSearchThemeColorKeywords": {
+    "description": "Additional search keywords for theme color."
+  },
+  "settingsSearchBackgroundKeywords": "обои фон изображение фото размытие стекло матовое прозрачность",
+  "@settingsSearchBackgroundKeywords": {
+    "description": "Additional search keywords for background and glass material settings."
+  },
+  "settingsSearchBackupKeywords": "резервная копия восстановление архив zip пароль шифрование облако WebDAV OneDrive",
+  "@settingsSearchBackupKeywords": {
+    "description": "Additional search keywords for backup and restore settings."
+  },
+  "settingsSearchExportImportKeywords": "экспорт импорт PDF Word EPUB Markdown HTML CSV",
+  "@settingsSearchExportImportKeywords": {
+    "description": "Additional search keywords for diary export and third-party import."
+  },
+  "settingsSearchDayStartKeywords": "начало дня полночь ночь 24 часа 30 часов граница суток",
+  "@settingsSearchDayStartKeywords": {
+    "description": "Additional search keywords for day start hour settings."
+  },
+  "settingsSearchSecurityKeywords": "блокировка пароль пин-код графический ключ приватность безопасность",
+  "@settingsSearchSecurityKeywords": {
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "отпечаток лицо биометрия",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "скриншот снимок экрана запись экрана",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
+  },
+  "settingsSearchTypographyKeywords": "шрифт размер интервал межстрочный отступ абзац",
+  "@settingsSearchTypographyKeywords": {
+    "description": "Additional search keywords for diary typography settings."
+  },
+  "settingsSearchNavBarKeywords": "панель навигации вкладки боковая порядок стартовая скрывать",
+  "@settingsSearchNavBarKeywords": {
+    "description": "Additional search keywords for navigation bar style and behavior."
+  },
+  "settingsSearchSyncKeywords": "синхронизация локальная сеть Wi-Fi QR сопряжение устройство",
+  "@settingsSearchSyncKeywords": {
+    "description": "Additional search keywords for LAN sync settings."
+  },
+  "settingsSearchAiKeywords": "ИИ чат агент модель API ключ персона память промпт",
+  "@settingsSearchAiKeywords": {
+    "description": "Additional search keywords for AI assistant settings."
+  },
+  "settingsSearchMcpKeywords": "MCP сервер HTTP токен порт локальный API",
+  "@settingsSearchMcpKeywords": {
+    "description": "Additional search keywords for local MCP server settings."
   }
 }

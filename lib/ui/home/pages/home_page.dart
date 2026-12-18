@@ -57,6 +57,7 @@ import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
+import 'package:node_diary/ui/settings/pages/settings_search_page.dart';
 import 'package:node_diary/core/services/app_platform.dart';
 
 import '../../../app/theme/app_breakpoints.dart';

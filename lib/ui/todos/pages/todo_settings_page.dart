@@ -12,10 +12,12 @@ import '../../../core/services/todo_reminders/todo_notification_gateway_plugin.d
 import '../../../core/services/todo_reminders/todo_system_calendar_settings.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_nav_tile.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/form_width.dart';
 import '../controllers/todo_navigation.dart';
@@ -213,78 +215,102 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
             builder: (BuildContext context, BoxConstraints constraints) {
               final side = FormWidth.extra(constraints.maxWidth);
               return ListView(
+                scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+                  context,
+                ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
                   SettingsCardGroup(
                     title: l10n.todoSettingsDisplayGroup,
                     children: <Widget>[
-                      SettingsSwitchTile(
-                        title: l10n.todoShowCompleted,
-                        value: settings.showCompleted,
-                        onChanged: service == null
-                            ? null
-                            : (bool value) => unawaited(
-                                save(settings.copyWith(showCompleted: value)),
-                              ),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoShowCompleted,
+                        child: SettingsSwitchTile(
+                          title: l10n.todoShowCompleted,
+                          value: settings.showCompleted,
+                          onChanged: service == null
+                              ? null
+                              : (bool value) => unawaited(
+                                  save(settings.copyWith(showCompleted: value)),
+                                ),
+                        ),
                       ),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.solidSun,
-                        title: l10n.todoSettingsDefaultView,
-                        value: viewName(settings.defaultView),
-                        onTap: service == null
-                            ? null
-                            : () => unawaited(pickDefaultView()),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoDefaultView,
+                        child: SettingsNavTile(
+                          icon: FontAwesomeIcons.solidSun,
+                          title: l10n.todoSettingsDefaultView,
+                          value: viewName(settings.defaultView),
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(pickDefaultView()),
+                        ),
                       ),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.eye,
-                        title: l10n.todoSettingsRepeatLead,
-                        value: TodoLabels.lead(l10n, settings.repeatLead),
-                        onTap: service == null
-                            ? null
-                            : () => unawaited(pickRepeatLead()),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoRepeatLead,
+                        child: SettingsNavTile(
+                          icon: FontAwesomeIcons.eye,
+                          title: l10n.todoSettingsRepeatLead,
+                          value: TodoLabels.lead(l10n, settings.repeatLead),
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(pickRepeatLead()),
+                        ),
                       ),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.inbox,
-                        title: l10n.todoSettingsDefaultList,
-                        value: defaultListName() ?? l10n.todoViewInbox,
-                        onTap: service == null
-                            ? null
-                            : () => unawaited(pickDefaultList()),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoDefaultList,
+                        child: SettingsNavTile(
+                          icon: FontAwesomeIcons.inbox,
+                          title: l10n.todoSettingsDefaultList,
+                          value: defaultListName() ?? l10n.todoViewInbox,
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(pickDefaultList()),
+                        ),
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.todoSettingsSmartParse,
-                        subtitle: l10n.todoSettingsSmartParseSubtitle,
-                        value: settings.smartParse,
-                        onChanged: service == null
-                            ? null
-                            : (bool value) => unawaited(
-                                save(settings.copyWith(smartParse: value)),
-                              ),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.todoSmartParse,
+                        child: SettingsSwitchTile(
+                          title: l10n.todoSettingsSmartParse,
+                          subtitle: l10n.todoSettingsSmartParseSubtitle,
+                          value: settings.smartParse,
+                          onChanged: service == null
+                              ? null
+                              : (bool value) => unawaited(
+                                  save(settings.copyWith(smartParse: value)),
+                                ),
+                        ),
                       ),
                       // 滑动只在手机上有；桌面用右键菜单。
                       if (!AppPlatform.isDesktop) ...<Widget>[
-                        SettingsNavTile(
-                          icon: FontAwesomeIcons.leftLong,
-                          title: l10n.todoSettingsSwipeLeft,
-                          value: todoSwipeActionLabel(
-                            l10n,
-                            settings.swipeLeft.effective(focusEnabled: focusOn),
+                        SettingsSpotlightTarget(
+                          id: SettingsSpotlightIds.todoSwipeActions,
+                          child: SettingsNavTile(
+                            icon: FontAwesomeIcons.leftLong,
+                            title: l10n.todoSettingsSwipeLeft,
+                            value: todoSwipeActionLabel(
+                              l10n,
+                              settings.swipeLeft.effective(
+                                focusEnabled: focusOn,
+                              ),
+                            ),
+                            onTap: service == null
+                                ? null
+                                : () => unawaited(() async {
+                                    final action =
+                                        await showTodoSwipeActionSheet(
+                                          context,
+                                          title: l10n.todoSettingsSwipeLeft,
+                                          current: settings.swipeLeft,
+                                          focusEnabled: focusOn,
+                                        );
+                                    if (action != null) {
+                                      await save(
+                                        settings.copyWith(swipeLeft: action),
+                                      );
+                                    }
+                                  }()),
                           ),
-                          onTap: service == null
-                              ? null
-                              : () => unawaited(() async {
-                                  final action = await showTodoSwipeActionSheet(
-                                    context,
-                                    title: l10n.todoSettingsSwipeLeft,
-                                    current: settings.swipeLeft,
-                                    focusEnabled: focusOn,
-                                  );
-                                  if (action != null) {
-                                    await save(
-                                      settings.copyWith(swipeLeft: action),
-                                    );
-                                  }
-                                }()),
                         ),
                         SettingsNavTile(
                           icon: FontAwesomeIcons.rightLong,
@@ -316,62 +342,82 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                   ),
                   if (AppPlatform.supportsReminders) ...<Widget>[
                     const SizedBox(height: 16),
-                    TodoRemindersSettingsGroup(
-                      settings: settings,
-                      status: ref.watch(todoReminderSystemStatusProvider).value,
-                      onSave: service == null ? null : save,
-                      onRequestPermission: _requestPermission,
-                      onFixPermission: () => unawaited(_fixPermission()),
-                      onFixExactAlarm: () => unawaited(_fixExactAlarm()),
-                      onFixBattery: () => unawaited(_fixBatteryOptimization()),
-                      systemCalendarSection:
-                          AppPlatform.supportsSystemCalendarSync ||
-                              AppPlatform.supportsCalendarIcsExport
-                          ? TodoSystemCalendarSettingsSection(
-                              settings: calendarSettings,
-                              systemStatus: calendarStatus,
-                              syncState: calendarSyncState,
-                              enabled: service != null,
-                              onToggle: (bool value) async {
-                                await toggleTodoSystemCalendar(
-                                  context,
-                                  ref,
-                                  enable: value,
-                                );
-                              },
-                              onFixPermission: () =>
-                                  fixTodoSystemCalendarPermission(context, ref),
-                              onSaveSettings: saveCalendar,
-                              onCreateDedicatedCalendar: () =>
-                                  createDedicatedTodoCalendar(context, ref),
-                              onSyncNow: () => syncTodoSystemCalendarNow(ref),
-                              onExportIcs: () =>
-                                  exportTodoCalendarIcs(context, ref),
-                            )
-                          : null,
-                      onShowReliability: () => unawaited(
-                        showTodoReliabilitySheet(
-                          context,
-                          onFixNotification: _fixPermission,
-                          onFixExactAlarm: _fixExactAlarm,
-                          onFixBattery: _fixBatteryOptimization,
-                          onOpenAutoStart: _openAutoStart,
-                          onEnableCalendarSync: () async {
-                            await toggleTodoSystemCalendar(
-                              context,
-                              ref,
-                              enable: true,
-                            );
-                          },
+                    SettingsSpotlightTarget(
+                      id: SettingsSpotlightIds.todoReminders,
+                      foreground: true,
+                      borderRadius: 24,
+                      child: TodoRemindersSettingsGroup(
+                        settings: settings,
+                        status: ref
+                            .watch(todoReminderSystemStatusProvider)
+                            .value,
+                        onSave: service == null ? null : save,
+                        onRequestPermission: _requestPermission,
+                        onFixPermission: () => unawaited(_fixPermission()),
+                        onFixExactAlarm: () => unawaited(_fixExactAlarm()),
+                        onFixBattery: () =>
+                            unawaited(_fixBatteryOptimization()),
+                        systemCalendarSection:
+                            AppPlatform.supportsSystemCalendarSync ||
+                                AppPlatform.supportsCalendarIcsExport
+                            ? SettingsSpotlightTarget(
+                                id: SettingsSpotlightIds.todoSystemCalendar,
+                                child: TodoSystemCalendarSettingsSection(
+                                  settings: calendarSettings,
+                                  systemStatus: calendarStatus,
+                                  syncState: calendarSyncState,
+                                  enabled: service != null,
+                                  onToggle: (bool value) async {
+                                    await toggleTodoSystemCalendar(
+                                      context,
+                                      ref,
+                                      enable: value,
+                                    );
+                                  },
+                                  onFixPermission: () =>
+                                      fixTodoSystemCalendarPermission(
+                                        context,
+                                        ref,
+                                      ),
+                                  onSaveSettings: saveCalendar,
+                                  onCreateDedicatedCalendar: () =>
+                                      createDedicatedTodoCalendar(context, ref),
+                                  onSyncNow: () =>
+                                      syncTodoSystemCalendarNow(ref),
+                                  onExportIcs: () =>
+                                      exportTodoCalendarIcs(context, ref),
+                                ),
+                              )
+                            : null,
+                        onShowReliability: () => unawaited(
+                          showTodoReliabilitySheet(
+                            context,
+                            onFixNotification: _fixPermission,
+                            onFixExactAlarm: _fixExactAlarm,
+                            onFixBattery: _fixBatteryOptimization,
+                            onOpenAutoStart: _openAutoStart,
+                            onEnableCalendarSync: () async {
+                              await toggleTodoSystemCalendar(
+                                context,
+                                ref,
+                                enable: true,
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
                   ],
                   if (focusOn) ...<Widget>[
                     const SizedBox(height: 16),
-                    TodoFocusSettingsGroup(
-                      settings: settings,
-                      onSave: service == null ? null : save,
+                    SettingsSpotlightTarget(
+                      id: SettingsSpotlightIds.todoFocusGroup,
+                      foreground: true,
+                      borderRadius: 24,
+                      child: TodoFocusSettingsGroup(
+                        settings: settings,
+                        onSave: service == null ? null : save,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),

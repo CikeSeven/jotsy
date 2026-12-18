@@ -334,6 +334,11 @@ class SettingsService {
   /// 键列表里。
   static const _keyDiarySearchPreferences = 'app.search.preferences';
 
+  /// 设置搜索页的最近搜索记录（单个 JSON 字符串，格式与容错见
+  /// `SettingsSearchPreferences`）。本机偏好：不随备份导出、不参与同步，
+  /// 所以不在备份快照（`captureBackupSnapshot`）的键列表里。
+  static const _keySettingsSearchPreferences = 'app.settings.settings_search';
+
   /// 存储管理页的排序、视图与压缩档位（单个 JSON 字符串，格式与容错见
   /// `StoragePreferences`）。本机偏好：不随备份导出、不参与同步，不在备份
   /// 快照（`captureBackupSnapshot`）的键列表里。
@@ -617,6 +622,12 @@ class SettingsService {
   /// 搜索页偏好原文；类型不符的旧值按未设置处理。
   String? get diarySearchPreferencesRaw {
     final value = _prefs.get(_keyDiarySearchPreferences);
+    return value is String ? value : null;
+  }
+
+  /// 设置搜索页偏好原文；类型不符的旧值按未设置处理。
+  String? get settingsSearchPreferencesRaw {
+    final value = _prefs.get(_keySettingsSearchPreferences);
     return value is String ? value : null;
   }
 
@@ -1021,6 +1032,12 @@ class SettingsService {
 
   Future<void> setDiarySearchPreferencesRaw(String value) async {
     await _writePreference(_prefs.setString(_keyDiarySearchPreferences, value));
+  }
+
+  Future<void> setSettingsSearchPreferencesRaw(String value) async {
+    await _writePreference(
+      _prefs.setString(_keySettingsSearchPreferences, value),
+    );
   }
 
   Future<void> setStoragePreferencesRaw(String value) async {

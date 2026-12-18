@@ -67,8 +67,8 @@ class NotebookView {
       effectiveVisibility != NotebookVisibility.normal &&
       (!isManual || visibility.index < effectiveVisibility.index);
 
-  /// 还能不能在它下面建子本：手动本，且没到最深一层。
-  bool get canHaveChildren => isManual && depth < kNotebookMaxDepth;
+  /// 还能不能在它下面建子本：只有手动本能当上级（不限层数）。
+  bool get canHaveChildren => isManual;
 
   /// 封面版式、纹理与取景。
   NotebookCoverStyle get coverStyle => payload.coverStyle;

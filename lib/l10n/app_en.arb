@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "Its entries also show up when you open the parent. Up to three levels; smart notebooks can sit inside another notebook but can't hold sub-notebooks.",
+  "notebookParentFooter": "Its entries also show up when you open the parent. Smart notebooks can sit inside another notebook, but can't hold sub-notebooks.",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "No notebook can hold this one: up to three levels, and smart notebooks can't hold sub-notebooks",
+  "notebookParentPickerEmpty": "No notebook can hold this one: smart notebooks can't hold sub-notebooks",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },
@@ -34029,5 +34029,119 @@
   "logRecordingFileError": "Could not access the log file. Please try again.",
   "@logRecordingFileError": {
     "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
+  },
+  "settingsSearchTooltip": "Search settings",
+  "@settingsSearchTooltip": {
+    "description": "Tooltip for the search button in the settings header."
+  },
+  "settingsSearchHint": "Search settings, features, or options",
+  "@settingsSearchHint": {
+    "description": "Placeholder text in the settings search input field."
+  },
+  "settingsSearchEmptyTip": "Search by setting name, section, or keyword. Separate multiple words with spaces.",
+  "@settingsSearchEmptyTip": {
+    "description": "Helper hint shown on the settings search idle screen."
+  },
+  "settingsSearchGroupMore": "More",
+  "@settingsSearchGroupMore": {
+    "description": "Category chip label for the trailing settings group (AI, MCP, About)."
+  },
+  "settingsSearchCommonTitle": "Quick access",
+  "@settingsSearchCommonTitle": {
+    "description": "Section header for quick-access settings shown when the search input is empty."
+  },
+  "settingsSearchResultCount": "{count, plural, =1{1 setting} other{{count} settings}}",
+  "@settingsSearchResultCount": {
+    "description": "Summary label showing the number of matching settings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSearchNoResults": "No matching settings",
+  "@settingsSearchNoResults": {
+    "description": "Empty state title when a settings search yields no matches."
+  },
+  "settingsSearchNoResultsDetail": "Try another keyword, or clear the category filter to search everything.",
+  "@settingsSearchNoResultsDetail": {
+    "description": "Empty state detail when a settings search yields no matches."
+  },
+  "settingsSearchInAllCategories": "Search all settings",
+  "@settingsSearchInAllCategories": {
+    "description": "Action button to clear the active category filter when no results are found."
+  },
+  "settingsSearchRemoveCategory": "Remove {category} filter",
+  "@settingsSearchRemoveCategory": {
+    "description": "Semantics label for the remove icon on an active category filter chip.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSearchThemeMode": "Theme mode",
+  "@settingsSearchThemeMode": {
+    "description": "Searchable setting entry title for light/dark/system theme mode."
+  },
+  "settingsSearchThemeColor": "Theme color",
+  "@settingsSearchThemeColor": {
+    "description": "Searchable setting entry title for theme seed color palette."
+  },
+  "settingsSearchDarkModeKeywords": "dark night light system theme appearance",
+  "@settingsSearchDarkModeKeywords": {
+    "description": "Additional search keywords for theme mode."
+  },
+  "settingsSearchThemeColorKeywords": "accent palette seed monochrome gray black white color",
+  "@settingsSearchThemeColorKeywords": {
+    "description": "Additional search keywords for theme color."
+  },
+  "settingsSearchBackgroundKeywords": "wallpaper photo image blur glass frosted transparent backdrop",
+  "@settingsSearchBackgroundKeywords": {
+    "description": "Additional search keywords for background and glass material settings."
+  },
+  "settingsSearchBackupKeywords": "backup restore zip password encrypt cloud webdav onedrive baidu aliyun 123",
+  "@settingsSearchBackupKeywords": {
+    "description": "Additional search keywords for backup and restore settings."
+  },
+  "settingsSearchExportImportKeywords": "export import pdf word docx epub markdown html csv dayone flomo",
+  "@settingsSearchExportImportKeywords": {
+    "description": "Additional search keywords for diary export and third-party import."
+  },
+  "settingsSearchDayStartKeywords": "day start midnight late night 24 30 hour boundary",
+  "@settingsSearchDayStartKeywords": {
+    "description": "Additional search keywords for day start hour settings."
+  },
+  "settingsSearchSecurityKeywords": "lock passcode pin pattern privacy security",
+  "@settingsSearchSecurityKeywords": {
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "fingerprint face touch id face id biometric",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "screenshot screen capture block screenshots",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
+  },
+  "settingsSearchTypographyKeywords": "font typeface size line height letter spacing paragraph indent pangu",
+  "@settingsSearchTypographyKeywords": {
+    "description": "Additional search keywords for diary typography settings."
+  },
+  "settingsSearchNavBarKeywords": "tab bar bottom bar sidebar home screen order hide scroll entry",
+  "@settingsSearchNavBarKeywords": {
+    "description": "Additional search keywords for navigation bar style and behavior."
+  },
+  "settingsSearchSyncKeywords": "lan wifi qr pair device desktop phone sync",
+  "@settingsSearchSyncKeywords": {
+    "description": "Additional search keywords for LAN sync settings."
+  },
+  "settingsSearchAiKeywords": "ai chat agent api key openai deepseek gemini claude model prompt persona memory",
+  "@settingsSearchAiKeywords": {
+    "description": "Additional search keywords for AI assistant settings."
+  },
+  "settingsSearchMcpKeywords": "mcp server http token port claude cursor local api",
+  "@settingsSearchMcpKeywords": {
+    "description": "Additional search keywords for local MCP server settings."
   }
 }

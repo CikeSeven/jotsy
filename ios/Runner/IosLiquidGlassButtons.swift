@@ -33,10 +33,12 @@ final class IosLiquidGlassButtonsFactory: NSObject, FlutterPlatformViewFactory {
 @available(iOS 26.0, *)
 private final class IosLiquidGlassButtonsView: NSObject, FlutterPlatformView {
   private let group: GlassButtonGroup
+  private let surface: UIView
   private let channel: FlutterMethodChannel
 
   init(frame: CGRect, state: [String: Any], channel: FlutterMethodChannel) {
     group = GlassButtonGroup(frame: frame)
+    surface = IosTopBarGlassFrame.wrap(group, outset: state["topBarOutset"] as? Double)
     self.channel = channel
     super.init()
     group.onAction = { [weak self] id in
@@ -64,7 +66,7 @@ private final class IosLiquidGlassButtonsView: NSObject, FlutterPlatformView {
     channel.setMethodCallHandler(nil)
   }
 
-  func view() -> UIView { group }
+  func view() -> UIView { surface }
 }
 
 @available(iOS 26.0, *)
@@ -80,6 +82,18 @@ final class GlassButtonGroup: UIView {
   private var buttons: [String: UIButton] = [:]
 
   func apply(_ changes: [String: Any]) {
+    // 弹层或滑出动画可能在手指松开前接管。停掉跟踪而不是禁用每个按钮，
+    // 让遮罩下面的图标保持原色，返回时也不必重新创建整组玻璃。
+    if let interactive = changes["interactive"] as? Bool, interactive != isUserInteractionEnabled {
+      isUserInteractionEnabled = interactive
+      accessibilityElementsHidden = !interactive
+      if !interactive {
+        for button in buttons.values {
+          button.cancelTracking(with: nil)
+          button.contextMenuInteraction?.dismissMenu()
+        }
+      }
+    }
     if let dark = changes["dark"] as? Bool {
       overrideUserInterfaceStyle = dark ? .dark : .light
     }
@@ -170,7 +184,8 @@ final class GlassButtonGroup: UIView {
     }
     menu.install(on: button) { [weak self, weak button] actionID in
       // UIKit 持有展开时的菜单副本；换篇或按钮移除后不能再执行旧版本操作。
-      guard let self, let button, button.isEnabled, let id = button.accessibilityIdentifier,
+      guard let self, self.isUserInteractionEnabled, let button, button.isEnabled,
+            let id = button.accessibilityIdentifier,
             self.buttons[id] === button,
             self.items.first(where: { $0.id == id })?.menu?.allows(actionID) == true else { return }
       self.onMenuAction?(actionID)
@@ -178,7 +193,8 @@ final class GlassButtonGroup: UIView {
   }
 
   @objc private func activate(_ button: UIButton) {
-    guard button.isEnabled, let id = button.accessibilityIdentifier, buttons[id] === button else {
+    guard isUserInteractionEnabled, button.isEnabled,
+          let id = button.accessibilityIdentifier, buttons[id] === button else {
       return
     }
     onAction?(id)
@@ -207,7 +223,7 @@ final class GlassButtonGroup: UIView {
   }
 
   override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-    guard !items.isEmpty, bounds.contains(point) else { return false }
+    guard isUserInteractionEnabled, !items.isEmpty, bounds.contains(point) else { return false }
     if toolbar {
       // 面板区域需要完整透传给 Flutter；这里和 Dart 侧同时限制命中，
       // 不能让底下整片交互玻璃抢走上方颜色面板、输入框和滚动手势。

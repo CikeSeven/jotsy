@@ -15,6 +15,23 @@ import 'expressive_test_theme.dart';
 const glassIslandType = 'jotsy/ios_liquid_glass_island';
 const glassButtonsType = 'jotsy/ios_liquid_glass_buttons';
 
+Finder topBarGlassGroup({required bool leading}) => find.byWidgetPredicate((
+  widget,
+) {
+  if (widget is! UiKitView || widget.viewType != glassButtonsType) return false;
+  final items = (widget.creationParams! as Map)['items'] as List;
+  final firstId = (items.first as Map)['id'];
+  return leading == (firstId == 'back' || firstId == 'cancel');
+});
+
+/// 区分 UIKit 的合成矩形与真正可见的胶囊，外沿留白不能算进布局和点击区域。
+Rect topBarGlassRect(WidgetTester tester, Finder native) {
+  final params = tester.widget<UiKitView>(native).creationParams! as Map;
+  final outset = params['topBarOutset'] as double;
+  expect(outset, greaterThan(0));
+  return tester.getRect(native).deflate(outset);
+}
+
 class TestIosPlatformView {
   TestIosPlatformView(this.messenger, Map arguments)
     : channel = MethodChannel("${arguments['viewType']}_${arguments['id']}") {

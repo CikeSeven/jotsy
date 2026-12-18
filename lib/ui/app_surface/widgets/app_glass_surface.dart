@@ -58,6 +58,7 @@ class AppGlassSurface extends StatelessWidget {
     this.blur = AppGlassBlur.auto,
     this.shadow = false,
     this.showBorder = true,
+    this.clipForeground = true,
     this.bottomHairline,
     this.backdropKey,
     required this.child,
@@ -77,6 +78,7 @@ class AppGlassSurface extends StatelessWidget {
   /// 是否画四周描边（设置关闭描边时本来就不画）。铺满整宽的顶栏传 false，
   /// 改用 [bottomHairline]。
   final bool showBorder;
+  final bool clipForeground;
 
   /// 底部细线颜色，通常传 `AppGlass.of(context).hairline`（设置关闭描边时
   /// 为 null）；null 不画。只适合直角表面。
@@ -114,6 +116,7 @@ class AppGlassSurface extends StatelessWidget {
       fill: glass.fill,
       blurSigma: glass.blurSigma,
       blur: wantsBlur && glass.canBlur,
+      clipForeground: clipForeground,
       border: showBorder ? glass.border : null,
       bottomHairline: bottomHairline,
       shadowColor: shadow ? glass.shadowColor : null,

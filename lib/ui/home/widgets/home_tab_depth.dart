@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../app/theme/app_radii.dart';
+import '../../../core/services/app_platform.dart';
 
 /// 首页翻页途中每一页的景深：离视口中心越远，越缩成一张带圆角的卡片并
 /// 压暗，落位时铺满。点按切页与手指滑动走同一套效果（都只看页码）。
@@ -193,7 +194,7 @@ class RenderHomeTabDepth extends RenderBox
 
   final LayerHandle<TransformLayer> _transformLayer =
       LayerHandle<TransformLayer>();
-  final LayerHandle<ClipRRectLayer> _clipLayer = LayerHandle<ClipRRectLayer>();
+  final LayerHandle<ContainerLayer> _clipLayer = LayerHandle<ContainerLayer>();
 
   /// 最近一次读到的距离（已夹到 0…1）。页码变化而距离不变时（如远处的页
   /// 一直是 1）不重绘。
@@ -519,29 +520,51 @@ class RenderHomeTabDepth extends RenderBox
       context.canvas.drawRect(offset & size, Paint()..color = stage);
     }
     final bounds = Offset.zero & size;
+    final card = RRect.fromRectAndRadius(bounds, Radius.circular(spec.radius));
+    // iOS 在非矩形裁切下会保留 UIKit 下的 Flutter 画面，导致透明外框内的
+    // 蒙层在底图和前景各画一次。用矩形限界，再用不透明舞台色补出四角。
+    final maskCorners = AppPlatform.isIOS && stage != null && stage.a == 1;
+    void paintCard(PaintingContext context, Offset offset) {
+      if (_hasBackground) context.paintChild(_background, offset);
+      context.paintChild(_page, offset);
+      final scrim = _scrimColor;
+      if (spec.dim > 0 && scrim.a > 0) {
+        context.canvas.drawRect(
+          offset & size,
+          Paint()..color = scrim.withValues(alpha: scrim.a * spec.dim),
+        );
+      }
+      if (maskCorners) {
+        context.canvas.drawDRRect(
+          RRect.fromRectAndRadius(offset & size, Radius.zero),
+          card.shift(offset),
+          Paint()..color = stage,
+        );
+      }
+    }
+
     _transformLayer.layer = context.pushTransform(
       needsCompositing,
       offset,
       _transformFor(spec.scale),
       (PaintingContext context, Offset offset) {
-        _clipLayer.layer = context.pushClipRRect(
-          needsCompositing,
-          offset,
-          bounds,
-          RRect.fromRectAndRadius(bounds, Radius.circular(spec.radius)),
-          (PaintingContext context, Offset offset) {
-            if (_hasBackground) context.paintChild(_background, offset);
-            context.paintChild(_page, offset);
-            final scrim = _scrimColor;
-            if (spec.dim > 0 && scrim.a > 0) {
-              context.canvas.drawRect(
-                offset & size,
-                Paint()..color = scrim.withValues(alpha: scrim.a * spec.dim),
+        final previous = _clipLayer.layer;
+        _clipLayer.layer = maskCorners
+            ? context.pushClipRect(
+                needsCompositing,
+                offset,
+                bounds,
+                paintCard,
+                oldLayer: previous is ClipRectLayer ? previous : null,
+              )
+            : context.pushClipRRect(
+                needsCompositing,
+                offset,
+                bounds,
+                card,
+                paintCard,
+                oldLayer: previous is ClipRRectLayer ? previous : null,
               );
-            }
-          },
-          oldLayer: _clipLayer.layer,
-        );
       },
       oldLayer: _transformLayer.layer,
     );

@@ -55,6 +55,29 @@ class IosLiquidGlassScope extends InheritedWidget {
       native != oldWidget.native;
 }
 
+/// Flutter 只在平台视图矩形内合成上层遮罩。把 UIKit 的阴影与按压透镜也
+/// 包进这个矩形，原生端再内缩同样的距离；布局、命中和角标仍以原岛为准。
+class IosTopBarGlassFrame extends StatelessWidget {
+  const IosTopBarGlassFrame({super.key, required this.child});
+
+  static const double outset = 40;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned.fill(
+        left: -outset,
+        top: -outset,
+        right: -outset,
+        bottom: -outset,
+        child: child,
+      ),
+    ],
+  );
+}
+
 /// 默认原生玻璃只绘制外壳，不接受触摸、焦点或读屏；内容的尺寸决定平台视图的
 /// 大小，面板展开时无需重建视图。未指定圆角时保留顶栏浮岛原有胶囊形状。
 class IosLiquidGlassSurface extends StatelessWidget {
@@ -87,6 +110,7 @@ class IosLiquidGlassSurface extends StatelessWidget {
           viewType: 'jotsy/ios_liquid_glass_island',
           creationParams: {
             'dark': dark,
+            if (radius == null) 'topBarOutset': IosTopBarGlassFrame.outset,
             'cornerRadius': ?radius,
             if (topCornersOnly) 'topCornersOnly': true,
           },
@@ -95,6 +119,9 @@ class IosLiquidGlassSurface extends StatelessWidget {
         ),
       ),
     );
+    final background = radius == null
+        ? IosTopBarGlassFrame(child: passive)
+        : passive;
     final builder = backgroundBuilder;
     return Stack(
       fit: StackFit.passthrough,
@@ -107,9 +134,9 @@ class IosLiquidGlassSurface extends StatelessWidget {
             child: Offstage(
               offstage: reveal == 0,
               child: builder == null
-                  ? passive
+                  ? background
                   : LayoutBuilder(
-                      builder: (context, _) => builder(context, passive),
+                      builder: (context, _) => builder(context, background),
                     ),
             ),
           ),

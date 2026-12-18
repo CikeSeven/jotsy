@@ -152,6 +152,32 @@ void main() {
       expect(_transformLayers(tester), 1);
     });
 
+    testWidgets('iOS 实时切页保留舞台圆角和单层压暗，落位释放裁切', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(402, 874);
+      addTearDown(tester.view.reset);
+      final position = ValueNotifier<double>(0.5);
+      addTearDown(position.dispose);
+      final render = await _pumpDepth(tester, position: position);
+      expect(_hasClip(tester), isFalse);
+      expect(tester.layers.whereType<ClipRectLayer>(), hasLength(1));
+      final root = tester.layers.whereType<OffsetLayer>().first;
+      final image = root.toImageSync(Offset.zero & render.size);
+      addTearDown(image.dispose);
+      final inset = (1 - render.debugSpec.scale) / 2;
+      final left = (render.size.width * inset).round();
+      final top = (render.size.height * inset).round();
+      expect(
+        await _pixel(tester, image, left + 2, top + 2),
+        const Color(0xFF101010),
+      );
+      final inside = await _pixel(tester, image, left + 40, top + 2);
+      expect(inside.r * 255, closeTo(250 * (1 - render.debugSpec.dim), 1));
+      position.value = 0;
+      await tester.pump();
+      expect(tester.layers.whereType<ClipRectLayer>(), isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('measures the distance from its own index', (tester) async {
       final position = ValueNotifier<double>(0.25);
       addTearDown(position.dispose);

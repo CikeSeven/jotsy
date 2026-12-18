@@ -156,6 +156,7 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
     final theme = Theme.of(context);
     final reveal = GlassReveal.of(context);
     final route = ModalRoute.of(context);
+    final interactive = reveal >= 0.05 && route?.isCurrent != false;
     final view = SizedBox(
       width: FloatingIsland.height * actions.length,
       height: FloatingIsland.height,
@@ -166,22 +167,26 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
           actions.values,
           IosNativeHomeHitRegion(
             contains: _contains,
-            child: IosNativeHomePlatformView(
-              viewType: 'jotsy/ios_liquid_glass_buttons',
-              gestureRecognizers: _gestures,
-              state: {
-                'dark': theme.brightness == Brightness.dark,
-                'rtl': Directionality.of(context) == TextDirection.rtl,
-                'back': widget.back,
-                'items': [
-                  for (final action in actions.values)
-                    _item(action, theme.colorScheme),
-                ],
-              },
-              onNativeCall: (call) {
-                if (reveal < 0.05 || route?.isCurrent == false) return;
-                _activate(call);
-              },
+            child: IosTopBarGlassFrame(
+              child: IosNativeHomePlatformView(
+                viewType: 'jotsy/ios_liquid_glass_buttons',
+                gestureRecognizers: _gestures,
+                state: {
+                  'topBarOutset': IosTopBarGlassFrame.outset,
+                  'interactive': interactive,
+                  'dark': theme.brightness == Brightness.dark,
+                  'rtl': Directionality.of(context) == TextDirection.rtl,
+                  'back': widget.back,
+                  'items': [
+                    for (final action in actions.values)
+                      _item(action, theme.colorScheme),
+                  ],
+                },
+                onNativeCall: (call) {
+                  if (!interactive || route?.isCurrent == false) return;
+                  _activate(call);
+                },
+              ),
             ),
           ),
         ),

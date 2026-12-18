@@ -8,6 +8,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../glass/glass_reveal.dart';
 import '../glass/glass_surface.dart';
+import '../glass/ios_liquid_glass_surface.dart';
 import '../width_layout_builder.dart';
 import 'floating_island.dart';
 
@@ -82,26 +83,52 @@ class FloatingTopBar extends StatelessWidget {
         );
       },
     );
-    return AnimatedBuilder(
-      animation: reveal,
-      child: row,
-      builder: (BuildContext context, Widget? child) {
-        final value = reveal.value;
-        final opacity = value.clamp(0.0, 1.0);
-        final hidden = opacity < 0.05;
-        return IgnorePointer(
-          ignoring: hidden,
-          child: ExcludeSemantics(
-            excluding: hidden,
-            child: Transform.translate(
-              offset: Offset(0, -(top + extent) * (1 - value)),
-              child: FloatingIslandReveal(progress: opacity, child: child!),
+    return IosLiquidGlassScope.resolve(context, (native) {
+      final travel = extent + (native ? IosTopBarGlassFrame.outset : top);
+      final islands = AnimatedBuilder(
+        animation: reveal,
+        child: row,
+        builder: (BuildContext context, Widget? child) {
+          final value = reveal.value;
+          final opacity = value.clamp(0.0, 1.0);
+          final hidden = opacity < 0.05;
+          return IgnorePointer(
+            ignoring: hidden,
+            child: ExcludeSemantics(
+              excluding: hidden,
+              child: Transform.translate(
+                offset: Offset(0, -travel * (1 - value)),
+                child: FloatingIslandReveal(
+                  progress: native && hidden ? 0 : opacity,
+                  child: child!,
+                ),
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+      if (!native) return islands;
+      return ClipRect(clipper: _StatusBarClip(top), child: islands);
+    });
   }
+}
+
+/// UIKit 不随 Flutter 淡出。裁切固定在安全区下沿，不能跟着岛一起平移，
+/// 否则按钮会扫过时钟和电池。下方留出玻璃投影和弹簧过冲的空间。
+class _StatusBarClip extends CustomClipper<Rect> {
+  const _StatusBarClip(this.top);
+  final double top;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    0,
+    top,
+    size.width,
+    size.height + IosTopBarGlassFrame.outset,
+  );
+
+  @override
+  bool shouldReclip(_StatusBarClip oldClipper) => oldClipper.top != top;
 }
 
 /// 状态栏到浮岛中下部的渐隐带（经 [GlassSurface.fadeToBottom]，`fadeFraction`

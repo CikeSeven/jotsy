@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_top_bar.dart';
+import 'package:node_diary/ui/widgets/app_modal/app_modal_bottom_sheet.dart';
 import 'package:node_diary/ui/widgets/expressive_icon_swap.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_action_island.dart';
@@ -187,10 +188,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(harness.buttons.single, same(group));
       expect(find.byType(UiKitView), visible ? findsOneWidget : findsNothing);
+      expect(group.state['interactive'], visible);
       await group.send('onAction', 'save');
       await group.send('onMenuAction', deleteId);
       expect(log, visible ? ['save:A', 'delete:A'] : isEmpty);
     }
+  }, variant: _ios);
+
+  testWidgets('面板遮挡期间停止原生按压与菜单，关闭后原位恢复', (tester) async {
+    final log = <String>[];
+    await pumpGlassIsland(tester, _actions(log));
+    final group = harness.buttons.single;
+    final context = tester.element(find.byType(FloatingActionIsland));
+    final sheet = showAppModalBottomSheet<void>(
+      context: context,
+      builder: (_) => const SizedBox(height: 180),
+    );
+    await tester.pumpAndSettle();
+    expect(group.updates.single, {'interactive': false});
+    await group.send('onAction', 'save');
+    await group.send('onMenuAction', _menu(group).last['id']);
+    expect(log, isEmpty);
+    Navigator.of(context).pop();
+    await tester.pumpAndSettle();
+    await sheet;
+    expect(harness.buttons.single, same(group));
+    expect(group.updates.last, {'interactive': true});
+    await group.send('onAction', 'save');
+    expect(log, ['save:A']);
   }, variant: _ios);
 
   testWidgets('图标、禁用与布局方向增量同步，按钮仅调用当前回调', (tester) async {

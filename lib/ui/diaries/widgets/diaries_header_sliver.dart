@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../home/widgets/home_bar/home_top_bar_surface.dart';
+import '../../widgets/glass/ios_liquid_glass_surface.dart';
+import '../../widgets/page_header.dart';
 
 /// 日记页顶栏 sliver：平时浮动（下滑隐藏、上滑即现），多选时固定在顶部。
 ///
@@ -221,14 +224,7 @@ class _DiariesHeaderDelegate extends SliverPersistentHeaderDelegate {
     // 所以夹到 height 以内就是它被收起的高度。实色时 shrinkOffset 本就
     // 不超过 height。
     onShrinkOffset(shrinkOffset.clamp(0.0, height));
-    final content = ClipRect(
-      child: OverflowBox(
-        alignment: Alignment.bottomCenter,
-        minHeight: height,
-        maxHeight: height,
-        child: child,
-      ),
-    );
+    final content = DiariesHeaderViewport(height: height, child: child);
     if (!glass) {
       return ColoredBox(color: backgroundColor, child: content);
     }
@@ -255,4 +251,57 @@ class _DiariesHeaderDelegate extends SliverPersistentHeaderDelegate {
         oldDelegate.backgroundColor != backgroundColor ||
         oldDelegate.child != child;
   }
+}
+
+/// 普通列表和反向时间线的刊头始终按完整高度排版，只有可见区域随滚动改变。
+/// 原生胶囊的投影超出行高；只放宽绘制裁切，不挪动标签栏或扩大按钮热区。
+class DiariesHeaderViewport extends StatelessWidget {
+  const DiariesHeaderViewport({
+    super.key,
+    required this.height,
+    required this.child,
+  });
+
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => HomeHeaderActions.resolve(
+    context,
+    (native) => ClipRect(
+      clipper: native ? _HeaderGlassClip(height) : null,
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minHeight: height,
+        maxHeight: height,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// 上沿在刊头的顶部留白滚完前就收回安全区，避免按钮扫过时钟。
+/// 下沿随刊头一起收起，否则完全隐藏后仍会在标签栏上留下半片投影。
+class _HeaderGlassClip extends CustomClipper<Rect> {
+  const _HeaderGlassClip(this.height);
+
+  final double height;
+
+  @override
+  Rect getClip(Size size) {
+    if (size.isEmpty || height <= 0) return Rect.zero;
+    const outset = IosTopBarGlassFrame.outset;
+    final hidden = height - size.height;
+    final top = (1 - hidden / AppSpacing.xs).clamp(0.0, 1.0);
+    final visible = (size.height / height).clamp(0.0, 1.0);
+    return Rect.fromLTRB(
+      0,
+      -outset * top,
+      size.width,
+      size.height + outset * visible,
+    );
+  }
+
+  @override
+  bool shouldReclip(_HeaderGlassClip oldClipper) => oldClipper.height != height;
 }

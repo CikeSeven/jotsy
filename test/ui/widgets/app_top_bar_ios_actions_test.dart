@@ -96,8 +96,12 @@ void main() {
         );
         final views = find.byType(UiKitView);
         expect(views, findsNWidgets(2));
-        final back = tester.getRect(views.first);
-        final group = tester.getRect(views.last);
+        expect(
+          tester.widget<AppBar>(find.byType(AppBar)).clipBehavior,
+          Clip.none,
+        );
+        final back = topBarGlassRect(tester, topBarGlassGroup(leading: true));
+        final group = topBarGlassRect(tester, topBarGlassGroup(leading: false));
         final title = tester.getRect(find.text('Templates'));
         expect(back.size, const Size.square(48));
         expect(group.size, const Size(96, 48));
@@ -153,8 +157,8 @@ void main() {
     );
     final views = find.byType(UiKitView);
     expect(views, findsNWidgets(2));
-    final cancel = tester.getRect(views.first);
-    final edit = tester.getRect(views.last);
+    final cancel = topBarGlassRect(tester, topBarGlassGroup(leading: true));
+    final edit = topBarGlassRect(tester, topBarGlassGroup(leading: false));
     final title = tester.getRect(find.text(text));
     expect(cancel.size, const Size.square(48));
     expect(edit.size, const Size.square(48));
@@ -181,7 +185,10 @@ void main() {
     expect(item['codePoint'], FontAwesomeIcons.plus.codePoint);
     expect(item['color'], color.toARGB32());
     expect(item['size'], 19);
-    expect(tester.getSize(find.byType(UiKitView)), const Size.square(48));
+    expect(
+      topBarGlassRect(tester, find.byType(UiKitView)).size,
+      const Size.square(48),
+    );
     await _pump(tester, [_edit(null), add]);
     expect(harness.buttons.single, same(view));
     expect(view.items.map((row) => row['label']), ['Edit', 'Add']);
@@ -287,6 +294,7 @@ void main() {
     await tester.tap(find.byTooltip('Pin'));
     await tester.longPress(find.byTooltip('Back'));
     expect(harness.buttons, isEmpty);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).clipBehavior, isNull);
     expect(log, ['second', 'save', 'pin', 'long']);
   }, variant: _ios);
 }

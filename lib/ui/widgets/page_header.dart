@@ -115,6 +115,7 @@ class PageHeader extends StatelessWidget {
       left: 0,
       right: 0,
       child: HomeTopBarSurface(
+        fixedHeaderHeight: topSafeInset + contentHeight,
         // 实色顶栏：区域设了纯色背景时与背景同色，图片背景时仍是 surface。
         solidColor: AppPageBackdrop.solidBarColorOf(context),
         child: Column(

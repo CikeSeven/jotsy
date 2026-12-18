@@ -141,6 +141,35 @@ final class GlassButtonGroupTests: XCTestCase {
     XCTAssertEqual(calls, ["more", "undo", "undo"])
   }
 
+  @MainActor func testTopBarCompositesOutsideTheCapsuleWithoutExpandingItsHitArea() throws {
+    let group = GlassButtonGroup(frame: .zero)
+    group.apply(["items": [item("first"), item("last")]])
+    let surface = IosTopBarGlassFrame.wrap(group, outset: 16)
+    surface.frame = CGRect(x: 0, y: 0, width: 128, height: 80)
+    surface.layoutIfNeeded()
+    XCTAssertTrue(surface.clipsToBounds)
+    XCTAssertEqual(group.frame, CGRect(x: 16, y: 16, width: 96, height: 48))
+    XCTAssertFalse(surface.point(inside: CGPoint(x: 50, y: 12), with: nil))
+    XCTAssertFalse(surface.point(inside: CGPoint(x: 17, y: 17), with: nil))
+    let center = CGPoint(x: 40, y: 40)
+    XCTAssertTrue(surface.point(inside: center, with: nil))
+    let first = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
+    var calls: [String] = []
+    group.onAction = { calls.append($0) }
+    group.apply(["interactive": false])
+    XCTAssertTrue(group.accessibilityElementsHidden)
+    XCTAssertFalse(surface.point(inside: center, with: nil))
+    first.sendActions(for: .primaryActionTriggered)
+    XCTAssertTrue(calls.isEmpty)
+    group.apply(["interactive": true])
+    surface.frame.size.width = 80
+    surface.layoutIfNeeded()
+    XCTAssertEqual(group.frame, CGRect(x: 16, y: 16, width: 48, height: 48))
+    XCTAssertFalse(group.accessibilityElementsHidden)
+    first.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(calls, ["first"])
+  }
+
   @MainActor func testReordersButtonsWithoutDuplicatingTheirActions() throws {
     let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 96, height: 48))
     var calls: [String] = []

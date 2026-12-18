@@ -63,6 +63,39 @@ enum IosLiquidGlassChannel {
 
 #if compiler(>=6.2)
 /// 标题浮岛、编辑工具栏与弹层共用的纯材质层。明暗切换由 Flutter 只重建背景层。
+/// 只放大顶栏的合成范围。Flutter 按原岛命中，UIKit 也要把透明外沿和
+/// 圆角留给下层；背景岛仍不接收触摸。非顶栏材质直接使用原视图。
+final class IosTopBarGlassFrame: UIView {
+  private let content: UIView
+  private let outset: CGFloat
+
+  static func wrap(_ content: UIView, outset: Double?) -> UIView {
+    guard let outset, outset.isFinite, outset > 0 else { return content }
+    return IosTopBarGlassFrame(content: content, outset: outset)
+  }
+
+  private init(content: UIView, outset: CGFloat) {
+    self.content = content
+    self.outset = outset
+    super.init(frame: content.frame)
+    clipsToBounds = true
+    isAccessibilityElement = false
+    addSubview(content)
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    content.frame = bounds.width > 2 * outset && bounds.height > 2 * outset
+      ? bounds.insetBy(dx: outset, dy: outset) : .zero
+  }
+
+  override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+    content.isUserInteractionEnabled && content.point(inside: convert(point, to: content), with: event)
+  }
+}
+
 @available(iOS 26.0, *)
 final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
   static let viewType = "jotsy/ios_liquid_glass_island"
@@ -78,6 +111,7 @@ final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
     return IosLiquidGlassIslandView(
       frame: frame,
       dark: options?["dark"] as? Bool,
+      topBarOutset: options?["topBarOutset"] as? Double,
       cornerRadius: options?["cornerRadius"] as? Double,
       topCornersOnly: options?["topCornersOnly"] as? Bool ?? false
     )
@@ -86,13 +120,12 @@ final class IosLiquidGlassIslandFactory: NSObject, FlutterPlatformViewFactory {
 
 @available(iOS 26.0, *)
 private final class IosLiquidGlassIslandView: NSObject, FlutterPlatformView {
-  private let glass: UIVisualEffectView
+  private let surface: UIView
 
-  init(frame: CGRect, dark: Bool?, cornerRadius: Double?, topCornersOnly: Bool) {
+  init(frame: CGRect, dark: Bool?, topBarOutset: Double?, cornerRadius: Double?, topCornersOnly: Bool) {
     let effect = UIGlassEffect(style: .regular)
     effect.isInteractive = false
-    glass = UIVisualEffectView(effect: effect)
-    super.init()
+    let glass = UIVisualEffectView(effect: effect)
     glass.frame = frame
     // 工具栏展开面板时高度会变化，圆角不能跟着高度放大；旧标题岛仍随尺寸成胶囊。
     if let cornerRadius, cornerRadius.isFinite, cornerRadius >= 0 {
@@ -110,9 +143,13 @@ private final class IosLiquidGlassIslandView: NSObject, FlutterPlatformView {
     glass.isUserInteractionEnabled = false
     glass.isAccessibilityElement = false
     glass.accessibilityElementsHidden = true
+    surface = IosTopBarGlassFrame.wrap(glass, outset: topBarOutset)
+    surface.isUserInteractionEnabled = false
+    surface.accessibilityElementsHidden = true
+    super.init()
   }
 
-  func view() -> UIView { glass }
+  func view() -> UIView { surface }
 }
 #endif
 

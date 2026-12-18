@@ -13,6 +13,7 @@ import 'package:node_diary/ui/mind_maps/controllers/mind_map_editing_controller.
 import 'package:node_diary/ui/mind_maps/widgets/mind_map_view_switch.dart';
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_action_island.dart';
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_island.dart';
+import 'package:node_diary/ui/widgets/floating_top_bar/floating_top_bar.dart';
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_top_bar_host.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,7 +97,13 @@ void main() {
       expect(tester.getSize(actionsIsland), const Size(144, 48));
       for (final island in [back, actionsIsland]) {
         final material = find.descendant(of: island, matching: _native);
-        expect(tester.getRect(material), tester.getRect(island));
+        expect(topBarGlassRect(tester, material), tester.getRect(island));
+        expect(
+          tester
+              .getRect(material)
+              .contains(tester.getBottomLeft(island) + const Offset(12, 4)),
+          isTrue,
+        );
       }
       // 按钮交互和语义都交给原生视图，Flutter 不能再覆盖可点击控件。
       expect(
@@ -117,8 +124,57 @@ void main() {
       final capsule = tester.getRect(actionsIsland);
       await tester.tapAt(circle.topLeft + const Offset(1, 1));
       await tester.tapAt(capsule.topRight + const Offset(-1, 1));
+      await tester.tapAt(capsule.bottomCenter + const Offset(0, 6));
       await tester.tapAt((circle.centerRight + capsule.centerLeft) / 2);
-      expect(taps, ['Back', ...actions, 'page', 'page', 'page']);
+      expect(taps, ['Back', ...actions, 'page', 'page', 'page', 'page']);
+    }, variant: _ios);
+
+    testWidgets('原生岛中途反向不穿过状态栏、不重建视图（${brightness.name}）', (tester) async {
+      final reveal = ValueNotifier<double>(1);
+      addTearDown(reveal.dispose);
+      const safe = EdgeInsets.only(top: 62);
+      await pumpGlassIsland(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(padding: safe, viewPadding: safe),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: FloatingTopBar(
+              leading: const FloatingBackIsland(),
+              middle: _label,
+              reveal: Animation.fromValueListenable(reveal),
+            ),
+          ),
+        ),
+        brightness: brightness,
+      );
+      final clip = find
+          .descendant(
+            of: find.byType(FloatingTopBar),
+            matching: find.byType(ClipRect),
+          )
+          .first;
+      final button = find.byType(FloatingBackIsland);
+      final rest = tester.getRect(button);
+      expect(rest.top, safe.top + FloatingTopBar.islandGap);
+      for (final progress in [0.6, 0.2, 0.7, 0.0, 0.5, 1.0]) {
+        reveal.value = progress;
+        await tester.pump();
+        final shape = tester
+            .widget<ClipRect>(clip)
+            .clipper!
+            .getClip(tester.getSize(clip));
+        expect(shape.top, safe.top);
+        expect(shape.bottom, greaterThan(rest.bottom));
+        if (progress == 0.5) {
+          final clipped = tester.getRect(button).center;
+          expect(clipped.dy, lessThan(safe.top));
+          expect(button.hitTestable(), findsNothing);
+        }
+      }
+      expect(tester.getRect(button), rest);
+      expect(harness.buttons, hasLength(1));
+      expect(harness.backgrounds, hasLength(1));
     }, variant: _ios);
   }
 
@@ -175,16 +231,17 @@ void main() {
     addTearDown(controller.dispose);
     final island = MindMapViewSwitch(controller: controller);
     await pumpGlassIsland(tester, island, style: _glass);
-    expect(tester.getSize(_native), const Size(MindMapViewSwitch.width, 48));
+    expect(
+      topBarGlassRect(tester, _native).size,
+      const Size(MindMapViewSwitch.width, 48),
+    );
     expect(find.byType(BackdropFilter), findsNothing);
     final outline = find.byTooltip('Outline');
     final foreground = tester.element(outline);
     await tester.tap(outline);
     await tester.pumpAndSettle();
     expect(controller.outlineView, isTrue);
-    expect(harness.backgrounds, [
-      {'dark': false},
-    ]);
+    expect(harness.backgrounds.single['dark'], isFalse);
 
     await pumpGlassIsland(
       tester,
@@ -192,10 +249,7 @@ void main() {
       style: _glass,
       brightness: Brightness.dark,
     );
-    expect(harness.backgrounds, [
-      {'dark': false},
-      {'dark': true},
-    ]);
+    expect(harness.backgrounds.map((params) => params['dark']), [false, true]);
     expect(_native, findsOneWidget);
     expect(tester.element(outline), same(foreground));
     await tester.tap(find.byTooltip('Map'));
@@ -231,7 +285,7 @@ void main() {
 
     await IosLiquidGlassPlatform.initialize();
     await tester.pumpAndSettle();
-    expect(tester.getRect(_native), original);
+    expect(topBarGlassRect(tester, _native), original);
     expect(find.byType(GlassSurface), findsNothing);
     await tester.tap(find.bySemanticsLabel('Entry 3 of 7'));
     expect(taps, 1);
@@ -242,7 +296,7 @@ void main() {
     expect(tester.widget<GlassSurface>(find.byType(GlassSurface)).blur, isTrue);
     await settings.setIosLiquidGlassEnabled(true);
     await tester.pumpAndSettle();
-    expect(tester.getRect(_native), original);
+    expect(topBarGlassRect(tester, _native), original);
     expect(harness.backgrounds, hasLength(2));
   }, variant: _ios);
 
@@ -256,9 +310,9 @@ void main() {
       onSettings: () {},
     );
     await pumpGlassIsland(tester, actions(true));
-    expect(tester.getSize(_native), const Size.square(48));
+    expect(topBarGlassRect(tester, _native).size, const Size.square(48));
     await pumpGlassIsland(tester, actions(false));
-    expect(tester.getSize(_native), const Size(96, 48));
+    expect(topBarGlassRect(tester, _native).size, const Size(96, 48));
     final group = harness.buttons.single;
     final newChat = group.items.singleWhere(
       (item) => item['label'] == 'New chat',
@@ -266,7 +320,7 @@ void main() {
     await group.send('onAction', newChat['id']);
     expect(started, 1);
     await pumpGlassIsland(tester, actions(true));
-    expect(tester.getSize(_native), const Size.square(48));
+    expect(topBarGlassRect(tester, _native).size, const Size.square(48));
     expect(group.items, hasLength(1));
     expect(group.items.single['id'], isNot(newChat['id']));
     await group.send('onAction', newChat['id']);

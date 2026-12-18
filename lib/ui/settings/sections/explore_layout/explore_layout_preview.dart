@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
@@ -142,44 +143,50 @@ class _ExploreLayoutPreviewState extends ConsumerState<ExploreLayoutPreview> {
                     color: AppPageBackdrop.pageColorOf(context),
                     child: LayoutBuilder(
                       builder: (BuildContext context, BoxConstraints box) =>
-                          ListView(
+                          CustomScrollView(
                             primary: false,
-                            padding: EdgeInsets.fromLTRB(
-                              AppContentWidth.gutter(
-                                box.maxWidth,
-                                AppContentWidth.explore,
-                              ),
-                              12,
-                              AppContentWidth.gutter(
-                                box.maxWidth,
-                                AppContentWidth.explore,
-                              ),
-                              12 + widget.bottomPadding,
+                            scrollCacheExtent: const ScrollCacheExtent.pixels(
+                              0,
                             ),
-                            children: <Widget>[
-                              _withSampleComments(
-                                samples?.$2,
-                                ExploreActionsScope(
-                                  actions: ExploreModuleActions.inert,
-                                  child: ExploreContentView(
-                                    diaries: diaries,
-                                    layout: controller.style,
-                                    period: controller.period,
-                                    customRange: controller.customRange,
-                                    features: ref.watch(appFeaturesProvider),
-                                    moodOptions: moodOptions,
-                                    firstWeekday: firstWeekday,
-                                    orderedTagIds: <int>[
-                                      for (final tag in orderedTags) tag.id,
-                                    ],
-                                    draftCount:
-                                        ref
-                                            .watch(diaryDraftCountProvider)
-                                            .value ??
-                                        0,
-                                    onPeriodChanged: controller.setPeriod,
-                                    onPickCustomRange: () => unawaited(
-                                      _pickCustomRange(firstWeekday),
+                            slivers: <Widget>[
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  AppContentWidth.gutter(
+                                    box.maxWidth,
+                                    AppContentWidth.explore,
+                                  ),
+                                  12,
+                                  AppContentWidth.gutter(
+                                    box.maxWidth,
+                                    AppContentWidth.explore,
+                                  ),
+                                  12 + widget.bottomPadding,
+                                ),
+                                sliver: _withSampleComments(
+                                  samples?.$2,
+                                  ExploreActionsScope(
+                                    actions: ExploreModuleActions.inert,
+                                    child: ExploreContentView(
+                                      sliver: true,
+                                      diaries: diaries,
+                                      layout: controller.style,
+                                      period: controller.period,
+                                      customRange: controller.customRange,
+                                      features: ref.watch(appFeaturesProvider),
+                                      moodOptions: moodOptions,
+                                      firstWeekday: firstWeekday,
+                                      orderedTagIds: <int>[
+                                        for (final tag in orderedTags) tag.id,
+                                      ],
+                                      draftCount:
+                                          ref
+                                              .watch(diaryDraftCountProvider)
+                                              .value ??
+                                          0,
+                                      onPeriodChanged: controller.setPeriod,
+                                      onPickCustomRange: () => unawaited(
+                                        _pickCustomRange(firstWeekday),
+                                      ),
                                     ),
                                   ),
                                 ),

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_header.dart';
+import 'package:node_diary/ui/home/widgets/home_tab_depth.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/models/todo_view.dart';
 import 'package:node_diary/ui/todos/providers/todo_providers.dart';
@@ -50,11 +52,14 @@ void main() {
       final view = harness.buttons.single;
       final capsule = find.byType(UiKitView);
       expect(view.items.map((e) => e['id']), ['calendarToday', 'calendarMore']);
-      expect(tester.getSize(capsule), const Size(96, 48));
+      expect(topBarGlassRect(tester, capsule).size, const Size(96, 48));
       expect(find.byType(IconButton), findsNothing);
       final badge = find.byType(Badge);
       expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
-      expect(tester.getCenter(badge).dx, tester.getRect(capsule).right - 24);
+      expect(
+        tester.getCenter(badge).dx,
+        topBarGlassRect(tester, capsule).right - 24,
+      );
       final filter = view.item('calendarMore')['menu'][0];
       expect(filter['selected'], true);
       await view.send('onAction', 'calendarToday');
@@ -63,14 +68,55 @@ void main() {
       await pump(arrows: true, rtl: true);
       expect(harness.buttons.single, same(view));
       expect(view.state['rtl'], isTrue);
-      expect(tester.getSize(capsule), const Size(192, 48));
-      expect(tester.getCenter(badge).dx, tester.getRect(capsule).left + 24);
+      expect(topBarGlassRect(tester, capsule).size, const Size(192, 48));
+      expect(
+        tester.getCenter(badge).dx,
+        topBarGlassRect(tester, capsule).left + 24,
+      );
       await view.send('onAction', 'calendarPrevious');
       await view.send('onAction', 'calendarNext');
       await view.send('onMenuAction', filter['id']);
       expect(log, ['today', 'filter', 'month', 'prev', 'next']);
     }, variant: _ios);
   }
+
+  testWidgets('日历切页时原生按钮不经过非矩形裁切，回到原页复用原视图', (tester) async {
+    final position = ValueNotifier<double>(0);
+    addTearDown(position.dispose);
+    await pumpGlassIsland(
+      tester,
+      HomeTabDepth(
+        index: 0,
+        position: position,
+        enabled: true,
+        snapshot: true,
+        stageColor: const Color(0xffd0d0d0),
+        scrimColor: const Color(0xff101010),
+        child: Stack(
+          children: [
+            CalendarHeader(
+              title: 'December',
+              onJumpToToday: () {},
+              onPreviousMonth: () {},
+              onNextMonth: () {},
+              onPickDate: () {},
+              onOpenFilter: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final distance in [0.25, 0.5, 0.75, 0.0]) {
+      position.value = distance;
+      await tester.pump();
+      final view = tester.layers.whereType<PlatformViewLayer>().single;
+      for (var layer = view.parent; layer != null; layer = layer.parent) {
+        expect(layer, isNot(isA<ClipRRectLayer>()));
+        expect(layer, isNot(isA<ClipPathLayer>()));
+      }
+    }
+    expect(harness.buttons, hasLength(1));
+  }, variant: _ios);
 
   testWidgets('待办搜索、排序与多选复用一个平台视图，切换后不响应旧菜单', (tester) async {
     var toggles = 0;

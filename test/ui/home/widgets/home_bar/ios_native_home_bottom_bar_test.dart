@@ -18,6 +18,7 @@ import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
+import 'package:node_diary/ui/explore/pages/explore_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar_surface.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_settings.dart';
@@ -180,6 +181,54 @@ void main() {
       },
     );
   }
+
+  _testHome('探索滚动时标题下方才渐隐，安全区和明暗变化不重建自定义圆钮', (tester) async {
+    final bridge = _NativeBridge(tester);
+    final settings = await _pumpHome(tester, diaryCount: 3);
+    await bridge.tapTab(3, 'explore');
+    await tester.pumpAndSettle();
+    final explore = find.byType(ExplorePage);
+    final glass = find.descendant(of: explore, matching: _topGlass);
+    final button = find.descendant(
+      of: glass,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is UiKitView && widget.viewType == glassButtonsType,
+      ),
+    );
+    final original = tester.element(button);
+    final scroll = find
+        .descendant(of: explore, matching: find.byType(Scrollable))
+        .first;
+    for (final inset in [62.0, 0.0]) {
+      final padding = FakeViewPadding(top: inset, bottom: _inset);
+      tester.view.viewPadding = padding;
+      tester.view.padding = padding;
+      if (inset == 0) await settings.setThemeMode(ThemeMode.dark);
+      await tester.pumpAndSettle();
+      final surface = tester.widget<GlassSurface>(glass);
+      final bounds = tester.getRect(glass);
+      expect(surface.fadeToBottom, isTrue);
+      expect(bounds.height * surface.fadeFraction, closeTo(20, 0.01));
+      expect(surface.clipForeground, isFalse);
+      final rect = topBarGlassRect(tester, button);
+      expect(rect.size, const Size.square(48));
+      expect(tester.getRect(button).bottom, greaterThan(bounds.bottom));
+      final position = tester.state<ScrollableState>(scroll).position;
+      final start = position.pixels;
+      await tester.drag(scroll, Offset(0, inset == 0 ? 140 : -260));
+      await tester.pumpAndSettle();
+      expect(position.pixels, isNot(start));
+      expect(tester.getRect(glass), bounds);
+      expect(topBarGlassRect(tester, button), rect);
+      expect(tester.element(button), same(original));
+    }
+    expect(
+      bridge.buttonGroups.where(
+        (group) => group.items.any((item) => item['id'] == 'exploreCustomize'),
+      ),
+      hasLength(1),
+    );
+  });
 
   _testHome(
     'the iOS top blur follows the masthead and theme without intercepting taps',

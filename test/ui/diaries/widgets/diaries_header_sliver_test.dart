@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/ui/diaries/widgets/diaries_header_sliver.dart';
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_presets.dart';
@@ -7,7 +8,9 @@ import 'package:node_diary/ui/home/models/home_bar_style/home_bar_resolved_style
 import 'package:node_diary/ui/home/models/home_bar_style/home_bar_style.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_chrome_scope.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_top_bar_surface.dart';
+import 'package:node_diary/ui/settings/providers/ios_liquid_glass_provider.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
+import 'package:node_diary/ui/widgets/glass/ios_liquid_glass_surface.dart';
 
 class _Probe extends StatefulWidget {
   const _Probe({required this.label});
@@ -217,6 +220,48 @@ void main() {
   });
 
   group('glass top bars', () {
+    testWidgets('iOS 刊头让出原生投影，收起时保护状态栏且不残留阴影', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [iosLiquidGlassEnabledProvider.overrideWithValue(true)],
+          child: _glassHost(controller, pinned: false),
+        ),
+      );
+
+      Rect clipBounds() {
+        final clip = tester.renderObject<RenderClipRect>(
+          find
+              .ancestor(
+                of: find.text('masthead'),
+                matching: find.byType(ClipRect),
+              )
+              .first,
+        );
+        return clip.clipper?.getClip(clip.size) ?? Offset.zero & clip.size;
+      }
+
+      const outset = IosTopBarGlassFrame.outset;
+      expect(clipBounds().top, -outset);
+      expect(clipBounds().bottom, _glassHeight + outset);
+      expect(_tagsTop(tester), _statusBar + _glassHeight);
+
+      controller.jumpTo(_glassHeight / 2);
+      await tester.pump();
+      expect(clipBounds().top, 0);
+      expect(
+        clipBounds().bottom,
+        inExclusiveRange(_glassHeight / 2, _glassHeight / 2 + outset),
+      );
+      expect(_tagsTop(tester), _statusBar + _glassHeight / 2);
+
+      controller.jumpTo(400);
+      await tester.pump();
+      expect(clipBounds().isEmpty, isTrue);
+      expect(_tagsTop(tester), _statusBar);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('the masthead covers the status bar and the tag bar follows', (
       tester,
     ) async {

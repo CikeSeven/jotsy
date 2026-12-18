@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PlatformViewLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,7 +170,10 @@ void main() {
     final group = harness.buttons.singleWhere((view) => view.items.length == 2);
     expect(group.items.first['selected'], isTrue);
     expect(group.items.last['codePoint'], FontAwesomeIcons.trashCan.codePoint);
-    expect(tester.getSize(find.byType(UiKitView).last), const Size(96, 48));
+    expect(
+      topBarGlassRect(tester, topBarGlassGroup(leading: false)).size,
+      const Size(96, 48),
+    );
     final id = group.items.last['id'];
     await group.send('onAction', id);
     await pump(false);
@@ -177,6 +181,38 @@ void main() {
     expect(group.items.last['enabled'], isFalse);
     await group.send('onAction', id);
     expect(deleted, 1);
+  }, variant: _ios);
+
+  testWidgets('iOS 推页时先画标题再合成原生返回键，文字操作不占用原生视图', (tester) async {
+    const title = RepaintBoundary(child: Text('Customize Explore'));
+    await pumpGlassIsland(tester, const Scaffold(appBar: AppTopBar()));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(
+            appBar: AppTopBar(
+              title: title,
+              actions: [TextButton(onPressed: null, child: Text('Reset'))],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    expect(topBarGlassGroup(leading: true), findsOneWidget);
+    final layers = tester.layers;
+    final titleLayer = tester.layerListOf(find.byWidget(title)).first;
+    final backLayer = layers.whereType<PlatformViewLayer>().single;
+    expect(
+      layers.indexOf(titleLayer),
+      inInclusiveRange(0, layers.indexOf(backLayer) - 1),
+    );
+    expect(find.text('Reset'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(harness.buttons, hasLength(1));
   }, variant: _ios);
 
   for (final brightness in Brightness.values) {
@@ -219,6 +255,11 @@ void main() {
         style: _glass,
       );
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(appBar.clipBehavior, Clip.none);
+      expect(
+        tester.widget<GlassSurface>(find.byType(GlassSurface)).clipForeground,
+        isFalse,
+      );
       expect(appBar.bottom, same(bottom));
       expect(appBar.systemOverlayStyle, SystemUiOverlayStyle.light);
       expect(appBar.backgroundColor, Colors.transparent);
@@ -237,8 +278,8 @@ void main() {
       expect(find.byType(GlassSurface), findsOneWidget);
       expect(find.byType(IconButton), findsNothing);
       final bounds = tester.getRect(find.byType(AppBar));
-      final back = tester.getRect(find.byType(UiKitView).first);
-      final group = tester.getRect(find.byType(UiKitView).last);
+      final back = topBarGlassRect(tester, topBarGlassGroup(leading: true));
+      final group = topBarGlassRect(tester, topBarGlassGroup(leading: false));
       final title = tester.getRect(find.byWidget(bar.title!));
       expect(back.size, const Size.square(48));
       expect(group.size, const Size(96, 48));
@@ -302,6 +343,11 @@ void main() {
       style: _glass,
     );
     expect(find.byType(GlassSurface), findsOneWidget);
+    expect(
+      tester.widget<GlassSurface>(find.byType(GlassSurface)).clipForeground,
+      isTrue,
+    );
+    expect(tester.widget<AppBar>(find.byType(AppBar)).clipBehavior, isNull);
     expect(find.byTooltip('Leave'), findsOneWidget);
     expect(harness.buttons, isEmpty);
   }, variant: _ios);

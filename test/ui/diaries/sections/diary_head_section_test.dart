@@ -105,13 +105,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(capsule, findsOneWidget);
-        expect(tester.getSize(capsule), Size(ai ? 144 : 96, 48));
+        expect(topBarGlassRect(tester, capsule).size, Size(ai ? 144 : 96, 48));
         expect(find.byType(IconButton), findsNothing);
         expect(
           tester.getSize(find.byKey(const ValueKey('search_preview'))).width,
           greaterThan(100),
         );
-        expect(tester.getCenter(badge).dx, tester.getRect(capsule).right - 72);
+        expect(
+          tester.getCenter(badge).dx,
+          topBarGlassRect(tester, capsule).right - 72,
+        );
       }
 
       await pump(ai: false, count: 0);

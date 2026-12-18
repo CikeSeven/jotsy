@@ -43,6 +43,7 @@ class GlassSurface extends StatelessWidget {
     this.fadeToBottom,
     this.fadingBackdropBuilder,
     this.fadeFraction = GlassBottomFadePainter.defaultFadeFraction,
+    this.clipForeground = true,
     this.extendAbove = 0,
     this.extendAboveVisible,
     this.grouped = false,
@@ -133,6 +134,10 @@ class GlassSurface extends StatelessWidget {
   /// 即开始平滑淡出。只用于渐变结构（[fadeToBottom] 非 null）。
   final double fadeFraction;
 
+  /// 原生按钮的投影和按压效果需要越过栏底。背景模糊仍须裁在栏内，
+  /// 因此非分层结构只允许无模糊的直角栏放开裁切。
+  final bool clipForeground;
+
   /// 玻璃越过表面的上缘再往上铺多高（只画、不占布局、不接点按）：一条
   /// 顶栏由上下几片拼成时（日记页：刊头 + 钉住的标签栏），整条栏只用最下面
   /// 一片的这一块玻璃，往上垫到上面各片之后，上面的片只画内容。不各画各的：
@@ -211,6 +216,10 @@ class GlassSurface extends StatelessWidget {
     final fade = fadeToBottom;
     final Widget glass;
     if (fade == null) {
+      final clip =
+          clipForeground || enabled || borderRadius != BorderRadius.zero
+          ? Clip.antiAlias
+          : Clip.none;
       final surface = Material(
         type: MaterialType.canvas,
         color: _scaled(fill, t),
@@ -223,11 +232,12 @@ class GlassSurface extends StatelessWidget {
               ? BorderSide.none
               : side.copyWith(color: _scaled(side.color, t)),
         ),
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: clip,
         child: content,
       );
       glass = ClipRRect(
         borderRadius: borderRadius,
+        clipBehavior: clip,
         child: _backdrop(
           enabled: enabled,
           strength: t,
@@ -317,7 +327,7 @@ class GlassSurface extends StatelessWidget {
   ///   之外，点按本来也落不到 Stack 的范围之外，往上铺的那截不挡上面那片的
   ///   内容；
   /// - 内容外包一层透明 Material 接住水波纹与悬停高亮（没有它，墨迹会画到
-  ///   更外层、被玻璃盖住的 Material 上），并按表面裁切，与不渐变时一样；
+  ///   更外层、被玻璃盖住的 Material 上），默认按表面裁切；
   /// - Stack 用 passthrough：把外面的约束原样交给内容，表面的大小与不渐变
   ///   时相同。
   ///
@@ -363,6 +373,7 @@ class GlassSurface extends StatelessWidget {
           child: IgnorePointer(child: ClipRect(child: backdrop)),
         ),
         ClipRect(
+          clipBehavior: clipForeground ? Clip.hardEdge : Clip.none,
           child: Material(
             type: MaterialType.transparency,
             animationDuration: Duration.zero,

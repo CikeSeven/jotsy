@@ -121,6 +121,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// 之内读主题：自定义底色需要换前景时，玻璃表面已在子树里换好颜色。
   Widget _buildGlass(BuildContext context) {
     final glass = AppGlass.of(context);
+    final blurred = glass.canBlur && AppPageBackdrop.of(context).hasImage;
     final maxWidth = contentMaxWidth;
     Widget bar = Builder(
       builder: (BuildContext context) {
@@ -131,7 +132,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           background: Colors.transparent,
           overlay: _overlayStyle(theme),
           // 图片背景上的整条栏已在模糊，不在相同区域再叠 UIKit 玻璃。
-          blurred: glass.canBlur && AppPageBackdrop.of(context).hasImage,
+          blurred: blurred,
         );
       },
     );
@@ -149,11 +150,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         },
       );
     }
-    return AppGlassSurface(
-      component: AppGlassComponent.topBars,
-      showBorder: false,
-      bottomHairline: glass.hairline,
-      child: bar,
+    return IosLiquidGlassScope.resolve(
+      context,
+      (native) => AppGlassSurface(
+        component: AppGlassComponent.topBars,
+        showBorder: false,
+        bottomHairline: glass.hairline,
+        clipForeground: !native || blurred,
+        child: bar,
+      ),
     );
   }
 
@@ -211,16 +216,18 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           : null;
       final nativeLeading = buttons?.leading(start);
       final group = buttons?.actions(context, actions, direction);
-      return AppBar(
+      final leadingWidth = nativeLeading == null
+          ? null
+          : math.max(
+              barTheme.leadingWidth ?? 0.0,
+              AppSpacing.l + FloatingIsland.height,
+            );
+      final bar = AppBar(
+        // SDK 默认裁到工具行上下缘，原生按钮的投影会在安全区与正文处截断。
+        clipBehavior: nativeLeading != null || group != null ? Clip.none : null,
         title: title,
-        leading: nativeLeading ?? start,
-        // 在 AppBar 的安全区内为圆钮和起始留白一起占位，让标题按剩余宽度排版。
-        leadingWidth: nativeLeading == null
-            ? null
-            : math.max(
-                barTheme.leadingWidth ?? 0,
-                AppSpacing.l + FloatingIsland.height,
-              ),
+        leading: nativeLeading == null ? start : const SizedBox.shrink(),
+        leadingWidth: leadingWidth,
         actions: group ?? actions,
         // iOS 的默认居中取决于动作数量，合为一颗胶囊不能让标题跳到中间。
         centerTitle: group != null && actions!.length > 1
@@ -236,6 +243,30 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
+      );
+      if (nativeLeading == null) return bar;
+      // SDK 先画 leading 再画标题。iOS 推页时前一页的玻璃按钮仍在移动，
+      // 此时插入 UIKit 视图会把新标题与底色分到不同合成层，交界处短暂缺字。
+      // 让 AppBar 照常为 leading 占位，原生按钮等标题画完再合成。
+      return Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          bar,
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: SizedBox(
+                  width: leadingWidth,
+                  height: height,
+                  child: nativeLeading,
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     });
   }

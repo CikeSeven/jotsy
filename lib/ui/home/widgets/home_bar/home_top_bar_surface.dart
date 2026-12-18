@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../app_surface/widgets/app_page_backdrop.dart';
+import '../../../widgets/glass/glass_bottom_fade_painter.dart';
 import '../../../widgets/glass/glass_surface.dart';
 import 'home_chrome_scope.dart';
 import 'ios_home_top_bar_blur.dart';
@@ -54,8 +55,10 @@ class HomeTopBarSurface extends StatelessWidget {
     this.glassAbove = 0,
     this.link,
     this.preview = false,
+    this.fixedHeaderHeight,
     required this.child,
-  }) : _upper = false;
+  }) : assert(fixedHeaderHeight == null || fixedHeaderHeight >= AppSpacing.xl),
+       _upper = false;
 
   /// 多片顶栏里叠在玻璃那一片上方的片：在首页之下不画底、只画内容，底由
   /// 下面那一片的玻璃（[glassAbove]）垫着，并把自己的高度写进 [link]；
@@ -67,6 +70,7 @@ class HomeTopBarSurface extends StatelessWidget {
     required this.child,
   }) : glassAbove = 0,
        preview = false,
+       fixedHeaderHeight = null,
        _upper = true;
 
   /// 不在首页之下时的底色（页面原来画的颜色，如 surface 或日记页的页面
@@ -77,6 +81,10 @@ class HomeTopBarSurface extends StatelessWidget {
   /// 构建、叠在它上方的那几片之后：取上面各片可能的最大总高度，铺过头的
   /// 部分落在滚动视图之外。单片的顶栏为 0。
   final double glassAbove;
+
+  /// 固定单行页头含安全区的高度。iOS 的安全区有时接近整个标题行高，
+  /// 按总高度的一半渐隐会让滚动文字在标题和原生圆钮下方重新变清晰。
+  final double? fixedHeaderHeight;
 
   /// 多片顶栏各片共用的纽带（见 [HomeTopBarStackLink]）：上面的片写入
   /// 自己的高度，最下面一片据此知道往上铺的那截露出来多少。单片的顶栏
@@ -124,6 +132,7 @@ class HomeTopBarSurface extends StatelessWidget {
         child: Material(type: MaterialType.transparency, child: child),
       );
     }
+    final fixedIosHeader = AppPlatform.isIOS && fixedHeaderHeight != null;
     return GlassSurface(
       fill: style.fill,
       blur: style.translucent,
@@ -133,6 +142,10 @@ class HomeTopBarSurface extends StatelessWidget {
       // 不渐变时传 false 而不是 null：渐变用的节点一直在，打开分隔线或系统
       // 切换高对比度时栏里的内容不会被重新挂载。
       fadeToBottom: style.topBarFades,
+      fadeFraction: fixedIosHeader
+          ? AppSpacing.xl / fixedHeaderHeight!
+          : GlassBottomFadePainter.defaultFadeFraction,
+      clipForeground: !fixedIosHeader,
       fadingBackdropBuilder: AppPlatform.useIosNativeTopBarBlur && !preview
           ? (fill, fraction) => IosHomeTopBarBlur(
               fill: fill,

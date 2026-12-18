@@ -1365,16 +1365,12 @@ class _DiariesPage extends ConsumerState<DiariesPage>
                                                   0.0,
                                                   _headerCollapsibleHeight,
                                                 );
-                                      final content = ClipRect(
-                                        child: SizedBox(
-                                          height: visibleHeader,
-                                          width: double.infinity,
-                                          child: OverflowBox(
-                                            alignment: Alignment.bottomCenter,
-                                            minHeight: _headerCollapsibleHeight,
-                                            maxHeight: _headerCollapsibleHeight,
-                                            child: child,
-                                          ),
+                                      final content = SizedBox(
+                                        height: visibleHeader,
+                                        width: double.infinity,
+                                        child: DiariesHeaderViewport(
+                                          height: _headerCollapsibleHeight,
+                                          child: child!,
                                         ),
                                       );
                                       if (!glassTopBars) {

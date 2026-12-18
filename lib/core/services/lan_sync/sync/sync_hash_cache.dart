@@ -317,6 +317,16 @@ String syncAiRecapFingerprint(SyncRawAiRecap row) =>
           ..integer(row.createdAt))
         .finish();
 
+String syncAiReplyFingerprint(SyncRawAiReply row) =>
+    (SyncFingerprint()
+          ..string(row.resultId)
+          ..string(row.diaryId)
+          ..string(row.content)
+          ..string(row.personaId)
+          ..string(row.meta)
+          ..integer(row.createdAt))
+        .finish();
+
 String syncDiaryDraftFingerprint(SyncRawDiaryDraft row) =>
     (SyncFingerprint()
           ..string(row.draftId)

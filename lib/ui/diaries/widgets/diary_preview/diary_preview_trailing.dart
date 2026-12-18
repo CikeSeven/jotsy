@@ -51,15 +51,16 @@ List<Widget> diaryPreviewTrailing(
         textColor: resolved.bodyColor,
       ),
     ],
-    if (aiRepliesFor != null) ...<Widget>[
-      const SizedBox(height: 28),
+    // 只读模式下（AI 总开关开但未配服务商或关闭回应模块）没有回应时自身收缩
+    // 为零高度，因此把顶部间距交由 AiRepliesSection 控制，避免页尾留空白。
+    if (aiRepliesFor != null)
       AiRepliesSection(
         key: ValueKey<String>('ai_replies_$aiRepliesFor'),
         diaryId: aiRepliesFor,
         textColor:
             resolved.bodyColor ?? Theme.of(context).colorScheme.onSurface,
         onContinueChat: onAiContinueChat,
+        topSpacing: 28,
       ),
-    ],
   ];
 }

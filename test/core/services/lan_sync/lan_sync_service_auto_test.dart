@@ -146,9 +146,22 @@ void main() {
     await waitUntil(() => !large.peerState(small)!.needsAttention);
   });
 
-  test('新增 AI 回顾会触发自动同步并同步到对方，读后回应不同步', () async {
+  test('新增 AI 回顾与读后回应会触发自动同步并同步到对方', () async {
     await small.service.syncNow(large.id);
     await waitUntil(() => large.endedSessions.isNotEmpty);
+    final diaryId = await small.data.db.createDiary(
+      title: '需要回应的日记',
+      contentDocJson: '[{"insert":"今天记录一件小事\\n"}]',
+      contentText: '今天记录一件小事',
+      metadataJson: '{}',
+    );
+    // 先把新建日记的自动同步走完并越过 60 秒节流期，再单独验证 ai_results 写入。
+    await waitUntil(() => timers.pendingCount > 0);
+    timers.advance(const Duration(seconds: 20));
+    await nthSession(small, 2);
+    await nthSession(large, 2);
+    timers.advance(const Duration(seconds: 60));
+
     final before = timers.pendingCount;
     final recapId = await small.data.db.addAiResult(
       kind: AiResultKind.recap,
@@ -160,25 +173,33 @@ void main() {
       metaJson: '{"model":"gpt-5"}',
       now: DateTime.utc(2026, 11, 29, 20),
     );
-    await small.data.db.addAiResult(
+    final replyId = await small.data.db.addAiResult(
       kind: AiResultKind.reply,
-      diaryId: 'd-local-only',
+      diaryId: diaryId,
       content: '单篇读后回应',
+      personaId: 'warm',
+      metaJson: '{"personaName":"温暖","model":"gpt-5"}',
       now: DateTime.utc(2026, 11, 29, 21),
     );
     await waitUntil(() => timers.pendingCount > before);
     timers.advance(const Duration(seconds: 20));
-    final auto = await nthSession(small, 2);
+    final auto = await nthSession(small, 3);
     expect(auto.result.automatic, isTrue);
     expect(auto.result.failure, isNull);
-    await nthSession(large, 2);
+    await nthSession(large, 3);
 
     final remoteResults = await large.data.db
         .select(large.data.db.aiResults)
         .get();
-    expect(remoteResults.map((row) => row.resultId), <String>[recapId]);
-    expect(remoteResults.single.kind, AiResultKind.recap);
-    expect(remoteResults.single.content, '本周回顾正文');
+    final byId = <String, AiResultRow>{
+      for (final row in remoteResults) row.resultId: row,
+    };
+    expect(byId.keys, unorderedEquals(<String>[recapId, replyId]));
+    expect(byId[recapId]!.kind, AiResultKind.recap);
+    expect(byId[recapId]!.content, '本周回顾正文');
+    expect(byId[replyId]!.kind, AiResultKind.reply);
+    expect(byId[replyId]!.diaryId, diaryId);
+    expect(byId[replyId]!.content, '单篇读后回应');
   });
 
   test('新增与删除草稿会触发自动同步并同步到对方', () async {

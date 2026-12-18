@@ -13,7 +13,7 @@ import '../../../../support/lan_sync_two_devices.dart';
 /// AI 回顾局域网同步（格式版本 8）：
 /// - 规范记录往返（完整字段、可空字段、损坏 JSON 保留原文、非法结构拒收）；
 /// - 两台设备各自新增取并集、删除经墓碑传播、删除后撤销保留；
-/// - 读后回应（`kind = 'reply'`）隔离不同步，同 id 碰撞时不覆写；
+/// - 与同表读后回应（`kind = 'reply'`）互不干扰，同 id 碰撞时不覆写；
 /// - 哈希缓存命中与重算；非法记录跳过不回滚同批其他记录；同 id 冲突按创建时间收敛。
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -315,16 +315,28 @@ void main() {
       }
     });
 
-    test('读后回应完全隔离不同步，也不会被回顾删除波及', () async {
+    test('回顾删除不会波及同表的读后回应', () async {
+      final diaryA = await a.db.createDiary(
+        title: 'A 的日记',
+        contentDocJson: '[{"insert":"内容 A\\n"}]',
+        contentText: '内容 A',
+        metadataJson: '{}',
+      );
+      final diaryB = await b.db.createDiary(
+        title: 'B 的日记',
+        contentDocJson: '[{"insert":"内容 B\\n"}]',
+        contentText: '内容 B',
+        metadataJson: '{}',
+      );
       final replyA = await a.db.addAiResult(
         kind: AiResultKind.reply,
-        diaryId: 'd-1',
+        diaryId: diaryA,
         content: 'A 的单篇读后回应',
         now: DateTime.utc(2026, 11, 20, 8),
       );
       final replyB = await b.db.addAiResult(
         kind: AiResultKind.reply,
-        diaryId: 'd-2',
+        diaryId: diaryB,
         content: 'B 的单篇读后回应',
         now: DateTime.utc(2026, 11, 20, 9),
       );
@@ -337,16 +349,28 @@ void main() {
 
       await converge();
 
-      expect((await repliesOf(a)).keys, <String>[replyA]);
-      expect((await repliesOf(b)).keys, <String>[replyB]);
+      expect(
+        (await repliesOf(a)).keys,
+        unorderedEquals(<String>[replyA, replyB]),
+      );
+      expect(
+        (await repliesOf(b)).keys,
+        unorderedEquals(<String>[replyA, replyB]),
+      );
       expect((await recapsOf(a)).keys, <String>[recapA]);
       expect((await recapsOf(b)).keys, <String>[recapA]);
 
-      // 删除同步过去的回顾，两侧各自的读后回应完好无损。
+      // 删除同步过去的回顾，两侧的读后回应完好无损。
       await b.db.deleteAiResult(recapA);
       await converge();
-      expect((await repliesOf(a)).keys, <String>[replyA]);
-      expect((await repliesOf(b)).keys, <String>[replyB]);
+      expect(
+        (await repliesOf(a)).keys,
+        unorderedEquals(<String>[replyA, replyB]),
+      );
+      expect(
+        (await repliesOf(b)).keys,
+        unorderedEquals(<String>[replyA, replyB]),
+      );
       expect(await recapsOf(a), isEmpty);
       expect(await recapsOf(b), isEmpty);
     });

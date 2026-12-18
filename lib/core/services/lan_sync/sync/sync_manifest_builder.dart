@@ -1,6 +1,7 @@
 import '../../../database/sync_rows.dart';
 import 'sync_canonical_ai_memory.dart';
 import 'sync_canonical_ai_recap.dart';
+import 'sync_canonical_ai_reply.dart';
 import 'sync_canonical_diary.dart';
 import 'sync_canonical_draft.dart';
 import 'sync_canonical_misc.dart';
@@ -333,6 +334,14 @@ class _SyncRowIndex {
         SyncKey(SyncEntity.aiRecap, recap.resultId),
         fingerprint: () => syncAiRecapFingerprint(recap),
         cached: () => syncAiRecapRecord(recap).facets,
+        fresh: _none,
+      );
+    }
+    for (final reply in rows.aiReplies) {
+      yield _SyncSource(
+        SyncKey(SyncEntity.aiReply, reply.resultId),
+        fingerprint: () => syncAiReplyFingerprint(reply),
+        cached: () => syncAiReplyRecord(reply).facets,
         fresh: _none,
       );
     }

@@ -13,8 +13,9 @@ import 'package:flutter/foundation.dart';
 ///   拒绝。持有者负责在页面 / 面板 / 拖动结束时 [EditingLease.end]。
 /// - **冲刷者**（[registerFlusher]）：常驻、不能阻塞同步的自动保存（宽窗口
 ///   右栏的预览页一直开着）。同步开始前 [flushAll] 让它们先把待存内容落盘。
-/// - **撤销窗口**（[beginUndoWindow]）：带撤销按钮的提示显示期间计数，同步
-///   写入前 [waitForUndoWindows] 等它们关闭（或超时）。
+/// - **撤销窗口**（[beginUndoWindow]）：带撤销按钮的提示显示期间（及点“撤销”
+///   后的异步恢复写库期间）计数，同步刷新检查点前与写入前均经
+///   [waitForUndoWindows] 等它们关闭（或超时）。
 /// - **写入后事件**（[notifyDataReplaced] / [dataReplaced]）：同步写完后发出，
 ///   界面层据此失效一次性读取的 provider（见 `synced_data_refresh.dart`）。
 ///
@@ -28,6 +29,10 @@ import 'package:flutter/foundation.dart';
 /// “构建期间 markNeedsBuild”断言。
 class EditingSessionRegistry {
   EditingSessionRegistry._();
+
+  /// 供多设备并发测试隔离各自实例，生产代码只用 [instance]。
+  @visibleForTesting
+  factory EditingSessionRegistry.forTesting() => EditingSessionRegistry._();
 
   /// 全进程唯一实例。页面与控制器直接用它，测试经 [debugReset] 复位。
   static final EditingSessionRegistry instance = EditingSessionRegistry._();

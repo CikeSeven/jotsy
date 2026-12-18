@@ -69,6 +69,7 @@ String lanSyncItemKindLabel(AppLocalizations l10n, LanSyncItemKind kind) {
     LanSyncItemKind.todos => l10n.lanSyncItemTodos,
     LanSyncItemKind.aiMemory => l10n.lanSyncItemAiMemory,
     LanSyncItemKind.aiRecaps => l10n.lanSyncItemAiRecaps,
+    LanSyncItemKind.aiReplies => l10n.lanSyncItemAiReplies,
     LanSyncItemKind.settings => l10n.lanSyncItemSettings,
   };
 }

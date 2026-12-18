@@ -64,12 +64,7 @@ extension _Initiator on LanSyncSession {
   }
 
   Future<SyncPlan> _prepareInitiatorPlan(LanSyncSessionHello theirs) async {
-    final snapshot = await _keepAlive(() async {
-      await _context.flushAll();
-      return _context.state.refreshCheckpoint(
-        includeSettings: _settingsIncluded,
-      );
-    });
+    final snapshot = await _refreshCheckpoint();
     _checkpoint();
     final entities = <SyncEntity>{
       for (final name in theirs.entities) ?SyncEntity.tryParse(name),

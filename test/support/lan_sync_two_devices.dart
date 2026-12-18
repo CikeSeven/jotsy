@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_apply.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_local_plan_side.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_local_state.dart';
@@ -55,6 +56,8 @@ class LanSyncTestDevice {
   static Future<LanSyncTestDevice> create(
     String deviceId, {
     required LanSyncTestClock clock,
+    EditingSessionRegistry? registry,
+    Duration undoWaitTimeout = const Duration(seconds: 15),
   }) async {
     final root = await Directory.systemTemp.createTemp('jotsy_lan_$deviceId');
     final dataRoot = await Directory(p.join(root.path, 'data')).create();
@@ -81,6 +84,8 @@ class LanSyncTestDevice {
         dataRoot: dataRoot,
         state: state,
         media: media,
+        registry: registry,
+        undoWaitTimeout: undoWaitTimeout,
       ),
     );
   }

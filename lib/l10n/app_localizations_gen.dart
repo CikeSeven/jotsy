@@ -22641,7 +22641,7 @@ abstract class AppLocalizations {
   /// Footer explaining where AI records are kept.
   ///
   /// In en, this message translates to:
-  /// **'Stored locally and included in full backups. Recaps sync over LAN; chats and reflections stay on this device.'**
+  /// **'Stored locally and included in full backups. Recaps and reflections sync over LAN; chats stay on this device.'**
   String get aiPrivacyRecordsFooter;
 
   /// Row that clears all AI records.
@@ -22665,7 +22665,7 @@ abstract class AppLocalizations {
   /// Body of the clear-records dialog.
   ///
   /// In en, this message translates to:
-  /// **'Every chat, reflection and recap is deleted from this device. This can\'t be undone. Your diary entries are not affected.'**
+  /// **'Every chat, reflection and recap will be deleted and this can\'t be undone. Chats are only deleted on this device, while removing reflections and recaps will sync to paired devices over LAN. Your diary entries are not affected.'**
   String get aiPrivacyClearRecordsBody;
 
   /// Snackbar after clearing AI records.
@@ -34654,6 +34654,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI recaps'**
   String get lanSyncItemAiRecaps;
+
+  /// LAN sync summary item label for AI reflections
+  ///
+  /// In en, this message translates to:
+  /// **'AI reflections'**
+  String get lanSyncItemAiReplies;
 
   /// Static system prompt section explaining how AI should use memory
   ///

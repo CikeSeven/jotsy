@@ -69,12 +69,10 @@ abstract final class DiaryPreviewExtras {
     );
   }
 
-  /// “AI 回应”区与阅读式编辑页“更多 → AI 回应”（打开日记时直接编辑时）
-  /// 是否出现：AI 可用且回应模块开启、日记不在回收站、私密日记只在用户
-  /// 允许时。
-  static bool aiReplyAvailable(WidgetRef ref, Diary diary) {
+  /// 单篇 AI 回应的隐私与回收站资格（不含服务商 / 模块开关）：日记不在
+  /// 回收站，且私密日记只在用户开启“允许对私密日记使用 AI”时允许。
+  static bool _aiReplyPrivacyAllowed(WidgetRef ref, Diary diary) {
     if (diary.isDeleted) return false;
-    if (!ref.watch(aiModuleAvailableProvider(AiModule.reply))) return false;
     if (ref.watch(
       aiPreferencesProvider.select((p) => p.privacy.allowPrivate),
     )) {
@@ -84,9 +82,24 @@ abstract final class DiaryPreviewExtras {
     return private != null && !private.contains(diary.diaryId);
   }
 
-  /// AI 回应区要显示的日记 id；不显示时为 null（见 [aiReplyAvailable]）。
-  static String? aiRepliesFor(WidgetRef ref, Diary diary) =>
-      aiReplyAvailable(ref, diary) ? diary.diaryId : null;
+  /// 是否可以发起新的 AI 回应（阅读式编辑页“更多 → AI 回应”动作）：
+  /// AI 可用且回应模块开启、日记不在回收站、私密日记只在用户允许时。
+  static bool aiReplyAvailable(WidgetRef ref, Diary diary) {
+    if (!ref.watch(aiModuleAvailableProvider(AiModule.reply))) return false;
+    return _aiReplyPrivacyAllowed(ref, diary);
+  }
+
+  /// AI 回应区要挂载的日记 id；不挂载时为 null。
+  ///
+  /// AI 功能总开关关闭、日记在回收站或私密日记未授权时为 null；AI 总开关
+  /// 开启时挂载 `AiRepliesSection`：本机已配服务商且开启回应模块时展示完整
+  /// 入口，否则仅在该篇已有保存的回应（例如经局域网同步而来）时只读展示
+  /// 已有回应、无回应时不占位（且删除最后一条时保持挂载以正常弹出撤销提示）。
+  static String? aiRepliesFor(WidgetRef ref, Diary diary) {
+    if (!ref.watch(aiFeatureEnabledProvider)) return null;
+    if (!_aiReplyPrivacyAllowed(ref, diary)) return null;
+    return diary.diaryId;
+  }
 
   /// 回应卡片上的“继续聊聊”：对话模块关闭时为 null。
   static ValueChanged<AiResultRow>? aiContinueChat(

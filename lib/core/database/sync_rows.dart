@@ -465,6 +465,28 @@ class SyncRawAiRecap {
   final int createdAt;
 }
 
+/// `ai_results` 表中 `kind = 'reply'` 且有 `diary_id` 的一行（AI 读后回应）。
+/// 时间为 Unix 秒。
+class SyncRawAiReply {
+  const SyncRawAiReply({
+    required this.localId,
+    required this.resultId,
+    required this.diaryId,
+    required this.content,
+    required this.personaId,
+    required this.meta,
+    required this.createdAt,
+  });
+
+  final int localId;
+  final String resultId;
+  final String diaryId;
+  final String content;
+  final String? personaId;
+  final String meta;
+  final int createdAt;
+}
+
 /// `diary_drafts` 表的一行（草稿箱）。时间为 Unix 秒。
 class SyncRawDiaryDraft {
   const SyncRawDiaryDraft({
@@ -506,6 +528,7 @@ class SyncRawSnapshot {
     this.aiMemories = const <SyncRawAiMemory>[],
     this.aiMemorySources = const <SyncRawAiMemorySource>[],
     this.aiRecaps = const <SyncRawAiRecap>[],
+    this.aiReplies = const <SyncRawAiReply>[],
     this.diaryDrafts = const <SyncRawDiaryDraft>[],
   });
 
@@ -526,5 +549,6 @@ class SyncRawSnapshot {
   final List<SyncRawAiMemory> aiMemories;
   final List<SyncRawAiMemorySource> aiMemorySources;
   final List<SyncRawAiRecap> aiRecaps;
+  final List<SyncRawAiReply> aiReplies;
   final List<SyncRawDiaryDraft> diaryDrafts;
 }

@@ -12,7 +12,8 @@ part of 'sync_planner.dart';
 /// 列表不动；需要读值时两侧原样的读本机记录。
 extension _Lists on _Planner {
   /// 悬空引用（规格 §4.3）：
-  /// - 留言所属日记最终不存在时丢弃；
+  /// - 留言与 AI 读后回应所属日记最终不存在时丢弃（新增 AI 读后回应不复活
+  ///   已被彻底删除的日记）；
   /// - 纪念日与待办关联的日记最终不存在时置 null；
   /// - 待办所在清单最终不存在时 `listId` 置 null（移到收集箱）：一侧删了
   ///   清单、另一侧之后又往里加了或改了待办，待办保留下来，却不能挂在不存在
@@ -20,13 +21,14 @@ extension _Lists on _Planner {
   /// - 打卡记录所属的打卡最终不存在时丢弃（新记的一次已在 `reviveByCheckins`
   ///   里复活了打卡，走到这里的是坏数据或对方删打卡时一并删掉的记录）。
   ///
-  /// 只看不是两侧原样的记录：两侧原样的留言 / 纪念日 / 待办所引用的日记与
-  /// 清单在两侧都在（删日记时会一并删留言、清关联；删清单时连同其中的待办
+  /// 只看不是两侧原样的记录：两侧原样的留言 / AI 读后回应 / 纪念日 / 待办所引用的日记与
+  /// 清单在两侧都在（删日记时会一并删留言与读后回应、清关联；删清单时连同其中的待办
   /// 一起删，同步删清单时计划里同时给出这些待办的写入），最终也一定还在。
   void resolveDanglingReferences() {
     for (final key in keys) {
       final entity = key.entity;
       if (entity != SyncEntity.comment &&
+          entity != SyncEntity.aiReply &&
           entity != SyncEntity.anniversary &&
           entity != SyncEntity.todo &&
           entity != SyncEntity.todoCheckin) {
@@ -41,7 +43,7 @@ extension _Lists on _Planner {
         }
         continue;
       }
-      if (entity == SyncEntity.comment) {
+      if (entity == SyncEntity.comment || entity == SyncEntity.aiReply) {
         final diaryId = _field(facets, SyncFacet.main, 'diaryId');
         if (diaryId is! String ||
             !isPresent(SyncKey(SyncEntity.diary, diaryId))) {

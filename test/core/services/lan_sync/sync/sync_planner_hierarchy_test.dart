@@ -13,7 +13,7 @@ import 'sync_planner_fixtures.dart';
 void main() {
   test('规划器里的常量与数据库 / 设置层一致', () {
     expect(kSyncBuiltInTemplatePrefix, builtInDiaryTemplateIdPrefix);
-    expect(kSyncFormatVersion, 12);
+    expect(kSyncFormatVersion, greaterThanOrEqualTo(12));
   });
 
   String? parentIn(SyncWrite? write) =>

@@ -14216,7 +14216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      'Stored locally and included in full backups. Recaps sync over LAN; chats and reflections stay on this device.';
+      'Stored locally and included in full backups. Recaps and reflections sync over LAN; chats stay on this device.';
 
   @override
   String get aiPrivacyClearRecords => 'Clear all AI records';
@@ -14238,7 +14238,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyClearRecordsBody =>
-      'Every chat, reflection and recap is deleted from this device. This can\'t be undone. Your diary entries are not affected.';
+      'Every chat, reflection and recap will be deleted and this can\'t be undone. Chats are only deleted on this device, while removing reflections and recaps will sync to paired devices over LAN. Your diary entries are not affected.';
 
   @override
   String get aiPrivacyClearRecordsDone => 'AI records cleared';
@@ -22202,6 +22202,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanSyncItemAiRecaps => 'AI recaps';
+
+  @override
+  String get lanSyncItemAiReplies => 'AI reflections';
 
   @override
   String get aiPromptMemoryGuide =>

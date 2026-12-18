@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
+import '../../app_surface/widgets/app_page_backdrop.dart';
+import '../../diaries/viewmodels/diary_card_colors.dart';
 import '../glass/ios_liquid_glass_surface.dart';
 import 'ios_system_modal.dart';
 
@@ -36,7 +38,8 @@ Future<T?> showAppModalBottomSheet<T>({
   IosSheet<T>? iosSheet,
 }) {
   final native = IosLiquidGlassScope.enabledForOverlay(context);
-  final flutterGlass = AppGlass.of(context).isGlass(AppGlassComponent.sheets);
+  final glass = AppGlass.of(context);
+  final flutterGlass = glass.isGlass(AppGlassComponent.sheets);
   if (!native && !flutterGlass && canDismiss == null) {
     return showModalBottomSheet<T>(
       context: context,
@@ -59,6 +62,22 @@ Future<T?> showAppModalBottomSheet<T>({
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final localizations = MaterialLocalizations.of(context);
   final theme = Theme.of(context);
+  // 面板在独立路由中，须在入栈前取得调用页的底色。原生材质保留系统遮罩，
+  // 只有 Flutter 玻璃按下层颜色调整遮罩和文字对比度。
+  final callerBackdrop = flutterGlass ? _callerBackdropColor(context) : null;
+  final effectiveBarrierColor =
+      barrierColor ??
+      (native
+          ? theme.colorScheme.scrim.withValues(
+              alpha: theme.brightness == Brightness.light ? 0.12 : 0.2,
+            )
+          : flutterGlass
+          ? appGlassSheetBarrierColor(
+              context,
+              glass,
+              backdropColor: callerBackdrop,
+            )
+          : theme.bottomSheetTheme.modalBarrierColor);
   final motion = !native
       ? sheetAnimationStyle
       : ExpressiveMotion.reduceMotion(context)
@@ -86,13 +105,13 @@ Future<T?> showAppModalBottomSheet<T>({
     ),
     constraints: constraints,
     isDismissible: isDismissible,
-    modalBarrierColor:
-        barrierColor ??
-        (native
-            ? theme.colorScheme.scrim.withValues(
-                alpha: theme.brightness == Brightness.light ? 0.12 : 0.2,
-              )
-            : theme.bottomSheetTheme.modalBarrierColor),
+    modalBarrierColor: effectiveBarrierColor,
+    sheetBackdrop: callerBackdrop == null || effectiveBarrierColor == null
+        ? null
+        : Color.alphaBlend(
+            effectiveBarrierColor,
+            Color.alphaBlend(callerBackdrop, theme.colorScheme.surface),
+          ),
     enableDrag: enableDrag,
     showDragHandle: showDragHandle,
     settings: routeSettings,
@@ -120,11 +139,113 @@ Future<T?> showAppModalBottomSheet<T>({
   return navigator.push(route);
 }
 
+/// 暗色玻璃面板为满足文字对比度自动抬升遮罩时的上限（与经典黑遮罩同档）。
+const double _kDarkGlassSheetMaxBarrierAlpha = 0.54;
+
+/// 正文与副文最低对比度（与 [AppGlassResolved.foregroundFor] 同口径）。
+const double _kMinSheetBodyContrast = 4.5;
+const double _kMinSheetSecondaryContrast = 3.0;
+
+/// 读取调用处页面的下层估计色：优先取 `AppPageBackdropScope`，未接入页面背景
+/// （如独立测试或豁免页）时回退到最近 `Scaffold.backgroundColor`，再回退主题
+/// `surface`。
+Color _callerBackdropColor(BuildContext context) {
+  final backdrop = AppPageBackdrop.maybeOf(context);
+  if (backdrop != null) {
+    return backdrop.estimatedColor;
+  }
+  final surface = Theme.of(context).colorScheme.surface;
+  final scaffoldBg = Scaffold.maybeOf(context)?.widget.backgroundColor;
+  if (scaffoldBg != null && scaffoldBg.a > 0) {
+    return Color.alphaBlend(scaffoldBg, surface);
+  }
+  return surface;
+}
+
+/// 玻璃底部面板的默认遮罩色。
+///
+/// 玻璃面板已靠背景模糊与描边拉开层次，遮罩过重会把上方页面以及面板自身透过
+/// 模糊采样的底层画面一起压黑：
+/// - 不能模糊（高对比度或模糊半径为 0）时退回主题里的经典底部面板遮罩色；
+/// - 亮色能模糊时取 scrim 24%（与玻璃对话框同口径）；
+/// - 暗色能模糊时默认取 scrim 18%；当玻璃不透明度较低且下层背景偏浅（如浅色
+///   图片背景）导致正文 / 副文对比度不足 4.5 / 3.0 时，在 `[0.18, 0.54]` 区间内
+///   求取刚好满足可读性的最小遮罩强度；若抬升至 0.54 仍无法满足（极低不透明度 +
+///   极亮背景，接近中灰低对比带），则保持 0.18 轻遮罩并由面板内
+///   [AppGlassForegroundTheme] 切换为高对比度深色文字。
+Color appGlassSheetBarrierColor(
+  BuildContext context,
+  AppGlassResolved glass, {
+  Color? backdropColor,
+}) {
+  final theme = Theme.of(context);
+  final colors = theme.colorScheme;
+  final isLight = colors.brightness == Brightness.light;
+  if (!glass.canBlur) {
+    return theme.bottomSheetTheme.modalBarrierColor ??
+        colors.scrim.withValues(alpha: isLight ? 0.32 : 0.24);
+  }
+  if (isLight) {
+    return colors.scrim.withValues(alpha: 0.24);
+  }
+  const baseAlpha = 0.18;
+  final under = Color.alphaBlend(
+    backdropColor ?? _callerBackdropColor(context),
+    colors.surface,
+  );
+  bool readableWithThemeForeground(double alpha) {
+    final dimmed = Color.alphaBlend(
+      colors.scrim.withValues(alpha: alpha),
+      under,
+    );
+    final effective = Color.alphaBlend(glass.fill, dimmed);
+    return DiaryCardColors.contrastRatio(colors.onSurface, effective) >=
+            _kMinSheetBodyContrast &&
+        DiaryCardColors.contrastRatio(colors.onSurfaceVariant, effective) >=
+            _kMinSheetSecondaryContrast;
+  }
+
+  if (readableWithThemeForeground(baseAlpha)) {
+    return colors.scrim.withValues(alpha: baseAlpha);
+  }
+  if (!readableWithThemeForeground(_kDarkGlassSheetMaxBarrierAlpha)) {
+    // 抬到 54% 仍不足（如 20% 极低不透明度 + 纯白底）时，不强行压暗成低对比中灰，
+    // 保留轻遮罩，让面板内前景兜底换为高对比度深色前景。
+    final baseDimmed = Color.alphaBlend(
+      colors.scrim.withValues(alpha: baseAlpha),
+      under,
+    );
+    final baseEffective = Color.alphaBlend(glass.fill, baseDimmed);
+    final bestOnBase = DiaryCardColors.bestContrast(<Color>[
+      colors.onSurface,
+      colors.surface,
+    ], baseEffective);
+    if (DiaryCardColors.contrastRatio(bestOnBase, baseEffective) >=
+        _kMinSheetBodyContrast) {
+      return colors.scrim.withValues(alpha: baseAlpha);
+    }
+    return colors.scrim.withValues(alpha: _kDarkGlassSheetMaxBarrierAlpha);
+  }
+  // 二分求满足 WCAG AA 的最小遮罩不透明度（12 步精度 < 0.0001）。
+  var lo = baseAlpha;
+  var hi = _kDarkGlassSheetMaxBarrierAlpha;
+  for (var i = 0; i < 12; i++) {
+    final mid = (lo + hi) / 2;
+    if (readableWithThemeForeground(mid)) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return colors.scrim.withValues(alpha: hi);
+}
+
 class _AppModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
   _AppModalBottomSheetRoute({
     required super.builder,
     required this.nativeOnOpen,
     required this.flutterGlass,
+    required this.sheetBackdrop,
     required this.canDismiss,
     super.capturedThemes,
     super.barrierLabel,
@@ -143,6 +264,7 @@ class _AppModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
 
   final bool nativeOnOpen;
   final bool flutterGlass;
+  final Color? sheetBackdrop;
   final ValueListenable<bool>? canDismiss;
   bool get _allowed => canDismiss?.value ?? true;
 
@@ -247,6 +369,8 @@ class _AppModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
       component: AppGlassComponent.sheets,
       blur: AppGlassBlur.always,
       borderRadius: radius,
+      backdropColor: sheetBackdrop,
+      ensureForegroundContrast: true,
       child: child,
     );
   }

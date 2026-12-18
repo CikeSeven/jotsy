@@ -8,6 +8,7 @@ import 'package:node_diary/ui/diaries/export/diary_export_entry.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_format.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_media.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_pdf.dart';
+import 'package:node_diary/ui/diaries/models/diary_text_style_options.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'diary_export_pdf_test_support.dart';
@@ -97,7 +98,10 @@ void main() {
     expect(pdfTextRun(commands, 'Sizelarge').size, 15);
     expect(pdfTextRun(commands, 'Sizehuge').size, 18);
     // 认不出的数字字号与编辑器一样按所在块的字号（一级标题）。
-    expect(pdfTextRun(commands, 'Size24').size, closeTo(12 * 1.75, 0.001));
+    expect(
+      pdfTextRun(commands, 'Size24').size,
+      closeTo(12 * kDiaryHeadingScales.first, 0.001),
+    );
     expect(pdfTextRun(commands, 'Red').size, 12);
     expect(pdfTextRun(commands, 'Blue').size, 12);
     expect(commands, contains('1 0 0 rg'));

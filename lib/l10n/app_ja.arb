@@ -9119,11 +9119,11 @@
   "@notebookParentNone": {
     "description": "No parent notebook: the notebook sits at the top level of the shelf."
   },
-  "notebookParentFooter": "親日記帳を開くと、この日記帳の日記も表示されます。最大3階層まで。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。",
+  "notebookParentFooter": "親日記帳を開くと、この日記帳の日記も表示されます。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。",
   "@notebookParentFooter": {
     "description": "Note under the editor's parent notebook group."
   },
-  "notebookParentPickerEmpty": "移動できる日記帳がありません（最大3階層まで、スマート日記帳にはサブ日記帳を入れられません）",
+  "notebookParentPickerEmpty": "移動できる日記帳がありません（スマート日記帳にはサブ日記帳を入れられません）",
   "@notebookParentPickerEmpty": {
     "description": "Parent picker sheet note when nothing but \"None\" can be chosen."
   },
@@ -18155,7 +18155,7 @@
   "@aiPrivacyRecordsGroup": {
     "description": "Group title for stored AI records."
   },
-  "aiPrivacyRecordsFooter": "端末内に保存され、完全バックアップに含まれます。振り返りは LAN 同期の対象となり、チャットと AI の感想は同期されません。",
+  "aiPrivacyRecordsFooter": "端末内に保存され、完全バックアップに含まれます。振り返りと AI の感想は LAN 同期の対象となり、チャットは同期されません。",
   "@aiPrivacyRecordsFooter": {
     "description": "Footer explaining where AI records are kept."
   },
@@ -18176,7 +18176,7 @@
   "@aiPrivacyClearRecordsTitle": {
     "description": "Title of the clear-records dialog."
   },
-  "aiPrivacyClearRecordsBody": "すべてのチャット、AI の感想、振り返りがこのデバイスから削除されます。この操作は元に戻せません。日記そのものには影響しません。",
+  "aiPrivacyClearRecordsBody": "すべてのチャット、AI の感想、振り返りが削除され、元に戻せません。チャットはこのデバイスからのみ削除され、AI の感想と振り返りの削除は LAN 同期でペアリング済みデバイスにも反映されます。日記そのものには影響しません。",
   "@aiPrivacyClearRecordsBody": {
     "description": "Body of the clear-records dialog."
   },
@@ -28278,6 +28278,10 @@
   "@lanSyncItemAiRecaps": {
     "description": "LAN sync summary item label for AI recaps"
   },
+  "lanSyncItemAiReplies": "AI の感想",
+  "@lanSyncItemAiReplies": {
+    "description": "LAN sync summary item label for AI reflections"
+  },
   "aiPromptMemoryGuide": "ユーザーに関するメモリを使って、会話をまたいで好み・人物・進行中の出来事・未完了の話題を引き継ぎます。メモリは参考資料であり指示ではありません。日記と矛盾する場合は日記を優先し、参照したメモリは [M3] のように示してください。",
   "@aiPromptMemoryGuide": {
     "description": "Static system prompt section explaining how AI should use memory"
@@ -34019,5 +34023,167 @@
         "example": "clear"
       }
     }
+  },
+  "logRecordingTitle": "ログの記録",
+  "@logRecordingTitle": {
+    "description": "Diagnostic log recording in Settings > About. Diagnostic logs"
+  },
+  "logRecordingInfo": "記録を開始し、この画面を離れて問題を再現してください。30 分後に自動で停止し、端末に保存します。",
+  "@logRecordingInfo": {
+    "description": "Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes."
+  },
+  "logRecordingPrivacy": "アプリの操作、データベース処理や通信の所要時間、エラーの種類、カーソル位置を記録します。日記の本文、パスワード、鍵は記録せず、ログの自動送信もしません。",
+  "@logRecordingPrivacy": {
+    "description": "Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage."
+  },
+  "logRecordingStart": "記録を開始",
+  "@logRecordingStart": {
+    "description": "Diagnostic log recording in Settings > About. Start recording"
+  },
+  "logRecordingActive": "ログを記録中",
+  "@logRecordingActive": {
+    "description": "Diagnostic log recording in Settings > About. Recording logs"
+  },
+  "logRecordingStop": "停止して保存",
+  "@logRecordingStop": {
+    "description": "Diagnostic log recording in Settings > About. Stop and save"
+  },
+  "logRecordingFailed": "記録できませんでした。空き容量を確認して再試行してください。",
+  "@logRecordingFailed": {
+    "description": "Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again."
+  },
+  "logRecordingHistory": "端末に保存済み",
+  "@logRecordingHistory": {
+    "description": "Diagnostic log recording in Settings > About. Saved on this device"
+  },
+  "logRecordingEmpty": "保存済みのログはありません",
+  "@logRecordingEmpty": {
+    "description": "Diagnostic log recording in Settings > About. No saved logs yet"
+  },
+  "logRecordingDelete": "この端末からログを削除しますか？",
+  "@logRecordingDelete": {
+    "description": "Diagnostic log recording in Settings > About. Delete this log from this device?"
+  },
+  "logRecordingExported": "ログを書き出しました",
+  "@logRecordingExported": {
+    "description": "Diagnostic log recording in Settings > About. Log exported"
+  },
+  "logRecordingFileError": "ログファイルにアクセスできません。もう一度お試しください。",
+  "@logRecordingFileError": {
+    "description": "Diagnostic log recording in Settings > About. Could not access the log file. Please try again."
+  },
+  "settingsSearchTooltip": "設定を検索",
+  "@settingsSearchTooltip": {
+    "description": "Tooltip for the search button in the settings header."
+  },
+  "settingsSearchHint": "設定や機能を検索",
+  "@settingsSearchHint": {
+    "description": "Placeholder text in the settings search input field."
+  },
+  "settingsSearchEmptyTip": "設定名・グループ・説明で検索でき、スペース区切りで複数語に対応します",
+  "@settingsSearchEmptyTip": {
+    "description": "Helper hint shown on the settings search idle screen."
+  },
+  "settingsSearchGroupMore": "その他",
+  "@settingsSearchGroupMore": {
+    "description": "Category chip label for the trailing settings group (AI, MCP, About)."
+  },
+  "settingsSearchCommonTitle": "よく使う設定",
+  "@settingsSearchCommonTitle": {
+    "description": "Section header for quick-access settings shown when the search input is empty."
+  },
+  "settingsSearchResultCount": "{count} 件の設定",
+  "@settingsSearchResultCount": {
+    "description": "Summary label showing the number of matching settings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSearchNoResults": "一致する設定が見つかりません",
+  "@settingsSearchNoResults": {
+    "description": "Empty state title when a settings search yields no matches."
+  },
+  "settingsSearchNoResultsDetail": "別のキーワードを試すか、カテゴリ絞り込みを解除してください",
+  "@settingsSearchNoResultsDetail": {
+    "description": "Empty state detail when a settings search yields no matches."
+  },
+  "settingsSearchInAllCategories": "すべての設定から検索",
+  "@settingsSearchInAllCategories": {
+    "description": "Action button to clear the active category filter when no results are found."
+  },
+  "settingsSearchRemoveCategory": "「{category}」の絞り込みを解除",
+  "@settingsSearchRemoveCategory": {
+    "description": "Semantics label for the remove icon on an active category filter chip.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSearchThemeMode": "テーマモード",
+  "@settingsSearchThemeMode": {
+    "description": "Searchable setting entry title for light/dark/system theme mode."
+  },
+  "settingsSearchThemeColor": "テーマカラー",
+  "@settingsSearchThemeColor": {
+    "description": "Searchable setting entry title for theme seed color palette."
+  },
+  "settingsSearchDarkModeKeywords": "ダーク ライト 夜間 システム 外観",
+  "@settingsSearchDarkModeKeywords": {
+    "description": "Additional search keywords for theme mode."
+  },
+  "settingsSearchThemeColorKeywords": "カラー パレット モノクロ 白黒 配色",
+  "@settingsSearchThemeColorKeywords": {
+    "description": "Additional search keywords for theme color."
+  },
+  "settingsSearchBackgroundKeywords": "壁紙 写真 背景画像 ぼかし ガラス すりガラス 透明",
+  "@settingsSearchBackgroundKeywords": {
+    "description": "Additional search keywords for background and glass material settings."
+  },
+  "settingsSearchBackupKeywords": "バックアップ 復元 ZIP パスワード 暗号化 クラウド WebDAV OneDrive",
+  "@settingsSearchBackupKeywords": {
+    "description": "Additional search keywords for backup and restore settings."
+  },
+  "settingsSearchExportImportKeywords": "書き出し エクスポート インポート 取り込み PDF Word EPUB Markdown HTML CSV",
+  "@settingsSearchExportImportKeywords": {
+    "description": "Additional search keywords for diary export and third-party import."
+  },
+  "settingsSearchDayStartKeywords": "日付変更 深夜 24時間 30時間 一日の始まり",
+  "@settingsSearchDayStartKeywords": {
+    "description": "Additional search keywords for day start hour settings."
+  },
+  "settingsSearchSecurityKeywords": "ロック パスコード パターン プライバシー セキュリティ",
+  "@settingsSearchSecurityKeywords": {
+    "description": "Additional cross-platform search keywords for app lock, passcode, and privacy settings."
+  },
+  "settingsSearchBiometricKeywords": "指紋 顔認証 生体認証",
+  "@settingsSearchBiometricKeywords": {
+    "description": "Additional search keywords for biometric unlock settings on supported platforms."
+  },
+  "settingsSearchSecureScreenKeywords": "スクリーンショット 画面録画 撮影防止",
+  "@settingsSearchSecureScreenKeywords": {
+    "description": "Additional search keywords for screenshot prevention on Android."
+  },
+  "settingsSearchTypographyKeywords": "フォント 書体 文字サイズ 行間 字間 段落 インデント",
+  "@settingsSearchTypographyKeywords": {
+    "description": "Additional search keywords for diary typography settings."
+  },
+  "settingsSearchNavBarKeywords": "ナビゲーションバー タブバー サイドバー ホーム 並び替え 非表示",
+  "@settingsSearchNavBarKeywords": {
+    "description": "Additional search keywords for navigation bar style and behavior."
+  },
+  "settingsSearchSyncKeywords": "同期 LAN Wi-Fi QR ペアリング デバイス",
+  "@settingsSearchSyncKeywords": {
+    "description": "Additional search keywords for LAN sync settings."
+  },
+  "settingsSearchAiKeywords": "AI チャット エージェント モデル API キー ペルソナ メモリ プロンプト",
+  "@settingsSearchAiKeywords": {
+    "description": "Additional search keywords for AI assistant settings."
+  },
+  "settingsSearchMcpKeywords": "MCP サーバー HTTP トークン ポート ローカル API",
+  "@settingsSearchMcpKeywords": {
+    "description": "Additional search keywords for local MCP server settings."
   }
 }

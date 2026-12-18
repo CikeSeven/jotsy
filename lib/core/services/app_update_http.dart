@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'app_diagnostics.dart';
 import 'http_cancel_token.dart';
 
 /// 更新流程失败的类别，界面按它给出对应的说明与下一步。
@@ -90,8 +91,10 @@ class AppUpdateHttp {
   }) async {
     final client = _clientFactory();
     cancelToken?.attach(client);
+    final trace = AppDiagnostics.active?.http(HttpService.update, 'GET');
+    int? status;
     try {
-      return await () async {
+      final result = await () async {
         client.connectionTimeout = timeout;
         final request = await client.getUrl(uri);
         request.followRedirects = followRedirects;
@@ -100,6 +103,7 @@ class AppUpdateHttp {
           ..set(HttpHeaders.acceptHeader, accept)
           ..set(HttpHeaders.cacheControlHeader, 'no-cache');
         final response = await request.close();
+        status = response.statusCode;
         final bytes = <int>[];
         await for (final chunk in response) {
           bytes.addAll(chunk);
@@ -113,6 +117,12 @@ class AppUpdateHttp {
           response.headers.value(HttpHeaders.locationHeader),
         );
       }().timeout(timeout);
+      // 收到响应头后仍可能断流、超时或超出大小上限。
+      trace?.finish(status: result.statusCode);
+      return result;
+    } catch (error) {
+      trace?.finish(error: error, status: status);
+      rethrow;
     } finally {
       cancelToken?.detach(client);
       client.close(force: true);
@@ -129,6 +139,7 @@ class AppUpdateHttp {
   }) async {
     final client = _clientFactory();
     cancelToken?.attach(client);
+    final trace = AppDiagnostics.active?.http(HttpService.update, 'GET');
     try {
       client.connectionTimeout = connectTimeout;
       final request = await client.getUrl(uri).timeout(connectTimeout);
@@ -144,8 +155,10 @@ class AppUpdateHttp {
         );
       }
       final response = await request.close().timeout(connectTimeout);
+      trace?.finish(status: response.statusCode);
       return AppUpdateStream._(client, response, cancelToken);
-    } catch (_) {
+    } catch (error) {
+      trace?.finish(error: error);
       cancelToken?.detach(client);
       client.close(force: true);
       rethrow;

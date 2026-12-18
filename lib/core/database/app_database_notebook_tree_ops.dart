@@ -24,9 +24,8 @@ mixin _AppDatabaseNotebookTreeOps
   /// 把 [notebookId] 放到 [parentId] 下（null 为顶层），排在书架最后，也就是
   /// 新上级的子本里的最后一本。上级没变时什么也不做。
   ///
-  /// 不合法（上级不存在、不是手动本、是它自己或它的子孙、放过去会超过
-  /// [kNotebookMaxDepth] 层）时抛 [ArgumentError]，不改动数据；界面只给出
-  /// 合法的选项（同一个 [NotebookHierarchy.problemFor]）。
+  /// 不合法（上级不存在、不是手动本、是它自己或它的子孙）时抛 [ArgumentError]，
+  /// 不改动数据；界面只给出合法的选项（同一个 [NotebookHierarchy.problemFor]）。
   Future<void> moveNotebook(String notebookId, String? parentId) {
     return transaction(() async {
       final hierarchy = await notebookHierarchy();
@@ -48,7 +47,7 @@ mixin _AppDatabaseNotebookTreeOps
   }
 
   /// 批量写入（备份恢复与合并、撤销删除）之后修复层级：指向不存在、非手动
-  /// 的上级，成环，或超出层数的，改回顶层。返回改动的本数。
+  /// 的上级或成环的，改回顶层。返回改动的本数。
   Future<int> repairNotebookHierarchy() {
     return transaction(() async {
       final repairs = (await notebookHierarchy()).repairs;
@@ -79,8 +78,7 @@ mixin _AppDatabaseNotebookTreeOps
   }
 
   /// 删除 [row] 之前把它的直接子本挪到它的上级下（顶层的就挪到顶层），返回
-  /// 挪动过的子本业务 id，撤销时据此挪回。子本整棵子树往上提一层，不会超出
-  /// 层数；子本里的日记不动。
+  /// 挪动过的子本业务 id，撤销时据此挪回；子本里的日记不动。
   Future<List<String>> _liftNotebookChildren(NotebookRow row) async {
     final children = await (select(
       notebooks,
@@ -113,7 +111,7 @@ mixin _AppDatabaseNotebookTreeOps
   /// 合并：[source] 并入 [target] 并删除之前，它的子本改挂到 [target] 下。
   ///
   /// [target] 本身在 [source] 的子树里时先把它提到 [source] 的上级下，否则
-  /// 改挂之后会绕成环；挂过去超出层数的由最后的修复改回顶层。
+  /// 改挂之后会绕成环。
   Future<void> _moveChildrenForMerge(
     NotebookRow source,
     NotebookRow target,

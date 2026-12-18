@@ -3,13 +3,18 @@ package com.jotsy.diary
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.CookieManager
 import androidx.activity.OnBackPressedCallback
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import com.jotsy.diary.widgets.WidgetBitmapCaches
 import com.jotsy.diary.widgets.WidgetPreviewFactory
 import io.flutter.embedding.android.FlutterFragment
@@ -28,6 +33,7 @@ class MainActivity : FlutterFragmentActivity() {
   private val appLifecycleChannelName = "com.jotsy.diary/app_lifecycle"
   private val memoryChannelName = "com.jotsy.diary/memory"
   private val backupFileSaverRequestCode = 7621
+  private var diagnosticEvents: DiagnosticEvents? = null
   private var configChannel: MethodChannel? = null
   private var webCookiesChannel: MethodChannel? = null
   private var backupFileSaverChannel: MethodChannel? = null
@@ -53,17 +59,30 @@ class MainActivity : FlutterFragmentActivity() {
   private var launchSplashThemeChannel: LaunchSplashThemeChannel? = null
   private var localBackupFolderChannel: LocalBackupFolderChannel? = null
   private var holdHapticChannel: HoldHapticChannel? = null
-  // Must match launchBrandMarkEntrypointArg in lib/app/launch_brand_mark.dart.
-  private val launchBrandMarkArg = "--launch-brand-mark"
-  // Must match launchSplashThemeArgPrefix in lib/app/launch_splash_theme.dart.
-  private val launchSplashThemeArg = "--launch-splash-theme="
+  private var restoredFromSavedState = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    restoredFromSavedState = savedInstanceState != null
+    // Android 经 savedInstanceState 重建（含“不保留活动”、进程重建、配置变更）时，
+    // FlutterFragmentActivity.ensureFlutterFragmentCreated() 会直接复用 FragmentManager
+    // 恢复的既有 FlutterFragment，不再调 createFlutterFragment()。须在 super.onCreate
+    // 之前挂接 onFragmentPreAttached（早于 FlutterFragment.onAttach 与引擎创建），
+    // 剥离旧 arguments 里的冷启动品牌图形/闪屏档位参数（DESIGN.md §4.3）。
+    val restoreSanitizer = if (restoredFromSavedState) {
+      installRestoredFragmentLaunchArgSanitizer(supportFragmentManager)
+    } else {
+      null
+    }
     handOffSplashScreenToFlutter()
     // Registered before super.onCreate so it sits below FlutterFragment's callback; see
     // [leaveToHomeScreen].
     onBackPressedDispatcher.addCallback(leaveToHomeScreen)
     super.onCreate(savedInstanceState)
+    if (restoreSanitizer != null) {
+      supportFragmentManager.unregisterFragmentLifecycleCallbacks(restoreSanitizer)
+      sanitizeRestoredFlutterFragments(supportFragmentManager)
+    }
+    alignWindowWithLaunchSplash()
   }
 
   /**
@@ -108,6 +127,7 @@ class MainActivity : FlutterFragmentActivity() {
    *   Dart has set is applied again afterwards.
    */
   @SuppressLint("NewApi")
+  @Suppress("DEPRECATION")
   private fun handOffSplashScreenToFlutter() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
       return
@@ -115,6 +135,7 @@ class MainActivity : FlutterFragmentActivity() {
     window.setDecorFitsSystemWindows(false)
     splashScreen.setOnExitAnimationListener { splashScreenView ->
       splashScreenView.remove()
+      window.setDecorFitsSystemWindows(false)
       supportFragmentManager.fragments
         .filterIsInstance<FlutterFragment>()
         .firstOrNull()
@@ -123,16 +144,44 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   /**
+   * Aligns the Activity window behind `FlutterSurfaceView` with the launch splash after
+   * `super.onCreate`: `FlutterFragmentActivity` switches to `NormalTheme` and applies a legacy
+   * `0x40000000` status bar scrim plus `DEFAULT_SYSTEM_UI` flags; matching the active splash
+   * background colour and restoring edge-to-edge transparency prevents white/black/scrim flashes
+   * during OEM app-open window animations.
+   */
+  @Suppress("DEPRECATION")
+  private fun alignWindowWithLaunchSplash() {
+    window.setBackgroundDrawable(
+      ColorDrawable(LaunchSplashThemeChannel.resolveBackgroundColor(this)),
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      window.isNavigationBarContrastEnforced = false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      window.setDecorFitsSystemWindows(false)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+      }
+    }
+  }
+
+  /**
    * Tells Dart what the native launch screen shows, so its first frame continues the same picture:
-   * the brand mark on Android 12+, and on 13+ also the theme-colour slot the splash was drawn with
-   * when it is not the default one (see [LaunchSplashThemeChannel]).
+   * the brand mark on Android 12+ cold starts, and on 13+ also the theme-colour slot the splash
+   * was drawn with when it is not the default one (see [LaunchSplashThemeChannel]).
+   *
+   * Skips the brand mark when recreating from saved instance state: Android does not display a
+   * cold-start splash screen there, so painting the mark would flash it out of nowhere.
    */
   private fun launchEntrypointArgs(): List<String> {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || restoredFromSavedState) {
       return emptyList()
     }
-    val slot = LaunchSplashThemeChannel.recordedSlot(this) ?: return listOf(launchBrandMarkArg)
-    return listOf(launchBrandMarkArg, "$launchSplashThemeArg$slot")
+    val slot = LaunchSplashThemeChannel.recordedSlot(this)
+      ?: return listOf(LAUNCH_BRAND_MARK_ARG)
+    return listOf(LAUNCH_BRAND_MARK_ARG, "$LAUNCH_SPLASH_THEME_ARG_PREFIX$slot")
   }
 
   /**
@@ -196,6 +245,7 @@ class MainActivity : FlutterFragmentActivity() {
           .registerViewFactory(WidgetPreviewFactory.VIEW_TYPE, it)
       }
     clearInlineChannels()
+    diagnosticEvents = DiagnosticEvents(flutterEngine.dartExecutor.binaryMessenger)
     configChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, configChannelName).apply {
       setMethodCallHandler { call, result ->
         when (call.method) {
@@ -315,6 +365,8 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   private fun clearInlineChannels() {
+    diagnosticEvents?.dispose()
+    diagnosticEvents = null
     configChannel?.setMethodCallHandler(null)
     configChannel = null
     webCookiesChannel?.setMethodCallHandler(null)
@@ -332,6 +384,7 @@ class MainActivity : FlutterFragmentActivity() {
   @Suppress("DEPRECATION")
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
+    diagnosticEvents?.emit("trimMemory", level)
     if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
       level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
     ) {
@@ -346,6 +399,7 @@ class MainActivity : FlutterFragmentActivity() {
 
   override fun onLowMemory() {
     super.onLowMemory()
+    diagnosticEvents?.emit("lowMemory")
     WidgetBitmapCaches.evictAll()
     memoryChannel?.invokeMethod("onMemoryPressure", mapOf("level" to "pressure"))
   }
@@ -394,21 +448,25 @@ class MainActivity : FlutterFragmentActivity() {
   @Deprecated("Deprecated in Java")
   override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
     appLockChannel?.onActivityLaunched()
+    diagnosticEvents?.emit("activityLaunch")
     @Suppress("DEPRECATION")
     super.startActivityForResult(intent, requestCode, options)
   }
 
   override fun onPause() {
+    diagnosticEvents?.emit("pause")
     holdHapticChannel?.cancel()
     super.onPause()
   }
 
   override fun onResume() {
     super.onResume()
+    diagnosticEvents?.emit("resume")
     appLockChannel?.onResumed()
   }
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    diagnosticEvents?.emit("activityResult", resultCode)
     if (galleryVideoPicker?.onActivityResult(requestCode, resultCode, data) == true) {
       return
     }
@@ -456,6 +514,7 @@ class MainActivity : FlutterFragmentActivity() {
     permissions: Array<String>,
     grantResults: IntArray,
   ) {
+    diagnosticEvents?.emit("permissionDeniedCount", grantResults.count { it != 0 })
     if (cameraCapture?.onRequestPermissionsResult(requestCode, grantResults) == true) {
       return
     }
@@ -527,5 +586,69 @@ class MainActivity : FlutterFragmentActivity() {
     pendingBackupSaveResult?.success(null)
     clearPendingBackupSave()
     super.onDestroy()
+  }
+
+  companion object {
+    // Must match FlutterFragment.ARG_DART_ENTRYPOINT_ARGS.
+    internal const val ARG_DART_ENTRYPOINT_ARGS = "dart_entrypoint_args"
+    // Must match launchBrandMarkEntrypointArg in lib/app/launch_brand_mark.dart.
+    internal const val LAUNCH_BRAND_MARK_ARG = "--launch-brand-mark"
+    // Must match launchSplashThemeArgPrefix in lib/app/launch_splash_theme.dart.
+    internal const val LAUNCH_SPLASH_THEME_ARG_PREFIX = "--launch-splash-theme="
+
+    /**
+     * Strips cold-start launch splash arguments (`--launch-brand-mark` and
+     * `--launch-splash-theme=...`) from a restored [FlutterFragment]'s arguments bundle while
+     * leaving any other Dart entrypoint arguments untouched.
+     */
+    internal fun stripColdStartLaunchArgs(arguments: Bundle?) {
+      val args = arguments?.getStringArrayList(ARG_DART_ENTRYPOINT_ARGS) ?: return
+      val filtered = args.filterNot {
+        it == LAUNCH_BRAND_MARK_ARG || it.startsWith(LAUNCH_SPLASH_THEME_ARG_PREFIX)
+      }
+      if (filtered.size == args.size) {
+        return
+      }
+      if (filtered.isEmpty()) {
+        arguments.remove(ARG_DART_ENTRYPOINT_ARGS)
+      } else {
+        arguments.putStringArrayList(ARG_DART_ENTRYPOINT_ARGS, ArrayList(filtered))
+      }
+    }
+
+    /**
+     * Registers a fragment lifecycle callback that cleans cold-start launch arguments from any
+     * restored [FlutterFragment] before `onAttach()` runs (and therefore before the engine reads
+     * `getDartEntrypointArgs()`).
+     */
+    internal fun installRestoredFragmentLaunchArgSanitizer(
+      fragmentManager: FragmentManager,
+      matchesFragment: (Fragment) -> Boolean = { it is FlutterFragment },
+    ): FragmentManager.FragmentLifecycleCallbacks {
+      val callback = object : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentPreAttached(
+          fm: FragmentManager,
+          f: Fragment,
+          context: Context,
+        ) {
+          if (matchesFragment(f)) {
+            stripColdStartLaunchArgs(f.arguments)
+          }
+        }
+      }
+      fragmentManager.registerFragmentLifecycleCallbacks(callback, false)
+      return callback
+    }
+
+    internal fun sanitizeRestoredFlutterFragments(
+      fragmentManager: FragmentManager,
+      matchesFragment: (Fragment) -> Boolean = { it is FlutterFragment },
+    ) {
+      fragmentManager.fragments.forEach { fragment ->
+        if (matchesFragment(fragment)) {
+          stripColdStartLaunchArgs(fragment.arguments)
+        }
+      }
+    }
   }
 }

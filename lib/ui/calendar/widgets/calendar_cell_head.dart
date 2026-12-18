@@ -17,10 +17,17 @@ class CalendarCellBounds {
   final double radius;
 
   /// 下边再往外延 [extra]：数字组之下另有区域（如底部指示物带）时用。
-  CalendarCellBounds extendBottom(double extra) => CalendarCellBounds(
-    outset: outset.copyWith(bottom: outset.bottom + extra),
-    radius: radius,
-  );
+  CalendarCellBounds extendBottom(double extra) => insetBy(bottom: extra);
+
+  /// 头部相对可见形状向内缩 [top] / [bottom]（等价于可见形状相对头部向外延）。
+  CalendarCellBounds insetBy({double top = 0, double bottom = 0}) =>
+      CalendarCellBounds(
+        outset: outset.copyWith(
+          top: outset.top + top,
+          bottom: outset.bottom + bottom,
+        ),
+        radius: radius,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -44,19 +51,18 @@ enum CalendarCellHeadSlot { number, subtitle, leadingBadge, trailingBadge }
 /// 格子可见形状相对本组件的位置 [bounds]；输出这一组的布局与绘制，无副作用。
 ///
 /// 数字与小字的排版等同于 `FittedBox(fit: BoxFit.scaleDown)` 包着与本组件
-/// 同宽的 `Column`：两者在本组件宽度内水平居中、上下相距 1dp，整组在本组件
-/// 高度内垂直居中；整组高过可用高度（系统大字号）时以本组件水平中线为轴
-/// 等比缩小，角标随之缩小。高度不是定值时（心情格只给上限）本组件与缩放后
-/// 的整组同高。
+/// 同宽的 `Column`：两者在本组件宽度内水平居中、上下相距 1dp，整组贴本组件
+/// 顶边对齐（由调用方把顶边定在距格子顶边 8dp，使全行所有样式落在同一水平
+/// 线上）；整组高过可用高度（系统大字号）时以本组件水平中线为轴等比缩小，
+/// 角标随之缩小。高度不是定值时（心情格只给上限）本组件与缩放后的整组同高。
 ///
-/// 角标挂在数字外侧、不参与居中：左上角标右缘距数字 1.5dp、顶边高出数字
-/// 5dp，右上角标左缘距数字 1.5dp、顶边高出 2dp，槽宽 13dp。手机上的日期格
-/// 只有约 37–42dp 宽、四角是 14dp 圆角，数字一宽（两位数、系统字号放大）、
-/// 整组一高（显示农历时的三层排版），挂在外侧的角标就落到圆角外甚至格子外，
-/// 选中、今天、周末着色这些有底色的格子上图标露出半截。所以把可见形状略微
-/// 内缩作为安全区（见 [leadingSafeMargin]），按 [placeBadge] 的顺序处理：
-/// 默认位置在安全区内就不动（宽窗口与较宽的手机格子）；否则先保持大小往下
-/// 挪，再不够才等比缩小。
+/// 角标挂在数字外侧、不参与居中：左上角标右缘距数字 1.5dp、右上角标左缘
+/// 距数字 1.5dp，两者默认与 18dp 行高的数字框顶对齐（因 15sp 字形上方自带
+/// 行距留白，视觉上自然处于数字左上 / 右上角标位），槽宽 13dp。手机上的
+/// 日期格较窄、四角带圆角，数字一宽（两位数、系统字号放大），挂在外侧的
+/// 角标可能碰到圆角外沿，所以把可见形状略微内缩作为安全区（见
+/// [leadingSafeMargin]），按 [placeBadge] 的顺序处理：默认位置在安全区内
+/// 就不动；否则先保持大小往下挪，再不够才等比缩小。
 /// 角标始终与数字留 1.5dp，不压住数字（DESIGN.md §5.7）；位置只取决于几何，
 /// 选中、今天等状态切换不会让角标跳动。
 class CalendarCellHead
@@ -92,9 +98,11 @@ class CalendarCellHead
   /// 角标与数字的水平间隙。
   static const double badgeGap = 1.5;
 
-  /// 左上、右上角标的顶边高出数字顶边多少。
-  static const double leadingRise = 5;
-  static const double trailingRise = 2;
+  /// 左上、右上角标默认相对数字框顶边的上移量：数字框为 15sp / 18dp 均分行
+  /// 高，顶对齐（0dp）即让 8–9dp 角标自然处于数字字形左上 / 右上角标位，且在
+  /// 填充与描边两种形态下保持同一水平高度。
+  static const double leadingRise = 0;
+  static const double trailingRise = 0;
 
   /// 安全区相对可见形状的内缩。左上是图标（天气、锁、心形等），图形几乎
   /// 铺满外接框，内缩 1dp 才看得出“在色块里”；右上是篇数数字（或小圆点），
@@ -111,11 +119,21 @@ class CalendarCellHead
   /// 数字字形的顶部：上标再往下就和日期连成“142”了。
   static const double trailingMaxDrop = 0.1;
 
-  /// 放不下时角标最多缩到原大的几倍：再小天气图标就认不出了。到这一档仍
-  /// 放不下时不再缩小，尽量往下放（可能略出界），见 [placeBadge]。
+  /// 放不下时角标最多缩到原大的几倍：再小天气图标就认不出了。窄屏格子即使
+  /// 角标缩到此下限仍放不下时，由 [RenderCalendarCellHead] 先温和缩小数字组
+  /// 留出水平空间（下限 [minNumberScaleForBadges]），仍放不下才接受略微出界，
+  /// 见 [placeBadge]。
   static const double minBadgeScale = 0.6;
 
+  /// 为两侧角标预留最小宽度时，数字组相对垂直缩放最多再缩小到的比例：
+  /// 340–360dp 窄屏开周数列且 1.1× 字号下，两位数日期配合“9+”和天气角标时
+  /// 仅需轻微缩小数字组，即可在保持角标 ≥ 0.6 倍清晰度的前提下全部落在圆角内。
+  static const double minNumberScaleForBadges = 0.5;
+
   static const double _subtitleGap = 1;
+  static const BoxConstraints _badgeConstraints = BoxConstraints(
+    maxWidth: badgeSlot,
+  );
 
   @override
   Iterable<CalendarCellHeadSlot> get slots => CalendarCellHeadSlot.values;
@@ -155,6 +173,77 @@ class CalendarCellHead
   /// 3. 挪到底仍放不下（直边都越过了，或圆角仍挡着）：以贴着数字的一边为
   ///    锚点等比缩小，取放得下的最大倍数（二分查找，最小 [minBadgeScale]）；
   /// 4. 最小倍数仍放不下：按最小倍数、能多往下就多往下，接受略微出界。
+  static const double _fitEpsilon = 0.01;
+
+  /// 计算角标在指定缩放 [scale] 下的左右越界判定与纵坐标上下限，供
+  /// [placeBadge] 与数字组横向让位缩放共用，保证两处圆角判定完全一致。
+  static ({double highestTop, double lowestTop, bool withinSides})
+  _badgeGeometry({
+    required Rect number,
+    required Size badge,
+    required double gap,
+    required double rise,
+    required Rect safe,
+    required double radius,
+    required bool leading,
+    required double scale,
+  }) {
+    final anchor = leading ? number.left - gap : number.right + gap;
+    final preferredTop = number.top - rise;
+    final cornerX = leading ? safe.left + radius : safe.right - radius;
+    final cornerY = safe.top + radius;
+    final edge = leading
+        ? anchor - badge.width * scale
+        : anchor + badge.width * scale;
+    final withinSides = leading
+        ? edge >= safe.left - _fitEpsilon
+        : edge <= safe.right + _fitEpsilon;
+    final inkInset = leading ? 0.0 : badge.height * scale * trailingInkTop;
+    var highestTop = math.max(preferredTop, safe.top - inkInset);
+    final intoCorner = leading ? cornerX - edge : edge - cornerX;
+    if (intoCorner > 0) {
+      final clearance = math.sqrt(
+        math.max(0.0, radius * radius - intoCorner * intoCorner),
+      );
+      highestTop = math.max(highestTop, cornerY - clearance - inkInset);
+    }
+    final lowestTop = math.max(
+      preferredTop,
+      leading
+          ? number.top + (number.height - badge.height * scale) / 2
+          : number.top + number.height * trailingMaxDrop,
+    );
+    return (
+      highestTop: highestTop,
+      lowestTop: lowestTop,
+      withinSides: withinSides,
+    );
+  }
+
+  static bool _badgeFits({
+    required Rect number,
+    required Size badge,
+    required double gap,
+    required double rise,
+    required Rect safe,
+    required double radius,
+    required bool leading,
+    required double scale,
+  }) {
+    final geometry = _badgeGeometry(
+      number: number,
+      badge: badge,
+      gap: gap,
+      rise: rise,
+      safe: safe,
+      radius: radius,
+      leading: leading,
+      scale: scale,
+    );
+    return geometry.withinSides &&
+        geometry.highestTop <= geometry.lowestTop + _fitEpsilon;
+  }
+
   @visibleForTesting
   static CalendarCellBadgePlacement placeBadge({
     required Rect number,
@@ -165,47 +254,16 @@ class CalendarCellHead
     required double radius,
     required bool leading,
   }) {
-    const epsilon = 0.01;
-    final anchor = leading ? number.left - gap : number.right + gap;
-    final preferredTop = number.top - rise;
-    final cornerX = leading ? safe.left + radius : safe.right - radius;
-    final cornerY = safe.top + radius;
-
-    // 远离数字的那条竖边。
-    double outerEdge(double scale) =>
-        leading ? anchor - badge.width * scale : anchor + badge.width * scale;
-
-    // 最低（不高于默认位置）：左上与数字框垂直居中，右上到数字字形顶部。
-    double lowestTop(double scale) => math.max(
-      preferredTop,
-      leading
-          ? number.top + (number.height - badge.height * scale) / 2
-          : number.top + number.height * trailingMaxDrop,
+    bool fits(double scale) => _badgeFits(
+      number: number,
+      badge: badge,
+      gap: gap,
+      rise: rise,
+      safe: safe,
+      radius: radius,
+      leading: leading,
+      scale: scale,
     );
-
-    // 最高：墨迹不越过安全区上边，外侧顶角落在圆角范围内时还要在圆弧之下。
-    double highestTop(double scale) {
-      final inkInset = leading ? 0 : badge.height * scale * trailingInkTop;
-      var top = math.max(preferredTop, safe.top - inkInset);
-      final intoCorner = leading
-          ? cornerX - outerEdge(scale)
-          : outerEdge(scale) - cornerX;
-      if (intoCorner > 0) {
-        final clearance = math.sqrt(
-          math.max(0, radius * radius - intoCorner * intoCorner),
-        );
-        top = math.max(top, cornerY - clearance - inkInset);
-      }
-      return top;
-    }
-
-    bool fits(double scale) {
-      final edge = outerEdge(scale);
-      final withinSides = leading
-          ? edge >= safe.left - epsilon
-          : edge <= safe.right + epsilon;
-      return withinSides && highestTop(scale) <= lowestTop(scale) + epsilon;
-    }
 
     var scale = 1.0;
     if (!fits(scale)) {
@@ -225,7 +283,18 @@ class CalendarCellHead
         scale = low;
       }
     }
-    final top = math.min(highestTop(scale), lowestTop(scale));
+    final geometry = _badgeGeometry(
+      number: number,
+      badge: badge,
+      gap: gap,
+      rise: rise,
+      safe: safe,
+      radius: radius,
+      leading: leading,
+      scale: scale,
+    );
+    final top = math.min(geometry.highestTop, geometry.lowestTop);
+    final anchor = leading ? number.left - gap : number.right + gap;
     final left = leading ? anchor - badge.width * scale : anchor;
     return (topLeft: Offset(left, top), scale: scale);
   }
@@ -318,11 +387,100 @@ class RenderCalendarCellHead extends RenderBox
       ? constraints.maxWidth
       : math.max(number.width, subtitle?.width ?? 0);
 
-  Size _sizeFor(BoxConstraints constraints, Size number, Size? subtitle) {
+  /// 综合垂直可用高度与两侧角标最小宽度，解析整组缩放与最终尺寸。
+  ///
+  /// 窄屏（如 340–360dp 开周数列、字号 1.1×）的两位数日期格里，15sp 数字宽度
+  /// 会把两侧角标挤出照片圆角；这里先算出垂直缩放 [heightScale]，再按角标在
+  /// `minBadgeScale`（0.6×）下能否全部落入可见圆角安全区反推数字组缩放
+  /// [groupScale]（下限 `heightScale * minNumberScaleForBadges`），让角标始终
+  /// 留在可见形状之内且保持可读清晰度。
+  ({double heightScale, double groupScale, Size size}) _resolveLayout({
+    required BoxConstraints constraints,
+    required Size number,
+    required Size? subtitle,
+    required Size? leading,
+    required Size? trailing,
+  }) {
     final groupHeight = _groupHeight(number, subtitle);
-    final scale = _groupScale(groupHeight, constraints);
-    return constraints.constrain(
-      Size(_widthFor(constraints, number, subtitle), groupHeight * scale),
+    final heightScale = _groupScale(groupHeight, constraints);
+    final width = constraints.constrainWidth(
+      _widthFor(constraints, number, subtitle),
+    );
+    var groupScale = heightScale;
+    if ((leading != null || trailing != null) &&
+        width > 0 &&
+        number.width > 0 &&
+        heightScale > 0) {
+      final baseHeight = constraints.constrainHeight(groupHeight * heightScale);
+      final shape = Rect.fromLTRB(
+        -bounds.outset.left,
+        -bounds.outset.top,
+        width + bounds.outset.right,
+        baseHeight + bounds.outset.bottom,
+      );
+      final centerX = width / 2;
+
+      bool allBadgesFit(double candidateScale) {
+        final numberRect = Rect.fromLTWH(
+          centerX - number.width * candidateScale / 2,
+          0,
+          number.width * candidateScale,
+          number.height * candidateScale,
+        );
+        for (final (badgeSize, isLeading) in <(Size?, bool)>[
+          (leading, true),
+          (trailing, false),
+        ]) {
+          if (badgeSize == null) {
+            continue;
+          }
+          final margin = isLeading
+              ? CalendarCellHead.leadingSafeMargin
+              : CalendarCellHead.trailingSafeMargin;
+          final fits = CalendarCellHead._badgeFits(
+            number: numberRect,
+            badge: badgeSize * heightScale,
+            gap: CalendarCellHead.badgeGap * heightScale,
+            rise:
+                (isLeading
+                    ? CalendarCellHead.leadingRise
+                    : CalendarCellHead.trailingRise) *
+                heightScale,
+            safe: shape.deflate(margin),
+            radius: math.max(0, bounds.radius - margin),
+            leading: isLeading,
+            scale: CalendarCellHead.minBadgeScale,
+          );
+          if (!fits) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      if (!allBadgesFit(heightScale)) {
+        final minScale = heightScale * CalendarCellHead.minNumberScaleForBadges;
+        if (!allBadgesFit(minScale)) {
+          groupScale = minScale;
+        } else {
+          var low = minScale;
+          var high = heightScale;
+          for (var i = 0; i < 12; i++) {
+            final middle = (low + high) / 2;
+            if (allBadgesFit(middle)) {
+              low = middle;
+            } else {
+              high = middle;
+            }
+          }
+          groupScale = low;
+        }
+      }
+    }
+    return (
+      heightScale: heightScale,
+      groupScale: groupScale,
+      size: constraints.constrain(Size(width, groupHeight * groupScale)),
     );
   }
 
@@ -338,11 +496,13 @@ class RenderCalendarCellHead extends RenderBox
       return constraints.smallest;
     }
     final inner = _contentConstraints(constraints);
-    return _sizeFor(
-      constraints,
-      number.getDryLayout(inner),
-      _subtitle?.getDryLayout(inner),
-    );
+    return _resolveLayout(
+      constraints: constraints,
+      number: number.getDryLayout(inner),
+      subtitle: _subtitle?.getDryLayout(inner),
+      leading: _leading?.getDryLayout(CalendarCellHead._badgeConstraints),
+      trailing: _trailing?.getDryLayout(CalendarCellHead._badgeConstraints),
+    ).size;
   }
 
   @override
@@ -389,32 +549,44 @@ class RenderCalendarCellHead extends RenderBox
       return;
     }
     final subtitle = _subtitle;
+    final leading = _leading;
+    final trailing = _trailing;
     final inner = _contentConstraints(constraints);
     number.layout(inner, parentUsesSize: true);
     subtitle?.layout(inner, parentUsesSize: true);
+    leading?.layout(CalendarCellHead._badgeConstraints, parentUsesSize: true);
+    trailing?.layout(CalendarCellHead._badgeConstraints, parentUsesSize: true);
 
-    final groupHeight = _groupHeight(number.size, subtitle?.size);
-    final scale = _groupScale(groupHeight, constraints);
-    size = _sizeFor(constraints, number.size, subtitle?.size);
-
-    // 整组以水平中线为轴缩放，在本组件高度内垂直居中。
-    final centerX = size.width / 2;
-    final top = (size.height - groupHeight * scale) / 2;
-    final numberRect = Rect.fromLTWH(
-      centerX - number.size.width * scale / 2,
-      top,
-      number.size.width * scale,
-      number.size.height * scale,
+    final layout = _resolveLayout(
+      constraints: constraints,
+      number: number.size,
+      subtitle: subtitle?.size,
+      leading: leading?.size,
+      trailing: trailing?.size,
     );
-    _position(number, numberRect.topLeft, scale);
+    final groupScale = layout.groupScale;
+    final heightScale = layout.heightScale;
+    size = layout.size;
+
+    // 整组以水平中线为轴缩放、顶边紧贴本组件顶边（由调用方对齐到格子顶下 8dp）。
+    final centerX = size.width / 2;
+    const top = 0.0;
+    final numberRect = Rect.fromLTWH(
+      centerX - number.size.width * groupScale / 2,
+      top,
+      number.size.width * groupScale,
+      number.size.height * groupScale,
+    );
+    _position(number, numberRect.topLeft, groupScale);
     if (subtitle != null) {
       _position(
         subtitle,
         Offset(
-          centerX - subtitle.size.width * scale / 2,
-          top + (number.size.height + CalendarCellHead._subtitleGap) * scale,
+          centerX - subtitle.size.width * groupScale / 2,
+          top +
+              (number.size.height + CalendarCellHead._subtitleGap) * groupScale,
         ),
-        scale,
+        groupScale,
       );
     }
 
@@ -424,34 +596,30 @@ class RenderCalendarCellHead extends RenderBox
       size.width + bounds.outset.right,
       size.height + bounds.outset.bottom,
     );
-    for (final (badge, leading) in <(RenderBox?, bool)>[
-      (_leading, true),
-      (_trailing, false),
+    for (final (badge, isLeading) in <(RenderBox?, bool)>[
+      (leading, true),
+      (trailing, false),
     ]) {
       if (badge == null) {
         continue;
       }
-      final margin = leading
+      final margin = isLeading
           ? CalendarCellHead.leadingSafeMargin
           : CalendarCellHead.trailingSafeMargin;
-      badge.layout(
-        const BoxConstraints(maxWidth: CalendarCellHead.badgeSlot),
-        parentUsesSize: true,
-      );
       final placement = CalendarCellHead.placeBadge(
         number: numberRect,
-        badge: badge.size * scale,
-        gap: CalendarCellHead.badgeGap * scale,
+        badge: badge.size * heightScale,
+        gap: CalendarCellHead.badgeGap * heightScale,
         rise:
-            (leading
+            (isLeading
                 ? CalendarCellHead.leadingRise
                 : CalendarCellHead.trailingRise) *
-            scale,
+            heightScale,
         safe: shape.deflate(margin),
         radius: math.max(0, bounds.radius - margin),
-        leading: leading,
+        leading: isLeading,
       );
-      _position(badge, placement.topLeft, scale * placement.scale);
+      _position(badge, placement.topLeft, heightScale * placement.scale);
     }
   }
 

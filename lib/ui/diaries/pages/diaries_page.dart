@@ -100,8 +100,8 @@ import 'package:node_diary/ui/widgets/container_transform/container_transform_so
 import 'package:node_diary/ui/widgets/container_transform/morph_landing.dart';
 import 'package:node_diary/ui/widgets/list_make_room.dart';
 import '../controllers/diary_create_morph.dart';
-import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import 'package:node_diary/ui/widgets/glass/glass_reveal.dart';
+import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import 'package:node_diary/ui/widgets/page_header.dart';
 import '../../ai/controllers/ai_chat_return_flow.dart';
 import '../../ai/providers/ai_chat_return_provider.dart';
@@ -477,9 +477,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     final pageBgColor =
         widget.pageBackgroundColor ?? AppPageBackdrop.pageColorOf(context);
     final solidBarColor = AppPageBackdrop.solidBarColorOf(context);
-    final diaryCardTagLimit =
-        ref.watch(diaryCardTagLimitProvider).asData?.value ??
-        SettingsService.defaultDiaryCardTagLimit;
+    final diaryCardTagLimit = ref.watch(diaryCardTagLimitProvider);
     // 标签与日记列表分别独立监听，避免相互阻塞。
     final settingsAsync = ref.watch(settingsServiceProvider);
     final filterState = ref.watch(diaryFilterProvider);
@@ -1006,6 +1004,27 @@ class _DiariesPage extends ConsumerState<DiariesPage>
               onCreateChild: () => unawaited(_scopeController.createChild()),
             ),
           );
+          final pinnedGlass = AppCardSurface.isGlass(context);
+          final pinnedStripContent = TimelinePinnedStrip(
+            diaries: displayedPinnedDiaries,
+            onOpenDiary: (DiaryWithTags item) =>
+                _controller.openDiary(item, null, null),
+          );
+          final pinnedRevealSlot = switch (timelineBehavior.entrance) {
+            TimelineEntranceStyle.grow => LaunchRevealSlot.content(0),
+            TimelineEntranceStyle.fade => LaunchRevealSlot.content(0, rise: 0),
+            TimelineEntranceStyle.none => null,
+          };
+          final pinnedStripRevealed = pinnedRevealSlot == null
+              ? pinnedStripContent
+              : pinnedGlass
+              ? LaunchReveal.builder(
+                  slot: pinnedRevealSlot,
+                  builder: (BuildContext context, double opacity, Widget? c) =>
+                      GlassReveal(progress: opacity, child: c!),
+                  child: pinnedStripContent,
+                )
+              : LaunchReveal(slot: pinnedRevealSlot, child: pinnedStripContent);
           final pinnedStripSliver = SliverPadding(
             padding: EdgeInsets.symmetric(
               horizontal: contentInset + kTimelineHorizontalPadding,
@@ -1014,12 +1033,8 @@ class _DiariesPage extends ConsumerState<DiariesPage>
               child: DiaryListSwitchReveal(
                 motion: _listSwitchMotion,
                 index: 0,
-                glass: AppCardSurface.isGlass(context),
-                child: TimelinePinnedStrip(
-                  diaries: displayedPinnedDiaries,
-                  onOpenDiary: (DiaryWithTags item) =>
-                      _controller.openDiary(item, null, null),
-                ),
+                glass: pinnedGlass,
+                child: pinnedStripRevealed,
               ),
             ),
           );

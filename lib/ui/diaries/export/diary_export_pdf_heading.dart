@@ -9,9 +9,10 @@ import 'diary_export_pdf_text_effects.dart';
 /// PDF 正文标题的局部适配：输入共用解析器读出的标题块（颜色已压平），
 /// 把行内样式叠到标题字阶上；不读取设置、不改写原正文。
 ///
-/// 标题与应用一致：加粗，字号为正文字号乘 [kDiaryHeadingScales]（与编辑器
-/// 同一组倍数，六级依次变小）；行内片段叠在这个字阶上。缩进沿用既有导出
-/// 的规格。
+/// 标题字号与应用一致：正文字号乘 [kDiaryHeadingScales]（与编辑器同一组
+/// 倍数，六级依次变小）；行内片段叠在这个字阶上。字重六级都加粗：PDF 只
+/// 嵌常规与粗体两种字面，没有应用里 h1、h2 用的 Medium，落到常规会与正文
+/// 分不开。缩进沿用既有导出的规格。
 class DiaryPdfHeading {
   const DiaryPdfHeading._();
 

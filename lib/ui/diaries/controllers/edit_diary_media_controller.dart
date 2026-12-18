@@ -131,6 +131,10 @@ extension EditDiaryMediaFlow on EditDiaryController {
     );
   }
 
+  /// 当前日记面板草稿里的显式封面路径；未设封面时为 null。
+  /// 供正文看图页与头图点按实时拼装图片列表，与预览页顺序保持一致。
+  String? currentCoverSource() => _state._meta.value.cover;
+
   /// 判断正文图片 [source] 是否已是当前日记封面：
   /// - 优先按规范化路径与托管媒体定位键比对（覆盖已复用 `diary_images/` 的
   ///   新建、编辑与重新打开的场景）；

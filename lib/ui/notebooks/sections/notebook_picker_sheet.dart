@@ -330,6 +330,7 @@ class _NotebookPickerSheetState extends ConsumerState<NotebookPickerSheet> {
                 key: ValueKey<String>('notebook_pick_$id'),
                 notebook: notebook,
                 indent: row.indent,
+                maxIndent: notebookMaxRowIndent(candidates),
                 count: counts[id] ?? 0,
                 state: state,
                 showCheck: !_single,

@@ -50,6 +50,8 @@ import 'package:node_diary/ui/todos/providers/todo_system_calendar_providers.dar
 import 'package:node_diary/ui/widgets/day_boundary_scope.dart';
 import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
 
+import '../core/services/log_recorder.dart';
+import '../core/services/log_recording_hooks.dart';
 import '../core/services/settings_service.dart';
 import '../l10n/app_localizations.dart';
 
@@ -90,6 +92,7 @@ class NodeDiaryApp extends ConsumerStatefulWidget {
 }
 
 class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
+  final _logObserver = LogNavigationObserver(LogRecorder.instance.navigation);
   // 启动等待反馈采用“延迟出现 + 最短展示”：
   // - 设置与首屏日记在 [_loaderShowDelay] 内就绪：直接淡入首页，不出现加载页，
   //   避免此前固定 1.2s 最短展示把快速冷启动人为拉长；
@@ -126,6 +129,14 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   /// 应用锁（随第一次就绪的设置服务创建，见 [_bindAppLock]）。
   AppLockController? _appLock;
   SettingsService? _appLockSettings;
+
+  /// 应用外壳外观（明暗模式 / 语言 / 种子色 / 字体缩放）的合并监听：设置服务
+  /// 就绪前为空监听，就绪后换为四个设置 notifier 的合并。根部始终保持同一套
+  /// `ListenableBuilder -> MaterialApp` 结构，避免设置就绪时整棵卸载并重建
+  /// `MaterialApp`（导致主题硬切无补间、启动层状态重置）。
+  Listenable _shellAppearanceListenable = Listenable.merge(
+    const <Listenable>[],
+  );
 
   /// 本次进程中刚走完首次引导（用于切到首页并触发一次性后续动作）。
   bool _onboardingCompletedInSession = false;
@@ -259,7 +270,8 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
       _bindAppLock(settingsService);
     }
     final appLock = _appLock;
-    final appLockCovering = appLock?.locked ?? false;
+    final appLockCovering =
+        (appLock?.locked ?? false) || (appLock?.pendingStartLock ?? false);
     // 设置就绪后才知道选了哪款字体，之前的就绪结果不算数。锁存后不再
     // 订阅就绪状态：之后换导入字体（重新注册）不影响启动门控。
     if (!_startupFontsReady) {
@@ -282,31 +294,19 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
             _bootstrapL10n(settingsService),
           );
 
-    if (settingsError != null && !_loaderHolding) {
-      return _buildAppShell(
-        home: Scaffold(
-          body: Center(
-            child: Text(
-              _bootstrapL10n(
-                settingsService,
-              ).startupInitFailed(settingsError.toString()),
-            ),
-          ),
-        ),
-      );
-    }
-
     final onboardingPrefs = settingsService == null
         ? OnboardingPreferences.defaults
         : OnboardingPreferences.decode(settingsService.onboardingRaw);
     // 无论新装还是升级老用户，只要尚未完成欢迎引导并确认协议，均进入欢迎页；
     // 老用户既有的设置与日记会原样保留，不会在未勾选协议时静默记为已同意。
     final showOnboarding =
+        settingsError == null &&
         bootstrapReady &&
         settingsService != null &&
         !onboardingPrefs.completed &&
         !_onboardingCompletedInSession;
-    if (bootstrapReady &&
+    if (settingsError == null &&
+        bootstrapReady &&
         !showOnboarding &&
         _startupDiariesSub != null &&
         !_startupDiariesCloseScheduled) {
@@ -317,7 +317,17 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
       });
     }
 
-    final Widget home = showOnboarding
+    final Widget home = settingsError != null && !_loaderHolding
+        ? Scaffold(
+            body: Center(
+              child: Text(
+                _bootstrapL10n(
+                  settingsService,
+                ).startupInitFailed(settingsError.toString()),
+              ),
+            ),
+          )
+        : showOnboarding
         ? OnboardingPage(
             key: const ValueKey<String>('app_onboarding'),
             settings: settingsService,
@@ -347,53 +357,30 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
             ),
           );
 
-    if (settingsService != null) {
-      return ValueListenableBuilder<ThemeMode>(
-        valueListenable: settingsService.themeModeNotifier,
-        builder: (BuildContext context, ThemeMode themeMode, Widget? child) {
-          return ValueListenableBuilder<Locale>(
-            valueListenable: settingsService.localeNotifier,
-            builder: (BuildContext context, Locale locale, Widget? child) {
-              return ValueListenableBuilder<Color>(
-                valueListenable: settingsService.themeSeedColorNotifier,
-                builder:
-                    (
-                      BuildContext context,
-                      Color themeSeedColor,
-                      Widget? child,
-                    ) {
-                      return ValueListenableBuilder<double>(
-                        valueListenable: settingsService.fontScaleNotifier,
-                        builder:
-                            (
-                              BuildContext context,
-                              double fontScale,
-                              Widget? child,
-                            ) {
-                              return _buildAppShell(
-                                home: home,
-                                themeMode: themeMode,
-                                locale: locale,
-                                themeSeedColor: themeSeedColor,
-                                fontScale: fontScale,
-                                fonts: fonts,
-                              );
-                            },
-                      );
-                    },
-              );
-            },
+    // 始终通过同一棵 ListenableBuilder -> MaterialApp 渲染外壳：设置服务就绪前后
+    // 不改变根部 widget 类型，避免重建 MaterialApp 导致主题硬切无补间或启动层重播。
+    return ListenableBuilder(
+      listenable: _shellAppearanceListenable,
+      builder: (BuildContext context, Widget? _) {
+        if (settingsService != null) {
+          return _buildAppShell(
+            home: home,
+            themeMode: settingsService.themeModeNotifier.value,
+            locale: settingsService.localeNotifier.value,
+            themeSeedColor: settingsService.themeSeedColorNotifier.value,
+            fontScale: settingsService.fontScaleNotifier.value,
+            fonts: fonts,
           );
-        },
-      );
-    }
-
-    // 设置读到之前：主题色先取系统闪屏画的那一档，读到后补间到真正的主题色。
-    return _buildAppShell(
-      home: home,
-      themeSeedColor:
-          widget.launchSeedColor ??
-          const Color(SettingsService.defaultThemeSeedColorValue),
+        }
+        // 设置读到之前：主题色先取系统闪屏画的那一档，读到后经 AnimatedTheme
+        // 补间到真正的主题色。
+        return _buildAppShell(
+          home: home,
+          themeSeedColor:
+              widget.launchSeedColor ??
+              const Color(SettingsService.defaultThemeSeedColorValue),
+        );
+      },
     );
   }
 
@@ -436,6 +423,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     final fontsChanged = _cachedThemes != null && _cachedThemeFonts != fonts;
     final (lightTheme, darkTheme) = _themesFor(themeSeedColor, fonts);
     return MaterialApp(
+      navigatorObservers: [_logObserver],
       debugShowCheckedModeBanner: false,
       // Android 拉伸越界时不让滚动内容里的玻璃失去背景模糊，见 AppScrollBehavior。
       scrollBehavior: const AppScrollBehavior(),
@@ -491,6 +479,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
               )
             : child;
         final appLock = _appLock;
+        final appLockPendingStart = appLock?.pendingStartLock ?? false;
         // 应用锁与上锁日记本的遮罩也在字号缩放之内：密码页的文字与应用其余
         // 部分一样跟随“字体大小”设置。
         Widget scaledChild = MediaQuery(
@@ -499,9 +488,10 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
           // “键盘在不在”的页面经 KeyboardVisibility.of 只在切换时重建。
           child: KeyboardVisibility(
             child: AppLockLayer(
-              locked: appLock?.locked ?? false,
+              locked: (appLock?.locked ?? false) || appLockPendingStart,
               overlayBuilder: (_) => AppLockOverlay(
                 unlocking: appLock?.unlocking ?? false,
+                pendingStart: appLockPendingStart,
                 autoPrompt: appLock?.options.autoPrompt ?? true,
                 onTapUnlock: () => unawaited(appLock?.manualUnlock()),
                 onPasscodeUnlocked: () => appLock?.passcodeUnlocked(),
@@ -582,8 +572,8 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     );
   }
 
-  /// 随设置服务创建应用锁控制器；首帧之后做一次冷启动检查。设置服务换了
-  /// 实例（只在测试里出现）时重建控制器并重新检查：宁可多锁一次。
+  /// 随设置服务绑定外观监听并创建应用锁控制器；首帧之后做一次冷启动检查。设置服务
+  /// 换了实例（只在测试里出现）时重新绑定并重新检查：宁可多锁一次。
   void _bindAppLock(SettingsService settingsService) {
     final current = _appLock;
     if (current != null && identical(_appLockSettings, settingsService)) {
@@ -591,6 +581,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     }
     _disposeAppLock();
     _appLockSettings = settingsService;
+    _shellAppearanceListenable = Listenable.merge(<Listenable>[
+      settingsService.themeModeNotifier,
+      settingsService.localeNotifier,
+      settingsService.themeSeedColorNotifier,
+      settingsService.fontScaleNotifier,
+    ]);
     final controller = AppLockController(
       verifier: ref.read(identityVerifierProvider),
       settings: settingsService,

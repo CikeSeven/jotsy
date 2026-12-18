@@ -402,19 +402,34 @@ class _MultiPickerState extends State<_MultiPicker> {
                     shrinkWrap: true,
                     children: <Widget>[
                       if (notebookRows != null)
-                        NotebookFoldableRows(
-                          rows: notebookRows,
-                          reveal: widget.initial,
-                          itemBuilder: (context, row, toggle) =>
-                              _NotebookCheckTile(
-                                key: ValueKey<String>(
-                                  'ai_privacy_notebook_${row.notebook.id}',
-                                ),
-                                row: row,
-                                toggle: toggle,
-                                checked: _selected.contains(row.notebook.id),
-                                onChanged: () => _flip(row.notebook.id),
-                              ),
+                        LayoutBuilder(
+                          builder:
+                              (
+                                BuildContext context,
+                                BoxConstraints constraints,
+                              ) {
+                                final maxIndent = notebookMaxRowIndent(
+                                  notebookRows,
+                                );
+                                return NotebookFoldableRows(
+                                  rows: notebookRows,
+                                  reveal: widget.initial,
+                                  itemBuilder: (context, row, toggle) =>
+                                      _NotebookCheckTile(
+                                        key: ValueKey<String>(
+                                          'ai_privacy_notebook_${row.notebook.id}',
+                                        ),
+                                        row: row,
+                                        toggle: toggle,
+                                        availableWidth: constraints.maxWidth,
+                                        maxIndent: maxIndent,
+                                        checked: _selected.contains(
+                                          row.notebook.id,
+                                        ),
+                                        onChanged: () => _flip(row.notebook.id),
+                                      ),
+                                );
+                              },
                         )
                       else
                         for (final entry in widget.options.entries)
@@ -449,12 +464,16 @@ class _NotebookCheckTile extends StatelessWidget {
     super.key,
     required this.row,
     required this.toggle,
+    required this.availableWidth,
+    required this.maxIndent,
     required this.checked,
     required this.onChanged,
   });
 
   final NotebookTreeRow row;
   final NotebookRowToggle? toggle;
+  final double availableWidth;
+  final int maxIndent;
   final bool checked;
   final VoidCallback onChanged;
 
@@ -463,7 +482,14 @@ class _NotebookCheckTile extends StatelessWidget {
     final toggle = this.toggle;
     return ListTile(
       contentPadding: EdgeInsetsDirectional.only(
-        start: 24 + row.indent * notebookTreeIndentStep,
+        start:
+            24 +
+            notebookTreeIndentWidth(
+              row.indent,
+              availableWidth: availableWidth,
+              reservedWidth: 196,
+              maxIndentInList: maxIndent,
+            ),
         end: 12,
       ),
       title: Text(row.notebook.name),

@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
+import androidx.annotation.ColorInt
 import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -65,7 +67,13 @@ class LaunchSplashThemeChannel(
     if (readRecord(file) == record) {
       return
     }
-    activity.splashScreen.setSplashScreenTheme(themeId)
+    try {
+      activity.splashScreen.setSplashScreenTheme(themeId)
+    } catch (_: RuntimeException) {
+      // 某些定制 ROM 对系统闪屏主题接口兼容不完整时跳过写入记录，避免下次启动
+      // Dart 首帧按未生效的档位配色、与原生闪屏产生色差。
+      return
+    }
     try {
       file.writeText(record)
     } catch (error: IOException) {
@@ -92,6 +100,43 @@ class LaunchSplashThemeChannel(
       }
       val slot = readRecord(recordFile(context))?.substringBefore(' ')?.toIntOrNull()
       return slot?.takeIf { it >= 0 }
+    }
+
+    /**
+     * Resolves the background colour used by the active splash screen theme (the recorded slot on
+     * Android 13+, or the default `launch_background` colour), so [MainActivity] can align its
+     * window background behind `FlutterSurfaceView` and avoid white/black flashes during OEM
+     * launch transitions.
+     */
+    @ColorInt
+    fun resolveBackgroundColor(context: Context): Int {
+      val fallback = ContextCompat.getColor(context, R.color.launch_background)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return fallback
+      }
+      val slot = recordedSlot(context) ?: return fallback
+      val themes = context.resources.obtainTypedArray(R.array.launch_splash_themes)
+      val themeId = try {
+        if (slot in 0 until themes.length()) {
+          themes.getResourceId(slot, Resources.ID_NULL)
+        } else {
+          Resources.ID_NULL
+        }
+      } finally {
+        themes.recycle()
+      }
+      if (themeId == Resources.ID_NULL) {
+        return fallback
+      }
+      val attrs = context.obtainStyledAttributes(
+        themeId,
+        intArrayOf(android.R.attr.windowSplashScreenBackground),
+      )
+      return try {
+        attrs.getColor(0, fallback)
+      } finally {
+        attrs.recycle()
+      }
     }
 
     private fun recordFile(context: Context) = File(context.noBackupFilesDir, RECORD_FILE)

@@ -21,6 +21,7 @@ enum LanSyncItemKind {
   todos,
   aiMemory,
   aiRecaps,
+  aiReplies,
   settings,
 }
 

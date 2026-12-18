@@ -516,6 +516,20 @@ void main() {
       expect(await db.getNotebook(notebook), isNull);
     });
 
+    test('create_notebook supports nesting beyond three levels', () async {
+      final level1 = await db.createNotebook(name: '一层');
+      final level2 = await db.createNotebook(name: '二层', parentId: level1);
+      final level3 = await db.createNotebook(name: '三层', parentId: level2);
+      final created = await run('create_notebook', {
+        'name': '四层',
+        'parent_id': level3,
+      });
+      final level4 = (created.data! as Map)['id']! as String;
+      expect((await db.getNotebook(level4))!.parentId, level3);
+      await undo('create_notebook', created);
+      expect(await db.getNotebook(level4), isNull);
+    });
+
     test('private notebooks cannot take entries', () async {
       final notebook = await privateNotebook();
       final a = await diary('a');

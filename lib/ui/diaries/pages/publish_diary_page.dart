@@ -440,6 +440,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
                             final extra = FormWidth.extra(constraints.maxWidth);
                             return PublishDiaryPreview(
                               draft: widget.initialDraft,
+                              readCover: () => _meta.value.cover,
                               scrollController: _scrollController,
                               horizontalExtra: extra,
                               keyboardDismissBehavior:

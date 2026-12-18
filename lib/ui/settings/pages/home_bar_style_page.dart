@@ -26,9 +26,14 @@ import '../widgets/style_editor/style_editor_scaffold.dart';
 /// 改动即时生效；右上角“重置”回到默认外观并提供撤销，栏的行为不受重置
 /// 影响。
 class HomeBarStylePage extends ConsumerStatefulWidget {
-  const HomeBarStylePage({super.key, required this.settingsService});
+  const HomeBarStylePage({
+    super.key,
+    required this.settingsService,
+    this.initialTabIndex = 0,
+  });
 
   final SettingsService settingsService;
+  final int initialTabIndex;
 
   @override
   ConsumerState<HomeBarStylePage> createState() => _HomeBarStylePageState();
@@ -74,6 +79,10 @@ class _HomeBarStylePageState extends ConsumerState<HomeBarStylePage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: native ? null : _reset,
+      // 搜索落点按完整标签顺序编号，原生模式省略首个“预设”标签。
+      initialIndex: native && widget.initialTabIndex > 0
+          ? widget.initialTabIndex - 1
+          : widget.initialTabIndex,
       tabs: <String>[
         if (!native) l10n.homeBarStyleTabPresets,
         l10n.homeBarStyleTabAppearance,

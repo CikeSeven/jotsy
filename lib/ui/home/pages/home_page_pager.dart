@@ -115,6 +115,9 @@ extension _HomePagePager on _HomePageState {
         : _pageOrder.barIndexOfDisplay(
             page.round().clamp(0, _tabs.length - 1).toInt(),
           );
+    if (_currentIndex != settledIndex) {
+      AppDiagnostics.active?.tab(_tabs[settledIndex]);
+    }
     _setPagerState(() {
       _currentIndex = settledIndex;
       _targetIndex = settledIndex;
@@ -201,6 +204,7 @@ extension _HomePagePager on _HomePageState {
       return false;
     }
     _barScrollHider.reset();
+    AppDiagnostics.active?.tab(_tabs[index]);
     _setPagerState(() {
       _currentIndex = index;
       if (!_isTabSwitching) {
@@ -263,7 +267,11 @@ extension _HomePagePager on _HomePageState {
                     depth: depth,
                     hold: hold,
                     stage: stage,
-                    scrim: scheme.scrim,
+                    // 暗色模式页面本身已很深，景深压暗减半（最大 8%、半程 4%），
+                    // 保留卡片退远层次而不把整页压黑。
+                    scrim: scheme.brightness == Brightness.dark
+                        ? scheme.scrim.withValues(alpha: 0.5)
+                        : scheme.scrim,
                     paintsBackground: paintsBackground,
                   ),
               ], addRepaintBoundaries: false),

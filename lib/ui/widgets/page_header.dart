@@ -8,7 +8,9 @@ import '../home/widgets/home_bar/home_top_bar_surface.dart';
 import 'expressive_menu/expressive_menu.dart';
 import 'floating_top_bar/floating_island.dart';
 import 'floating_top_bar/floating_island_button.dart';
+import 'glass/glass_reveal.dart';
 import 'glass/ios_liquid_glass_surface.dart';
+import 'launch_reveal.dart';
 
 /// 首页同侧操作作为一组交给 UIKit，不能编码时整组恢复原布局。系统菜单需要
 /// 完整的选项快照，Flutter 菜单则可以挂载自行维护选择状态的子页面。
@@ -132,14 +134,27 @@ class PageHeader extends StatelessWidget {
                   AppSpacing.l,
                   AppSpacing.s,
                 ),
-                child: contentKey == null
-                    ? _buildTitleRow(context)
-                    : HomeHeaderActions.resolve(
-                        context,
-                        (native) => native
-                            ? _buildTitleRow(context, switchTitleOnly: true)
-                            : _switchContent(context, _buildTitleRow(context)),
-                      ),
+                child: HomeHeaderActions.resolve(
+                  context,
+                  // 原生按钮只跟随启动位移，不能放进整行的透明度层。
+                  (native) => native
+                      ? LaunchReveal.builder(
+                          slot: LaunchRevealSlot.masthead,
+                          builder: (context, opacity, child) =>
+                              GlassReveal(progress: opacity, child: child!),
+                          child: _buildTitleRow(
+                            context,
+                            switchTitleOnly: contentKey != null,
+                          ),
+                        )
+                      : LaunchReveal(
+                          slot: LaunchRevealSlot.masthead,
+                          child: _switchContent(
+                            context,
+                            _buildTitleRow(context),
+                          ),
+                        ),
+                ),
               ),
             ),
           ],

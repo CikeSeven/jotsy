@@ -100,6 +100,33 @@ void main() {
   guard(onboarding.where((file) => !file.path.contains('/controllers/')), [
     animation,
   ]);
+  // 设置搜索：公共组件、主题色与动效 token 同其他新模块。
+  guard(
+    [
+      for (final path in [
+        'lib/ui/settings/models/settings_search_engine.dart',
+        'lib/ui/settings/models/settings_search_entry.dart',
+        'lib/ui/settings/models/settings_search_preferences.dart',
+        'lib/ui/settings/providers/settings_search_provider.dart',
+        'lib/ui/settings/controllers/settings_search_catalog.dart',
+        'lib/ui/settings/controllers/settings_search_catalog_general.dart',
+        'lib/ui/settings/controllers/settings_search_catalog_writing.dart',
+        'lib/ui/settings/controllers/settings_search_catalog_organize.dart',
+        'lib/ui/settings/controllers/settings_search_catalog_data.dart',
+        'lib/ui/settings/controllers/settings_search_catalog_more.dart',
+        'lib/ui/settings/controllers/settings_search_navigation.dart',
+        'lib/ui/settings/pages/settings_search_page.dart',
+        'lib/ui/settings/sections/settings_search_top_bar.dart',
+        'lib/ui/settings/sections/settings_search_suggestions.dart',
+        'lib/ui/settings/sections/settings_search_results.dart',
+        'lib/ui/settings/widgets/settings_search_chip.dart',
+        'lib/ui/settings/widgets/settings_search_tile.dart',
+        'lib/ui/settings/widgets/settings_spotlight.dart',
+      ])
+        File(path),
+    ],
+    [...common, ...fixedColors, animation, 'Icon(Icons.'],
+  );
 
   guard(
     [

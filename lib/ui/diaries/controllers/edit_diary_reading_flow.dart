@@ -359,7 +359,13 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
               placeholder: widget.coverHero?.placeholder,
               onTap: (ImageViewerHero? hero) => openDiaryPreviewImages(
                 context,
-                sources: viewData.images,
+                // 富文本态直接读活文档与实时封面，未自动保存或手动保存模式下
+                // 刚增删、重排的正文图片也能在点开头图后立刻左右切换。
+                sources: _sourceMode
+                    ? viewData.images
+                    : DiaryImageEmbedActions.viewerImageSources(
+                        _contentController,
+                      ),
                 initialSource: coverSource,
                 hero: hero,
               ),

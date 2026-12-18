@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/app_diagnostics.dart';
 import '../../widgets/glass/glass_backdrop_sample.dart';
 import '../../widgets/keyboard_visibility.dart';
 import '../controllers/app_background_slot.dart';
@@ -111,6 +112,7 @@ class _AppPageBackgroundState extends ConsumerState<AppPageBackground>
       fadeDuration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
       animate: _built,
     );
+    if (!_built) AppDiagnostics.active?.screen(widget.area);
     _built = true;
     // 被别的路由盖着时（推上了新页面、底部面板或对话框）页面不跟着键盘动：
     // 键盘升降不再让看不见的页面逐帧重建、重新布局（见 KeyboardShield）。

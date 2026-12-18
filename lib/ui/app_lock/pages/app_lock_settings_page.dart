@@ -12,8 +12,10 @@ import '../../../core/services/app_service.dart';
 import '../../../core/services/settings_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_reveal.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/expressive_choice_tile.dart';
 import '../../widgets/form_width.dart';
@@ -103,47 +105,65 @@ class _AppLockSettingsPageState extends ConsumerState<AppLockSettingsPage> {
             builder: (BuildContext context, BoxConstraints constraints) {
               final side = FormWidth.extra(constraints.maxWidth);
               return ListView(
+                scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+                  context,
+                ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
-                  SettingsCardGroup(
-                    children: <Widget>[
-                      _AppLockSwitch(
-                        settings: settings,
-                        canLock: identityVerificationPossible(config),
-                        options: options,
-                        onChanged: (bool value) => _run(
-                          () => _flow.setAppLockEnabled(
-                            context,
-                            settings!,
-                            value,
+                  SettingsSpotlightTarget(
+                    id: SettingsSpotlightIds.appLockTriggers,
+                    foreground: true,
+                    borderRadius: 24,
+                    child: SettingsCardGroup(
+                      children: <Widget>[
+                        _AppLockSwitch(
+                          settings: settings,
+                          canLock: identityVerificationPossible(config),
+                          options: options,
+                          onChanged: (bool value) => _run(
+                            () => _flow.setAppLockEnabled(
+                              context,
+                              settings!,
+                              value,
+                            ),
                           ),
+                          onOptionsChanged: updateOptions,
                         ),
-                        onOptionsChanged: updateOptions,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  SettingsCardGroup(
-                    title: l10n.appLockMethodTitle,
-                    footer: l10n.appLockMethodFooter,
-                    children: <Widget>[
-                      _MethodChoices(
-                        config: config,
-                        hasBiometrics: _hasBiometrics,
-                        onSystem: () =>
-                            _run(() => _flow.switchToSystem(context)),
-                        onPasscode: () =>
-                            _run(() => _flow.switchToPasscode(context)),
-                        onChangePasscode: () =>
-                            _run(() => _flow.changePasscode(context)),
-                        onBiometric: (bool value) =>
-                            _run(() => _flow.setBiometric(context, value)),
-                      ),
-                    ],
+                  SettingsSpotlightTarget(
+                    id: SettingsSpotlightIds.appLockMethod,
+                    foreground: true,
+                    borderRadius: 24,
+                    child: SettingsCardGroup(
+                      title: l10n.appLockMethodTitle,
+                      footer: l10n.appLockMethodFooter,
+                      children: <Widget>[
+                        _MethodChoices(
+                          config: config,
+                          hasBiometrics: _hasBiometrics,
+                          onSystem: () =>
+                              _run(() => _flow.switchToSystem(context)),
+                          onPasscode: () =>
+                              _run(() => _flow.switchToPasscode(context)),
+                          onChangePasscode: () =>
+                              _run(() => _flow.changePasscode(context)),
+                          onBiometric: (bool value) =>
+                              _run(() => _flow.setBiometric(context, value)),
+                        ),
+                      ],
+                    ),
                   ),
-                  AppLockPrivacyGroup(
-                    options: options,
-                    onChanged: updateOptions,
+                  SettingsSpotlightTarget(
+                    id: SettingsSpotlightIds.appLockPrivacy,
+                    foreground: true,
+                    borderRadius: 24,
+                    child: AppLockPrivacyGroup(
+                      options: options,
+                      onChanged: updateOptions,
+                    ),
                   ),
                 ],
               );

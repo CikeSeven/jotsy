@@ -9,6 +9,7 @@ import 'package:node_diary/core/services/ai/ai_provider_config.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/core/services/ai/ai_service.dart';
 import 'package:node_diary/core/services/ai/ai_usage_ledger.dart';
+import 'package:node_diary/core/services/app_diagnostics.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,6 +45,9 @@ void main() {
   });
 
   test('retries a retryable failure before the first chunk', () async {
+    final events = <String>[];
+    final log = AppDiagnostics(events.add)..attach();
+    addTearDown(log.detach);
     var calls = 0;
     server.handler = (request, response) async {
       calls++;
@@ -69,6 +73,9 @@ void main() {
     );
     expect(result.text, 'ok');
     expect(calls, 2);
+    expect(events.join('\n'), contains('aiGenerate kind=openAi stage=server'));
+    expect(events.join('\n'), contains('aiGenerate kind=openAi done'));
+    expect(events.join('\n'), isNot(contains(server.baseUrl)));
     expect(server.requests.last.json['model'], 'm1');
 
     await Future<void>.delayed(const Duration(milliseconds: 50));

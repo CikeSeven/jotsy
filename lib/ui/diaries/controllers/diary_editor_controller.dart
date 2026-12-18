@@ -65,6 +65,7 @@ class DiaryEditorController extends ChangeNotifier {
     state.selectionNotifier.addListener(_onSelection);
     state.toggledStyleNotifier.addListener(_onToggledStyle);
     final editorState = state as _DiaryEditorState;
+    editorState.owner = this;
     editorState.blockSelection = blockSelection;
     editorState.onAfterApply = _syncHistoryState;
   }
@@ -154,6 +155,11 @@ class DiaryEditorController extends ChangeNotifier {
   /// 图片菜单里的“设为封面 / 取消封面”：日记编辑页设置，模板编辑页与只读
   /// 正文保持 null（菜单里不显示这一项）。
   DiaryImageCoverActions? imageCoverActions;
+
+  /// 当前页面的显式封面来源（由日记编辑页与发布页挂接；模板编辑页与无封面
+  /// 场景保持 null）。正文图片菜单点“查看”打开看图页时排在正文图片之前，
+  /// 与预览页（`DiaryPreviewViewData.images`）保持同一顺序。
+  String? Function()? imageViewerCoverSource;
 
   /// 正文排版设置的全局首行缩进字数（`DiaryTypography.firstLineIndent`，0 为
   /// 不缩进）。显示本会话的 `DiaryEditor` 每次构建时写入，与它画段落用的是
@@ -296,14 +302,66 @@ class DiaryEditorController extends ChangeNotifier {
         : null;
   }
 
+  int _readOnlyCaretHolds = 0;
+  bool _clearReadOnlyCaretScheduled = false;
+
+  /// 在只读正文里临时保留折叠选区（桌面鼠标按住 / 拖选或右键菜单打开期间），
+  /// 避免 `_isReadOnlyCaret` 在手势途中或菜单刚弹出时把 `state.selection`
+  /// 清成 null，触发上游 `DesktopSelectionServiceWidget.clearSelection()`
+  /// 重置 `_panStartPosition` / `_isDraggingSelection` 或立刻销毁右键菜单
+  /// （#567）。
+  ///
+  /// 返回幂等的释放回调；最后一个持有者释放后若仍停留在只读折叠选区则按原
+  /// 规则在下一个微任务清理。
+  VoidCallback acquireReadOnlyCaretHold() {
+    if (_disposeRequested || state.isDisposed) return _noopRelease;
+    _readOnlyCaretHolds += 1;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (_readOnlyCaretHolds > 0) {
+        _readOnlyCaretHolds -= 1;
+      }
+      if (_readOnlyCaretHolds == 0 &&
+          !_disposeRequested &&
+          !state.isDisposed &&
+          _isReadOnlyCaret) {
+        _scheduleClearReadOnlyCaret();
+      }
+    };
+  }
+
+  /// 经 [af.EditorState] 申请只读折叠选区保留（供手势加固层使用）；非本控制
+  /// 器创建的 `EditorState` 返回空操作。
+  static VoidCallback holdReadOnlyCaret(af.EditorState editorState) {
+    if (editorState is! _DiaryEditorState) return _noopRelease;
+    final owner = editorState.owner;
+    if (owner == null || owner._disposeRequested || editorState.isDisposed) {
+      return _noopRelease;
+    }
+    return owner.acquireReadOnlyCaretHold();
+  }
+
+  static void _noopRelease() {}
+
+  void _scheduleClearReadOnlyCaret() {
+    if (_clearReadOnlyCaretScheduled) return;
+    _clearReadOnlyCaretScheduled = true;
+    scheduleMicrotask(() {
+      _clearReadOnlyCaretScheduled = false;
+      if (!_disposeRequested && !state.isDisposed && _isReadOnlyCaret) {
+        state.selection = null;
+      }
+    });
+  }
+
   void _onSelection() {
     if (_isReadOnlyCaret) {
       // 只读正文没有插入点，但上游点按（以及复制后收起选区）照样留下折叠
       // 选区，画出闪烁光标和 Android 的水滴把手。下一个微任务里清掉，赶在
       // 光标绘制（布局后回调）之前；不记进 _lastSelection，也不通知监听者。
-      scheduleMicrotask(() {
-        if (!state.isDisposed && _isReadOnlyCaret) state.selection = null;
-      });
+      _scheduleClearReadOnlyCaret();
       return;
     }
     if (state.selection != null) {
@@ -354,12 +412,13 @@ class DiaryEditorController extends ChangeNotifier {
     });
   }
 
-  /// 只读时不该出现的折叠选区。拖动选区把手或长按扩选途中选区可能暂时
-  /// 折叠，上游后续的拖动更新依赖选区仍在，所以拖动中不算；拖动结束时
-  /// 上游会再发一次不带拖动模式的选区更新，届时仍折叠才清掉。
+  /// 只读时不该出现的折叠选区。拖动选区把手、桌面鼠标按住 / 拖选或桌面右键
+  /// 菜单打开期间选区可能暂时折叠，上游后续拖动与菜单依赖选区仍在，所以这些
+  /// 期间不算；手势或菜单结束时若仍折叠再清掉。
   bool get _isReadOnlyCaret {
     final selection = state.selection;
     if (!readOnly || selection == null || !selection.isCollapsed) return false;
+    if (_readOnlyCaretHolds > 0) return false;
     // 上游未导出该键与 MobileSelectionDragMode，自身也在多处重复这个字面量。
     final dragMode = state.selectionExtraInfo?['selection_drag_mode'];
     return dragMode is! Enum || dragMode.name == 'none';
@@ -744,7 +803,10 @@ class DiaryEditorController extends ChangeNotifier {
     linkTyping.end();
     blockSelection.dispose();
     find.dispose();
-    (state as _DiaryEditorState).onAfterApply = null;
+    final editorState = state as _DiaryEditorState;
+    editorState.onAfterApply = null;
+    editorState.owner = null;
+    _readOnlyCaretHolds = 0;
     describingImageNodeIds.dispose();
     historyState.dispose();
     state.selectionNotifier.removeListener(_onSelection);
@@ -805,6 +867,7 @@ class _DiaryEditorState extends af.EditorState {
   _DiaryEditorState({required super.document});
 
   int holds = 0;
+  DiaryEditorController? owner;
   DiaryBlockSelection? blockSelection;
   VoidCallback? onAfterApply;
 

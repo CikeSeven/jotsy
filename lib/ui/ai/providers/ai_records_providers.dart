@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 
-/// AI 记录的读取（实时查询）。对话、消息与读后回应不参与局域网同步；AI 回顾
-/// （`ai_results` 中 `kind = 'recap'`）参与同步，基于 Drift `.watch()` 写库后
-/// 自动刷新，无需加入 `syncedDataRefreshProvider` 的失效清单。
+/// AI 记录的读取（实时查询）。对话与消息不参与局域网同步；AI 回顾
+/// （`ai_results` 中 `kind = 'recap'`）与读后回应（`kind = 'reply'`）参与同步，
+/// 基于 Drift `.watch()` 写库后自动刷新，无需加入 `syncedDataRefreshProvider`
+/// 的失效清单。
 
 /// 对话与结果的总条数（隐私页“清除全部 AI 记录”）。
 final aiRecordCountProvider = StreamProvider.autoDispose<int>((Ref ref) {

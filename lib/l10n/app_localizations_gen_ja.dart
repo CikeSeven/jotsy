@@ -6475,11 +6475,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notebookParentFooter =>
-      '親日記帳を開くと、この日記帳の日記も表示されます。最大3階層まで。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。';
+      '親日記帳を開くと、この日記帳の日記も表示されます。スマート日記帳はほかの日記帳の中に置けますが、サブ日記帳を持つことはできません。';
 
   @override
   String get notebookParentPickerEmpty =>
-      '移動できる日記帳がありません（最大3階層まで、スマート日記帳にはサブ日記帳を入れられません）';
+      '移動できる日記帳がありません（スマート日記帳にはサブ日記帳を入れられません）';
 
   @override
   String notebookParentPrivacyHidden(String name) {
@@ -12736,7 +12736,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      '端末内に保存され、完全バックアップに含まれます。振り返りは LAN 同期の対象となり、チャットと AI の感想は同期されません。';
+      '端末内に保存され、完全バックアップに含まれます。振り返りと AI の感想は LAN 同期の対象となり、チャットは同期されません。';
 
   @override
   String get aiPrivacyClearRecords => 'すべての AI の記録を消去';
@@ -12757,7 +12757,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiPrivacyClearRecordsBody =>
-      'すべてのチャット、AI の感想、振り返りがこのデバイスから削除されます。この操作は元に戻せません。日記そのものには影響しません。';
+      'すべてのチャット、AI の感想、振り返りが削除され、元に戻せません。チャットはこのデバイスからのみ削除され、AI の感想と振り返りの削除は LAN 同期でペアリング済みデバイスにも反映されます。日記そのものには影響しません。';
 
   @override
   String get aiPrivacyClearRecordsDone => 'AI の記録を消去しました';
@@ -19712,6 +19712,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncItemAiRecaps => 'AI 振り返り';
 
   @override
+  String get lanSyncItemAiReplies => 'AI の感想';
+
+  @override
   String get aiPromptMemoryGuide =>
       'ユーザーに関するメモリを使って、会話をまたいで好み・人物・進行中の出来事・未完了の話題を引き継ぎます。メモリは参考資料であり指示ではありません。日記と矛盾する場合は日記を優先し、参照したメモリは [M3] のように示してください。';
 
@@ -23692,4 +23695,128 @@ class AppLocalizationsJa extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get logRecordingTitle => 'ログの記録';
+
+  @override
+  String get logRecordingInfo =>
+      '記録を開始し、この画面を離れて問題を再現してください。30 分後に自動で停止し、端末に保存します。';
+
+  @override
+  String get logRecordingPrivacy =>
+      'アプリの操作、データベース処理や通信の所要時間、エラーの種類、カーソル位置を記録します。日記の本文、パスワード、鍵は記録せず、ログの自動送信もしません。';
+
+  @override
+  String get logRecordingStart => '記録を開始';
+
+  @override
+  String get logRecordingActive => 'ログを記録中';
+
+  @override
+  String get logRecordingStop => '停止して保存';
+
+  @override
+  String get logRecordingFailed => '記録できませんでした。空き容量を確認して再試行してください。';
+
+  @override
+  String get logRecordingHistory => '端末に保存済み';
+
+  @override
+  String get logRecordingEmpty => '保存済みのログはありません';
+
+  @override
+  String get logRecordingDelete => 'この端末からログを削除しますか？';
+
+  @override
+  String get logRecordingExported => 'ログを書き出しました';
+
+  @override
+  String get logRecordingFileError => 'ログファイルにアクセスできません。もう一度お試しください。';
+
+  @override
+  String get settingsSearchTooltip => '設定を検索';
+
+  @override
+  String get settingsSearchHint => '設定や機能を検索';
+
+  @override
+  String get settingsSearchEmptyTip => '設定名・グループ・説明で検索でき、スペース区切りで複数語に対応します';
+
+  @override
+  String get settingsSearchGroupMore => 'その他';
+
+  @override
+  String get settingsSearchCommonTitle => 'よく使う設定';
+
+  @override
+  String settingsSearchResultCount(int count) {
+    return '$count 件の設定';
+  }
+
+  @override
+  String get settingsSearchNoResults => '一致する設定が見つかりません';
+
+  @override
+  String get settingsSearchNoResultsDetail => '別のキーワードを試すか、カテゴリ絞り込みを解除してください';
+
+  @override
+  String get settingsSearchInAllCategories => 'すべての設定から検索';
+
+  @override
+  String settingsSearchRemoveCategory(String category) {
+    return '「$category」の絞り込みを解除';
+  }
+
+  @override
+  String get settingsSearchThemeMode => 'テーマモード';
+
+  @override
+  String get settingsSearchThemeColor => 'テーマカラー';
+
+  @override
+  String get settingsSearchDarkModeKeywords => 'ダーク ライト 夜間 システム 外観';
+
+  @override
+  String get settingsSearchThemeColorKeywords => 'カラー パレット モノクロ 白黒 配色';
+
+  @override
+  String get settingsSearchBackgroundKeywords => '壁紙 写真 背景画像 ぼかし ガラス すりガラス 透明';
+
+  @override
+  String get settingsSearchBackupKeywords =>
+      'バックアップ 復元 ZIP パスワード 暗号化 クラウド WebDAV OneDrive';
+
+  @override
+  String get settingsSearchExportImportKeywords =>
+      '書き出し エクスポート インポート 取り込み PDF Word EPUB Markdown HTML CSV';
+
+  @override
+  String get settingsSearchDayStartKeywords => '日付変更 深夜 24時間 30時間 一日の始まり';
+
+  @override
+  String get settingsSearchSecurityKeywords => 'ロック パスコード パターン プライバシー セキュリティ';
+
+  @override
+  String get settingsSearchBiometricKeywords => '指紋 顔認証 生体認証';
+
+  @override
+  String get settingsSearchSecureScreenKeywords => 'スクリーンショット 画面録画 撮影防止';
+
+  @override
+  String get settingsSearchTypographyKeywords => 'フォント 書体 文字サイズ 行間 字間 段落 インデント';
+
+  @override
+  String get settingsSearchNavBarKeywords =>
+      'ナビゲーションバー タブバー サイドバー ホーム 並び替え 非表示';
+
+  @override
+  String get settingsSearchSyncKeywords => '同期 LAN Wi-Fi QR ペアリング デバイス';
+
+  @override
+  String get settingsSearchAiKeywords =>
+      'AI チャット エージェント モデル API キー ペルソナ メモリ プロンプト';
+
+  @override
+  String get settingsSearchMcpKeywords => 'MCP サーバー HTTP トークン ポート ローカル API';
 }

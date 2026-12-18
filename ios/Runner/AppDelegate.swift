@@ -84,6 +84,9 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyMemory") {
       registerMemory(with: registrar)
     }
+    if let registrar = registry.registrar(forPlugin: "JotsyDiagnosticLogs") {
+      registerDiagnosticLogs(with: registrar)
+    }
     // 顶栏使用所有支持版本均有的 UIKit 模糊，独立于 iOS 26 液态玻璃探测。
     if let registrar = registry.registrar(forPlugin: "JotsyTopBarBlur") {
       registrar.register(
@@ -93,6 +96,44 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyIosLiquidGlass") {
       IosLiquidGlassChannel.register(with: registrar)
     }
+  }
+
+  private func registerDiagnosticLogs(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/diagnostic_logs",
+      binaryMessenger: registrar.messenger()
+    )
+    // 旧版测试包可能已经写过日志。启动时保护已有目录，不为未录制的用户创建目录。
+    _ = try? Self.diagnosticLogDirectory(create: false)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "prepareDirectory" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        result(try Self.diagnosticLogDirectory(create: true)?.path)
+      } catch {
+        result(FlutterError(code: "log_directory", message: nil, details: nil))
+      }
+    }
+  }
+
+  private static func diagnosticLogDirectory(create: Bool) throws -> URL? {
+    let files = FileManager.default
+    let documents = try files.url(
+      for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: create
+    )
+    var directory = documents.appendingPathComponent("diagnostic_logs", isDirectory: true)
+    if create {
+      try files.createDirectory(at: directory, withIntermediateDirectories: true)
+    } else if !files.fileExists(atPath: directory.path) {
+      return nil
+    }
+    // 仅排除日志子目录。设置失败时不允许 Dart 将本轮日志写入可备份的位置。
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try directory.setResourceValues(values)
+    return directory
   }
 
   private func observeMemoryLifecycle() {

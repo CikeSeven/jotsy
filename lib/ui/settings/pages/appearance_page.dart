@@ -17,6 +17,7 @@ import '../providers/app_features_provider.dart';
 import '../providers/ios_liquid_glass_provider.dart';
 import '../sections/settings_ios_liquid_glass_tile.dart';
 import '../widgets/settings_card_group.dart';
+import '../widgets/settings_spotlight.dart';
 import '../../widgets/form_width.dart';
 
 /// 设置 → 外观。
@@ -55,6 +56,9 @@ class AppearancePage extends ConsumerWidget {
             builder: (BuildContext context, BoxConstraints constraints) {
               final side = FormWidth.extra(constraints.maxWidth);
               return ListView(
+                scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+                  context,
+                ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
                   if (supportsGlass && settings != null) ...[

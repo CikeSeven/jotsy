@@ -42,6 +42,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
+import '../app_diagnostics.dart';
 import 'lan_sync_channel.dart';
 import 'lan_sync_crypto.dart';
 import 'lan_sync_failure.dart';
@@ -145,6 +146,7 @@ class LanSyncSession {
 
   final ValueNotifier<LanSyncProgress> _progress =
       ValueNotifier<LanSyncProgress>(const LanSyncProgress());
+  DiagnosticSpan? _trace;
   Future<LanSyncSessionResult>? _run;
   bool _automatic;
   bool _cancelled = false;
@@ -198,6 +200,10 @@ class LanSyncSession {
   }
 
   Future<LanSyncSessionResult> _execute() async {
+    _trace = AppDiagnostics.active?.begin(
+      DiagnosticOperation.lanSync,
+      kind: role,
+    );
     final startedAt = _context.clock();
     LanSyncFailure? failure;
     try {
@@ -225,6 +231,7 @@ class LanSyncSession {
       await _channel.close();
       _inbox.dispose();
     }
+    _trace?.finish(failure: failure, bytes: _bytesDone);
     return LanSyncSessionResult(
       peerId: peer.deviceId,
       role: role,
@@ -337,8 +344,34 @@ class LanSyncSession {
     }
   }
 
+  /// 等撤销窗口关闭、冲刷常驻自动保存后再刷新本机检查点（规格 §5.3、§7）。
+  ///
+  /// 为什么在刷新检查点前就等撤销窗口：用户在撤销提示显示期间点“撤销”会
+  /// 把已删记录写回库里；若不等窗口（含撤销写库）结束就刷新检查点，会先把
+  /// 这条记录记成删除墓碑并传给对方，导致对方删除并生成墓碑，下一轮同步再
+  /// 把用户撤销恢复的记录永久删掉。等待期间按 keepAlive 定时发 ping，并在
+  /// 取消或对方中止时立刻退出。
+  Future<SyncLocalSnapshot> _refreshCheckpoint() => _keepAlive(() async {
+    final undoReady = await Future.any<bool>(<Future<bool>>[
+      _context.applier.registry.waitForUndoWindows(
+        timeout: _context.applier.undoWaitTimeout,
+      ),
+      _inbox.whenStopped.then<bool>((_) {
+        _inbox.throwIfStopped();
+        return false;
+      }),
+    ]);
+    _checkpoint();
+    if (!undoReady) {
+      throw const _SessionStop(LanSyncFailure.deferred);
+    }
+    await _context.flushAll();
+    return _context.state.refreshCheckpoint(includeSettings: _settingsIncluded);
+  });
+
   void _setStage(LanSyncStage stage) {
     if (_progress.value.stage.index >= stage.index) return;
+    _trace?.stage(stage);
     _progress.value = _progress.value.copyWith(stage: stage, bytesPerSecond: 0);
   }
 

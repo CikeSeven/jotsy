@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:meta/meta.dart';
 
+import 'app_diagnostics.dart';
+
 part 'qweather_models.dart';
 
 /// 和风天气实时天气查询服务。
@@ -116,9 +118,15 @@ class QWeatherWeatherService {
       // 同一超时覆盖连接、响应头和正文，离线或正文断流都能释放按钮。
       // 不跟随跨站跳转，也不把响应中的原始错误或 URL 交给上层日志。
       final (status, body) = await (() async {
-        final request = await client.getUrl(uri);
-        request.followRedirects = false;
-        final response = await request.close();
+        final response = await AppDiagnostics.request(
+          HttpService.weather,
+          'GET',
+          () async {
+            final request = await client.getUrl(uri);
+            request.followRedirects = false;
+            return request.close();
+          },
+        );
         return (
           response.statusCode,
           await response.transform(utf8.decoder).join(),

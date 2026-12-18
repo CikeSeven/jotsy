@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app_data_location.dart';
@@ -22,6 +24,23 @@ Future<Directory> appDataRootDirectory() async {
     return getApplicationDocumentsDirectory();
   }
   return AppDataLocationStore.instance.resolveDirectory();
+}
+
+/// 日志不随桌面数据目录迁移。Android 的备份规则只排除 app_flutter 下的
+/// 日志目录，iOS 必须先由原生端设置备份排除属性，失败时不能退回普通目录。
+Future<Directory> diagnosticLogDirectory() async {
+  if (AppPlatform.isIOS) {
+    const channel = MethodChannel('com.jotsy.diary/diagnostic_logs');
+    final path = await channel.invokeMethod<String>('prepareDirectory');
+    if (path == null || path.isEmpty) {
+      throw const FileSystemException('Diagnostic directory unavailable');
+    }
+    return Directory(path);
+  }
+  final root = AppPlatform.isDesktop
+      ? await getApplicationSupportDirectory()
+      : await appDataRootDirectory();
+  return Directory(p.join(root.path, diagnosticLogsDirectoryName));
 }
 
 /// 导入正文字体的基目录：桌面跟随 [appDataRootDirectory]（可一并迁移），

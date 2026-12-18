@@ -88,9 +88,15 @@ class _AmapReverseGeocoder {
     });
     try {
       final body = await (() async {
-        final request = await client.getUrl(uri);
-        request.followRedirects = false;
-        final response = await request.close();
+        final response = await AppDiagnostics.request(
+          HttpService.geocoding,
+          'GET',
+          () async {
+            final request = await client.getUrl(uri);
+            request.followRedirects = false;
+            return request.close();
+          },
+        );
         if (response.statusCode != HttpStatus.ok) {
           throw LocationResolveException(
             type: LocationResolveErrorType.networkError,

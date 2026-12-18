@@ -8,8 +8,7 @@ part of 'sync_planner.dart';
 /// - 有效上级：`parentId` 指向的本子在最终集合里、`kind` 原始值为 manual、
 ///   不是自己；否则断开；
 /// - 成环：环上的每一本都断开（挂在环下面的仍跟着各自的上级）；
-/// - 层数：上面两步之后，层数超过 [kSyncNotebookMaxDepth] 且上级恰在最深一层
-///   的本子断开（只断开真正放不下的那一层，下面的跟着它上移）。
+/// - 层数不设上限。
 /// 结果与遍历顺序无关；断开即把 `parentId` 精确地写成 null（写入层不调用会
 /// 改动子本的 `deleteNotebook` / `mergeNotebook`，层级只以计划为准）。
 ///
@@ -153,27 +152,10 @@ Set<String> _brokenParents(Map<String, Map<String, Object?>> definitions) {
     }
     settled.addAll(path);
   }
-  final depths = <String, int>{};
-  int depthOf(String id) {
-    final known = depths[id];
-    if (known != null) return known;
-    final parent = parents[id];
-    return depths[id] = parent == null ? 1 : depthOf(parent) + 1;
-  }
-
-  final broken = <String>{
+  return <String>{
     for (final id in ids)
       if (raw[id] != null && parents[id] != raw[id]) id,
   };
-  for (final id in ids) {
-    final parent = parents[id];
-    if (parent != null &&
-        depthOf(id) > kSyncNotebookMaxDepth &&
-        depthOf(parent) == kSyncNotebookMaxDepth) {
-      broken.add(id);
-    }
-  }
-  return broken;
 }
 
 /// 日记本定义里有效章节的 id，与 `NotebookPayload.chapterIds` 同一口径：

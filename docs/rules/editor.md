@@ -52,7 +52,7 @@
 - 必须：叠在正文顶部的浮岛顶栏只经 `FloatingTopBarCover` 计入看得见的范围（`diaryEditorVisibleRange` 与 `DiaryEditorViewport` 同源），禁止各处另算顶部遮挡。
 - 必须：拉起键盘时切到别的应用再回来，键盘回来后正文停回离开前的滚动位置（`DiaryEditorResumeScroll`，经 `DiaryEditorViewport`）；回来后改了光标、打字或拖动正文就不放回。
 - 必须：收起键盘后点回原处重弹键盘只经 `DiaryEditorKeyboardReopen`；禁止直接调用 `TextInput.show`。
-- 必须：正文选区手势加固（桌面连击距离校验、双击松手后清理陈旧词锚点、首包拖选坐标补齐、预览页页头/页尾隔离与只读空白双击防误选、只读翻页手势让位）统一经 `DiarySelectionGestureGuard`，`DiaryInlinePageBuilder` 纵向滚动代理仅接收 `PointerDeviceKind.touch`，避免桌面鼠标拖选被劫持或误选（#510）。
+- 必须：正文选区手势加固（桌面连击距离校验、双击松手后清理陈旧词锚点、首包拖选坐标补齐、预览页页头/页尾隔离与只读空白双击防误选、只读翻页手势让位，以及只读桌面主键按住/拖选与右键菜单期间暂缓清理折叠选区，#510、#567）统一经 `DiarySelectionGestureGuard`、`DiaryEditorController.acquireReadOnlyCaretHold` 与 `_DiaryEditorContextMenu`，`DiaryInlinePageBuilder` 纵向滚动代理仅接收 `PointerDeviceKind.touch`，`DiaryQuoteTapLayer` 桌面端保持恒定 `MouseRegion` 深度避免评论加载重挂编辑器；`DiaryReadOnlyShortcuts` 仅在只读正文自身持有主焦点（`hasPrimaryFocus`）时接管 `Ctrl / ⌘ + C/A`，禁止拦截页头标题或页尾 `AppSelectionArea` 等子孙焦点控件的复制与全选（#570）。
 - 例外：`RawKeyboard` 只允许在 `SoftKeyboardSelectionKeys`（绕开 flutter/flutter#185849，上游修复后删除）。
 
 ## 嵌入块

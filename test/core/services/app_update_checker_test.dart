@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/app_diagnostics.dart';
 import 'package:node_diary/core/services/app_update_checker.dart';
 import 'package:node_diary/core/services/app_update_http.dart';
 import 'package:node_diary/core/services/app_update_models.dart';
@@ -23,6 +26,38 @@ void main() {
   });
 
   tearDown(() => server.close());
+
+  test(
+    'update log preserves 200 but reports a stalled or oversized body as failed',
+    () async {
+      final events = <String>[];
+      final log = AppDiagnostics(events.add)..attach();
+      addTearDown(log.detach);
+      final http = AppUpdateHttp(clientFactory: realFixtureHttpClient);
+      final uri = Uri.parse('${server.prefix('mirror')}manifest');
+      server.body('manifest', 'x' * (128 << 10));
+      server.route('mirror', 'manifest', FakeMirrorBehavior.stall);
+      const timeout = Duration(seconds: 1);
+      await expectLater(
+        http.getText(uri, timeout: timeout),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(events.last, contains('failed'));
+      expect(events.last, contains('status=200 error=TimeoutException'));
+      server.route('mirror', 'manifest', FakeMirrorBehavior.ok);
+      await expectLater(
+        http.getText(uri, timeout: timeout, maxBytes: 16),
+        throwsA(isA<HttpException>()),
+      );
+      expect(events.last, contains('failed'));
+      expect(events.last, contains('status=200 error=HttpException'));
+      expect(events.where((line) => line.contains(' done ')), isEmpty);
+      await http.getText(uri, timeout: timeout);
+      expect(events.last, contains('done'));
+      expect(events.last, contains('status=200'));
+      expect(events, hasLength(6));
+    },
+  );
 
   AppUpdateSource mirror(String id) => AppUpdateSource(id, server.prefix(id));
 

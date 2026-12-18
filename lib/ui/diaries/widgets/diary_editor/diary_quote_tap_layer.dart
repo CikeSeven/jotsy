@@ -482,12 +482,16 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
         child: widget.child,
       ),
     );
-    if (AppPlatform.isDesktop && _active) {
+    // 桌面端始终保留同深度 MouseRegion，避免评论流异步到达使 `_active`
+    // 从 false 翻为 true 时把内层 AppFlowyEditor 及其 Overlay 整棵卸载重建。
+    if (AppPlatform.isDesktop) {
       child = MouseRegion(
         opaque: false,
-        cursor: _hoverPointer ? SystemMouseCursors.click : MouseCursor.defer,
-        onHover: _onHover,
-        onExit: (_) => _clearHover(),
+        cursor: _active && _hoverPointer
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
+        onHover: _active ? _onHover : null,
+        onExit: _active ? (_) => _clearHover() : null,
         child: child,
       );
     }

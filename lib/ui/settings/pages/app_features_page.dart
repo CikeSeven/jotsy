@@ -31,10 +31,12 @@ import '../../../core/services/settings_service.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../widgets/app_modal/app_dialog.dart';
+import '../models/settings_spotlight_ids.dart';
 import '../providers/app_features_provider.dart';
 import '../widgets/settings_card_group.dart';
 import '../widgets/settings_option_tiles.dart';
 import '../widgets/settings_reveal.dart';
+import '../widgets/settings_spotlight.dart';
 import '../../widgets/form_width.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
@@ -81,6 +83,9 @@ class AppFeaturesPage extends ConsumerWidget {
             builder: (BuildContext context, BoxConstraints constraints) {
               final side = FormWidth.extra(constraints.maxWidth);
               return ListView(
+                scrollCacheExtent: SettingsSpotlightScope.scrollCacheExtentOf(
+                  context,
+                ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
                   SettingsCardGroup(
@@ -93,12 +98,15 @@ class AppFeaturesPage extends ConsumerWidget {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          SettingsSwitchTile(
-                            title: l10n.navCalendar,
-                            subtitle: l10n.settingsFeaturesCalendarSubtitle,
-                            value: features.calendar,
-                            onChanged: writer(
-                              (v) => features.copyWith(calendar: v),
+                          SettingsSpotlightTarget(
+                            id: SettingsSpotlightIds.featureCalendar,
+                            child: SettingsSwitchTile(
+                              title: l10n.navCalendar,
+                              subtitle: l10n.settingsFeaturesCalendarSubtitle,
+                              value: features.calendar,
+                              onChanged: writer(
+                                (v) => features.copyWith(calendar: v),
+                              ),
                             ),
                           ),
                           SettingsReveal(
@@ -107,14 +115,18 @@ class AppFeaturesPage extends ConsumerWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
                                 settingsNestedDivider,
-                                SettingsSwitchTile(
-                                  title: l10n.settingsFeaturesAnniversaries,
-                                  subtitle: l10n
-                                      .settingsFeaturesAnniversariesSubtitle,
-                                  nested: true,
-                                  value: features.anniversaries,
-                                  onChanged: writer(
-                                    (v) => features.copyWith(anniversaries: v),
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.featureAnniversaries,
+                                  child: SettingsSwitchTile(
+                                    title: l10n.settingsFeaturesAnniversaries,
+                                    subtitle: l10n
+                                        .settingsFeaturesAnniversariesSubtitle,
+                                    nested: true,
+                                    value: features.anniversaries,
+                                    onChanged: writer(
+                                      (v) =>
+                                          features.copyWith(anniversaries: v),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -126,12 +138,15 @@ class AppFeaturesPage extends ConsumerWidget {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          SettingsSwitchTile(
-                            title: l10n.navTodos,
-                            subtitle: l10n.settingsFeaturesTodosSubtitle,
-                            value: features.todos,
-                            onChanged: writer(
-                              (v) => features.copyWith(todos: v),
+                          SettingsSpotlightTarget(
+                            id: SettingsSpotlightIds.featureTodos,
+                            child: SettingsSwitchTile(
+                              title: l10n.navTodos,
+                              subtitle: l10n.settingsFeaturesTodosSubtitle,
+                              value: features.todos,
+                              onChanged: writer(
+                                (v) => features.copyWith(todos: v),
+                              ),
                             ),
                           ),
                           SettingsReveal(
@@ -140,14 +155,17 @@ class AppFeaturesPage extends ConsumerWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
                                 settingsNestedDivider,
-                                SettingsSwitchTile(
-                                  title: l10n.settingsFeaturesTodoFocus,
-                                  subtitle:
-                                      l10n.settingsFeaturesTodoFocusSubtitle,
-                                  nested: true,
-                                  value: features.todoFocus,
-                                  onChanged: writer(
-                                    (v) => features.copyWith(todoFocus: v),
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.featureTodoFocus,
+                                  child: SettingsSwitchTile(
+                                    title: l10n.settingsFeaturesTodoFocus,
+                                    subtitle:
+                                        l10n.settingsFeaturesTodoFocusSubtitle,
+                                    nested: true,
+                                    value: features.todoFocus,
+                                    onChanged: writer(
+                                      (v) => features.copyWith(todoFocus: v),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -155,11 +173,16 @@ class AppFeaturesPage extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.navExplore,
-                        subtitle: l10n.settingsFeaturesExploreSubtitle,
-                        value: features.explore,
-                        onChanged: writer((v) => features.copyWith(explore: v)),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureExplore,
+                        child: SettingsSwitchTile(
+                          title: l10n.navExplore,
+                          subtitle: l10n.settingsFeaturesExploreSubtitle,
+                          value: features.explore,
+                          onChanged: writer(
+                            (v) => features.copyWith(explore: v),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -168,71 +191,95 @@ class AppFeaturesPage extends ConsumerWidget {
                     title: l10n.settingsFeaturesFeaturesGroup,
                     footer: l10n.settingsFeaturesFeaturesFooter,
                     children: <Widget>[
-                      SettingsSwitchTile(
-                        title: l10n.notebookTitle,
-                        subtitle: l10n.settingsFeaturesNotebooksSubtitle,
-                        value: features.notebooks,
-                        onChanged: settings == null
-                            ? null
-                            : (bool value) => _setNotebooks(
-                                context,
-                                ref,
-                                settings,
-                                privateCount,
-                                value,
-                              ),
-                      ),
-                      SettingsSwitchTile(
-                        title: l10n.settingsFeaturesTemplates,
-                        value: features.templates,
-                        onChanged: writer(
-                          (v) => features.copyWith(templates: v),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureNotebooks,
+                        child: SettingsSwitchTile(
+                          title: l10n.notebookTitle,
+                          subtitle: l10n.settingsFeaturesNotebooksSubtitle,
+                          value: features.notebooks,
+                          onChanged: settings == null
+                              ? null
+                              : (bool value) => _setNotebooks(
+                                  context,
+                                  ref,
+                                  settings,
+                                  privateCount,
+                                  value,
+                                ),
                         ),
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.settingsFeaturesMindMaps,
-                        subtitle: l10n.settingsFeaturesMindMapsSubtitle,
-                        value: features.mindMaps,
-                        onChanged: writer(
-                          (v) => features.copyWith(mindMaps: v),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureTemplates,
+                        child: SettingsSwitchTile(
+                          title: l10n.settingsFeaturesTemplates,
+                          value: features.templates,
+                          onChanged: writer(
+                            (v) => features.copyWith(templates: v),
+                          ),
                         ),
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.settingsFeaturesTimeCapsules,
-                        subtitle: l10n.settingsFeaturesTimeCapsulesSubtitle,
-                        value: features.timeCapsules,
-                        onChanged: writer(
-                          (v) => features.copyWith(timeCapsules: v),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureMindMaps,
+                        child: SettingsSwitchTile(
+                          title: l10n.settingsFeaturesMindMaps,
+                          subtitle: l10n.settingsFeaturesMindMapsSubtitle,
+                          value: features.mindMaps,
+                          onChanged: writer(
+                            (v) => features.copyWith(mindMaps: v),
+                          ),
                         ),
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.settingsFeaturesComments,
-                        subtitle: l10n.settingsFeaturesCommentsSubtitle,
-                        value: features.comments,
-                        onChanged: writer(
-                          (v) => features.copyWith(comments: v),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureTimeCapsules,
+                        child: SettingsSwitchTile(
+                          title: l10n.settingsFeaturesTimeCapsules,
+                          subtitle: l10n.settingsFeaturesTimeCapsulesSubtitle,
+                          value: features.timeCapsules,
+                          onChanged: writer(
+                            (v) => features.copyWith(timeCapsules: v),
+                          ),
                         ),
                       ),
-                      SettingsSwitchTile(
-                        title: l10n.settingsFeaturesAi,
-                        subtitle: l10n.settingsFeaturesAiSubtitle,
-                        value: features.ai,
-                        onChanged: writer((v) => features.copyWith(ai: v)),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureComments,
+                        child: SettingsSwitchTile(
+                          title: l10n.settingsFeaturesComments,
+                          subtitle: l10n.settingsFeaturesCommentsSubtitle,
+                          value: features.comments,
+                          onChanged: writer(
+                            (v) => features.copyWith(comments: v),
+                          ),
+                        ),
+                      ),
+                      SettingsSpotlightTarget(
+                        id: SettingsSpotlightIds.featureAi,
+                        child: SettingsSwitchTile(
+                          title: l10n.settingsFeaturesAi,
+                          subtitle: l10n.settingsFeaturesAiSubtitle,
+                          value: features.ai,
+                          onChanged: writer((v) => features.copyWith(ai: v)),
+                        ),
                       ),
                       if (AppPlatform.supportsMcp)
-                        SettingsSwitchTile(
-                          title: l10n.settingsFeaturesMcp,
-                          subtitle: l10n.settingsFeaturesMcpSubtitle,
-                          value: features.mcp,
-                          onChanged: writer((v) => features.copyWith(mcp: v)),
+                        SettingsSpotlightTarget(
+                          id: SettingsSpotlightIds.featureMcp,
+                          child: SettingsSwitchTile(
+                            title: l10n.settingsFeaturesMcp,
+                            subtitle: l10n.settingsFeaturesMcpSubtitle,
+                            value: features.mcp,
+                            onChanged: writer((v) => features.copyWith(mcp: v)),
+                          ),
                         ),
                       if (!AppPlatform.isDesktop)
-                        SettingsSwitchTile(
-                          title: l10n.settingsFeaturesSwipeArchive,
-                          subtitle: l10n.settingsFeaturesSwipeArchiveSubtitle,
-                          value: features.swipeArchive,
-                          onChanged: writer(
-                            (v) => features.copyWith(swipeArchive: v),
+                        SettingsSpotlightTarget(
+                          id: SettingsSpotlightIds.featureSwipeArchive,
+                          child: SettingsSwitchTile(
+                            title: l10n.settingsFeaturesSwipeArchive,
+                            subtitle: l10n.settingsFeaturesSwipeArchiveSubtitle,
+                            value: features.swipeArchive,
+                            onChanged: writer(
+                              (v) => features.copyWith(swipeArchive: v),
+                            ),
                           ),
                         ),
                     ],

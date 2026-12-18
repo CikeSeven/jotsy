@@ -51,7 +51,7 @@ mixin _AppDatabaseDraftOps on _$AppDatabase {
     required String contentText,
     required String payload,
     DateTime? now,
-  }) async {
+  }) => AppDiagnostics.run(DiagnosticOperation.saveDiaryDraft, () async {
     final id = draftId ?? _newBusinessUuid();
     final timestamp = now ?? DateTime.now();
     await into(diaryDrafts).insert(
@@ -74,7 +74,7 @@ mixin _AppDatabaseDraftOps on _$AppDatabase {
       ),
     );
     return id;
-  }
+  });
 
   Future<void> deleteDiaryDrafts(Iterable<String> draftIds) async {
     final ids = draftIds.toSet();

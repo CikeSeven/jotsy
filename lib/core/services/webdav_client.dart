@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'app_diagnostics.dart';
 import 'cloud_backup_http.dart';
 import 'cloud_backup_models.dart';
 import 'webdav_auth.dart';
@@ -172,6 +173,7 @@ class WebDavClient {
 
     while (true) {
       final length = await file.length();
+      final trace = AppDiagnostics.active?.http(HttpService.webDav, 'PUT');
       try {
         final request = await _client
             .openUrl('PUT', currentUri)
@@ -196,6 +198,7 @@ class WebDavClient {
               .transform(countingTransformer(onProgress, total: length)),
         );
         final response = await request.close().timeout(_idleTimeout);
+        trace?.finish(status: response.statusCode);
 
         if (response.statusCode == HttpStatus.unauthorized &&
             sendAuth &&
@@ -233,11 +236,14 @@ class WebDavClient {
         });
         await response.drain<void>().timeout(_timeout);
         return;
-      } on WebDavException {
+      } on WebDavException catch (error) {
+        trace?.finish(error: error);
         rethrow;
-      } on FileSystemException {
+      } on FileSystemException catch (error) {
+        trace?.finish(error: error);
         rethrow;
       } catch (error) {
+        trace?.finish(error: error);
         throw WebDavException('WebDAV 上传失败: $error', uri: currentUri);
       }
     }
@@ -582,6 +588,7 @@ class WebDavClient {
     var retriedDigest = false;
 
     while (true) {
+      final trace = AppDiagnostics.active?.http(HttpService.webDav, method);
       try {
         final request = await _client
             .openUrl(method, currentUri)
@@ -605,6 +612,7 @@ class WebDavClient {
           request.contentLength = 0;
         }
         final response = await request.close().timeout(_timeout);
+        trace?.finish(status: response.statusCode);
 
         if (response.statusCode == HttpStatus.unauthorized &&
             sendAuth &&
@@ -636,9 +644,11 @@ class WebDavClient {
         }
 
         return _WebDavExecuted(response: response, effectiveUri: currentUri);
-      } on WebDavException {
+      } on WebDavException catch (error) {
+        trace?.finish(error: error);
         rethrow;
       } catch (error) {
+        trace?.finish(error: error);
         throw WebDavException('WebDAV 请求失败: $error', uri: currentUri);
       }
     }

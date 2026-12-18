@@ -1,0 +1,102 @@
+name: 🐛 Bug 反馈 / Bug Report
+description: 报告应用崩溃、功能异常、数据或界面错误 / Report a crash, malfunction, or UI bug
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        > **提交前请先阅读 / Please Read Before Submitting**
+        >
+        > - 请先更新到 [最新版本](https://github.com/CikeSeven/jotsy/releases) 复测，并在 [已有 Issues](https://github.com/CikeSeven/jotsy/issues) 中搜索是否已有相同反馈。
+        > - **一个 Issue 只反馈一个明确问题**；请整理完整后再提交，勿发半成品到评论区补写。
+        > - 缺少真实版本号、平台信息或复现步骤的反馈，以及情绪化吐槽贴，**将被直接关闭**。
+        >
+        > *Please test on the latest release and search existing issues first. Report one complete bug per issue with accurate version, platform, and reproduction steps. Incomplete or rant-style reports will be closed directly.*
+
+  - type: input
+    id: version
+    attributes:
+      label: Jotsy 版本 / App Version
+      description: 可在应用内「设置 › 关于」查看，请填写完整版本号，勿只写“最新” / Check Settings › About (do not just write "latest")
+      placeholder: 例如 / e.g. 1.8.0+38
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行平台 / Platform
+      options:
+        - Android
+        - Windows（安装版 / Installer）
+        - Windows（便携版 / Portable）
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 系统与设备信息 / OS & Device
+      description: 手机请填写机型与系统版本（含 ROM，如 HyperOS / ColorOS 等）；桌面端请填写系统版本 / Device model and OS version
+      placeholder: 例如 / e.g. 小米 14 · HyperOS 2 (Android 15) / Windows 11 24H2 / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 复现频率 / Reproducibility
+      options:
+        - 必现 / Always
+        - 频繁出现 / Often
+        - 偶现 / Occasionally
+        - 仅出现一次 / Once
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: 问题现象与期望行为 / Current & Expected Behavior
+      description: 请客观、清晰地描述实际发生了什么，以及你认为正常应该怎样 / Clearly describe what actually happened and what you expected
+      placeholder: |-
+        实际现象：...
+        期望行为：...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      description: 请按顺序列出触发条件（包含相关的开关设置、特定数据或操作步骤），越具体越容易定位 / Step-by-step instructions to reproduce, including relevant settings
+      placeholder: |-
+        1. 开启设置中的「...」（如有）
+        2. 进入 ... 页面并点击 ...
+        3. 观察到异常现象
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截图、录屏或报错信息（选填）/ Screenshots, Screen Recording, or Logs (Optional)
+      description: 可直接拖拽上传图片或录屏；涉及崩溃或报错时，请贴出具体报错文案 / Drag & drop media here, or paste error details
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认 / Pre-submission Checklist
+      description: 以下各项均须如实确认；如实填写是对维护者时间的尊重 / All items below are required.
+      options:
+        - label: 我已尽量在最新版本确认，并搜索过 [已有 Issues](https://github.com/CikeSeven/jotsy/issues) 排除重复 / I checked the latest release and searched existing issues for duplicates.
+          required: true
+        - label: 本 Issue 只反馈**一个**明确问题且内容完整（无半成品、不在评论区补完正文） / This issue reports one single, complete bug.
+          required: true
+        - label: 我已如实填写版本号、平台与复现步骤，并以客观理性的语气沟通（理解不合规范的反馈将被直接关闭） / I provided accurate details in an objective, respectful tone and accept that non-compliant issues will be closed.
+          required: true

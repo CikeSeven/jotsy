@@ -12,9 +12,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_page_backdrop.dart';
+import '../../../settings/models/settings_spotlight_ids.dart';
 import '../../../settings/widgets/settings_card_group.dart';
 import '../../../settings/widgets/settings_option_tiles.dart';
 import '../../../settings/widgets/settings_reveal.dart';
+import '../../../settings/widgets/settings_spotlight.dart';
 import '../../../widgets/expressive_button_group.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../models/ai_preference_parts.dart';
@@ -87,7 +89,12 @@ class AiSettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const AiModulesGroup(),
+        const SettingsSpotlightTarget(
+          id: SettingsSpotlightIds.aiModules,
+          foreground: true,
+          borderRadius: 24,
+          child: AiModulesGroup(),
+        ),
         const SizedBox(height: 16),
         SettingsCardGroup(
           title: l10n.aiGroupPersonal,
@@ -115,40 +122,43 @@ class AiSettingsPage extends ConsumerWidget {
               title: l10n.aiProfileStyleOnlyTitle,
               onTap: () => push(const AiProfilePage()),
             ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SettingsChoiceTile(
-                  title: l10n.aiOutputLanguage,
-                  child: ExpressiveButtonGroup<AiOutputLanguage>(
-                    minSegmentWidth: 80,
-                    segments: <ButtonSegment<AiOutputLanguage>>[
-                      ButtonSegment(
-                        value: AiOutputLanguage.followDiary,
-                        label: Text(l10n.aiLanguageFollowDiary),
-                      ),
-                      ButtonSegment(
-                        value: AiOutputLanguage.followApp,
-                        label: Text(l10n.aiLanguageFollowApp),
-                      ),
-                      ButtonSegment(
-                        value: AiOutputLanguage.custom,
-                        label: Text(l10n.aiLanguageCustom),
-                      ),
-                    ],
-                    selected: {prefs.language},
-                    onSelectionChanged: (Set<AiOutputLanguage> value) =>
-                        updateAiPreferences(
-                          ref,
-                          (p) => p.copyWith(language: value.single),
+            SettingsSpotlightTarget(
+              id: SettingsSpotlightIds.aiOutputLanguage,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SettingsChoiceTile(
+                    title: l10n.aiOutputLanguage,
+                    child: ExpressiveButtonGroup<AiOutputLanguage>(
+                      minSegmentWidth: 80,
+                      segments: <ButtonSegment<AiOutputLanguage>>[
+                        ButtonSegment(
+                          value: AiOutputLanguage.followDiary,
+                          label: Text(l10n.aiLanguageFollowDiary),
                         ),
+                        ButtonSegment(
+                          value: AiOutputLanguage.followApp,
+                          label: Text(l10n.aiLanguageFollowApp),
+                        ),
+                        ButtonSegment(
+                          value: AiOutputLanguage.custom,
+                          label: Text(l10n.aiLanguageCustom),
+                        ),
+                      ],
+                      selected: {prefs.language},
+                      onSelectionChanged: (Set<AiOutputLanguage> value) =>
+                          updateAiPreferences(
+                            ref,
+                            (p) => p.copyWith(language: value.single),
+                          ),
+                    ),
                   ),
-                ),
-                SettingsReveal(
-                  visible: prefs.language == AiOutputLanguage.custom,
-                  child: _CustomLanguageField(initial: prefs.customLanguage),
-                ),
-              ],
+                  SettingsReveal(
+                    visible: prefs.language == AiOutputLanguage.custom,
+                    child: _CustomLanguageField(initial: prefs.customLanguage),
+                  ),
+                ],
+              ),
             ),
             SettingsChoiceTile(
               title: l10n.aiResponseLength,

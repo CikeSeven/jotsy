@@ -79,11 +79,16 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
       listenable: state.selectionNotifier,
       blockColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       cursorColor: state.editorStyle.cursorColor,
-      supportTypes: const [
-        af.BlockSelectionType.block,
-        af.BlockSelectionType.selection,
-        af.BlockSelectionType.cursor,
-      ],
+      supportTypes: state.editable
+          ? const <af.BlockSelectionType>[
+              af.BlockSelectionType.block,
+              af.BlockSelectionType.selection,
+              af.BlockSelectionType.cursor,
+            ]
+          : const <af.BlockSelectionType>[
+              af.BlockSelectionType.block,
+              af.BlockSelectionType.selection,
+            ],
       child: child,
     );
   }

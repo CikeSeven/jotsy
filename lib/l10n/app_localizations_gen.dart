@@ -11661,13 +11661,13 @@ abstract class AppLocalizations {
   /// Note under the editor's parent notebook group.
   ///
   /// In en, this message translates to:
-  /// **'Its entries also show up when you open the parent. Up to three levels; smart notebooks can sit inside another notebook but can\'t hold sub-notebooks.'**
+  /// **'Its entries also show up when you open the parent. Smart notebooks can sit inside another notebook, but can\'t hold sub-notebooks.'**
   String get notebookParentFooter;
 
   /// Parent picker sheet note when nothing but "None" can be chosen.
   ///
   /// In en, this message translates to:
-  /// **'No notebook can hold this one: up to three levels, and smart notebooks can\'t hold sub-notebooks'**
+  /// **'No notebook can hold this one: smart notebooks can\'t hold sub-notebooks'**
   String get notebookParentPickerEmpty;
 
   /// Editor privacy group note: the parent is hidden, so this notebook is hidden too.
@@ -22671,7 +22671,7 @@ abstract class AppLocalizations {
   /// Footer explaining where AI records are kept.
   ///
   /// In en, this message translates to:
-  /// **'Stored locally and included in full backups. Recaps sync over LAN; chats and reflections stay on this device.'**
+  /// **'Stored locally and included in full backups. Recaps and reflections sync over LAN; chats stay on this device.'**
   String get aiPrivacyRecordsFooter;
 
   /// Row that clears all AI records.
@@ -22695,7 +22695,7 @@ abstract class AppLocalizations {
   /// Body of the clear-records dialog.
   ///
   /// In en, this message translates to:
-  /// **'Every chat, reflection and recap is deleted from this device. This can\'t be undone. Your diary entries are not affected.'**
+  /// **'Every chat, reflection and recap will be deleted and this can\'t be undone. Chats are only deleted on this device, while removing reflections and recaps will sync to paired devices over LAN. Your diary entries are not affected.'**
   String get aiPrivacyClearRecordsBody;
 
   /// Snackbar after clearing AI records.
@@ -34685,6 +34685,12 @@ abstract class AppLocalizations {
   /// **'AI recaps'**
   String get lanSyncItemAiRecaps;
 
+  /// LAN sync summary item label for AI reflections
+  ///
+  /// In en, this message translates to:
+  /// **'AI reflections'**
+  String get lanSyncItemAiReplies;
+
   /// Static system prompt section explaining how AI should use memory
   ///
   /// In en, this message translates to:
@@ -41612,6 +41618,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{condition, select, clear{Clear} cloudy{Partly cloudy} overcast{Overcast} fog{Fog} drizzle{Drizzle} rain{Rain} freezing{Freezing rain} snow{Snow} showers{Showers} storm{Thunderstorm} other{Current weather}}'**
   String weatherCondition(String condition);
+
+  /// Diagnostic log recording in Settings > About. Diagnostic logs
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic logs'**
+  String get logRecordingTitle;
+
+  /// Diagnostic log recording in Settings > About. Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording, then reproduce the problem. You can leave this page. Recording stops and saves locally after 30 minutes.'**
+  String get logRecordingInfo;
+
+  /// Diagnostic log recording in Settings > About. Describe recorded operations, timings and errors, excluded sensitive data and local-only storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs include app actions, database and network timings, error types and cursor positions. They exclude diary text, passwords and keys and are never uploaded automatically.'**
+  String get logRecordingPrivacy;
+
+  /// Diagnostic log recording in Settings > About. Start recording
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get logRecordingStart;
+
+  /// Diagnostic log recording in Settings > About. Recording logs
+  ///
+  /// In en, this message translates to:
+  /// **'Recording logs'**
+  String get logRecordingActive;
+
+  /// Diagnostic log recording in Settings > About. Stop and save
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and save'**
+  String get logRecordingStop;
+
+  /// Diagnostic log recording in Settings > About. Could not record the log. Check available storage and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the log. Check available storage and try again.'**
+  String get logRecordingFailed;
+
+  /// Diagnostic log recording in Settings > About. Saved on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get logRecordingHistory;
+
+  /// Diagnostic log recording in Settings > About. No saved logs yet
+  ///
+  /// In en, this message translates to:
+  /// **'No saved logs yet'**
+  String get logRecordingEmpty;
+
+  /// Diagnostic log recording in Settings > About. Delete this log from this device?
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this log from this device?'**
+  String get logRecordingDelete;
+
+  /// Diagnostic log recording in Settings > About. Log exported
+  ///
+  /// In en, this message translates to:
+  /// **'Log exported'**
+  String get logRecordingExported;
+
+  /// Diagnostic log recording in Settings > About. Could not access the log file. Please try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access the log file. Please try again.'**
+  String get logRecordingFileError;
+
+  /// Tooltip for the search button in the settings header.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchTooltip;
+
+  /// Placeholder text in the settings search input field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings, features, or options'**
+  String get settingsSearchHint;
+
+  /// Helper hint shown on the settings search idle screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by setting name, section, or keyword. Separate multiple words with spaces.'**
+  String get settingsSearchEmptyTip;
+
+  /// Category chip label for the trailing settings group (AI, MCP, About).
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get settingsSearchGroupMore;
+
+  /// Section header for quick-access settings shown when the search input is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick access'**
+  String get settingsSearchCommonTitle;
+
+  /// Summary label showing the number of matching settings.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 setting} other{{count} settings}}'**
+  String settingsSearchResultCount(int count);
+
+  /// Empty state title when a settings search yields no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching settings'**
+  String get settingsSearchNoResults;
+
+  /// Empty state detail when a settings search yields no matches.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another keyword, or clear the category filter to search everything.'**
+  String get settingsSearchNoResultsDetail;
+
+  /// Action button to clear the active category filter when no results are found.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all settings'**
+  String get settingsSearchInAllCategories;
+
+  /// Semantics label for the remove icon on an active category filter chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {category} filter'**
+  String settingsSearchRemoveCategory(String category);
+
+  /// Searchable setting entry title for light/dark/system theme mode.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme mode'**
+  String get settingsSearchThemeMode;
+
+  /// Searchable setting entry title for theme seed color palette.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme color'**
+  String get settingsSearchThemeColor;
+
+  /// Additional search keywords for theme mode.
+  ///
+  /// In en, this message translates to:
+  /// **'dark night light system theme appearance'**
+  String get settingsSearchDarkModeKeywords;
+
+  /// Additional search keywords for theme color.
+  ///
+  /// In en, this message translates to:
+  /// **'accent palette seed monochrome gray black white color'**
+  String get settingsSearchThemeColorKeywords;
+
+  /// Additional search keywords for background and glass material settings.
+  ///
+  /// In en, this message translates to:
+  /// **'wallpaper photo image blur glass frosted transparent backdrop'**
+  String get settingsSearchBackgroundKeywords;
+
+  /// Additional search keywords for backup and restore settings.
+  ///
+  /// In en, this message translates to:
+  /// **'backup restore zip password encrypt cloud webdav onedrive baidu aliyun 123'**
+  String get settingsSearchBackupKeywords;
+
+  /// Additional search keywords for diary export and third-party import.
+  ///
+  /// In en, this message translates to:
+  /// **'export import pdf word docx epub markdown html csv dayone flomo'**
+  String get settingsSearchExportImportKeywords;
+
+  /// Additional search keywords for day start hour settings.
+  ///
+  /// In en, this message translates to:
+  /// **'day start midnight late night 24 30 hour boundary'**
+  String get settingsSearchDayStartKeywords;
+
+  /// Additional cross-platform search keywords for app lock, passcode, and privacy settings.
+  ///
+  /// In en, this message translates to:
+  /// **'lock passcode pin pattern privacy security'**
+  String get settingsSearchSecurityKeywords;
+
+  /// Additional search keywords for biometric unlock settings on supported platforms.
+  ///
+  /// In en, this message translates to:
+  /// **'fingerprint face touch id face id biometric'**
+  String get settingsSearchBiometricKeywords;
+
+  /// Additional search keywords for screenshot prevention on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'screenshot screen capture block screenshots'**
+  String get settingsSearchSecureScreenKeywords;
+
+  /// Additional search keywords for diary typography settings.
+  ///
+  /// In en, this message translates to:
+  /// **'font typeface size line height letter spacing paragraph indent pangu'**
+  String get settingsSearchTypographyKeywords;
+
+  /// Additional search keywords for navigation bar style and behavior.
+  ///
+  /// In en, this message translates to:
+  /// **'tab bar bottom bar sidebar home screen order hide scroll entry'**
+  String get settingsSearchNavBarKeywords;
+
+  /// Additional search keywords for LAN sync settings.
+  ///
+  /// In en, this message translates to:
+  /// **'lan wifi qr pair device desktop phone sync'**
+  String get settingsSearchSyncKeywords;
+
+  /// Additional search keywords for AI assistant settings.
+  ///
+  /// In en, this message translates to:
+  /// **'ai chat agent api key openai deepseek gemini claude model prompt persona memory'**
+  String get settingsSearchAiKeywords;
+
+  /// Additional search keywords for local MCP server settings.
+  ///
+  /// In en, this message translates to:
+  /// **'mcp server http token port claude cursor local api'**
+  String get settingsSearchMcpKeywords;
 }
 
 class _AppLocalizationsDelegate

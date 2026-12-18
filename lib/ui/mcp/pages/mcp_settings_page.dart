@@ -17,8 +17,10 @@ import '../../ai/pages/settings/ai_privacy_page.dart';
 import '../../ai/widgets/ai_dialogs.dart';
 import '../../ai/widgets/ai_page_scaffold.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/models/settings_spotlight_ids.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
+import '../../settings/widgets/settings_spotlight.dart';
 import '../models/mcp_server_state.dart';
 import '../providers/mcp_providers.dart';
 import '../sections/mcp_activity_section.dart';
@@ -110,127 +112,137 @@ class _McpSettingsPageState extends ConsumerState<McpSettingsPage> {
               onRetry: () => unawaited(controller.restart()),
             ),
             const SizedBox(height: 16),
-            SettingsCardGroup(
-              title: l10n.mcpGroupAccess,
-              children: <Widget>[
-                ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-                  titleAlignment: ListTileTitleAlignment.center,
-                  leading: FaIcon(
-                    FontAwesomeIcons.key,
-                    size: 16,
-                    color: colors.primary,
-                  ),
-                  title: Text(l10n.mcpTokenTitle),
-                  subtitle: Text(
-                    config.hasToken
-                        ? (_showToken ? config.token : config.maskedToken)
-                        : '…',
-                    maxLines: _showToken ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                      color: colors.onSurfaceVariant,
+            SettingsSpotlightTarget(
+              id: SettingsSpotlightIds.mcpAccess,
+              foreground: true,
+              borderRadius: 24,
+              child: SettingsCardGroup(
+                title: l10n.mcpGroupAccess,
+                children: <Widget>[
+                  ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    titleAlignment: ListTileTitleAlignment.center,
+                    leading: FaIcon(
+                      FontAwesomeIcons.key,
+                      size: 16,
+                      color: colors.primary,
+                    ),
+                    title: Text(l10n.mcpTokenTitle),
+                    subtitle: Text(
+                      config.hasToken
+                          ? (_showToken ? config.token : config.maskedToken)
+                          : '…',
+                      maxLines: _showToken ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        IconButton(
+                          tooltip: _showToken
+                              ? l10n.mcpTokenHide
+                              : l10n.mcpTokenShow,
+                          onPressed: config.hasToken
+                              ? () => setState(() => _showToken = !_showToken)
+                              : null,
+                          visualDensity: VisualDensity.compact,
+                          icon: FaIcon(
+                            _showToken
+                                ? FontAwesomeIcons.eyeSlash
+                                : FontAwesomeIcons.eye,
+                            size: 15,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l10n.mcpTokenCopy,
+                          onPressed: config.hasToken
+                              ? () => unawaited(_copyToken(config.token))
+                              : null,
+                          visualDensity: VisualDensity.compact,
+                          icon: const FaIcon(FontAwesomeIcons.copy, size: 15),
+                        ),
+                        IconButton(
+                          tooltip: l10n.mcpTokenRegenerate,
+                          onPressed: config.hasToken
+                              ? () => unawaited(_regenerateToken())
+                              : null,
+                          visualDensity: VisualDensity.compact,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.arrowsRotate,
+                            size: 15,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        tooltip: _showToken
-                            ? l10n.mcpTokenHide
-                            : l10n.mcpTokenShow,
-                        onPressed: config.hasToken
-                            ? () => setState(() => _showToken = !_showToken)
-                            : null,
-                        visualDensity: VisualDensity.compact,
-                        icon: FaIcon(
-                          _showToken
-                              ? FontAwesomeIcons.eyeSlash
-                              : FontAwesomeIcons.eye,
-                          size: 15,
-                        ),
+                  AiNavTile(
+                    icon: FontAwesomeIcons.networkWired,
+                    title: l10n.mcpPortTitle,
+                    trailing: Text(
+                      '${config.port}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontFamily: 'monospace',
                       ),
-                      IconButton(
-                        tooltip: l10n.mcpTokenCopy,
-                        onPressed: config.hasToken
-                            ? () => unawaited(_copyToken(config.token))
-                            : null,
-                        visualDensity: VisualDensity.compact,
-                        icon: const FaIcon(FontAwesomeIcons.copy, size: 15),
-                      ),
-                      IconButton(
-                        tooltip: l10n.mcpTokenRegenerate,
-                        onPressed: config.hasToken
-                            ? () => unawaited(_regenerateToken())
-                            : null,
-                        visualDensity: VisualDensity.compact,
-                        icon: const FaIcon(
-                          FontAwesomeIcons.arrowsRotate,
-                          size: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                AiNavTile(
-                  icon: FontAwesomeIcons.networkWired,
-                  title: l10n.mcpPortTitle,
-                  trailing: Text(
-                    '${config.port}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontFamily: 'monospace',
                     ),
+                    onTap: () => unawaited(_editPort(config.port)),
                   ),
-                  onTap: () => unawaited(_editPort(config.port)),
-                ),
-                SettingsSwitchTile(
-                  title: l10n.mcpAllowLanTitle,
-                  subtitle: l10n.mcpAllowLanSubtitle,
-                  value: config.allowLan,
-                  onChanged: (bool value) =>
-                      unawaited(controller.setAllowLan(value)),
-                ),
-              ],
+                  SettingsSwitchTile(
+                    title: l10n.mcpAllowLanTitle,
+                    subtitle: l10n.mcpAllowLanSubtitle,
+                    value: config.allowLan,
+                    onChanged: (bool value) =>
+                        unawaited(controller.setAllowLan(value)),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
-            SettingsCardGroup(
-              title: l10n.mcpGroupPermissions,
-              footer: l10n.mcpPermissionsFooter,
-              children: <Widget>[
-                SettingsSwitchTile(
-                  title: l10n.mcpAllowWritesTitle,
-                  subtitle: l10n.mcpAllowWritesSubtitle,
-                  value: config.allowWrites,
-                  onChanged: (bool value) =>
-                      unawaited(controller.setAllowWrites(value)),
-                ),
-                SettingsSwitchTile(
-                  title: l10n.mcpAllowDeletesTitle,
-                  subtitle: l10n.mcpAllowDeletesSubtitle,
-                  value: config.allowDeletes,
-                  onChanged: (bool value) =>
-                      unawaited(controller.setAllowDeletes(value)),
-                ),
-                SettingsSwitchTile(
-                  title: l10n.mcpAllowImagesTitle,
-                  subtitle: l10n.mcpAllowImagesSubtitle,
-                  value: config.allowImages,
-                  onChanged: (bool value) =>
-                      unawaited(controller.setAllowImages(value)),
-                ),
-                AiNavTile(
-                  icon: FontAwesomeIcons.userShield,
-                  title: l10n.mcpDataScopeTitle,
-                  subtitle: l10n.mcpDataScopeSubtitle,
-                  onTap: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AiPrivacyPage(scopeOnly: true),
+            SettingsSpotlightTarget(
+              id: SettingsSpotlightIds.mcpPermissions,
+              foreground: true,
+              borderRadius: 24,
+              child: SettingsCardGroup(
+                title: l10n.mcpGroupPermissions,
+                footer: l10n.mcpPermissionsFooter,
+                children: <Widget>[
+                  SettingsSwitchTile(
+                    title: l10n.mcpAllowWritesTitle,
+                    subtitle: l10n.mcpAllowWritesSubtitle,
+                    value: config.allowWrites,
+                    onChanged: (bool value) =>
+                        unawaited(controller.setAllowWrites(value)),
+                  ),
+                  SettingsSwitchTile(
+                    title: l10n.mcpAllowDeletesTitle,
+                    subtitle: l10n.mcpAllowDeletesSubtitle,
+                    value: config.allowDeletes,
+                    onChanged: (bool value) =>
+                        unawaited(controller.setAllowDeletes(value)),
+                  ),
+                  SettingsSwitchTile(
+                    title: l10n.mcpAllowImagesTitle,
+                    subtitle: l10n.mcpAllowImagesSubtitle,
+                    value: config.allowImages,
+                    onChanged: (bool value) =>
+                        unawaited(controller.setAllowImages(value)),
+                  ),
+                  AiNavTile(
+                    icon: FontAwesomeIcons.userShield,
+                    title: l10n.mcpDataScopeTitle,
+                    subtitle: l10n.mcpDataScopeSubtitle,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AiPrivacyPage(scopeOnly: true),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             McpActivitySection(

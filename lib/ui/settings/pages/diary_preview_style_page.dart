@@ -32,12 +32,14 @@ class DiaryPreviewStylePage extends StatefulWidget {
     super.key,
     required this.settingsService,
     this.previewDiary,
+    this.initialTabIndex = 0,
   });
 
   final SettingsService settingsService;
 
   /// 从预览页进入时的那篇日记，作为第一篇示例。
   final DiaryWithTags? previewDiary;
+  final int initialTabIndex;
 
   @override
   State<DiaryPreviewStylePage> createState() => _DiaryPreviewStylePageState();
@@ -91,6 +93,7 @@ class _DiaryPreviewStylePageState extends State<DiaryPreviewStylePage> {
       listenable: _controller,
       isDefault: () => _controller.style.isDefault,
       onReset: _reset,
+      initialIndex: widget.initialTabIndex,
       tabs: <String>[
         l10n.diaryPreviewStyleTabPresets,
         l10n.diaryPreviewStyleTabPage,

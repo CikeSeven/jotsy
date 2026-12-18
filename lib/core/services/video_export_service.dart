@@ -5,6 +5,7 @@ import 'package:gal/gal.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'app_diagnostics.dart';
 import 'desktop_save_service.dart';
 
 enum VideoExportFailure {
@@ -139,9 +140,15 @@ class VideoExportService {
     final client = HttpClient()..connectionTimeout = _timeout;
     IOSink? sink;
     try {
-      final response = await (await client.getUrl(uri).timeout(_timeout))
-          .close()
-          .timeout(_timeout);
+      final response = await AppDiagnostics.request(
+        HttpService.video,
+        'GET',
+        () async {
+          return (await client.getUrl(uri).timeout(_timeout)).close().timeout(
+            _timeout,
+          );
+        },
+      );
       if (response.statusCode != HttpStatus.ok) {
         throw const VideoExportException(VideoExportFailure.downloadFailed);
       }

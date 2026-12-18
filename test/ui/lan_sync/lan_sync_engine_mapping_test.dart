@@ -473,6 +473,7 @@ void main() {
     expect(lanSyncItemKindOf(SyncEntity.todoList), LanSyncItemKind.todos);
     expect(lanSyncItemKindOf(SyncEntity.todo), LanSyncItemKind.todos);
     expect(lanSyncItemKindOf(SyncEntity.aiRecap), LanSyncItemKind.aiRecaps);
+    expect(lanSyncItemKindOf(SyncEntity.aiReply), LanSyncItemKind.aiReplies);
     expect(lanSyncItemKindOf(SyncEntity.draft), LanSyncItemKind.drafts);
     expect(
       lanSyncItemCountsOf(const <SyncEntity, int>{
@@ -480,6 +481,7 @@ void main() {
         SyncEntity.todo: 4,
         SyncEntity.anniversary: 2,
         SyncEntity.aiRecap: 3,
+        SyncEntity.aiReply: 4,
         SyncEntity.draft: 2,
       }),
       LanSyncItemCounts(const <LanSyncItemKind, int>{
@@ -487,6 +489,7 @@ void main() {
         LanSyncItemKind.anniversaries: 2,
         LanSyncItemKind.todos: 5,
         LanSyncItemKind.aiRecaps: 3,
+        LanSyncItemKind.aiReplies: 4,
       }),
     );
     for (final locale in AppLocalizations.supportedLocales) {
@@ -505,6 +508,7 @@ void main() {
     expect(lanSyncItemKindLabel(zh, LanSyncItemKind.drafts), '草稿');
     expect(lanSyncItemKindLabel(zh, LanSyncItemKind.todos), '待办');
     expect(lanSyncItemKindLabel(zh, LanSyncItemKind.aiRecaps), 'AI 回顾');
+    expect(lanSyncItemKindLabel(zh, LanSyncItemKind.aiReplies), 'AI 回应');
 
     final summary = lanSyncSummaryOf(
       LanSyncSessionResult(

@@ -5,6 +5,7 @@ import 'package:appflowy_editor/src/editor/editor_component/service/ime/non_delt
 import 'package:flutter/services.dart';
 
 import '../../../../core/services/app_platform.dart';
+import '../../../../core/services/log_recorder.dart';
 
 /// 在 AppFlowy 把平台全文算成段内差异之后、执行快捷键和拦截器之前同步组字。
 /// 复用原输入连接和回调，解绑时还原。升级上游时对照 appflowy-editor
@@ -32,6 +33,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   TextEditingValue? syncedValue;
 
   void resync(af.Selection selection, String id) {
+    LogRecorder.instance.editorResync();
     input.clearComposingTextRange();
     if (!input.attached) return;
     // 同文同位置时上游会跳过 attach。清掉缓存，让它在原连接上重发编辑值，
@@ -69,6 +71,10 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     T delta,
     Future<bool> Function(T) next,
   ) async {
+    final recorder = LogRecorder.instance;
+    final report = recorder.recording
+        ? recorder.editorDelta(delta, state.selection?.start.offset)
+        : null;
     if (AppPlatform.isMobile) {
       // 插入也可能按当前光标直接写入，必须在所有写入分支前校验段落和旧文。
       final selection = state.selection;
@@ -96,6 +102,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
           delta.insertionOffset != selection?.start.offset &&
           !delta.textInserted.contains('\n') &&
           await _insertAwayFromCaret(state, delta)) {
+        report?.call(accepted: true, caret: state.selection?.start.offset);
         return true;
       }
     }
@@ -105,7 +112,10 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     // 删除会用旧段落的偏移改新段落。未改变编辑值的拦截仍由上游回滚。
     final received = input.currentTextEditingValue;
     final applied = await next(delta);
-    return applied || !identical(input.currentTextEditingValue, received);
+    final accepted =
+        applied || !identical(input.currentTextEditingValue, received);
+    report?.call(accepted: accepted, caret: state.selection?.start.offset);
+    return accepted;
   }
 
   input.onInsert = (delta) => dispatch(delta, insert);

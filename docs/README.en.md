@@ -216,6 +216,7 @@ Not yet. Android, Windows and Linux builds are released for now.
 
 - Found a bug or have an idea? Open an [issue](https://github.com/CikeSeven/jotsy/issues)
 - QQ group: 678136434
+- Telegram group: https://t.me/+qt-CPQQk0OM2ZGNl
 
 ## ☕ Support the developer
 

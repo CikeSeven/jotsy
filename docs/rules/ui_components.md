@@ -4,7 +4,7 @@
 
 ## 文字选区菜单
 
-- 必须：只读文字要能选字时套 `AppSelectionArea`，禁止用 SDK `SelectionArea` 的默认菜单；日记正文经 `AppTextSelectionMenu.adaptive`。
+- 必须：只读文字要能选字时套 `AppSelectionArea`，禁止用 SDK `SelectionArea` 的默认菜单；`AppSelectionArea` 覆写 `CopySelectionTextIntent` 在自身持有主焦点且选区为空时禁用复制，避免折叠选区把空串写入剪贴板（#570）；日记正文经 `AppTextSelectionMenu.adaptive`。
 - 必须：菜单项只经 `AppTextMenuAction`；其他应用的文字操作在可编辑正文里以纯文本替换选区、一步撤销，只读时只交出。
 - 必须：手机正文的选区把手只经 `DiaryEditorSelectionGestures`：触控区按水滴放大、按下即认领触点；禁止退回上游的小触控区（#190）。
 - 必须：拖把手、长按扩选或拖光标到可见范围边缘时自动滚动，与段落拖动共用同一套参数；可见范围只经 `diaryEditorVisibleRange`（`diary_cursor_drag_follow_test.dart` 兜底）。

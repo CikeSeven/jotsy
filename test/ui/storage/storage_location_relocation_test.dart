@@ -764,9 +764,15 @@ void main() {
                 find.text('lan:Desk').evaluate().isNotEmpty,
           );
           await tester.tap(find.text('open_storage'));
+          // 等 StoragePage 推入转场结束后再点击卡片内按钮，避免滑入途中按钮仍在视口外。
           await waitUntil(
             tester,
-            () => find.byType(StorageLocationCard).evaluate().isNotEmpty,
+            () =>
+                find.byType(StorageLocationCard).evaluate().isNotEmpty &&
+                (ModalRoute.of(
+                      tester.element(find.byType(StorageLocationCard)),
+                    )?.animation?.status ==
+                    AnimationStatus.completed),
           );
 
           await tester.tap(find.text(_l10n.storageLocationChangeButton));

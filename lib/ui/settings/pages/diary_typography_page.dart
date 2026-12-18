@@ -15,9 +15,11 @@ import '../../diaries/widgets/diary_typography_preview.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/expressive_choice_tile.dart';
+import '../models/settings_spotlight_ids.dart';
 import '../widgets/diary_font_delete_dialog.dart';
 import '../widgets/settings_card_group.dart';
 import '../widgets/settings_option_tiles.dart';
+import '../widgets/settings_spotlight.dart';
 import '../../widgets/form_width.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
@@ -118,6 +120,10 @@ class _DiaryTypographyPageState extends ConsumerState<DiaryTypographyPage> {
                       ),
                       Expanded(
                         child: ListView(
+                          scrollCacheExtent:
+                              SettingsSpotlightScope.scrollCacheExtentOf(
+                                context,
+                              ),
                           padding: EdgeInsets.fromLTRB(
                             side,
                             AppSpacing.xs,
@@ -173,12 +179,19 @@ class _DiaryTypographyPageState extends ConsumerState<DiaryTypographyPage> {
                                           onBusyChanged: _setImporting,
                                         ),
                                 ),
-                                SettingsSwitchTile(
-                                  title: l10n.diaryTypographyApplyToApp,
-                                  subtitle: l10n.diaryTypographyApplyToAppHint,
-                                  value: typography.applyFontToApp,
-                                  onChanged: (bool value) => _controller.commit(
-                                    typography.copyWith(applyFontToApp: value),
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.typographyApplyToApp,
+                                  child: SettingsSwitchTile(
+                                    title: l10n.diaryTypographyApplyToApp,
+                                    subtitle:
+                                        l10n.diaryTypographyApplyToAppHint,
+                                    value: typography.applyFontToApp,
+                                    onChanged: (bool value) =>
+                                        _controller.commit(
+                                          typography.copyWith(
+                                            applyFontToApp: value,
+                                          ),
+                                        ),
                                   ),
                                 ),
                               ],
@@ -199,13 +212,19 @@ class _DiaryTypographyPageState extends ConsumerState<DiaryTypographyPage> {
                                     AppSpacing.s,
                                   ),
                                 ),
-                                SettingsSwitchTile(
-                                  title: l10n.diaryTypographyPanguSpacing,
-                                  subtitle:
-                                      l10n.diaryTypographyPanguSpacingHint,
-                                  value: typography.panguSpacing,
-                                  onChanged: (bool value) => _controller.commit(
-                                    typography.copyWith(panguSpacing: value),
+                                SettingsSpotlightTarget(
+                                  id: SettingsSpotlightIds.typographyPangu,
+                                  child: SettingsSwitchTile(
+                                    title: l10n.diaryTypographyPanguSpacing,
+                                    subtitle:
+                                        l10n.diaryTypographyPanguSpacingHint,
+                                    value: typography.panguSpacing,
+                                    onChanged: (bool value) =>
+                                        _controller.commit(
+                                          typography.copyWith(
+                                            panguSpacing: value,
+                                          ),
+                                        ),
                                   ),
                                 ),
                                 ListTile(

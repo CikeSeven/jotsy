@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/app_diagnostics.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_messages.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_session.dart';
@@ -57,8 +58,16 @@ void main() {
   }
 
   test('正常流程：两边收敛，计数与媒体正确，信道关闭', () async {
+    final events = <String>[];
+    final log = AppDiagnostics(events.add)..attach();
+    addTearDown(log.detach);
     final run = await runSession(a, b, clock);
     expect(run.initiatorResult.failure, isNull);
+    final trace = events.join('\n');
+    expect(trace, contains('lanSync kind=initiator stage=merging'));
+    expect(trace, contains('lanSync kind=responder done'));
+    expect(trace, isNot(contains('device-a')));
+    expect(trace, isNot(contains('p.jpg')));
     expect(run.responderResult.failure, isNull);
     expect(await a.canonical(), await b.canonical());
     expect(run.initiatorResult.received.added, 1);

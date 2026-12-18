@@ -527,47 +527,51 @@ class _DayPage extends StatelessWidget {
     Widget row(List<Widget> cells) => Row(
       children: <Widget>[for (final cell in cells) Expanded(child: cell)],
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        row(<Widget>[
-          for (var i = 0; i < 7; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Center(
-                child: Text(
-                  // narrowWeekdays 从周日开始。
-                  narrow[(firstWeekday + i) % 7],
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+    return MediaQuery.withClampedTextScaling(
+      minScaleFactor: CalendarMonthGrid.minGridTextScale,
+      maxScaleFactor: CalendarMonthGrid.maxGridTextScale,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          row(<Widget>[
+            for (var i = 0; i < 7; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Center(
+                  child: Text(
+                    // narrowWeekdays 从周日开始。
+                    narrow[(firstWeekday + i) % 7],
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ]),
-        for (var week = 0; week < 6; week++)
-          row(<Widget>[
-            for (var i = 0; i < 7; i++)
-              Builder(
-                builder: (BuildContext context) {
-                  final dayNumber = week * 7 + i - leading + 1;
-                  if (dayNumber < 1 || dayNumber > daysInMonth) {
-                    return SizedBox(height: cellHeight);
-                  }
-                  final day = DateTime(month.year, month.month, dayNumber);
-                  return GalleryDayCell(
-                    day: day,
-                    mark: selection.dayMark(day),
-                    isToday: day == today,
-                    showLunar: lunar,
-                    showHolidays: holidays,
-                    onTap: () => onTap(day),
-                    onLongPress: () => onLongPress(day),
-                  );
-                },
-              ),
           ]),
-      ],
+          for (var week = 0; week < 6; week++)
+            row(<Widget>[
+              for (var i = 0; i < 7; i++)
+                Builder(
+                  builder: (BuildContext context) {
+                    final dayNumber = week * 7 + i - leading + 1;
+                    if (dayNumber < 1 || dayNumber > daysInMonth) {
+                      return SizedBox(height: cellHeight);
+                    }
+                    final day = DateTime(month.year, month.month, dayNumber);
+                    return GalleryDayCell(
+                      day: day,
+                      mark: selection.dayMark(day),
+                      isToday: day == today,
+                      showLunar: lunar,
+                      showHolidays: holidays,
+                      onTap: () => onTap(day),
+                      onLongPress: () => onLongPress(day),
+                    );
+                  },
+                ),
+            ]),
+        ],
+      ),
     );
   }
 }

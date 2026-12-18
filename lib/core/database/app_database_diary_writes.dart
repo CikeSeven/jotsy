@@ -32,7 +32,7 @@ mixin _AppDatabaseDiaryWrites
     DateTime? capsuleLockedAt,
     List<String>? notebookIds,
     Map<String, String> notebookChapterIds = const <String, String>{},
-  }) async {
+  }) => AppDiagnostics.run(DiagnosticOperation.createDiary, () async {
     final now = createdAtOverride ?? DateTime.now();
     final diaryId = _generateDiaryId();
     final normalizedMetadata = normalizeMetadataJson(metadataJson);
@@ -65,7 +65,7 @@ mixin _AppDatabaseDiaryWrites
       }
       return diaryId;
     });
-  }
+  });
 
   /// 更新日记并覆盖标签绑定关系。
   ///
@@ -91,7 +91,7 @@ mixin _AppDatabaseDiaryWrites
     Map<String, String> notebookChapterIds = const <String, String>{},
     bool updateExistingNotebookChapters = false,
     DiaryCapsuleColumns? capsule,
-  }) async {
+  }) => AppDiagnostics.run(DiagnosticOperation.updateDiary, () async {
     final normalizedMetadata = normalizeMetadataJson(metadataJson);
     final normalizedCover = _normalizeCover(cover);
     final normalizedTagIds = tagIds.toSet().toList();
@@ -150,7 +150,7 @@ mixin _AppDatabaseDiaryWrites
               .getSingle();
       return stored.read(diaries.updatedAt)!;
     });
-  }
+  });
 
   /// 只更新正文（富文本 JSON 与纯文本）与 `updatedAt`。
   ///
@@ -161,7 +161,7 @@ mixin _AppDatabaseDiaryWrites
     required String diaryId,
     required String contentDocJson,
     required String contentText,
-  }) async {
+  }) => AppDiagnostics.run(DiagnosticOperation.updateDiaryContent, () async {
     await (update(
       diaries,
     )..where((Diaries t) => t.diaryId.equals(diaryId))).write(
@@ -171,7 +171,7 @@ mixin _AppDatabaseDiaryWrites
         updatedAt: Value<DateTime>(DateTime.now()),
       ),
     );
-  }
+  });
 
   /// 只改标题、metadata（心情、天气、地点等）与发表时间中给出的几项，以及
   /// `updatedAt`；返回库里存下的更新时间。

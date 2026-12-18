@@ -70,6 +70,7 @@ void main() {
         expect(row.initial['barHeight'], isA<double>());
         expect(row.initial, {
           'toolbar': true,
+          'interactive': true,
           'back': false,
           'dark': brightness == Brightness.dark,
           'rtl': false,
@@ -244,6 +245,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(colorPanelAttributesAt(panel.controller, 0), {'color': '#FFE5484D'});
     expect(row.item('text_color')['dotColor'], 0xffe5484d);
+  }, variant: _ios);
+
+  testWidgets('原生撤销重做各执行一步，耗尽后在下一帧前拒绝旧事件', (tester) async {
+    final panel = await pumpColorPanel(
+      tester,
+      order: kDefaultDiaryToolbarOrder,
+      wrapToolbar: withDiaryToolbarPresence,
+    );
+    final row = harness.buttons.single;
+    String text() =>
+        panel.controller.document.root.children.single.delta!.toPlainText();
+
+    expect(text(), 'hello');
+    expect(row.item('undo')['enabled'], isTrue);
+    expect(row.item('redo')['enabled'], isFalse);
+    await row.send('onAction', 'undo');
+    expect(text(), isEmpty);
+    await row.send('onAction', 'undo');
+    await tester.pumpAndSettle();
+    expect(text(), isEmpty);
+    expect(row.item('undo')['enabled'], isFalse);
+    expect(row.item('redo')['enabled'], isTrue);
+    await row.send('onAction', 'redo');
+    expect(text(), 'hello');
+    await row.send('onAction', 'redo');
+    await tester.pumpAndSettle();
+    expect(text(), 'hello');
+    expect(row.item('undo')['enabled'], isTrue);
+    expect(row.item('redo')['enabled'], isFalse);
   }, variant: _ios);
 
   testWidgets('收进更多的录音正在使用时同步提示点和读屏值，展开后移除', (tester) async {

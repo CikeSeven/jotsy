@@ -61,7 +61,18 @@ class TestIosPlatformView {
   bool get isToolbar => state['toolbar'] == true;
   Map item(String id) => items.singleWhere((item) => item['id'] == id);
 
+  Map<String, Object?> actionEvent(String id) => {
+    'id': id,
+    'activation': [
+      for (final item in items)
+        if (item['id'] == id) item['activation'],
+    ].firstOrNull,
+  };
+
   Future<void> send(String method, [Object? arguments]) async {
+    if (method == 'onAction' && arguments is String && !isToolbar) {
+      arguments = actionEvent(arguments);
+    }
     await messenger.handlePlatformMessage(
       channel.name,
       const StandardMethodCodec().encodeMethodCall(

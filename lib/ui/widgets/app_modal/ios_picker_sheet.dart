@@ -50,7 +50,11 @@ IosSheet<DateTime> iosDateSheet(
           return null;
         }
         final day = DateTime(y, m, d);
-        if (day.day == d && !day.isBefore(first) && !day.isAfter(last)) {
+        if (day.year == y &&
+            day.month == m &&
+            day.day == d &&
+            !day.isBefore(first) &&
+            !day.isAfter(last)) {
           return day;
         }
       }

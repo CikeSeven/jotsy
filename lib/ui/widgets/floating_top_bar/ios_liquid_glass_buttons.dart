@@ -28,6 +28,7 @@ typedef _NativeAction = ({
   FloatingIslandButton button,
   FaIcon icon,
   IosExpressiveMenu? menu,
+  int? activation,
 });
 
 class _IosGlassButtonsState extends State<IosGlassButtons> {
@@ -35,6 +36,8 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
     Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
   };
   late Map<String, _NativeAction>? _actions = _resolve(null);
+  int _nextActivation = 0;
+  bool _wasInteractive = false;
 
   @override
   void didUpdateWidget(IosGlassButtons oldWidget) {
@@ -65,13 +68,23 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
         );
         if (menu == null) return null;
       }
-      actions[button.id] = (button: button, icon: icon, menu: menu);
+      // 同一按钮可换回调而不换身份；停用、移除或整组暂停后重新启用才换代，
+      // 防止上一次按压的迟到事件命中复用的 ID。
+      final activation = button.onPressed == null
+          ? null
+          : previous?[button.id]?.activation ?? ++_nextActivation;
+      actions[button.id] = (
+        button: button,
+        icon: icon,
+        menu: menu,
+        activation: activation,
+      );
     }
     return actions;
   }
 
   static Map<String, Object> _item(_NativeAction action, ColorScheme colors) {
-    final (:button, :icon, :menu) = action;
+    final (:button, :icon, :menu, :activation) = action;
     final glyph = icon.icon!;
     // 停用的“已保存”仍显示主色对勾；只有未指定颜色时才使用主题停用色。
     final color =
@@ -83,6 +96,7 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
       'id': button.id,
       'label': button.tooltip,
       'enabled': button.enabled,
+      'activation': ?activation,
       'selected': ?button.selected,
       'codePoint': glyph.codePoint,
       'fontFamily': glyph.fontFamily!,
@@ -93,13 +107,18 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
   }
 
   void _activate(MethodCall call) {
-    final id = call.arguments;
     final actions = _actions;
-    if (!mounted || actions == null || id is! String) return;
+    if (!mounted || actions == null) return;
     if (call.method == 'onAction') {
-      // 菜单按钮无 onPressed；禁用、已移除及未知按钮也不执行。
-      actions[id]?.button.onPressed?.call();
-    } else if (call.method == 'onMenuAction') {
+      if (call.arguments case {
+        'id': final String id,
+        'activation': final int activation,
+      }) {
+        final action = actions[id];
+        if (action?.activation == activation) action?.button.onPressed?.call();
+      }
+    } else if (call.arguments case final String id
+        when call.method == 'onMenuAction') {
       for (final action in actions.values) {
         final callback = action.menu?.actionFor(id);
         if (callback == null) continue;
@@ -150,13 +169,19 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
 
   @override
   Widget build(BuildContext context) {
+    final reveal = GlassReveal.of(context);
+    final route = ModalRoute.of(context);
+    final interactive = reveal >= 0.05 && route?.isCurrent != false;
+    if (_wasInteractive && !interactive && _actions != null) {
+      // UIKit 会取消按压和菜单，但已发出的回调仍可能在恢复可见后抵达。
+      // 撤销旧动作与菜单版本，原生按钮实例和读屏焦点顺序继续复用。
+      _actions = _resolve(null);
+    }
+    _wasInteractive = interactive;
     final actions = _actions;
     if (actions == null) return widget.fallback(context);
     if (actions.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final reveal = GlassReveal.of(context);
-    final route = ModalRoute.of(context);
-    final interactive = reveal >= 0.05 && route?.isCurrent != false;
     final view = SizedBox(
       width: FloatingIsland.height * actions.length,
       height: FloatingIsland.height,
@@ -166,7 +191,8 @@ class _IosGlassButtonsState extends State<IosGlassButtons> {
         child: _withBadges(
           actions.values,
           IosNativeHomeHitRegion(
-            contains: _contains,
+            contains: (position, size) =>
+                interactive && _contains(position, size),
             child: IosTopBarGlassFrame(
               child: IosNativeHomePlatformView(
                 viewType: 'jotsy/ios_liquid_glass_buttons',

@@ -1434,7 +1434,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не найден ключ AMap Web API. Укажите amap.web.api.key';
 
   @override
-  String get autoT0205 => 'Не найден ключ QWeather. Укажите qweather.api_key';
+  String get autoT0205 =>
+      'В этой версии сервис погоды не настроен. Погоду можно указать вручную.';
 
   @override
   String get autoT0206 =>
@@ -23304,7 +23305,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingPromisePermDesc =>
-      'Микрофон, геолокация, фото и уведомления запрашиваются лишь при первом использовании.';
+      'Доступ к камере, микрофону, геолокации, фото и уведомлениям запрашивается только при первом использовании соответствующих функций.';
 
   @override
   String get onboardingOpenSourceNote =>
@@ -23385,7 +23386,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingPrivacySec4Body =>
-      'Микрофон нужен только при записи аудио; геолокация — при определении места и погоды; фото и файлы — только для выбранных вами элементов; уведомления — для напоминаний о задачах и таймера фокуса.';
+      'Камера используется для съёмки и сканирования кода сопряжения, микрофон — для записи аудио и звука в видео. Геолокация нужна только при включённом автоопределении места и погоды. Приложение открывает выбранные вами фото и файлы, а уведомления использует для напоминаний и таймера фокуса.';
 
   @override
   String get onboardingPrivacySec5Title => 'Сторонние сервисы';
@@ -27678,4 +27679,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => 'Навигация';
+
+  @override
+  String get weatherOnceTitle => 'Узнать погоду в этом месте?';
+
+  @override
+  String get weatherOncePurpose =>
+      'Только для этого запроса Jotsy отправит в Open-Meteo координаты выбранного места, округлённые до одного знака после запятой. Адрес и текст дневника не отправляются. Данные: Open-Meteo (open-meteo.com, CC BY 4.0).';
+
+  @override
+  String get weatherOnceAllow => 'Запросить один раз';
+
+  @override
+  String weatherCondition(String condition) {
+    String _temp0 = intl.Intl.selectLogic(condition, {
+      'clear': 'Ясно',
+      'cloudy': 'Переменная облачность',
+      'overcast': 'Пасмурно',
+      'fog': 'Туман',
+      'drizzle': 'Морось',
+      'rain': 'Дождь',
+      'freezing': 'Ледяной дождь',
+      'snow': 'Снег',
+      'showers': 'Ливень',
+      'storm': 'Гроза',
+      'other': 'Текущая погода',
+    });
+    return '$_temp0';
+  }
 }

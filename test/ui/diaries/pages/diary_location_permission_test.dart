@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
@@ -109,9 +110,16 @@ void main() {
           await panel.open();
           final l10n = panel.l10n;
 
+          // iOS 首次拒绝后只能去系统设置改授权，再点不能重新弹权限框。
+          if (AppPlatform.isIOS) {
+            geolocator.requestedPermission = LocationPermission.deniedForever;
+          }
           panel.resolveLocation();
           await tester.pumpAndSettle();
-          expect(find.text(l10n.locationPermissionDenied), findsOneWidget);
+          final hint = AppPlatform.isIOS
+              ? l10n.locationPermissionDeniedForever
+              : l10n.locationPermissionDenied;
+          expect(find.text(hint), findsOneWidget);
           expect(panel.locationText, 'Old place');
           expect(geolocator.permissionRequests, 1);
           expect(geolocator.settings, isEmpty);
@@ -119,7 +127,8 @@ void main() {
           expect(panel.locating, isFalse);
           panel.resolveLocation();
           await tester.pumpAndSettle();
-          expect(geolocator.permissionRequests, 2);
+          expect(geolocator.permissionRequests, AppPlatform.isIOS ? 1 : 2);
+          expect(geolocator.appleSettings, isEmpty);
           expect(panel.locationText, 'Old place');
           expect(tester.takeException(), isNull);
           await tester.pump(const Duration(seconds: 5));
@@ -127,7 +136,10 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpAndSettle();
         },
-        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
       );
     }
   }

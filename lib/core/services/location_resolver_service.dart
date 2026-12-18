@@ -2,25 +2,27 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'app_platform.dart';
 
 part 'location_device_position.dart';
+part 'location_ios_geocoder.dart';
 part 'location_resolver_models.dart';
 part 'location_reverse_geocoder.dart';
 
-/// 发布与编辑共用的定位入口：检查前台授权、获取 WGS84 坐标，再解析地址。
-/// 短期缓存只在权限与系统开关仍有效时复用；地址失败不写缓存，允许立即重试。
+/// 发布与编辑共用的前台定位入口。iOS 解析系统地址，Android 使用高德；
+/// 两者都只回填设备 WGS84 坐标。失败不缓存，不切换到另一家服务。
 class LocationResolverService {
-  const LocationResolverService({required this.webApiKey});
+  const LocationResolverService({this.webApiKey = ''});
 
   final String webApiKey;
 
   static const Duration _resolvedLocationCacheTtl = Duration(minutes: 2);
-  static final Map<String, _ResolvedLocationCacheEntry> _resolvedLocationCache =
-      <String, _ResolvedLocationCacheEntry>{};
+  static final _resolvedLocationCache =
+      <(String?, bool), _ResolvedLocationCacheEntry>{};
 
   @visibleForTesting
   static void debugClearCache() => _resolvedLocationCache.clear();
@@ -29,27 +31,69 @@ class LocationResolverService {
     if (!AppPlatform.supportsAutoLocation) {
       throw const LocationResolveException(
         type: LocationResolveErrorType.unsupported,
-        message: 'Automatic location is only supported on Android.',
+        message: 'Automatic location is unavailable on this platform.',
       );
     }
-
-    final cacheKey = webApiKey.trim();
-    if (cacheKey.isEmpty) {
+    final amapKey = AppPlatform.isIOS ? null : webApiKey.trim();
+    if (amapKey != null && amapKey.isEmpty) {
       throw const LocationResolveException(
         type: LocationResolveErrorType.missingApiKey,
         message: 'Missing AMap web service API key.',
       );
     }
 
-    await _DevicePositionResolver.ensureAccess(requestPermission: true);
+    final device = _DevicePositionResolver();
+    try {
+      return await _resolve(amapKey, device);
+    } on LocationResolveException {
+      rethrow;
+    } on PermissionDeniedException {
+      throw const LocationResolveException(
+        type: LocationResolveErrorType.permissionDenied,
+        message: 'Foreground location permission was denied.',
+      );
+    } on LocationServiceDisabledException {
+      throw const LocationResolveException(
+        type: LocationResolveErrorType.serviceDisabled,
+        message: 'System location services are disabled.',
+      );
+    } on Exception {
+      // 原生异常可能含请求或设备信息，界面只需要本地化的失败原因。
+      throw const LocationResolveException(
+        type: LocationResolveErrorType.unavailable,
+        message: 'Location provider unavailable.',
+      );
+    } finally {
+      device.dispose();
+    }
+  }
+
+  Future<ResolvedLocation> _resolve(
+    String? amapKey,
+    _DevicePositionResolver device,
+  ) async {
+    await device.ensureAccess(requestPermission: true);
+    // 精确位置关闭后，不能从上一次定位缓存取回精确坐标或门牌。
+    final reduced = amapKey == null && await device.isReduced();
+    final cacheKey = (amapKey, reduced);
     final cached = _resolvedLocationCache[cacheKey];
     if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
       return cached.location;
     }
     _resolvedLocationCache.remove(cacheKey);
 
-    final position = await _DevicePositionResolver.resolve();
-    final regeo = await _AmapReverseGeocoder(cacheKey).resolve(position);
+    final Position position;
+    final _ReverseGeocodeResult regeo;
+    if (amapKey == null) {
+      position = await device.resolveIOS(reduced: reduced);
+      await device.recheckIOSAccess(reduced: reduced);
+      regeo = await _IosReverseGeocoder.resolve(position, reduced: reduced);
+      // 等待系统地址时用户可能已撤权，不能继续回填或触发发布页补天气。
+      await device.recheckIOSAccess(reduced: reduced);
+    } else {
+      position = await device.resolveAndroid();
+      regeo = await _AmapReverseGeocoder(amapKey).resolve(position);
+    }
     final resolved = ResolvedLocation(
       latitude: position.latitude,
       longitude: position.longitude,

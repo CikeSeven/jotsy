@@ -308,6 +308,52 @@ void main() {
       },
     );
 
+    test('failed publication does not remove a competing file', () async {
+      final source = await put('diary_images/m1/photo.jpg', 8000);
+      final diary = await createDiary([source]);
+      late final String competing;
+      compressor = FakeMediaCompressor(
+        beforeEach: (_) async {
+          competing = await put('diary_images/m1/photo_1.jpg', 500);
+        },
+      )..failPaths.add(source);
+      final s = service();
+      final result = await s.compressMedia(
+        await entriesOf(s),
+        imagePreset: StorageImagePreset.balanced,
+        videoPreset: StorageVideoPreset.p720,
+      );
+      expect(result.failed, 1);
+      expect(File(competing).lengthSync(), 500);
+      expect(File(source).lengthSync(), 8000);
+      expect(imagesOf(await diaryRow(diary)), [source]);
+    });
+
+    test(
+      'late video success after cancellation discards only its output',
+      () async {
+        final source = await put('diary_videos/m1/clip.mov', 8000);
+        final diary = await createDiary([source]);
+        final cancel = StorageCancelToken();
+        final storage = service();
+        final result = await storage.compressMedia(
+          await entriesOf(storage),
+          imagePreset: StorageImagePreset.balanced,
+          videoPreset: StorageVideoPreset.p720,
+          cancel: cancel,
+          onProgress: (progress) {
+            if (progress.fileProgress == 0.5) cancel.cancel();
+          },
+        );
+        expect(result.cancelled, isTrue);
+        expect(result.compressed, 0);
+        expect(result.failed, 0);
+        expect(imagesOf(await diaryRow(diary)), [source]);
+        expect(File(source).lengthSync(), 8000);
+        expect(File(p.setExtension(source, '.mp4')).existsSync(), isFalse);
+      },
+    );
+
     test('keeps the original when the output is not smaller', () async {
       final source = await put('diary_images/m1/small.jpg', 1000);
       await createDiary([source]);

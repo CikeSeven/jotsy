@@ -723,57 +723,84 @@ void main() {
       return file;
     }
 
-    for (final (kind, type, name) in [
-      (DiaryMediaKind.image, 'image', 'IMG_20261103_101500.jpg'),
-      (DiaryMediaKind.video, 'video', 'VID_20261103_101500.mp4'),
-    ]) {
-      test('a captured ${kind.name} is copied into the diary, inserted and its '
-          'camera copy discarded', () async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        final captured = await stageCapture(name);
-        MethodCall? request;
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(cameraChannel, (call) async {
-              request = call;
-              return [
-                {'name': name, 'path': captured.path, 'size': 3},
-              ];
-            });
-        var pickerOpened = false;
-        final importer = DiaryMediaImportController(
-          picker: (_) async {
-            pickerOpened = true;
-            return null;
-          },
-        );
-        addTearDown(importer.dispose);
-
-        expect(
-          await importer.captureAndInsert(
-            controller: documentController,
-            kind: kind,
-            isCurrent: () => true,
+    test('video microphone denial does not report a missing camera', () {
+      expect(
+        DiaryMediaImportController.classifyError(
+          PlatformException(
+            code: 'camera_permission_denied',
+            details: {'permission': 'microphone'},
           ),
-          DiaryMediaImportOutcome.inserted,
-        );
-        expect(pickerOpened, isFalse);
-        expect(request?.method, 'capture');
-        expect(request?.arguments, {'kind': type});
-        final nodes = walkDiaryEditorNodes(
-          documentController.document,
-        ).where((node) => node.type == type).toList();
-        expect(nodes, hasLength(1));
-        final stored = nodes.single.attributes['url'] as String;
-        expect(p.basename(stored), name);
-        expect(await File(stored).readAsBytes(), [7, 7, 7]);
-        // 暂存在相机目录里的那一份用完即删，目录本身保留。
-        expect(await captured.exists(), isFalse);
-        expect(await captured.parent.exists(), isFalse);
-        expect(
-          await Directory(p.join(root.path, 'diary_camera')).exists(),
-          isTrue,
-        );
-      });
+        ),
+        DiaryMediaImportOutcome.microphonePermissionDenied,
+      );
+    });
+
+    for (final (platform, kind, type, name) in [
+      (
+        TargetPlatform.android,
+        DiaryMediaKind.image,
+        'image',
+        'IMG_20261103_101500.jpg',
+      ),
+      (
+        TargetPlatform.android,
+        DiaryMediaKind.video,
+        'video',
+        'VID_20261103_101500.mp4',
+      ),
+      (TargetPlatform.iOS, DiaryMediaKind.image, 'image', 'IMG_0001.jpg'),
+      (TargetPlatform.iOS, DiaryMediaKind.video, 'video', 'IMG_0002.mov'),
+    ]) {
+      test(
+        '$platform: a captured ${kind.name} is copied into the diary, inserted and its '
+        'camera copy discarded',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          final captured = await stageCapture(name);
+          MethodCall? request;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(cameraChannel, (call) async {
+                request = call;
+                return [
+                  {'name': name, 'path': captured.path, 'size': 3},
+                ];
+              });
+          var pickerOpened = false;
+          final importer = DiaryMediaImportController(
+            picker: (_) async {
+              pickerOpened = true;
+              return null;
+            },
+          );
+          addTearDown(importer.dispose);
+
+          expect(
+            await importer.captureAndInsert(
+              controller: documentController,
+              kind: kind,
+              isCurrent: () => true,
+            ),
+            DiaryMediaImportOutcome.inserted,
+          );
+          expect(pickerOpened, isFalse);
+          expect(request?.method, 'capture');
+          expect(request?.arguments, {'kind': type});
+          final nodes = walkDiaryEditorNodes(
+            documentController.document,
+          ).where((node) => node.type == type).toList();
+          expect(nodes, hasLength(1));
+          final stored = nodes.single.attributes['url'] as String;
+          expect(p.basename(stored), name);
+          expect(await File(stored).readAsBytes(), [7, 7, 7]);
+          // 暂存在相机目录里的那一份用完即删，目录本身保留。
+          expect(await captured.exists(), isFalse);
+          expect(await captured.parent.exists(), isFalse);
+          expect(
+            await Directory(p.join(root.path, 'diary_camera')).exists(),
+            isTrue,
+          );
+        },
+      );
     }
 
     test(

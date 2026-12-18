@@ -36,6 +36,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_toolbar_config.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_media_button.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_button.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
+import 'package:node_diary/ui/widgets/expressive_menu/ios_expressive_menu.dart';
 import 'package:node_diary/ui/widgets/glass/ios_liquid_glass_toolbar.dart';
 
 part 'diary_floating_toolbar_bar.dart';

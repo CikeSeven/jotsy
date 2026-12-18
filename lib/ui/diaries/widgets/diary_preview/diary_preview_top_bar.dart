@@ -237,7 +237,12 @@ class DiaryPreviewTopBarHost extends StatelessWidget {
           : FloatingBackIsland(onPressed: actions.onBack),
       trailing: actions == null
           ? null
-          : DiaryPreviewActionsIsland(actions: actions),
+          : DiaryPreviewActionsIsland(
+              // 分享和编辑在各篇使用相同的按钮 ID。翻页时更换操作岛实例，
+              // 避免上一篇仍在展开的菜单或迟到的点击落到当前篇。
+              key: ValueKey(resetKey),
+              actions: actions,
+            ),
       title: embedded ? null : chrome?.title,
       titleSemantics: chrome?.titleSemantics,
       titleAnchor: chrome?.titleAnchor,

@@ -21,7 +21,7 @@ enum DiaryMediaKind { image, video, attachment, audio }
 /// 约束：
 /// - 外部路径/文件流复制到私有目录后才允许写入正文；
 /// - 每次导入使用独立子目录，保留文件名及扩展名且不覆盖同名文件；
-/// - 图片若是 HEIC / HEIF / AVIF，能转码的平台（Android 9+）复制后转成同名
+/// - 图片若是 HEIC / HEIF / AVIF，能转码的平台（Android 9+、iOS）复制后转成同名
 ///   `.jpg` 再交给正文：桌面版解码不了这些格式（见 [HeifImageConverter]）；
 /// - 可共用的托管目录里已有逐字节相同的文件时改用那份、删掉新副本
 ///   （[ManagedMediaDedup]），同一张图插进多篇日记只占一份空间；

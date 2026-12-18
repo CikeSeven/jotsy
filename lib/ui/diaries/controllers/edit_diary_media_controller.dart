@@ -118,6 +118,8 @@ extension EditDiaryMediaFlow on EditDiaryController {
       DiaryMediaImportOutcome.unsupported => l10n.diaryMediaImportUnsupported,
       DiaryMediaImportOutcome.cameraPermissionDenied =>
         l10n.diaryMediaCameraPermissionDenied,
+      DiaryMediaImportOutcome.microphonePermissionDenied =>
+        l10n.recordingPermissionDenied,
       DiaryMediaImportOutcome.cameraUnavailable =>
         l10n.diaryMediaCameraUnavailable,
       _ => null,

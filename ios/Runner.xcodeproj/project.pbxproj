@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
+		7E5A7B122F11003200000001 /* VideoTranscoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11003200000002 /* VideoTranscoderTests.swift */; };
+		7E5A7B122F11003100000001 /* DeviceSpaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11003100000002 /* DeviceSpaceTests.swift */; };
+		7E5A7B122F11003000000001 /* ImageTranscodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11003000000002 /* ImageTranscodeTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		431CE8907194CE48670B0DA1 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AED14B563E9BE018A5E7C697 /* Pods_Runner.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
@@ -20,6 +23,16 @@
 		7E5A7B122F11001A00000001 /* IosModalPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001A00000002 /* IosModalPresenter.swift */; };
 		7E5A7B122F11001B00000001 /* IosDateTimeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001B00000002 /* IosDateTimeController.swift */; };
 		7E5A7B122F11001C00000001 /* IosChoicesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11001C00000002 /* IosChoicesController.swift */; };
+		7E5A7B122F11002900000001 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002900000002 /* VideoTranscoder.swift */; };
+		7E5A7B122F11002800000001 /* LocationGeocoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002800000002 /* LocationGeocoder.swift */; };
+		7E5A7B122F11002700000001 /* VideoTranscodeTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002700000002 /* VideoTranscodeTracks.swift */; };
+		7E5A7B122F11002600000001 /* VideoProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002600000002 /* VideoProbe.swift */; };
+		7E5A7B122F11002500000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002500000002 /* PrivacyInfo.xcprivacy */; };
+		7E5A7B122F11002400000001 /* WeatherConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002400000002 /* WeatherConfig.swift */; };
+		7E5A7B122F11002300000001 /* DeviceSpace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002300000002 /* DeviceSpace.swift */; };
+		7E5A7B122F11002200000001 /* VideoTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002200000002 /* VideoTools.swift */; };
+		7E5A7B122F11002100000001 /* ImageTranscode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002100000002 /* ImageTranscode.swift */; };
+		7E5A7B122F11002000000001 /* DiaryCameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11002000000002 /* DiaryCameraCapture.swift */; };
 		7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */; };
 		7E5A7B122F11000B00000001 /* IosLiquidGlassButtonItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */; };
 		7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */; };
@@ -61,6 +74,9 @@
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
+		7E5A7B122F11003200000002 /* VideoTranscoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoTranscoderTests.swift; sourceTree = "<group>"; };
+		7E5A7B122F11003100000002 /* DeviceSpaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSpaceTests.swift; sourceTree = "<group>"; };
+		7E5A7B122F11003000000002 /* ImageTranscodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageTranscodeTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -74,6 +90,16 @@
 		7E5A7B122F11001A00000002 /* IosModalPresenter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosModalPresenter.swift; sourceTree = "<group>"; };
 		7E5A7B122F11001B00000002 /* IosDateTimeController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosDateTimeController.swift; sourceTree = "<group>"; };
 		7E5A7B122F11001C00000002 /* IosChoicesController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosChoicesController.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002900000002 /* VideoTranscoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VideoTranscoder.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002800000002 /* LocationGeocoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocationGeocoder.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002700000002 /* VideoTranscodeTracks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VideoTranscodeTracks.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002600000002 /* VideoProbe.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VideoProbe.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002500000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		7E5A7B122F11002400000002 /* WeatherConfig.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WeatherConfig.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002300000002 /* DeviceSpace.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeviceSpace.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002200000002 /* VideoTools.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VideoTools.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002100000002 /* ImageTranscode.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ImageTranscode.swift; sourceTree = "<group>"; };
+		7E5A7B122F11002000000002 /* DiaryCameraCapture.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DiaryCameraCapture.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassButtons.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassButtonItem.swift; sourceTree = "<group>"; };
 		7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IosLiquidGlassMenu.swift; sourceTree = "<group>"; };
@@ -136,6 +162,9 @@
 			isa = PBXGroup;
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
+				7E5A7B122F11003200000002 /* VideoTranscoderTests.swift */,
+				7E5A7B122F11003100000002 /* DeviceSpaceTests.swift */,
+				7E5A7B122F11003000000002 /* ImageTranscodeTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -192,6 +221,16 @@
 				7E5A7B122F11001A00000002 /* IosModalPresenter.swift */,
 				7E5A7B122F11001B00000002 /* IosDateTimeController.swift */,
 				7E5A7B122F11001C00000002 /* IosChoicesController.swift */,
+				7E5A7B122F11002900000002 /* VideoTranscoder.swift */,
+				7E5A7B122F11002800000002 /* LocationGeocoder.swift */,
+				7E5A7B122F11002700000002 /* VideoTranscodeTracks.swift */,
+				7E5A7B122F11002600000002 /* VideoProbe.swift */,
+				7E5A7B122F11002500000002 /* PrivacyInfo.xcprivacy */,
+				7E5A7B122F11002400000002 /* WeatherConfig.swift */,
+				7E5A7B122F11002300000002 /* DeviceSpace.swift */,
+				7E5A7B122F11002200000002 /* VideoTools.swift */,
+				7E5A7B122F11002100000002 /* ImageTranscode.swift */,
+				7E5A7B122F11002000000002 /* DiaryCameraCapture.swift */,
 				7E5A7B122F11000900000002 /* IosLiquidGlassButtons.swift */,
 				7E5A7B122F11000B00000002 /* IosLiquidGlassButtonItem.swift */,
 				7E5A7B122F11000A00000002 /* IosLiquidGlassMenu.swift */,
@@ -327,6 +366,7 @@
 				C551E78945B64FECAC5ED4F0 /* AppIcon.icon in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				7E5A7B122F11000800000001 /* InfoPlist.strings in Resources */,
+				7E5A7B122F11002500000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -433,6 +473,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				7E5A7B122F11003200000001 /* VideoTranscoderTests.swift in Sources */,
+				7E5A7B122F11003100000001 /* DeviceSpaceTests.swift in Sources */,
+				7E5A7B122F11003000000001 /* ImageTranscodeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -448,6 +491,15 @@
 				7E5A7B122F11001A00000001 /* IosModalPresenter.swift in Sources */,
 				7E5A7B122F11001B00000001 /* IosDateTimeController.swift in Sources */,
 				7E5A7B122F11001C00000001 /* IosChoicesController.swift in Sources */,
+				7E5A7B122F11002900000001 /* VideoTranscoder.swift in Sources */,
+				7E5A7B122F11002800000001 /* LocationGeocoder.swift in Sources */,
+				7E5A7B122F11002700000001 /* VideoTranscodeTracks.swift in Sources */,
+				7E5A7B122F11002600000001 /* VideoProbe.swift in Sources */,
+				7E5A7B122F11002400000001 /* WeatherConfig.swift in Sources */,
+				7E5A7B122F11002300000001 /* DeviceSpace.swift in Sources */,
+				7E5A7B122F11002200000001 /* VideoTools.swift in Sources */,
+				7E5A7B122F11002100000001 /* ImageTranscode.swift in Sources */,
+				7E5A7B122F11002000000001 /* DiaryCameraCapture.swift in Sources */,
 				7E5A7B122F11000900000001 /* IosLiquidGlassButtons.swift in Sources */,
 				7E5A7B122F11000B00000001 /* IosLiquidGlassButtonItem.swift in Sources */,
 				7E5A7B122F11000A00000001 /* IosLiquidGlassMenu.swift in Sources */,

@@ -289,9 +289,16 @@ class StorageMediaService {
               cancel: cancel,
             )
           : await compressor.compressImage(entry.path, target, imagePreset);
+      if (isVideo && (cancel?.isCancelled ?? false)) {
+        if (ok) await _deleteQuietly(target);
+        cancelled = true;
+        break;
+      }
       final size = ok ? await _lengthOf(target) : 0;
       if (!ok || !storageCompressionWorthKeeping(entry.bytes, size)) {
-        await _deleteQuietly(target);
+        // 原生负责清理自己的暂存文件。发布失败也可能是目标已被其他任务
+        // 占用，只有明确写入成功但收益不够时，才有权删除目标。
+        if (ok) await _deleteQuietly(target);
         if (cancel?.isCancelled ?? false) {
           cancelled = true;
           break;

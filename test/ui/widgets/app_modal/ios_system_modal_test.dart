@@ -151,6 +151,53 @@ void main() {
     expect(requests, hasLength(1));
   }, variant: _ios);
 
+  testWidgets('带自定义读屏标签的确认保留 Flutter 语义', (tester) async {
+    final context = await host(tester);
+    final semantics = tester.ensureSemantics();
+    final future = showAppDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove?', semanticsLabel: 'Remove diary?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, isEmpty);
+    expect(find.bySemanticsLabel('Remove diary?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await future, false);
+    semantics.dispose();
+  }, variant: _ios);
+
+  testWidgets('选择器被另一页覆盖后取消且不处理迟到结果', (tester) async {
+    final context = await host(tester);
+    final future = showAppTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 8, minute: 30),
+    );
+    await tester.pumpAndSettle();
+    final pending = result;
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('next'))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(await future, isNull);
+    expect(dismissals, [requests.single['id']]);
+
+    pending.complete(null);
+    await tester.pumpAndSettle();
+    expect(find.text('next'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+  }, variant: _ios);
+
   testWidgets('发表时间按公历和 24 小时墙钟依次呈现；取消第二步不提交日期', (tester) async {
     final context = await host(tester);
     final before = DateTime(1895, 5, 25, 21, 34, 45);

@@ -76,8 +76,18 @@
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>需要访问相册以保存图片到你的设备。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera to take photos and record videos to insert into Jotsy. Captures are not saved to your photo library.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>需要使用麦克风录制日记中的音频。</string>
+	<string>Use the microphone to record diary audio and sound for videos you capture.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>When you request a location, Jotsy uses it to fill in your diary’s address and look up local weather. You can enter both manually.</string>
+	<key>JotsyQWeatherApiHost</key>
+	<string>$(QWEATHER_API_HOST)</string>
+	<key>JotsyQWeatherCredentialId</key>
+	<string>$(QWEATHER_CREDENTIAL_ID)</string>
+	<key>JotsyQWeatherApiKey</key>
+	<string>$(QWEATHER_API_KEY)</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>开启本地日历提醒后，用于将待办与打卡提醒写入系统日历并在完成后自动清理。</string>
 	<key>NSCalendarsUsageDescription</key>

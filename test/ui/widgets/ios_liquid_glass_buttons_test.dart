@@ -181,6 +181,7 @@ void main() {
     );
     final group = harness.buttons.single;
     final deleteId = _menu(group).last['id'];
+    final saveEvent = group.actionEvent('save');
     for (final visible in [false, true]) {
       FloatingTopBarRevealNotification(
         revealed: visible,
@@ -189,31 +190,39 @@ void main() {
       expect(harness.buttons.single, same(group));
       expect(find.byType(UiKitView), visible ? findsOneWidget : findsNothing);
       expect(group.state['interactive'], visible);
-      await group.send('onAction', 'save');
+      await group.send('onAction', saveEvent);
       await group.send('onMenuAction', deleteId);
-      expect(log, visible ? ['save:A', 'delete:A'] : isEmpty);
+      expect(log, isEmpty);
     }
+    await group.send('onAction', 'save');
+    await group.send('onMenuAction', _menu(group).last['id']);
+    expect(log, ['save:A', 'delete:A']);
   }, variant: _ios);
 
   testWidgets('面板遮挡期间停止原生按压与菜单，关闭后原位恢复', (tester) async {
     final log = <String>[];
     await pumpGlassIsland(tester, _actions(log));
     final group = harness.buttons.single;
+    final staleSave = group.actionEvent('save');
+    final staleDelete = _menu(group).last['id'];
     final context = tester.element(find.byType(FloatingActionIsland));
     final sheet = showAppModalBottomSheet<void>(
       context: context,
       builder: (_) => const SizedBox(height: 180),
     );
     await tester.pumpAndSettle();
-    expect(group.updates.single, {'interactive': false});
-    await group.send('onAction', 'save');
-    await group.send('onMenuAction', _menu(group).last['id']);
+    expect(group.updates.single['interactive'], isFalse);
+    await group.send('onAction', staleSave);
+    await group.send('onMenuAction', staleDelete);
     expect(log, isEmpty);
     Navigator.of(context).pop();
     await tester.pumpAndSettle();
     await sheet;
     expect(harness.buttons.single, same(group));
     expect(group.updates.last, {'interactive': true});
+    await group.send('onAction', staleSave);
+    await group.send('onMenuAction', staleDelete);
+    expect(log, isEmpty);
     await group.send('onAction', 'save');
     expect(log, ['save:A']);
   }, variant: _ios);
@@ -227,6 +236,7 @@ void main() {
         );
     await pumpGlassIsland(tester, actions());
     final group = harness.buttons.single;
+    final oldSave = group.actionEvent('save');
     expect(
       group.items.first['codePoint'],
       FontAwesomeIcons.floppyDisk.codePoint,
@@ -251,8 +261,40 @@ void main() {
     expect(group.state['dark'], isTrue);
     expect(group.state['rtl'], isTrue);
     expect(group.items.first['enabled'], isTrue);
+    await group.send('onAction', oldSave);
+    expect(log, ['save:A']);
     await group.send('onAction', 'save');
     expect(log, ['save:A', 'save:B']);
+  }, variant: _ios);
+
+  testWidgets('自定义读屏名称的菜单项保留 Flutter 语义和原动作', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var selected = 0;
+    await pumpGlassIsland(
+      tester,
+      FloatingActionIsland.buttons(
+        buttons: [
+          FloatingIslandButton.menu(
+            id: 'more',
+            tooltip: 'More',
+            icon: const FaIcon(FontAwesomeIcons.ellipsisVertical),
+            items: [
+              ExpressiveMenuItem(
+                child: const Text('Short', semanticsLabel: 'Full action name'),
+                onPressed: () => selected++,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(harness.buttons, isEmpty);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Full action name'), findsOneWidget);
+    await tester.tap(find.text('Short'));
+    expect(selected, 1);
+    semantics.dispose();
   }, variant: _ios);
 
   testWidgets('关闭总开关恢复原有菜单和子菜单，再开启不接受旧通道点击', (tester) async {

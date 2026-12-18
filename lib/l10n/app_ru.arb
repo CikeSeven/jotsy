@@ -1935,9 +1935,9 @@
   "@autoT0204": {
     "description": "Auto-generated metadata for autoT0204."
   },
-  "autoT0205": "Не найден ключ QWeather. Укажите qweather.api_key",
+  "autoT0205": "В этой версии сервис погоды не настроен. Погоду можно указать вручную.",
   "@autoT0205": {
-    "description": "Auto-generated metadata for autoT0205."
+    "description": "Hint when the app was built without a weather provider."
   },
   "autoT0206": "Запись будет перемещена в корзину, её можно будет восстановить. Продолжить?",
   "@autoT0206": {
@@ -28557,7 +28557,7 @@
   "@onboardingPromisePermTitle": {
     "description": "Third privacy promise title"
   },
-  "onboardingPromisePermDesc": "Микрофон, геолокация, фото и уведомления запрашиваются лишь при первом использовании.",
+  "onboardingPromisePermDesc": "Доступ к камере, микрофону, геолокации, фото и уведомлениям запрашивается только при первом использовании соответствующих функций.",
   "@onboardingPromisePermDesc": {
     "description": "Third privacy promise description"
   },
@@ -28657,7 +28657,7 @@
   "@onboardingPrivacySec4Title": {
     "description": "Privacy Policy sheet section 4 title"
   },
-  "onboardingPrivacySec4Body": "Микрофон нужен только при записи аудио; геолокация — при определении места и погоды; фото и файлы — только для выбранных вами элементов; уведомления — для напоминаний о задачах и таймера фокуса.",
+  "onboardingPrivacySec4Body": "Камера используется для съёмки и сканирования кода сопряжения, микрофон — для записи аудио и звука в видео. Геолокация нужна только при включённом автоопределении места и погоды. Приложение открывает выбранные вами фото и файлы, а уведомления использует для напоминаний и таймера фокуса.",
   "@onboardingPrivacySec4Body": {
     "description": "Privacy Policy sheet section 4 body"
   },
@@ -33997,5 +33997,27 @@
   "mcpToolGroupNavigation": "Навигация",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "weatherOnceTitle": "Узнать погоду в этом месте?",
+  "@weatherOnceTitle": {
+    "description": "Title of the one-time approximate weather consent prompt."
+  },
+  "weatherOncePurpose": "Только для этого запроса Jotsy отправит в Open-Meteo координаты выбранного места, округлённые до одного знака после запятой. Адрес и текст дневника не отправляются. Данные: Open-Meteo (open-meteo.com, CC BY 4.0).",
+  "@weatherOncePurpose": {
+    "description": "Purpose, coordinate precision and weather data attribution for an optional lookup."
+  },
+  "weatherOnceAllow": "Запросить один раз",
+  "@weatherOnceAllow": {
+    "description": "Confirm one weather request without saving consent."
+  },
+  "weatherCondition": "{condition, select, clear{Ясно} cloudy{Переменная облачность} overcast{Пасмурно} fog{Туман} drizzle{Морось} rain{Дождь} freezing{Ледяной дождь} snow{Снег} showers{Ливень} storm{Гроза} other{Текущая погода}}",
+  "@weatherCondition": {
+    "description": "Localized sky condition from the current weather code.",
+    "placeholders": {
+      "condition": {
+        "type": "String",
+        "example": "clear"
+      }
+    }
   }
 }

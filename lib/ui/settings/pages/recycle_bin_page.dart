@@ -94,8 +94,14 @@ class _RecycleBinPageState extends ConsumerState<RecycleBinPage> {
 
   Future<void> _purgeSelected() async {
     if (!_hasSelection || _operating) return;
+    final confirmedIds = Set<String>.of(_selectedIds);
     final l10n = context.l10n;
-    if (!await _confirmPurge(_selectedIds.length) || !mounted) return;
+    if (!await _confirmPurge(confirmedIds.length) || !mounted) return;
+    // 回收站数据流在确认框打开期间仍会更新，确认只对打开时的选区有效。
+    if (_selectedIds.length != confirmedIds.length ||
+        !_selectedIds.containsAll(confirmedIds)) {
+      return;
+    }
     await _commitSelected(
       _controller.purge,
       done: (count) => l10n.autoT0192(count.toString()),

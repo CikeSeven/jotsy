@@ -51,6 +51,21 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyLocalBackupFolder") {
       LocalBackupFolder.register(with: registrar)
     }
+    if let registrar = registry.registrar(forPlugin: "JotsyDiaryCameraCapture") {
+      DiaryCameraCapture.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyImageTranscode") {
+      ImageTranscode.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyVideoTools") {
+      VideoTools.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyLocationGeocoder") {
+      LocationGeocoder.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyWeatherConfig") {
+      WeatherConfig.register(with: registrar)
+    }
     if let registrar = registry.registrar(forPlugin: "JotsyWebCookies") {
       registerWebCookies(with: registrar)
     }

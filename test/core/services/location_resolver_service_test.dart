@@ -62,7 +62,7 @@ void main() {
   });
 
   test('暂不支持的平台不进入设备定位', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     await expectLater(
       service.resolveCurrentLocation(),
       throwsA(locationError(LocationResolveErrorType.unsupported)),

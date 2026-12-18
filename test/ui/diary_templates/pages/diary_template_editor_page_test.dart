@@ -123,6 +123,29 @@ void main() {
     await h.unmount();
   });
 
+  testWidgets('inserting a variable keeps the marked title text', (
+    tester,
+  ) async {
+    final h = await openEditor(tester);
+    final field = find.byType(TextField).first;
+    await tester.showKeyboard(field);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '日记ri',
+        selection: TextSelection(baseOffset: 2, extentOffset: 4),
+        composing: TextRange(start: 2, end: 4),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ActionChip, '日期'));
+    await tester.pumpAndSettle();
+    final value = tester.widget<TextField>(field).controller!.value;
+    expect(value.text, '日记ri{{日期}}');
+    expect(value.composing, TextRange.empty);
+    expect(value.selection, TextSelection.collapsed(offset: value.text.length));
+    await h.unmount();
+  });
+
   testWidgets('leaving with unsaved changes asks first', (tester) async {
     final h = await openEditor(tester);
     await tester.enterText(find.byType(TextField).first, '没保存的标题');

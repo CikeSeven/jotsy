@@ -8,6 +8,9 @@ void main() {
   for (final key in const [
     'NSFaceIDUsageDescription',
     'NSLocalNetworkUsageDescription',
+    'NSCameraUsageDescription',
+    'NSMicrophoneUsageDescription',
+    'NSLocationWhenInUseUsageDescription',
   ]) {
     test('$key falls back to the English purpose', () {
       final plist = XmlDocument.parse(

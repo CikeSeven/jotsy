@@ -2,6 +2,12 @@
 // UIKit 只回传按下的下标，不能由按钮标题猜测业务结果。
 part of 'app_dialog.dart';
 
+bool _plainSystemText(Widget? text) =>
+    text is Text &&
+    text.data != null &&
+    text.semanticsLabel == null &&
+    text.locale == null;
+
 Widget? _systemAlert(
   BuildContext context,
   AlertDialog dialog,
@@ -12,8 +18,8 @@ Widget? _systemAlert(
   final message = dialog.content;
   if (dialog.icon != null ||
       dialog.semanticLabel != null ||
-      (title != null && (title is! Text || title.data == null)) ||
-      (message != null && (message is! Text || message.data == null)) ||
+      (title != null && !_plainSystemText(title)) ||
+      (message != null && !_plainSystemText(message)) ||
       (title == null && message == null) ||
       actions == null ||
       actions.isEmpty ||
@@ -30,11 +36,11 @@ Widget? _systemAlert(
       return null;
     }
     final text = action.child;
-    if (text is! Text || text.data == null) return null;
+    if (!_plainSystemText(text)) return null;
     final color = action.style?.foregroundColor?.resolve(const {});
     final destructive = color == colors.error;
     rows.add({
-      'title': text.data!,
+      'title': (text as Text).data!,
       'destructive': destructive,
       'cancel': !destructive && actions.length == 2 && rows.isEmpty,
     });

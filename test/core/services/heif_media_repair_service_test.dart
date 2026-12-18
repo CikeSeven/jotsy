@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_media.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
@@ -18,7 +19,7 @@ const List<int> heicBytes = [
   0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0, // "heic", minor version
   0x6D, 0x69, 0x66, 0x31, 0x68, 0x65, 0x69, 0x63, // "mif1", "heic"
 ];
-const List<int> jpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16];
+final jpegBytes = img.encodeJpg(img.Image(width: 4, height: 2));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

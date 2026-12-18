@@ -2,7 +2,7 @@
 //
 // 平台门控严格经 `AppPlatform`：
 // - Linux 不支持系统验证（`AppPlatform.supportsDeviceAuth == false`），默认引导应用密码；
-// - 自动获取地点与天气仅在 `AppPlatform.supportsAutoLocation`（Android）展示；
+// - 自动获取地点与天气仅在 `AppPlatform.supportsAutoLocation` 时展示，此处不请求权限；
 // - 通知权限卡片仅在开启待办且 `AppPlatform.supportsBackgroundReminders` 时展示。
 
 import 'package:flutter/material.dart';

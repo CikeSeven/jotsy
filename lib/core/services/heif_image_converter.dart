@@ -3,11 +3,13 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 
 import 'app_platform.dart';
 import 'live_photo_packer.dart';
 import 'live_photo_parser.dart';
 import 'managed_file_paths.dart';
+import 'storage/image_header_info.dart';
 
 /// 把源文件转成 JPEG 写到目标路径；成功返回 true。测试经
 /// [HeifImageConverter.debugTranscoder] 替换。
@@ -16,16 +18,16 @@ typedef HeifJpegTranscoder =
 
 /// HEIF 系图片（HEIC / HEIF / AVIF）→ JPEG。
 ///
-/// 为什么需要：手机相册默认存 HEIC，Android 用系统解码器能显示，原样复制进
+/// 为什么需要：手机相册常存 HEIC，手机用系统解码器能显示，原样复制进
 /// 托管目录在手机上看不出问题；但桌面（Windows / Linux）版用 Flutter 自带的
 /// 解码器，只认 JPEG / PNG / GIF / WebP / BMP，同步或备份到桌面后这些图只显示
-/// “图片加载失败”。桌面上没有可靠的 HEIC 解码手段，所以由能解码的一端（Android
-/// 9+，[AppPlatform.supportsHeifToJpeg]）在图片进库时转码（[convertImported]），
+/// “图片加载失败”。所以由能解码的一端（Android 9+ / iOS，见
+/// [AppPlatform.supportsHeifToJpeg]）在图片进库时转码（[convertImported]），
 /// 已存的旧图由启动后的修复（`HeifMediaRepairService`）补上。
 ///
 /// - 识别只看文件头（ISO BMFF `ftyp` 盒的主品牌与兼容品牌），不看扩展名：
 ///   导入来源的扩展名不可靠，HEIC 也可能叫 `.jpg`；
-/// - 转码经原生通道 `com.jotsy.diary/image_transcode`（`DiaryImageTranscoder.kt`）：
+/// - 转码经原生通道 `com.jotsy.diary/image_transcode`（Android ImageDecoder / iOS ImageIO）：
 ///   方向写进像素、EXIF 方向归正，拍摄时间、相机与 GPS 标签照搬；原文件只读；
 /// - 不能转码（其他平台、Android 8 及以下、解码失败）时一律保留原文件，调用方
 ///   照旧使用原路径——手机上它仍能显示，不能因为转码失败丢图。
@@ -48,12 +50,13 @@ abstract final class HeifImageConverter {
 
   /// 本机能否转码（不代表某个文件一定转得成）。
   ///
-  /// 除了 [AppPlatform.supportsHeifToJpeg] 还要运行时 `Platform.isAndroid`：
-  /// widget 测试默认按 Android 跑，但原生通道只在真机工程里注册（见
-  /// [AppPlatform] 的说明），测试里不能去调用它，也不该安排启动修复。
+  /// 测试可以模拟手机平台，但原生通道只在手机工程里注册；还要核对运行时，
+  /// 避免桌面 widget 测试调用通道或安排启动修复。
   static bool get canConvert =>
       _debugTranscoder != null ||
-      (AppPlatform.supportsHeifToJpeg && Platform.isAndroid && !_unsupported);
+      (AppPlatform.supportsHeifToJpeg &&
+          (Platform.isAndroid || Platform.isIOS) &&
+          !_unsupported);
 
   /// HEIF 系图片的品牌：HEIC / HEIF 静态图与图片序列、通用 HEIF（mif1 / msf1）
   /// 与 AVIF。视频容器（isom、mp41、qt 等）不在其中。
@@ -93,16 +96,19 @@ abstract final class HeifImageConverter {
   }
 
   /// 读文件头判定；文件不存在或读不了时为 false。
-  static Future<bool> isHeifFile(String path) async {
+  static Future<bool> isHeifFile(String path) async =>
+      isHeifHeader(await _readHeader(path));
+
+  static Future<List<int>> _readHeader(String path) async {
     try {
       final file = await File(path).open();
       try {
-        return isHeifHeader(await file.read(headerLength));
+        return await file.read(headerLength);
       } finally {
         await file.close();
       }
     } on FileSystemException {
-      return false;
+      return const [];
     }
   }
 
@@ -120,81 +126,105 @@ abstract final class HeifImageConverter {
     }
   }
 
-  /// 把 [source] 转成 JPEG 写到 [target]（已存在则覆盖）；成功返回 true。
+  /// 把 [source] 转成 JPEG 写到新路径 [target]；成功返回 true。
   /// 若 [source] 为实况 HEIF（含 `mpvd` 或尾附 MP4），转码后把实况视频重新
   /// 封装进目标 JPEG；重封装失败则清理半成品并返回 false，保留原 HEIF 且
   /// 不改写引用，避免退化成丢失动态内容的静态图。
   static Future<bool> toJpeg(String source, String target) async {
-    final live = await Isolate.run(() => parseLivePhotoFileSync(source));
-    final debug = _debugTranscoder;
-    final bool ok;
-    if (debug != null) {
-      ok = await debug(source, target);
-    } else if (!canConvert) {
-      return false;
-    } else {
-      try {
-        await _channel.invokeMethod<Object?>('toJpeg', <String, Object?>{
-          'source': source,
-          'target': target,
-        });
-        ok = true;
-      } on PlatformException catch (error) {
-        if (error.code == 'unsupported') _unsupported = true;
-        debugPrint('HEIF to JPEG failed: ${error.code} ${error.message}');
-        return false;
-      } on MissingPluginException {
-        _unsupported = true;
+    if (!canConvert) return false;
+    Directory? batch;
+    try {
+      if (await FileSystemEntity.type(target, followLinks: false) !=
+              FileSystemEntityType.notFound ||
+          !await File(source).exists()) {
         return false;
       }
-    }
-    if (!ok) return false;
-    if (live != null) {
-      final preserved = await _preserveLivePhoto(
-        source: source,
-        target: target,
-        live: live,
-      );
-      if (!preserved) {
-        try {
-          final partial = File(target);
-          if (await partial.exists()) await partial.delete();
-        } on FileSystemException {
-          // 半成品清理失败不影响保留原 HEIF。
+      final live = await Isolate.run(() => parseLivePhotoFileSync(source));
+      final output = File(target);
+      batch = await output.parent.createTemp('.heif_');
+      final still = File(p.join(batch.path, 'still.jpg'));
+      if (!await _encode(source, still.path) || !await _validJpeg(still)) {
+        return false;
+      }
+      var completed = still;
+      if (live != null) {
+        final packed = p.join(batch.path, 'motion.jpg');
+        if (!await packMotionPhotoJpegFromSlice(
+          stillJpegPath: still.path,
+          videoContainerPath: source,
+          metadata: live,
+          targetPath: packed,
+        )) {
+          return false;
         }
+        final pair = await Isolate.run(() => parseLivePhotoFileSync(packed));
+        if (pair == null ||
+            pair.videoLength != live.videoLength ||
+            pair.mimeType != live.mimeType) {
+          return false;
+        }
+        completed = File(packed);
+      }
+      // 转码期间可能有另一份导入占用同名路径。仅替换本次独占创建的空文件，
+      // 原生通道和实况封装器都只写自己的批次，不会删除竞争者的文件。
+      await output.create(exclusive: true);
+      try {
+        await completed.rename(target);
+      } on FileSystemException {
+        await output.delete();
         return false;
       }
+      return true;
+    } on PlatformException catch (error) {
+      if (error.code == 'unsupported') _unsupported = true;
+      debugPrint('HEIF to JPEG failed: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      _unsupported = true;
+      return false;
+    } on Exception catch (error) {
+      debugPrint('HEIF conversion failed: ${error.runtimeType}');
+      return false;
+    } finally {
+      try {
+        await batch?.delete(recursive: true);
+      } on FileSystemException {
+        // 未发布的暂存文件清理失败不改变导入结果。
+      }
     }
-    return true;
   }
 
-  /// 将源 HEIF 里的实况视频封装进刚转好的静态 JPEG；成功替换 [target]
-  /// 返回 true，任何失败均清理暂存并返回 false，由调用方保留原 HEIF。
-  static Future<bool> _preserveLivePhoto({
-    required String source,
-    required String target,
-    required LivePhotoMetadata live,
-  }) async {
-    final packed = '$target.live_${DateTime.now().microsecondsSinceEpoch}.jpg';
-    try {
-      final ok = await packMotionPhotoJpegFromSlice(
-        stillJpegPath: target,
-        videoContainerPath: source,
-        metadata: live,
-        targetPath: packed,
-      );
-      if (!ok) return false;
-      final targetFile = File(target);
-      if (await targetFile.exists()) await targetFile.delete();
-      await File(packed).rename(target);
-      return true;
-    } catch (error) {
-      debugPrint('HEIF live photo preserve failed: $error');
-      try {
-        final staging = File(packed);
-        if (await staging.exists()) await staging.delete();
-      } catch (_) {}
+  static Future<bool> _encode(String source, String target) async {
+    final debug = _debugTranscoder;
+    if (debug != null) return debug(source, target);
+    final size = await _channel.invokeMethod<Object?>('toJpeg', {
+      'source': source,
+      'target': target,
+    });
+    return switch (size) {
+      {'width': int width, 'height': int height} => width > 0 && height > 0,
+      _ => false,
+    };
+  }
+
+  /// 通道成功并不保证落盘完整。只读有界的帧头和结束标记，不再解码整张照片。
+  static Future<bool> _validJpeg(File still) async {
+    if (await FileSystemEntity.type(still.path, followLinks: false) !=
+        FileSystemEntityType.file) {
       return false;
+    }
+    final file = await still.open();
+    try {
+      final header = parseImageHeader(await file.read(256 * 1024));
+      if (header.format != StorageImageFormat.jpeg ||
+          (header.width ?? 0) <= 0 ||
+          (header.height ?? 0) <= 0) {
+        return false;
+      }
+      await file.setPosition(await file.length() - 2);
+      return listEquals(await file.read(2), const [0xff, 0xd9]);
+    } finally {
+      await file.close();
     }
   }
 

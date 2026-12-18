@@ -42,7 +42,14 @@ private final class IosLiquidGlassButtonsView: NSObject, FlutterPlatformView {
     self.channel = channel
     super.init()
     group.onAction = { [weak self] id in
-      self?.channel.invokeMethod("onAction", arguments: id)
+      guard let self else { return }
+      if let activation = self.group.activation(for: id) {
+        self.channel.invokeMethod("onAction", arguments: [
+          "id": id, "activation": activation,
+        ])
+      } else {
+        self.channel.invokeMethod("onAction", arguments: id)
+      }
     }
     group.onMenuAction = { [weak self] id in
       self?.channel.invokeMethod("onMenuAction", arguments: id)
@@ -88,10 +95,7 @@ final class GlassButtonGroup: UIView {
       isUserInteractionEnabled = interactive
       accessibilityElementsHidden = !interactive
       if !interactive {
-        for button in buttons.values {
-          button.cancelTracking(with: nil)
-          button.contextMenuInteraction?.dismissMenu()
-        }
+        cancelInteractions()
       }
     }
     if let dark = changes["dark"] as? Bool {
@@ -126,8 +130,7 @@ final class GlassButtonGroup: UIView {
     let ids = Set(items.map(\.id))
     for id in buttons.keys where toolbarChanged || !ids.contains(id) {
       let button = buttons.removeValue(forKey: id)
-      button?.contextMenuInteraction?.dismissMenu()
-      button?.cancelTracking(with: nil)
+      if let button { cancelInteraction(on: button) }
       button?.removeFromSuperview()
     }
 
@@ -153,23 +156,41 @@ final class GlassButtonGroup: UIView {
       if let existing = buttons[item.id] {
         button = existing
       } else {
-        button = toolbar ? GlassToolbarButton(frame: .zero) : UIButton(type: .system)
+        button = toolbar ? GlassToolbarButton(frame: .zero) : GlassTopBarButton(type: .system)
         button.accessibilityIdentifier = item.id
         buttons[item.id] = button
       }
       if button.superview !== host { host.addSubview(button) }
       let old = previous.first { $0.id == item.id }
+      if !item.enabled || old?.activation != item.activation ||
+        (old?.menu == nil) != (item.menu == nil) {
+        cancelInteraction(on: button)
+      }
       if modeChanged || old != item { item.configure(button, back: back) }
       if toolbarChanged || old == nil || old?.menu != item.menu {
         configureActivation(button, menu: item.menu)
       }
-      if !item.enabled {
-        if toolbar { button.cancelTracking(with: nil) }
-        button.contextMenuInteraction?.dismissMenu()
-      }
     }
     accessibilityElements = items.compactMap { buttons[$0.id] }
     setNeedsLayout()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil { cancelInteractions() }
+  }
+
+  private func cancelInteractions() {
+    for button in buttons.values { cancelInteraction(on: button) }
+  }
+
+  private func cancelInteraction(on button: UIButton) {
+    button.cancelTracking(with: nil)
+    button.contextMenuInteraction?.dismissMenu()
+  }
+
+  func activation(for id: String) -> Int? {
+    items.first { $0.id == id }?.activation
   }
 
   private func configureActivation(_ button: UIButton, menu: GlassMenu?) {
@@ -194,7 +215,8 @@ final class GlassButtonGroup: UIView {
 
   @objc private func activate(_ button: UIButton) {
     guard isUserInteractionEnabled, button.isEnabled,
-          let id = button.accessibilityIdentifier, buttons[id] === button else {
+          let id = button.accessibilityIdentifier, buttons[id] === button,
+          let item = items.first(where: { $0.id == id }), item.menu == nil else {
       return
     }
     onAction?(id)
@@ -239,5 +261,11 @@ final class GlassButtonGroup: UIView {
     return UIBezierPath(roundedRect: bounds, cornerRadius: min(bounds.width, bounds.height) / 2)
       .contains(point)
   }
+}
+
+@available(iOS 26.0, *)
+private final class GlassTopBarButton: UIButton {
+  // 菜单和按钮反馈由 UIKit 处理，打开菜单时正文仍持有输入法的 first responder。
+  override var canBecomeFirstResponder: Bool { false }
 }
 #endif

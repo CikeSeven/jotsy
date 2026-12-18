@@ -17,6 +17,7 @@ import 'package:node_diary/ui/diaries/models/location_resolve_hint.dart';
 import 'package:node_diary/ui/diaries/models/weather_resolve_hint.dart';
 import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_meta_draft_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/personal_weather_flow.dart';
 import 'package:node_diary/ui/diaries/controllers/tag_create_flow.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 
@@ -148,12 +149,24 @@ class DiaryMetaActions {
 
   /// 自动定位并逆地理解析，按当前层级回填地点。
   Future<void> resolveLocation(BuildContext context) async {
-    if (locating.value) return;
+    if (_disposed ||
+        !context.mounted ||
+        locating.value ||
+        !_allowsAutoWeather) {
+      return;
+    }
+    // 用户可以在系统授权或地址解析期间改为手填或关闭自动查询。
+    final previous = draft.locationText.text;
+    bool current() =>
+        !_disposed &&
+        context.mounted &&
+        _allowsAutoWeather &&
+        draft.locationText.text == previous;
     _setFlag(locating, true);
     var located = false;
     try {
       final service = await _ref.read(locationResolverServiceProvider.future);
-      if (!context.mounted) return;
+      if (!context.mounted || !current()) return;
       if (service == null) {
         throw LocationResolveException(
           type: LocationResolveErrorType.missingApiKey,
@@ -161,26 +174,27 @@ class DiaryMetaActions {
         );
       }
       final result = await service.resolveCurrentLocation();
-      if (!context.mounted) return;
+      if (!current()) return;
       draft.applyResolvedLocation(result);
       located = true;
     } on LocationResolveException catch (error) {
-      if (context.mounted) {
+      if (context.mounted && current()) {
         _hint(context, locationResolveHint(context.l10n, error.type));
       }
     } catch (error) {
-      debugPrint('Location failed: $error');
-      if (context.mounted) {
+      debugPrint('Location failed: ${error.runtimeType}');
+      if (context.mounted && current()) {
         _hint(context, context.l10n.locationUnavailable);
       }
     } finally {
       _setFlag(locating, false);
     }
     if (located &&
+        !_disposed &&
+        context.mounted &&
         autoWeatherAfterLocate &&
         _allowsAutoWeather &&
-        draft.value.weather == null &&
-        context.mounted) {
+        draft.value.weather == null) {
       await resolveWeather(context, silent: true);
     }
   }
@@ -208,7 +222,12 @@ class DiaryMetaActions {
     BuildContext context, {
     bool silent = false,
   }) async {
-    if (weatherLoading.value) return;
+    if (_disposed ||
+        !context.mounted ||
+        weatherLoading.value ||
+        !_allowsAutoWeather) {
+      return;
+    }
     final latitude = draft.value.locationLatitude;
     final longitude = draft.value.locationLongitude;
     if (latitude == null || longitude == null) {
@@ -216,10 +235,33 @@ class DiaryMetaActions {
       return;
     }
 
+    // 授权或网络回包期间可能切换历史地点、手输天气或离开编辑器。
+    final previous = draft.weatherText.text;
+    final place = draft.locationText.text;
+    bool current() =>
+        !_disposed &&
+        context.mounted &&
+        _allowsAutoWeather &&
+        draft.value.locationLatitude == latitude &&
+        draft.value.locationLongitude == longitude &&
+        draft.locationText.text == place &&
+        draft.weatherText.text == previous;
     _setFlag(weatherLoading, true);
     try {
       final service = await _ref.read(weatherServiceProvider.future);
-      if (!context.mounted) return;
+      if (!context.mounted || !current()) return;
+      if (service == null && AppPlatform.supportsPersonalWeather) {
+        // 既有的定位后联动与选择历史地点都不能静默切换到另一家服务。
+        if (silent) return;
+        final weather = await requestPersonalWeather(
+          context,
+          latitude: latitude,
+          longitude: longitude,
+          stillCurrent: current,
+        );
+        if (weather != null && current()) draft.applyWeather(weather);
+        return;
+      }
       if (service == null) {
         throw QWeatherException(
           type: QWeatherErrorType.missingConfig,
@@ -227,21 +269,21 @@ class DiaryMetaActions {
         );
       }
       final settings = await _ref.read(settingsServiceProvider.future);
+      if (!current()) return;
       final weather = await service.fetchNow(
         latitude: latitude,
         longitude: longitude,
         languageCode: settings.appLocaleCode,
       );
-      if (!context.mounted) return;
-      draft.applyWeather(weather);
+      if (current()) draft.applyWeather(weather);
     } on QWeatherException catch (error) {
-      debugPrint('Weather fetch failed: ${error.message}');
-      if (!silent && context.mounted) {
+      debugPrint('Weather fetch failed: ${error.type}');
+      if (!silent && context.mounted && current()) {
         _hint(context, weatherResolveHint(context.l10n, error.type));
       }
     } catch (error) {
-      debugPrint('Weather fetch failed: $error');
-      if (!silent && context.mounted) {
+      debugPrint('Weather fetch failed: ${error.runtimeType}');
+      if (!silent && context.mounted && current()) {
         _hint(context, context.l10n.weatherApiError);
       }
     } finally {

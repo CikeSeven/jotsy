@@ -84,6 +84,7 @@ class DiaryTemplateEditorController extends ChangeNotifier {
   DiaryTemplateRecommendRules _recommend;
   bool _nameMissing = false;
   bool _saving = false;
+  bool _disposed = false;
 
   bool get isNew => _id.isEmpty;
   DiaryTemplateIcon get icon => _icon;
@@ -179,16 +180,18 @@ class DiaryTemplateEditorController extends ChangeNotifier {
     try {
       final template = build();
       _id = await templates.save(template);
-      _baseline = build();
-      return true;
+      if (_disposed) return false;
+      _baseline = template.copyWith(id: _id);
+      return !dirty;
     } finally {
       _saving = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _editingLease.end();
     name.dispose();
     description.dispose();

@@ -106,11 +106,13 @@ Future<T?> showAppModalBottomSheet<T>({
       isDismissible &&
       enableDrag &&
       barrierColor == null) {
+    final caller = ModalRoute.of(context);
     return presentIosSheet<T>(
       navigator: navigator,
       sheet: iosSheet,
-      fallback: () =>
-          context.mounted ? navigator.push(route) : Future<T?>.value(),
+      fallback: () => context.mounted && (caller?.isCurrent ?? true)
+          ? navigator.push(route)
+          : Future<T?>.value(),
       settings: routeSettings,
       requestFocus: requestFocus,
     );

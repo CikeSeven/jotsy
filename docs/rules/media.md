@@ -37,8 +37,9 @@
 - 必须：设为封面只限图片，经 `DiaryMetaActions.setCoverFromFile` 拷贝（新建写草稿，编辑写这篇日记；已插入正文的同一张图直接共用那份文件）；禁止引用相册原图路径。
 
 ## 拍照 / 录像
-- 必须：只在 `AppPlatform.supportsCameraCapture`（Android）交给系统相机，经 `DiaryMediaImportController.captureAndInsert` 插入；禁止引入相机插件；文件不存系统相册。
-- 必须：入口只有工具栏图片 / 视频按钮的来源菜单、`/` 菜单与桌面小组件“拍照记”；附件与留言没有拍摄入口。界面见 DESIGN.md §5.6。
+- 必须：只在 `AppPlatform.supportsCameraCapture`（Android / iOS）交给系统相机，经 `DiaryMediaImportController.captureAndInsert` 插入；禁止引入相机插件；文件不存系统相册。
+- 必须：正文拍摄经工具栏图片 / 视频来源菜单、`/` 菜单或“拍照记”进入；附件与日记留言不提供拍摄。界面见 DESIGN.md §5.6。
+- 必须：iOS 拍摄须由用户主动触发，只有录像申请麦克风权限。取消、拒绝、无相机或退到后台不得插入媒体，保留从相册选择的路径。成功只向导入流程交付应用缓存中的临时文件。
 
 ## HEIF 与托管文件
 - 必须：托管图片入库经 `HeifImageConverter.convertImported`；新增图片入库路径须经 `DiaryMediaStorageService` / `DiaryCoverStorageService` / `AppBackgroundStorageService` 之一。

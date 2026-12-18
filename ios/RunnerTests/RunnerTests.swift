@@ -100,6 +100,37 @@ final class GlassButtonGroupTests: XCTestCase {
     }
   }
 
+  @MainActor func testMediaMenuKeepsToolbarNativeAndRejectsStaleSelections() throws {
+    for dark in [false, true] {
+      let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+      var calls: [String] = []
+      group.onAction = { calls.append($0) }
+      group.onMenuAction = { calls.append($0) }
+      let more = tool("more", center: 292)
+      var image = tool("image", center: 28)
+      image["menu"] = [
+        ["kind": "action", "id": "v1:album", "label": "Album"],
+        ["kind": "action", "id": "v1:capture", "label": "Camera"],
+      ]
+      group.apply(["toolbar": true, "barHeight": 44.0, "dark": dark, "items": [image, more]])
+      group.layoutIfNeeded()
+      let button = try XCTUnwrap(group.accessibilityElements?.first as? GlassToolbarButton)
+      let toggle = try XCTUnwrap(group.accessibilityElements?.last as? GlassToolbarButton)
+      XCTAssertTrue(button.showsMenuAsPrimaryAction)
+      XCTAssertFalse(button.canBecomeFirstResponder)
+      XCTAssertFalse(toggle.showsMenuAsPrimaryAction)
+      XCTAssertEqual(button.menu?.children.map(\.title), ["Album", "Camera"])
+      let capture = try XCTUnwrap(button.menu?.children.last as? UIAction)
+      button.sendAction(capture)
+      toggle.sendActions(for: .primaryActionTriggered)
+      XCTAssertEqual(calls, ["v1:capture", "more"])
+      group.apply(["items": [tool("image", center: 28, enabled: false), more]])
+      XCTAssertNil(button.menu)
+      button.sendAction(capture)
+      XCTAssertEqual(calls, ["v1:capture", "more"])
+    }
+  }
+
   @MainActor func testToolbarUpdatesSelectionDotAndIgnoresDisabledOrRemovedActions() throws {
     let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
     var calls: [String] = []
@@ -124,6 +155,7 @@ final class GlassButtonGroupTests: XCTestCase {
     group.apply(["items": [tool("undo", center: 28, enabled: false), expanded]])
     XCTAssertTrue(group.accessibilityElements?.last as? UIButton === toggle)
     XCTAssertTrue(toggle.isSelected)
+    XCTAssertTrue(toggle.accessibilityTraits.contains(.selected))
     XCTAssertNil(toggle.accessibilityValue)
     XCTAssertNil(marker.superview)
     original.sendActions(for: .primaryActionTriggered)
@@ -138,6 +170,11 @@ final class GlassButtonGroupTests: XCTestCase {
     let replacement = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
     XCTAssertFalse(original === replacement)
     replacement.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(calls, ["more", "undo", "undo"])
+    group.apply(["interactive": false, "items": [undo, more]])
+    XCTAssertTrue(group.accessibilityElementsHidden)
+    XCTAssertFalse(toggle.accessibilityTraits.contains(.selected))
+    toggle.sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(calls, ["more", "undo", "undo"])
   }
 
@@ -177,6 +214,8 @@ final class GlassButtonGroupTests: XCTestCase {
     group.apply(["items": [item("first"), item("last")], "dark": false, "rtl": false])
     group.layoutIfNeeded()
     let button = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
+    XCTAssertEqual(button.accessibilityLabel, "first")
+    XCTAssertFalse(button.canBecomeFirstResponder)
     XCTAssertEqual(button.frame, CGRect(x: 0, y: 0, width: 48, height: 48))
     XCTAssertFalse(group.point(inside: CGPoint(x: 1, y: 1), with: nil))
     group.apply(["rtl": true, "dark": true])
@@ -190,6 +229,35 @@ final class GlassButtonGroupTests: XCTestCase {
     XCTAssertEqual((group.accessibilityElements?.first as? UIButton)?.isEnabled, false)
     button.sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(calls, ["first"])
+  }
+
+  @MainActor func testBackButtonKeepsAccessibilityAndStopsDispatchWhenDisabled() throws {
+    let group = GlassButtonGroup(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
+    var back = item("back")
+    back["label"] = "返回"
+    back["activation"] = 1
+    group.apply(["back": true, "items": [back]])
+    let button = try XCTUnwrap(group.accessibilityElements?.first as? UIButton)
+    XCTAssertEqual(button.accessibilityLabel, "返回")
+    XCTAssertTrue(button.accessibilityTraits.contains(.button))
+    XCTAssertFalse(button.canBecomeFirstResponder)
+    var activations: [Int] = []
+    group.onAction = { id in
+      if let activation = group.activation(for: id) { activations.append(activation) }
+    }
+    defer { group.onAction = nil }
+    button.sendActions(for: .primaryActionTriggered)
+    back["enabled"] = false
+    back["activation"] = nil
+    group.apply(["items": [back]])
+    XCTAssertFalse(button.isEnabled)
+    button.sendActions(for: .primaryActionTriggered)
+    back["enabled"] = true
+    back["activation"] = 2
+    group.apply(["items": [back]])
+    XCTAssertTrue(group.accessibilityElements?.first as? UIButton === button)
+    button.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(activations, [1, 2])
   }
 
   @MainActor func testMoreButtonOnlyDispatchesCurrentEnabledMenuActions() throws {

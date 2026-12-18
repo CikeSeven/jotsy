@@ -1,8 +1,8 @@
 # Apple 平台适配清单
 
-范围：`apple` 分支的 iPhone 和 iPad，代码核对至 `ba3eb89e`。更新页、应用图标和本地网络用途说明也覆盖 macOS。
+范围：`apple` 分支的 iPhone 和 iPad，含 `e97ca3cb` 后的第五阶段改动。macOS 另核对更新页、应用图标和平台能力门控。
 
-**当前进度：第四阶段，待设备验收。** 二级页标准顶栏、首页组合胶囊、系统确认框和日期时间选择器已接入。复杂表单、列表长按滑选和部分工具栏仍保留 Flutter 交互。第五、六阶段列出的是候选功能，不代表已排期。
+**当前进度：第五阶段已接入，待真机验收。** 拍照录像、HEIF 转码、媒体压缩、设备空间、定位与天气已接入。第四阶段的复杂表单、列表长按滑选和部分工具栏仍保留 Flutter 交互。第六阶段的小组件尚未开始。
 
 勾选表示已接入或完成该项检查，不代表真机通过。第一阶段两项 P0（Face ID、iPad 系统分享）和第二、三阶段的设备复测仍需补齐。
 
@@ -24,7 +24,7 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 ### P0 · 身份验证与分享
 
 - [x] **Face ID**：[Info.plist](../ios/Runner/Info.plist) 已声明 `NSFaceIDUsageDescription`，系统授权文案支持简体中文、英文、日文和俄文，默认回退英文。[设备认证服务](../lib/core/services/device_auth_service.dart) 的验证、锁定和降级策略不变。30 项相关测试通过。
-  - [ ] **待完整构建及真机验收**：完整构建 iOS 应用后，在支持 Face ID 的真机上核对首次授权文案，允许后分别解锁应用和上锁日记本。取消验证、拒绝授权或未录入面容时，确认仍按原有策略处理，未经验证不能解锁。
+  - [ ] **待真机验收**：在支持 Face ID 的真机上核对首次授权文案，允许后分别解锁应用和上锁日记本。取消验证、拒绝授权或未录入面容时，确认仍按原有策略处理，未经验证不能解锁。
 - [x] **iPad 系统分享**：原有 9 处 `share_plus` 调用已统一到 [SystemShare](../lib/core/services/system_share.dart)。分享前记录来源窗口和控件坐标，异步导出后无需再访问已卸载的控件；旋转或分屏缩放后改用当前窗口中心作为 `sharePositionOrigin`。原窗口失效时取消分享，用户取消后可重试。204 项相关测试通过。
   - 覆盖：[日记文字及文件](../lib/ui/diaries/controllers/diary_share_controller.dart)、[长图](../lib/ui/diaries/controllers/diary_long_image_delivery.dart)、[日记导出](../lib/ui/diaries/controllers/diary_export_controller.dart)、[选中文字](../lib/ui/widgets/text_selection_menu/app_text_context_menu.dart)、[AI 文字](../lib/ui/ai/controllers/ai_save_as_diary_flow.dart)、[AI 对话导出](../lib/ui/ai/controllers/ai_chat_export_flow.dart)、[思维导图](../lib/ui/mind_maps/controllers/mind_map_io_flow.dart)、[日历](../lib/ui/calendar/controllers/calendar_year_actions.dart)。
   - [ ] **待 iPad 设备验收**：竖屏、横屏和分屏下分别分享文字和文件，确认面板锚定在当前窗口内，取消后能再次分享。异步导出期间收起来源菜单、旋转设备或调整分屏大小，确认分享面板仍在窗口内正常弹出；复测 iPhone 原有分享流程。
@@ -65,8 +65,8 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 
 - [x] **共用外壳（上轮接入）**：支持液态玻璃的 iOS 26+ 开启总开关且未开高对比度时，[悬浮工具栏外壳](../lib/ui/diaries/widgets/diary_floating_toolbar_surface.dart)使用 18 dp 圆角的原生玻璃。查找栏、AI 写作面板和[导图工具坞](../lib/ui/mind_maps/widgets/mind_map_dock.dart)等仍只用[原生背景](../ios/Runner/IosLiquidGlassChannel.swift)，前景交互由 Flutter 负责。录音和发布信息面板不在本批范围。
   - **iOS 预览查找栏例外**：仅当预览实际使用多篇翻页器且翻页动效为整页淡入时，查找栏从静止到滑动、回弹或翻页结束都保留 Flutter 材质，不随滑动进度切换。单篇预览（即使偏好设为淡入）、平移和层叠翻页仍按共用外壳的条件选择材质。
-- [x] **日记与模板编辑器 · 原生常驻行（本轮接入）**：整张卡片只用一层玻璃，底行由 UIKit 绘制和响应常驻按钮，复用 `jotsy/ios_liquid_glass_buttons` 的工具栏模式。按工具 ID 经 `onAction` 调用原命令，`indent` / `outdent` 分别增加和减少缩进；“更多工具”在上方展开 Flutter 面板，不是顶栏的 UIKit 菜单。拍摄来源按钮或导入动画在常驻行时，整行回退 Flutter。
-- [x] **本轮 Widget · [常驻按钮](../test/ui/diaries/widgets/ios_liquid_glass_toolbar_buttons_test.dart)**：模拟平台通道，验证明暗主题、排序和缩放、`RenderUiKitView` 命中边界、内联面板、加粗及缩进写入、禁用与过期事件。另覆盖拍摄来源菜单回退、开关切换时组字和焦点保留，以及进入查找后旧底行事件失效。这些测试不能验证 UIKit 实际触摸和系统输入法。
+- [x] **日记与模板编辑器 · 原生常驻行（本轮接入）**：整张卡片只用一层玻璃，底行由 UIKit 绘制和响应常驻按钮，复用 `jotsy/ios_liquid_glass_buttons` 的工具栏模式。按工具 ID 经 `onAction` 调用原命令，`indent` / `outdent` 分别增加和减少缩进；“更多工具”在上方展开 Flutter 面板，不是顶栏的 UIKit 菜单。常驻图片和视频按钮使用 UIKit 来源菜单；只有导入动画在常驻行时才因加载效果回退 Flutter。
+- [x] **本轮 Widget · [常驻按钮](../test/ui/diaries/widgets/ios_liquid_glass_toolbar_buttons_test.dart)**：模拟平台通道，验证明暗主题、排序和缩放、`RenderUiKitView` 命中边界、内联面板、加粗及缩进写入、禁用与过期事件。另覆盖[拍摄来源菜单](../test/ui/diaries/widgets/ios_liquid_glass_toolbar_media_test.dart)、开关切换时组字和焦点保留，以及进入查找后旧底行事件失效。这些测试不能验证 UIKit 实际触摸和系统输入法。
 - [x] **本轮 Widget · [模板工具过滤](../test/ui/diary_templates/pages/diary_template_editor_toolbar_test.dart)**：已修复补全排序时隐藏工具重新出现的问题。原生常驻行和 Flutter “更多工具”面板均遵守模板限制和用户隐藏设置。本轮 Flutter 合并回归共 21 份测试文件，212 项全部通过。
 
 #### 本轮模拟器实测 · 新建日记原生常驻行
@@ -106,22 +106,58 @@ P0 优先处理可能阻断操作的问题；P1 修正界面与实际能力不�
 - [x] **iPhone 17 Pro 模拟器 · iOS 26.5 · 独立测试入口**：使用示例数据加载实际组件与原生通道。浅色、深色均用 XCUITest 点系统删除框“取消”，再展开首页更多 → 排序方式，检查子菜单和选中项。另检查待办改期、进入日期再返回、发表日期切到月历、确认后进入时间并切换到手输；未操作用户日记。此项不代表真机手势或全部业务页验收。
 - [ ] **弹层设备复测**：iPhone 明暗主题下复测中文输入、下拉取消、删除确认与 VoiceOver；iPad 横竖屏和分屏下检查边缘长按、子菜单进退、滚轮和输入框不被遮挡。旧系统、关闭总开关和高对比度下复测回退。
 
-## 第五至六阶段：平台能力候选项
+## 第五阶段：拍摄、媒体与地点
 
-目前能力范围以 [AppPlatform](../lib/core/services/app_platform.dart) 和[平台规则](rules/platform_desktop.md)为准。涉及现有平台限制的项目，先确定权限、数据处理和降级方案，再同步修订对应规则与测试，不能只打开入口。
+功能由 [AppPlatform](../lib/core/services/app_platform.dart) 控制，不依赖液态玻璃开关。关闭玻璃仍能拍摄和定位。新增的系统授权用途与应用文案覆盖四语，[隐私说明](privacy.html)已同步中英文。
 
-| 阶段 | 候选项 | 首次验收重点 |
+- [x] **拍照和录像**：[系统相机](../ios/Runner/DiaryCameraCapture.swift)从编辑器的图片 / 视频来源菜单进入，拍照只申请相机，录像另申请麦克风。只交付应用私有缓存中的副本，不自动写入相册。无相机、取消、拒绝和退后台不插入媒体。
+- [x] **HEIC / HEIF**：[ImageIO](../ios/Runner/ImageTranscode.swift) 根据系统解码能力转成 JPEG，方向归正，保留拍摄信息。带内嵌视频的实况照片继续走 [Motion Photo 重封装](../lib/core/services/heif_image_converter.dart)；不可解码或重封装失败保留原件。
+- [x] **图片与视频压缩**：沿用存储管理和引用替换流程。[AVFoundation](../ios/Runner/VideoTools.swift) 支持探测、缩略图、H.264 / AAC、进度与取消。多视频轨、多音轨或不支持的音频布局不转码。校验后才发布新文件；取消、失败或无明显收益不替换原件。批量取消时已完成项照常提交。
+- [x] **剩余空间**：[DeviceSpace](../ios/Runner/DeviceSpace.swift) 读取应用所在卷的总容量和可用容量，结果未知或矛盾时隐藏容量卡。应用占用以本地扫描为准，不上传设备容量。
+- [x] **定位和天气**：点定位时才申请前台授权，由 [Core Location](../ios/Runner/LocationGeocoder.swift) 解析地址；大致位置不填道路与门牌。拒绝、断网和超时保留已有内容，均可手填。关闭「自动获取地点与天气」后，选用历史地点也不查天气。
+
+### 天气配置和边界
+
+- 在忽略的 `ios/Flutter/LocalWeather.xcconfig` 可选配置 `QWEATHER_API_HOST`（和风域名，不含协议）、`QWEATHER_API_KEY` 和 `QWEATHER_CREDENTIAL_ID`。凭据会进入应用包，不能当作服务器密钥。只有有效的 Host 和 Key 同时存在时，发布页才会对空白天气自动补查和风；编辑旧日记不自动补查。
+- 普通构建没有配置时仍能定位和手填。个人非商业构建可显式加 `--dart-define=JOTSY_IOS_PERSONAL_WEATHER=true`。未配置和风时，用户主动点天气并逐次确认，才向 [Open-Meteo](https://open-meteo.com/) 发送经纬度（保留一位小数）。不发送地址或正文，不记录授权；定位、选历史地点和和风请求失败都不会静默改用此服务。
+
+### 已验证
+
+- [x] **Flutter**：自用开关开启时 33 份相关测试共 298 项通过（非全量），含明暗主题下的[原生工具栏菜单分派](../test/ui/diaries/widgets/ios_liquid_glass_toolbar_media_test.dart)、[定位开关](../test/ui/diaries/pages/ios_location_weather_test.dart)、[授权与手填竞争](../test/ui/diaries/controllers/ios_diary_meta_actions_test.dart)、取消和目标路径竞争。关闭自用天气开关再测平台门控与地点操作，14 项通过。`flutter analyze`、格式和四语 ARB 检查通过。
+- [x] **iPhone 16e 模拟器 · iOS 26.5 · Debug**：通过真实 Runner 的 14 项 XCTest，覆盖[原生菜单与常驻按钮](../ios/RunnerTests/RunnerTests.swift)（明暗主题、禁用、旧事件）、[图片转码](../ios/RunnerTests/ImageTranscodeTests.swift)、[容量](../ios/RunnerTests/DeviceSpaceTests.swift)、[竖屏无声视频转码与缩略图、取消及目标冲突](../ios/RunnerTests/VideoTranscoderTests.swift)。不代表真机相机、麦克风或硬件编码已通过。
+- [x] **交叉检查**：使用合成 MOV 样本在 macOS AVFoundation 检查旋转、音画偏移、单声道、双声道、无声、取消与暂存清理。使用柏林公开示例坐标实测个人天气服务的 HTTPS 请求与解析；未使用设备定位，未实测和风凭据。
+- [x] **自用 Release**：正式入口 `lib/main.dart` 的 iOS arm64 构建 `1.7.0 (37)` 已通过签名、目标设备描述文件、四语权限资源和容量隐私清单检查。开启逐次确认的个人天气查询，不含和风密钥。
+- [x] **iPhone 15 Pro · iOS 27.3 · Release**：经 USB 覆盖安装同版本的自签包并启动，复查进程来自新安装的应用包。未卸载或清空数据；此项仅确认安装和进程启动，以下业务与授权场景待实测。
+
+### 真机 Dogfooding（浅色与深色各走一遍）
+
+- [ ] **新建日记 → 图片 / 视频**：先取消菜单，检查键盘、焦点和常驻行；再拍照、竖屏录一段有声视频，重开日记检查方向、声音和缩略图。权限拒绝后仍可选相册；拒绝麦克风不影响拍照。
+- [ ] **选相册 HEIC / 实况照片**：检查旋转、预览和重新打开；从「这天的照片」导入实况后长按播放。保留系统相册原件。
+- [ ] **设置 → 存储管理**：核对设备容量。用测试副本分别压缩图片和视频，播放检查方向与声音；再取消一段较长视频，确认取消的原件仍可播放。
+- [ ] **纸飞机 → 详细信息 → 地点 / 天气**：允许大致位置、拒绝定位和断网后分别检查回填与手填。自用包点天气先取消再允许，确认只在允许后查询，返回或改填时不覆盖手填结果。
+
+## 平台能力核对
+
+| 能力 | iPhone / iPad | macOS |
 |---|---|---|
-| 五 | 拍照、录像 | 在正文直接拍摄并插入；取消或拒绝授权后仍能从相册选择。 |
-| 五 | HEIC / HEIF 转码 | 评估 ImageIO；检查方向、画质、重复导入和失败时原件保留。 |
-| 五 | 图片、视频压缩 | 评估 ImageIO / AVFoundation；验证压缩结果可读，取消或失败不损坏原文件。 |
-| 五 | 设备剩余空间 | 存储管理展示可用空间，读取失败时不误报为零。 |
-| 五 | 自动定位与天气 | 分别评估 Core Location 和天气服务；拒绝定位、离线时保留手动填写。 |
-| 六 | 主屏幕小组件 | 评估 WidgetKit 与共享快照；验证刷新、点击跳转及私密内容过滤。 |
-| 六 | 锁屏小组件 | 单独评估锁屏可见信息；未解锁时不泄露日记内容。 |
-| 待评估 | 日记局域网同步 | 评估发现方式、本地网络访问及组播权限；验证配对、断线和编辑冲突。 |
-| 待评估 | 后台录音 | 评估后台音频模式；真机验证锁屏、来电中断、恢复和文件完整性。 |
-| 待验证 | 后台预览隐私 | 先检查应用切换器快照是否露出敏感正文；若有泄露，优先处理并复测解锁返回。 |
+| 日记局域网同步 | 门控关闭。现有 UDP 发现依赖广播和组播，Runner 未配置所需的组播授权。 | 门控开启，已接线网络变化、休眠唤醒与 App Nap 保活；配对和实际传输待设备联验。 |
+| MCP | 可启用，服务默认关闭，启用后默认仅监听本机。局域网访问独立开启，设备权限验收见第一阶段。 | 有网络客户端及服务端沙盒权限，沿用同一开关与监听策略。 |
+| 日记录音 | 支持前台录音。退后台时暂停，回到前台后由用户继续。 | Runner 缺少麦克风用途说明和音频输入授权，隐藏录音入口。恢复门控前需补齐原生配置，在签名包上验证麦克风授权、拒绝、最小化期间采音和保存。 |
+| 待办系统日历 | 经 EventKit 写入。在用户开启联动或点权限行时申请访问。 | 同走 EventKit；Debug、Profile 和 Release 已声明日历沙盒授权。 |
+| 应用锁与生物识别 | 可用应用密码或系统验证。仅生物识别的快捷解锁还需设备已录入面容或指纹。「锁屏时上锁」和防截屏入口隐藏。 | 同样支持应用密码或系统验证；桌面提供闲置时上锁。 |
+| 媒体与分享 | 系统分享面板、保存到相册与正文内嵌视频可用。 | 系统分享和正文内嵌视频可用，保存走「另存为」。存储管理仍可查看应用占用与清理，拍摄、转码、媒体压缩和自动地点入口隐藏。 |
+
+- [ ] **系统日历与桌面替代验收**　在 iPhone 和 Mac 上分别允许和拒绝日历完整访问，核对接受后创建的提醒，以及完成待办后清理对应日程。Mac 上复测「另存为」、系统分享和已有视频内嵌播放，分别检查浅色和深色主题。
+
+## 第六阶段与后续候选
+
+| 项目 | 当前状态 | 待决定或验证 |
+|---|---|---|
+| 主屏幕小组件 | 尚未开始。Apple Runner 无 WidgetKit 扩展和共享快照接线，应用隐藏设置入口且不发布快照。 | 确定首批组件和可共享字段，再验证刷新、点击跳转与私密内容过滤。macOS 是否纳入需单独确定。 |
+| 锁屏小组件 | 尚未开始。 | 单独确定锁屏可见信息和点按行为，验收设备锁定时显示的内容。 |
+| iOS 日记局域网同步 | 尚未接入。MCP 已有本地网络用途说明。 | 确定继续使用现有发现协议还是采用其他发现方式，核对相应权限；真机验证拒绝权限、配对、断线和编辑冲突。 |
+| iOS 后台录音 | 尚未接入。Runner 未声明后台音频模式。 | 确定是否支持和中断后如何恢复；如接入，真机验证锁屏、来电、续录与文件完整性。 |
+| iOS 应用切换器预览 | 尚未接入专用遮罩。现有应用锁按配置和 Flutter 生命周期上锁。 | 在 iPhone 和 iPad 用测试日记检查应用锁关闭、「离开后从不」与「立即」三种设置下的切换器预览，覆盖已解锁的上锁日记本、明暗主题和 iPad 分屏。根据快照结果和隐私范围决定遮挡策略，复测切回应用后的解锁。 |
 
 ## 每批界面改动的回归检查
 

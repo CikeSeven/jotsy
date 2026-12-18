@@ -52,7 +52,7 @@ class DiaryCreatePrefs {
   /// 进入发布页时是否自动展开下方的详细信息面板（默认开）。
   final bool expandPublishPanel;
 
-  /// 写日记时是否允许自动获取地点与天气（默认开；仅 Android 有定位与天气服务）。
+  /// 写日记时是否允许自动获取地点与天气（默认开；仅手机提供）。
   final bool autoLocation;
 
   /// 按返回时直接发表。

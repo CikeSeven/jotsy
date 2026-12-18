@@ -146,31 +146,34 @@ void main() {
     );
   }, variant: _ios);
 
-  testWidgets('拍摄来源按钮移入常驻行后整行回退，旧事件不再生效，Flutter 来源菜单仍可用', (tester) async {
+  testWidgets('图片移入更多后撤销旧原生菜单，常驻行仍用 UIKit，面板内用 Flutter 选来源', (tester) async {
     final picked = <DiaryMediaKind>[];
     final captured = <DiaryMediaKind>[];
     final panel = await pumpColorPanel(
       tester,
-      order: kDefaultDiaryToolbarOrder,
-      onCameraPressed: captured.add,
-      onMediaPressed: picked.add,
-      wrapToolbar: withDiaryToolbarPresence,
-    );
-    final old = harness.buttons.single;
-    await pumpColorPanel(
-      tester,
-      reuse: panel,
       order: const [DiaryToolbarItem.image],
       onCameraPressed: captured.add,
       onMediaPressed: picked.add,
       wrapToolbar: withDiaryToolbarPresence,
     );
-    expect(tester.widget<UiKitView>(_native).viewType, glassIslandType);
-    expect(find.byTooltip('加粗'), findsOneWidget);
-    expect(find.byTooltip(colorPanelMoreTooltip), findsOneWidget);
-    await old.send('onAction', 'bold');
+    final row = harness.buttons.single;
+    final oldCapture = (row.item('image')['menu'] as List).last['id'];
+    await pumpColorPanel(
+      tester,
+      reuse: panel,
+      order: kDefaultDiaryToolbarOrder,
+      onCameraPressed: captured.add,
+      onMediaPressed: picked.add,
+      wrapToolbar: withDiaryToolbarPresence,
+    );
+    expect(tester.widget<UiKitView>(_native).viewType, glassButtonsType);
+    expect(harness.buttons.single, same(row));
+    expect(row.items.map((item) => item['id']), isNot(contains('image')));
+    expect(row.item('more').containsKey('menu'), isFalse);
+    await row.send('onMenuAction', oldCapture);
+    await row.send('onAction', 'more');
     await tester.pumpAndSettle();
-    expect(colorPanelAttributesAt(panel.controller, 0), isNull);
+    expect(captured, isEmpty);
     await tester.tap(find.byTooltip('插入图片'));
     await tester.pumpAndSettle();
     expect(find.text('从相册选择'), findsOneWidget);

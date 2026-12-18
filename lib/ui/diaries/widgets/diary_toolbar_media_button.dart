@@ -36,30 +36,45 @@ class DiaryToolbarMediaSourceButton extends StatelessWidget {
   final VoidCallback onCapture;
   final DiaryToolbarMediaButtonBuilder builder;
 
+  /// Flutter 锚点和 UIKit 常驻按钮共用来源、顺序与动作；原生端只选择，
+  /// 不自行打开相册或相机。
+  static List<Widget> menuItems(
+    AppLocalizations l10n, {
+    required DiaryMediaKind kind,
+    required VoidCallback onPickFromLibrary,
+    required VoidCallback onCapture,
+  }) {
+    final video = kind == DiaryMediaKind.video;
+    return [
+      ExpressiveMenuItem(
+        leadingIcon: FaIcon(
+          video ? FontAwesomeIcons.film : FontAwesomeIcons.images,
+        ),
+        onPressed: onPickFromLibrary,
+        child: Text(l10n.diaryMediaFromLibrary),
+      ),
+      ExpressiveMenuItem(
+        leadingIcon: FaIcon(
+          video ? FontAwesomeIcons.video : FontAwesomeIcons.camera,
+        ),
+        onPressed: onCapture,
+        child: Text(
+          video ? l10n.diaryMediaRecordVideo : l10n.diaryMediaTakePhoto,
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final video = kind == DiaryMediaKind.video;
     return ExpressiveMenuAnchor(
       placement: ExpressiveMenuPlacement.start,
-      menuChildren: [
-        ExpressiveMenuItem(
-          leadingIcon: FaIcon(
-            video ? FontAwesomeIcons.film : FontAwesomeIcons.images,
-          ),
-          onPressed: onPickFromLibrary,
-          child: Text(l10n.diaryMediaFromLibrary),
-        ),
-        ExpressiveMenuItem(
-          leadingIcon: FaIcon(
-            video ? FontAwesomeIcons.video : FontAwesomeIcons.camera,
-          ),
-          onPressed: onCapture,
-          child: Text(
-            video ? l10n.diaryMediaRecordVideo : l10n.diaryMediaTakePhoto,
-          ),
-        ),
-      ],
+      menuChildren: menuItems(
+        context.l10n,
+        kind: kind,
+        onPickFromLibrary: onPickFromLibrary,
+        onCapture: onCapture,
+      ),
       builder: (context, menu, _) =>
           builder(context, menu.toggle, menu.isExpanded),
     );

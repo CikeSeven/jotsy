@@ -10,6 +10,7 @@ struct GlassAction: Equatable {
   let id: String
   let label: String
   let enabled: Bool
+  let activation: Int?
   let selected: Bool?
   let codePoint: Int
   let fontFamily: String
@@ -29,19 +30,19 @@ struct GlassAction: Equatable {
     self.id = id
     self.label = label
     self.enabled = enabled
+    activation = toolbar ? nil : row["activation"] as? Int
     selected = toolbar ? nil : row["selected"] as? Bool
     self.codePoint = codePoint
     fontFamily = family
     self.size = size
     self.color = color.uint32Value
+    // 工具栏的来源菜单与顶栏共用版本化动作；「更多」不带 menu，仍回到内联面板。
+    menu = (row["menu"] as? [[String: Any]]).map(GlassMenu.init)
     if toolbar {
-      // “更多”也只是普通动作，回到编辑器原有的内联面板，绝不弹顶栏菜单。
       guard let slot = GlassToolbarSlot(row) else { return nil }
       self.slot = slot
-      menu = nil
     } else {
       slot = nil
-      menu = (row["menu"] as? [[String: Any]]).map(GlassMenu.init)
     }
   }
 
@@ -63,9 +64,8 @@ struct GlassAction: Equatable {
     button.configuration = configuration
     button.isEnabled = enabled && menu?.isEmpty != true
     button.accessibilityLabel = label
-    if !back, slot == nil {
-      // 全选标记由 Flutter 提供图形与颜色，只向 VoiceOver 传达选中态。
-      if selected == true {
+    if !back {
+      if (slot?.selected ?? selected) == true {
         button.accessibilityTraits.insert(.selected)
       } else {
         button.accessibilityTraits.remove(.selected)

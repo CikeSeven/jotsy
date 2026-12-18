@@ -147,7 +147,8 @@
             <table>
               <thead><tr><th>场景</th><th>访问对象</th><th>发送的内容</th></tr></thead>
               <tbody>
-              <tr><td>自动获取地点与天气（可关闭，也可手动填写）</td><td>高德地图、和风天气</td><td>当前坐标</td></tr>
+              <tr><td>自动获取地点与天气（可关闭，也可手动填写）</td><td>高德地图（Android）、Apple 系统地址服务（iOS）、和风天气</td><td>当前位置或所选地点的坐标</td></tr>
+              <tr><td>iOS 个人构建可选天气查询（每次单独确认）</td><td><a href="https://open-meteo.com/">Open-Meteo</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）</td><td>经纬度四舍五入至小数点后一位，不发送地址或正文</td></tr>
               <tr><td>网盘备份与恢复</td><td>你自己配置的 WebDAV / S3 服务，或你授权的网盘（Google Drive、OneDrive、Dropbox、百度网盘、阿里云盘）</td><td>你选择上传的备份文件</td></tr>
               <tr><td>检查与下载更新</td><td>GitHub Releases 及其镜像</td><td>不含任何日记数据</td></tr>
               <tr><td>从手机厂商或 WPS 云端导入笔记</td><td>对应厂商的官方网站</td><td>你在其官网完成的登录；登录状态只用于本次读取，导入结束后即清除</td></tr>
@@ -190,19 +191,19 @@
           <h2 id="zh-permissions">权限</h2>
           <ul>
             <li>网络：用于上述联网功能。</li>
-            <li>麦克风：仅在你录音时使用。</li>
+            <li>麦克风：仅在你录音或拍摄有声视频时使用。</li>
             <li>位置（可选）：仅在你开启自动获取地点与天气时使用。</li>
             <li>照片、视频与文件：仅在你选择插入或导入时访问你选中的内容。</li>
             <li>相册照片与视频（可选）：补写过去某天的日记时，在你点按「允许访问」后列出相册里那天拍的照片和视频，供你预览并挑选插入；只申请图片与视频的读取权限，不读取音频与照片的位置信息，预览只在设备上进行，也不会改动相册中的原文件。</li>
             <li>安装应用：仅用于应用内更新，把通过大小、校验值与签名核对的安装包交给系统安装器。</li>
-            <li>相机（可选，仅 Android）：只在你扫描局域网同步的配对二维码时使用；画面只在设备上识别，不会保存或发送。</li>
+            <li>相机（可选）：用于你主动发起的拍照或录像，拍摄结果不会自动存入系统相册。Android 还可扫描局域网同步的配对二维码，扫码画面只在本机识别，不保存或发送。</li>
             <li>本地网络（Apple 设备，可选）：用于你主动开启的 MCP 局域网访问；在 Mac 上也用于发现设备和同步已配对设备的日记。</li>
             <li>Wi-Fi 状态与组播（局域网）：仅用于局域网同步时发现同一网络里的 Jotsy 设备。</li>
             <li>通知、闹钟与忽略电池优化（可选）：用于按时推送你设置的待办提醒、每日摘要与专注计时结束提醒，以及在你配对设备并开启“后台同步”时维持局域网后台同步连接；所有调度与连接均仅限本机或局域网，不经外部服务器。</li>
           </ul>
 
           <h2 id="zh-third">第三方服务</h2>
-          <p>使用上述联网功能时，相关服务（高德地图、和风天气、GitHub 及其镜像、各网盘与云服务、你配置的 AI 服务）会按其各自的隐私政策处理请求。Jotsy 不包含广告或第三方统计 SDK。</p>
+          <p>使用上述联网功能时，相关服务（高德地图、Apple、和风天气、Open-Meteo、GitHub 及其镜像、各网盘与云服务、你配置的 AI 服务）会按其各自的隐私政策处理请求。Jotsy 不包含广告或第三方统计 SDK。</p>
 
           <h2 id="zh-children">儿童</h2>
           <p>Jotsy 不面向儿童收集任何信息，也不会收集任何人的个人信息。</p>
@@ -227,7 +228,8 @@
             <table>
               <thead><tr><th>Feature</th><th>Contacted service</th><th>What is sent</th></tr></thead>
               <tbody>
-              <tr><td>Automatic location and weather (optional; can be entered manually)</td><td>Amap, QWeather</td><td>Current coordinates</td></tr>
+              <tr><td>Automatic location and weather (optional; can be entered manually)</td><td>Amap (Android), Apple address lookup (iOS), QWeather</td><td>Coordinates of your current or selected location</td></tr>
+              <tr><td>Optional weather lookup in personal iOS builds (confirmed each time)</td><td><a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</td><td>Coordinates rounded to one decimal place, not your address or diary text</td></tr>
               <tr><td>Cloud backup and restore</td><td>The WebDAV / S3 service you configure, or a drive you authorize (Google Drive, OneDrive, Dropbox, Baidu Netdisk, Alipan)</td><td>The backup files you choose to upload</td></tr>
               <tr><td>Checking for and downloading updates</td><td>GitHub Releases and mirrors</td><td>No diary data</td></tr>
               <tr><td>Import notes from phone-maker or WPS clouds</td><td>The vendor's official website</td><td>The sign-in you complete on that site; the session is used only for this import and cleared afterwards</td></tr>
@@ -269,19 +271,19 @@
           <h2 id="en-permissions">Permissions</h2>
           <ul>
             <li>Network: for the online features above.</li>
-            <li>Microphone: only while you record audio.</li>
+            <li>Microphone: only while you record audio or capture video with sound.</li>
             <li>Location (optional): only when automatic location and weather is turned on.</li>
             <li>Photos, videos and files: only the items you pick to insert or import.</li>
             <li>Photo library (optional): when you write an entry for a past day, Jotsy lists the photos and videos you took that day for you to preview and add, only after you tap "Allow access". It asks for image and video access only, never reads audio or photo locations, previews them on the device only, and never changes the originals.</li>
             <li>Install apps: only for in-app updates, to hand a package that passed the size, checksum and signature checks to the system installer.</li>
-            <li>Camera (optional, Android only): only while you scan a LAN sync pairing QR code. Frames are processed on the device and never stored or sent.</li>
+            <li>Camera (optional): when you choose to take photos or record videos. Captures are not automatically saved to your photo library. On Android you can also scan LAN sync pairing codes. Scanning frames are processed on-device and never stored or sent.</li>
             <li>Local network (Apple devices, optional): used when you enable LAN access for MCP. On Mac, it also lets Jotsy discover devices and sync entries with paired devices.</li>
             <li>Wi-Fi state and multicast (local network): only for LAN sync, to find Jotsy devices on the same network.</li>
             <li>Notifications, alarms and battery optimization exemption (optional): used to deliver to-do reminders, daily digests and focus timer alerts on time, and—when paired with "Background sync" enabled—to keep local LAN sync active in the background. Everything stays on your device or local network and never contacts external servers.</li>
           </ul>
 
           <h2 id="en-third">Third-party services</h2>
-          <p>When you use the online features above, the services involved (Amap, QWeather, GitHub and its mirrors, the drives and clouds you use, and the AI service you configure) handle the requests under their own privacy policies. Jotsy contains no advertising or third-party analytics SDKs.</p>
+          <p>When you use the online features above, the services involved (Amap, Apple, QWeather, Open-Meteo, GitHub and its mirrors, the drives and clouds you use, and the AI service you configure) handle the requests under their own privacy policies. Jotsy contains no advertising or third-party analytics SDKs.</p>
 
           <h2 id="en-children">Children</h2>
           <p>Jotsy does not collect information from children, or from anyone else.</p>

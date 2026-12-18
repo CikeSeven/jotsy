@@ -317,14 +317,20 @@ void main() {
     final newChat = group.items.singleWhere(
       (item) => item['label'] == 'New chat',
     );
-    await group.send('onAction', newChat['id']);
+    final oldNewChat = group.actionEvent(newChat['id'] as String);
+    await group.send('onAction', oldNewChat);
     expect(started, 1);
     await pumpGlassIsland(tester, actions(true));
     expect(topBarGlassRect(tester, _native).size, const Size.square(48));
     expect(group.items, hasLength(1));
     expect(group.items.single['id'], isNot(newChat['id']));
-    await group.send('onAction', newChat['id']);
+    await group.send('onAction', oldNewChat);
     expect(started, 1);
+    await pumpGlassIsland(tester, actions(false));
+    await group.send('onAction', oldNewChat);
+    expect(started, 1);
+    await group.send('onAction', newChat['id']);
+    expect(started, 2);
     expect(harness.buttons.single, same(group));
     expect(harness.backgrounds, isEmpty);
   }, variant: _ios);

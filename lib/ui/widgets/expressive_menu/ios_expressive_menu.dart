@@ -39,7 +39,7 @@ class IosExpressiveMenu {
     final result = <Map<String, Object>>[];
     for (final (index, item) in items.indexed) {
       final id = '$prefix:$index';
-      if (item is ExpressiveMenuDivider) {
+      if (item.runtimeType == ExpressiveMenuDivider) {
         result.add({'kind': 'divider', 'id': id});
         continue;
       }
@@ -48,7 +48,10 @@ class IosExpressiveMenu {
       final row = <String, Object>{'id': id};
       switch (item) {
         case ExpressiveMenuItem():
-          if (item.secondary != null ||
+          if (item.runtimeType != ExpressiveMenuItem ||
+              item.focusNode != null ||
+              item.highlighted ||
+              item.secondary != null ||
               item.onSecondaryPressed != null ||
               item.trailingIcon != null) {
             return null;
@@ -59,8 +62,9 @@ class IosExpressiveMenu {
           if (callback != null) _actions[id] = callback;
           final summary = item.summary;
           if (summary != null) {
-            if (summary is! Text || summary.data == null) return null;
-            row['summary'] = summary.data!;
+            final label = _plainLabel(summary);
+            if (label == null) return null;
+            row['summary'] = label;
           }
           row.addAll({
             'kind': 'action',
@@ -70,7 +74,10 @@ class IosExpressiveMenu {
             'closeOnActivate': item.closeOnActivate,
           });
         case ExpressiveSubmenuItem():
-          if (item.onCollapseRequest != null) return null;
+          if (item.runtimeType != ExpressiveSubmenuItem ||
+              item.onCollapseRequest != null) {
+            return null;
+          }
           child = item.child;
           leading = item.leadingIcon;
           final children = _encode(item.menuChildren, id);
@@ -85,20 +92,37 @@ class IosExpressiveMenu {
         default:
           return null;
       }
-      if (child is! Text || child.data == null) return null;
-      row['label'] = child.data!;
+      final label = _plainLabel(child);
+      if (label == null) return null;
+      row['label'] = label;
       if (leading != null) {
         if (leading is! FaIcon) return null;
         final glyph = leading.icon;
-        if (glyph == null || glyph.fontFamily == null) return null;
+        final size = leading.size ?? ExpressiveMenuRowMetrics.iconSize;
+        if (glyph?.fontPackage != 'font_awesome_flutter' ||
+            glyph?.fontFamily == null ||
+            !size.isFinite ||
+            size <= 0 ||
+            size > 48) {
+          return null;
+        }
         row.addAll({
-          'fontFamily': glyph.fontFamily!,
+          'fontFamily': glyph!.fontFamily!,
           'codePoint': glyph.codePoint,
-          'size': leading.size ?? ExpressiveMenuRowMetrics.iconSize,
+          'size': size,
         });
       }
       result.add(row);
     }
     return result;
   }
+
+  // UIKit 直接读出标题和说明。自定义读屏文字需要保留在原 Flutter 条目中。
+  static String? _plainLabel(Widget widget) =>
+      widget.runtimeType == Text &&
+          widget is Text &&
+          (widget.semanticsLabel == null ||
+              widget.semanticsLabel == widget.data)
+      ? widget.data
+      : null;
 }

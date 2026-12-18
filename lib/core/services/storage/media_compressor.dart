@@ -10,12 +10,9 @@ import 'storage_usage_models.dart';
 
 /// 压缩与媒体信息的平台能力（docs/rules/storage.md）。
 ///
-/// 只有 Android 有实现（[AppPlatform.supportsMediaCompression]）：图片经
-/// `com.jotsy.diary/image_transcode` 的 `compress`（系统 ImageDecoder 按目标
-/// 尺寸解码、JPEG 编码、照搬拍摄时间与 GPS 等 EXIF），视频经
-/// `com.jotsy.diary/video_tools`（Media3 Transformer 转 H.264 / AAC 的 MP4，
-/// MediaMetadataRetriever 读元数据与取帧，StatFs 读设备空间）。桌面不提供
-/// 压缩，[UnsupportedMediaCompressor] 一律返回“做不到”。
+/// 手机共用 image_transcode 与 video_tools 的参数契约。Android 交给
+/// ImageDecoder / Media3；iOS 交给 ImageIO / AVFoundation。两个平台都
+/// 只向新文件写入，引用替换及回收由存储管理负责，桌面不注册原生通道。
 ///
 /// 所有方法都不抛出：失败返回 false / null，由调用方计为跳过。
 abstract interface class MediaCompressor {
@@ -57,13 +54,19 @@ abstract interface class MediaCompressor {
 /// 压缩流程的取消信号：取消后正在进行的视频转码会被中止。
 class StorageCancelToken {
   final Completer<void> _cancelled = Completer<void>();
+  final _listeners = <VoidCallback>{};
 
   bool get isCancelled => _cancelled.isCompleted;
 
   Future<void> get whenCancelled => _cancelled.future;
 
   void cancel() {
-    if (!isCancelled) _cancelled.complete();
+    if (isCancelled) return;
+    _cancelled.complete();
+    for (final listener in _listeners) {
+      listener();
+    }
+    _listeners.clear();
   }
 }
 
@@ -108,22 +111,23 @@ class UnsupportedMediaCompressor implements MediaCompressor {
   }) async => false;
 }
 
-/// 本平台的压缩器：Android 为原生实现，其余平台为 [UnsupportedMediaCompressor]。
+/// 本平台的压缩器：Android 与 iOS 为原生实现，其余平台为 [UnsupportedMediaCompressor]。
 ///
-/// 除了 [AppPlatform] 还要运行时 `Platform.isAndroid`：widget 测试默认按
+/// 除了 [AppPlatform] 还要核对实际运行平台：widget 测试默认按
 /// Android 跑，但原生通道只在真机工程里注册。
 ///
 /// 原生实现全应用只建一个：它在视频通道上登记进度回调的处理器，通道只认
 /// 最后登记的那个——存储管理与正文视频小图（[VideoPosterCache]）各建一个时，
 /// 压缩进度会被后建的那个吞掉。
 MediaCompressor createPlatformMediaCompressor() =>
-    AppPlatform.supportsMediaCompression && Platform.isAndroid
+    AppPlatform.supportsMediaCompression &&
+        (Platform.isAndroid || Platform.isIOS)
     ? _nativeCompressor ??= NativeMediaCompressor()
     : const UnsupportedMediaCompressor();
 
 NativeMediaCompressor? _nativeCompressor;
 
-/// Android 原生实现（见类型说明）。
+/// 手机原生实现（见类型说明）。
 class NativeMediaCompressor implements MediaCompressor {
   NativeMediaCompressor() {
     _videoChannel.setMethodCallHandler(_onCall);
@@ -151,7 +155,9 @@ class NativeMediaCompressor implements MediaCompressor {
     if (arguments is! Map) return null;
     final id = arguments['id'];
     final value = arguments['value'];
-    if (id is int && value is num) _progress[id]?.call(value.toDouble());
+    if (id is int && value is num && value >= 0 && value <= 1) {
+      _progress[id]?.call(value.toDouble());
+    }
     return null;
   }
 
@@ -163,14 +169,27 @@ class NativeMediaCompressor implements MediaCompressor {
     );
     final total = result?['total'];
     final free = result?['free'];
-    if (total is! int || free is! int || total <= 0) return null;
+    // 查询失败或两次采样矛盾时隐藏容量卡；真正的 0 可用空间仍要显示。
+    if (total is! int ||
+        free is! int ||
+        total <= 0 ||
+        free < 0 ||
+        free > total) {
+      return null;
+    }
     final code = result?['appBytes'];
     final data = result?['dataBytes'];
+    final validAppUsage =
+        code is int &&
+        data is int &&
+        code >= 0 &&
+        data >= 0 &&
+        code <= total - data;
     return StorageDeviceSpace(
       totalBytes: total,
       freeBytes: free,
-      appCodeBytes: code is int ? code : null,
-      appDataBytes: data is int ? data : null,
+      appCodeBytes: validAppUsage ? code : null,
+      appDataBytes: validAppUsage ? data : null,
     );
   }
 
@@ -225,7 +244,10 @@ class NativeMediaCompressor implements MediaCompressor {
       'maxSide': preset.maxSide,
       'quality': preset.quality,
     });
-    return result != null;
+    return switch (result) {
+      {'width': int width, 'height': int height} => width > 0 && height > 0,
+      _ => false,
+    };
   }
 
   @override
@@ -236,13 +258,16 @@ class NativeMediaCompressor implements MediaCompressor {
     void Function(double progress)? onProgress,
     StorageCancelToken? cancel,
   }) async {
+    if (cancel?.isCancelled ?? false) return false;
     final id = _nextJob++;
     if (onProgress != null) _progress[id] = onProgress;
-    unawaited(
-      cancel?.whenCancelled.then(
-        (_) => _invoke<Object?>(_videoChannel, 'cancel', {'id': id}),
-      ),
-    );
+    // 批量任务共用令牌。只通知仍在转码的任务，先摘掉进度回调再等待原生清理。
+    void cancelJob() {
+      _progress.remove(id);
+      unawaited(_invoke<Object?>(_videoChannel, 'cancel', {'id': id}));
+    }
+
+    cancel?._listeners.add(cancelJob);
     try {
       return await _invoke<bool>(_videoChannel, 'transcode', {
             'id': id,
@@ -254,6 +279,7 @@ class NativeMediaCompressor implements MediaCompressor {
           }) ??
           false;
     } finally {
+      cancel?._listeners.remove(cancelJob);
       _progress.remove(id);
     }
   }
@@ -264,7 +290,8 @@ class NativeMediaCompressor implements MediaCompressor {
     Object? arguments,
   ]) async {
     try {
-      return await channel.invokeMethod<T>(method, arguments);
+      final result = await channel.invokeMethod<Object?>(method, arguments);
+      return result is T ? result : null;
     } on PlatformException catch (error) {
       debugPrint('Media tools $method failed: ${error.code} ${error.message}');
       return null;

@@ -27,6 +27,7 @@ Future<DateTime?> showAppDatePicker({
   final last = DateUtils.dateOnly(lastDate);
   // Cupertino 年轮从公元 1 年起。更早的存量日期保留原选择器的边界处理。
   if (first.year >= 1 && IosLiquidGlassScope.enabledForOverlay(context)) {
+    final caller = ModalRoute.of(context);
     final result = await _showWheel(
       context,
       title: helpText ?? context.l10n.autoT0177,
@@ -36,7 +37,9 @@ Future<DateTime?> showAppDatePicker({
       first: first,
       last: last,
     );
-    if (result == null || !context.mounted) return null;
+    if (result == null || !context.mounted || caller?.isCurrent == false) {
+      return null;
+    }
     date = DateUtils.dateOnly(result.value);
     if (!result.alternate) return date;
   }
@@ -61,15 +64,18 @@ Future<TimeOfDay?> showAppTimePicker({
   var time = initialTime;
   final wheel = IosLiquidGlassScope.enabledForOverlay(context);
   if (wheel) {
+    final caller = ModalRoute.of(context);
     final material = MaterialLocalizations.of(context);
     final result = await _showWheel(
       context,
       title: helpText ?? material.timePickerDialHelpText,
       // 滚轮只表达时分，不以“今天”为锚点，避免夏令时跳过某个小时。
-      initial: DateTime(2000, 1, 1, time.hour, time.minute),
+      initial: DateTime.utc(2000, 1, 1, time.hour, time.minute),
       use24Hour: force24Hour || iosUses24Hours(context),
     );
-    if (result == null || !context.mounted) return null;
+    if (result == null || !context.mounted || caller?.isCurrent == false) {
+      return null;
+    }
     time = TimeOfDay.fromDateTime(result.value);
     if (!result.alternate) return time;
   }
@@ -120,7 +126,7 @@ Future<_WheelResult?> _showWheel(
           initial: TimeOfDay.fromDateTime(initial),
           use24Hour: use24Hour,
           title: title,
-        ).map((time) => DateTime(2000, 1, 1, time.hour, time.minute));
+        ).map((time) => DateTime.utc(2000, 1, 1, time.hour, time.minute));
   return showAppModalBottomSheet<_WheelResult>(
     context: context,
     iosSheet: sheet.map((value) => (value: value, alternate: false)),

@@ -11,13 +11,8 @@ extension _DiaryFloatingToolbarNative on _DiaryFloatingToolbarState {
     DiaryToolbarMoreButton? more,
     Widget fallback,
   ) {
-    // 拍摄来源锚点和导入动画不能降级为单个图标。仅在常驻时回退，
-    // 收在「更多」里不影响底行。
-    if (actions.any(
-      (action) => _cameraKindFor(action.tool) != null || action.loading,
-    )) {
-      return fallback;
-    }
+    // 导入动画仍由 Flutter 绘制；收在「更多」里的加载项不影响底行。
+    if (actions.any((action) => action.loading)) return fallback;
     final scale = _scale;
     final extent = diaryToolbarButtonExtent(scale);
     final cell = layout.hasOverflow ? _overflowCellWidth(layout, width) : null;
@@ -26,6 +21,14 @@ extension _DiaryFloatingToolbarNative on _DiaryFloatingToolbarState {
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final size = kDiaryToolbarIconSize * scale;
+    final controller = widget.controller;
+    // 查找和段落选择先改变会话，下一帧才撤下原生行。期间不能执行旧按钮。
+    bool canActivate() =>
+        mounted &&
+        identical(widget.controller, controller) &&
+        !controller.find.isOpen &&
+        !controller.blockSelection.isActive;
+
     final listeners = <Listenable>{
       for (final action in actions) ?action.listenable,
       if (more != null) more.controller,
@@ -53,6 +56,32 @@ extension _DiaryFloatingToolbarNative on _DiaryFloatingToolbarState {
         for (final (index, slot) in slots.indexed) {
           final action = slot.action;
           final snapshot = snapshots[index].state;
+          final callback = action.callback(
+            context,
+            snapshot,
+            outdent: slot.outdent,
+          );
+          // 只有原本可点的媒体按钮才有来源菜单。禁用时撤销整份菜单。
+          IosExpressiveMenu? menu;
+          final kind = _cameraKindFor(action.tool);
+          if (kind != null && callback != null) {
+            final capture = widget.onCameraPressed!;
+            // 导入开始后到下一帧撤销菜单前，可能还有 UIKit 事件在途。
+            // 重新读取同一工具的可用状态，不依赖构建时的忙碌快照。
+            VoidCallback whenEnabled(VoidCallback select) => () {
+              if (_toolAction(action.tool).snapshot().enabled) select();
+            };
+
+            menu = IosExpressiveMenu.tryCreate(
+              DiaryToolbarMediaSourceButton.menuItems(
+                l10n,
+                kind: kind,
+                onPickFromLibrary: whenEnabled(callback),
+                onCapture: whenEnabled(() => capture(kind)),
+              ),
+            );
+            if (menu == null) return row = fallback;
+          }
           items.add(
             IosGlassToolbarItem(
               id: slot.outdent ? 'outdent' : action.tool.storageKey,
@@ -69,11 +98,15 @@ extension _DiaryFloatingToolbarNative on _DiaryFloatingToolbarState {
               selected: snapshot.active,
               selectedColor: colors.primaryContainer,
               dotColor: snapshots[index].marker,
-              onPressed: action.callback(
-                context,
-                snapshot,
-                outdent: slot.outdent,
-              ),
+              menu: menu,
+              onPressed: menu == null && callback != null
+                  ? () {
+                      if (canActivate() &&
+                          action.snapshot(outdent: slot.outdent).enabled) {
+                        callback();
+                      }
+                    }
+                  : null,
             ),
           );
         }
@@ -93,7 +126,9 @@ extension _DiaryFloatingToolbarNative on _DiaryFloatingToolbarState {
               selectedColor: colors.primaryContainer,
               dotColor: dot ? colors.primary : null,
               value: dot ? l10n.diaryToolbarMoreToolsActive : null,
-              onPressed: more.onPressed,
+              onPressed: () {
+                if (canActivate()) more.onPressed();
+              },
             ),
           );
         }

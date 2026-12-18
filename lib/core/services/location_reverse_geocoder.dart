@@ -89,6 +89,7 @@ class _AmapReverseGeocoder {
     try {
       final body = await (() async {
         final request = await client.getUrl(uri);
+        request.followRedirects = false;
         final response = await request.close();
         if (response.statusCode != HttpStatus.ok) {
           throw LocationResolveException(
@@ -103,10 +104,9 @@ class _AmapReverseGeocoder {
         throw const FormatException('Expected a JSON object.');
       }
       if (decoded['status']?.toString() != '1') {
-        throw LocationResolveException(
+        throw const LocationResolveException(
           type: LocationResolveErrorType.apiError,
-          message:
-              'AMap rejected request: ${decoded['infocode']} ${decoded['info']}',
+          message: 'AMap rejected request.',
         );
       }
       return decoded;

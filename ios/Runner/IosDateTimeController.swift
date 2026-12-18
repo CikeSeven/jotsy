@@ -14,6 +14,7 @@ import UIKit
     private let input = UIStackView()
     private let hours = UITextField()
     private let minutes = UITextField()
+    private var modeToggle: UIBarButtonItem?
     private var uses24Hours: Bool { configuration["use24Hour"] as? Bool == true }
     private lazy var period = UISegmentedControl(items: [calendar.amSymbol, calendar.pmSymbol])
 
@@ -53,10 +54,12 @@ import UIKit
 
     private func date(_ parts: [Int]?) -> Date? {
       guard let parts else { return nil }
-      if isDay, parts.count == 3 {
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+      if isDay, parts.count == 3, (1...9999).contains(parts[0]) {
+        let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
+        guard components.isValidDate(in: calendar) else { return nil }
+        return calendar.date(from: components)
       }
-      if !isDay, parts.count == 2 {
+      if !isDay, parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) {
         return calendar.date(
           from: DateComponents(year: 2000, month: 1, day: 1, hour: parts[0], minute: parts[1]))
       }
@@ -81,62 +84,82 @@ import UIKit
           style: .plain, target: self, action: #selector(switchMode))
         toggle.accessibilityLabel = configuration["alternate"] as? String
         navigationItem.rightBarButtonItems = [done, toggle]
+        modeToggle = toggle
       }
-      // 矮屏和分屏允许系统日历纵向滚动，不能把月份或最后一周裁掉。
+      // 日历与手输共用滚动区，分屏或键盘盖住一部分面板时仍能滚到所有控件。
       let scroll = UIScrollView()
       scroll.translatesAutoresizingMaskIntoConstraints = false
       view.addSubview(scroll)
-      picker.translatesAutoresizingMaskIntoConstraints = false
-      scroll.addSubview(picker)
+      let content = UIStackView(arrangedSubviews: [picker])
+      content.axis = .vertical
+      content.translatesAutoresizingMaskIntoConstraints = false
+      scroll.addSubview(content)
       let guide = scroll.contentLayoutGuide
+      let safeArea = view.safeAreaLayoutGuide
+      let bottom = scroll.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor)
+      bottom.priority = .defaultHigh
+      let aboveKeyboard = scroll.bottomAnchor.constraint(
+        lessThanOrEqualTo: view.keyboardLayoutGuide.topAnchor)
+      aboveKeyboard.priority = UILayoutPriority(999)
       NSLayoutConstraint.activate([
-        scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-        scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-        scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-        scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-        picker.topAnchor.constraint(equalTo: guide.topAnchor),
-        picker.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
-        picker.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
-        picker.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
-        picker.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -24),
+        scroll.topAnchor.constraint(equalTo: safeArea.topAnchor),
+        scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 0),
+        bottom,
+        scroll.bottomAnchor.constraint(lessThanOrEqualTo: safeArea.bottomAnchor),
+        aboveKeyboard,
+        scroll.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+        scroll.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
+        content.topAnchor.constraint(equalTo: guide.topAnchor),
+        content.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+        content.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 12),
+        content.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -12),
+        content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -24),
       ])
-      if !isDay { installInput() }
+      if !isDay {
+        installInput()
+        content.addArrangedSubview(input)
+      }
     }
 
     private func installInput() {
       input.isHidden = true
+      input.axis = .vertical
       input.spacing = 8
       input.alignment = .center
-      input.translatesAutoresizingMaskIntoConstraints = false
-      view.addSubview(input)
+      input.isLayoutMarginsRelativeArrangement = true
+      input.directionalLayoutMargins = .init(top: 16, leading: 0, bottom: 16, trailing: 0)
       let separator = UILabel()
       separator.text = ":"
+      separator.isAccessibilityElement = false
       for field in [hours, minutes] {
         field.keyboardType = .numberPad
         field.textAlignment = .center
         field.font = .preferredFont(forTextStyle: .title2)
         field.adjustsFontForContentSizeCategory = true
         field.borderStyle = .roundedRect
-        field.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        field.widthAnchor.constraint(greaterThanOrEqualToConstant: 62).isActive = true
         field.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         field.accessibilityLabel =
           configuration[field === hours ? "hourLabel" : "minuteLabel"] as? String
         field.addTarget(self, action: #selector(validateInput), for: .editingChanged)
         field.addTarget(field, action: #selector(UITextField.selectAll(_:)), for: .editingDidBegin)
       }
-      for field in [hours, separator, minutes] { input.addArrangedSubview(field) }
+      let time = UIStackView(arrangedSubviews: [hours, separator, minutes])
+      time.spacing = 8
+      time.alignment = .center
+      input.addArrangedSubview(time)
       if !uses24Hours { input.addArrangedSubview(period) }
-      NSLayoutConstraint.activate([
-        input.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-        input.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
-        input.widthAnchor.constraint(
-          lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, constant: -24),
-      ])
+    }
+
+    private func parseField(_ field: UITextField) -> Int? {
+      guard let text = field.text, (1...2).contains(text.count),
+        text.utf8.allSatisfy({ (48...57).contains($0) })
+      else { return nil }
+      return Int(text)
     }
 
     private var typedTime: Date? {
-      guard let h = hours.text, let m = minutes.text, h.count <= 2, m.count <= 2,
-        let hour = Int(h), let minute = Int(m), (0..<60).contains(minute),
+      guard let hour = parseField(hours), let minute = parseField(minutes),
         (uses24Hours ? 0...23 : 1...12).contains(hour)
       else { return nil }
       return date([uses24Hours ? hour : hour % 12 + 12 * period.selectedSegmentIndex, minute])
@@ -165,11 +188,16 @@ import UIKit
         input.isHidden = !alternate
         if alternate { hours.becomeFirstResponder() }
       }
-      if let toggle = navigationItem.rightBarButtonItems?.last {
+      if let toggle = modeToggle {
         toggle.isSelected = alternate
         toggle.accessibilityLabel = configuration[alternate ? "title" : "alternate"] as? String
       }
-      preferredContentSize.height = alternate ? (isDay ? 380 : 104) : 236
+      if alternate {
+        preferredContentSize.height =
+          isDay ? 380 : input.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height
+      } else {
+        preferredContentSize.height = 236
+      }
       let sheet = navigationController?.sheetPresentationController
       sheet?.animateChanges { sheet?.invalidateDetents() }
     }

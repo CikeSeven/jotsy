@@ -266,8 +266,49 @@ void main() {
       matching: find.byType(UiKitView),
     );
 
-    setUp(() => GlassIslandHarness().install());
+    late GlassIslandHarness harness;
+    setUp(() => harness = GlassIslandHarness()..install());
     tearDown(IosLiquidGlassPlatform.debugReset);
+
+    testWidgets('翻篇后旧编辑按钮和查找菜单不作用于当前篇', (tester) async {
+      final first = (await tester.runAsync(() => seed(['cat'])))!;
+      final second = (await tester.runAsync(() => seed(['dog'])))!;
+      await openPage(
+        tester,
+        DiaryPreviewPage(
+          diaryId: first,
+          sequence: DiaryPreviewSequence(ids: [first, second]),
+        ),
+        transition: DiaryPreviewPageTransition.slide,
+      );
+      TestIosPlatformView actions() => harness.buttons.lastWhere(
+        (group) => group.items.first['id'] == 'share',
+      );
+      final findLabel = l10nOf(tester).diaryFind;
+      Object? findId(TestIosPlatformView group) =>
+          (group.item('diaryMore')['menu'] as List).cast<Map>().singleWhere(
+            (item) => item['label'] == findLabel,
+          )['id'];
+      final old = actions();
+      final oldEdit = old.actionEvent('edit');
+      final oldFind = findId(old);
+      await tester.fling(find.byType(PageView), const Offset(-340, 0), 1400);
+      await tester.pumpAndSettle();
+      final current = actions();
+      expect(current, isNot(same(old)));
+      await old.send('onAction', oldEdit);
+      await old.send('onMenuAction', oldFind);
+      await current.send('onMenuAction', oldFind);
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryPreviewPage), findsOneWidget);
+      expect(find.byType(DiaryFindBar), findsNothing);
+      await current.send('onMenuAction', findId(current));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(), 'dog');
+      await tester.pumpAndSettle();
+      expect(count(tester), '1/1');
+      await unmount(tester);
+    }, variant: ios);
 
     Future<void> openFind(
       WidgetTester tester,

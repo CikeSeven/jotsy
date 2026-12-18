@@ -25,8 +25,8 @@
 - 本地备份：编排 `local_backup_service.dart`（part `local_backup_service_ops.dart`）、模型与纯函数策略 `local_backup_models.dart` / `local_backup_policy.dart`、配置 `local_backup_settings_service.dart`、跨平台目录网关 `local_backup_folder_gateway.dart` / `local_backup_dart_folder.dart` / `local_backup_free_space.dart` / `local_backup_channel_folder.dart`、校验与快照导出 `local_backup_verify.dart`。
 - 网盘备份：`cloud_backup_service.dart`、各网盘 `cloud_backup_<网盘>.dart`、WebDAV 协议层 `webdav_*.dart`（`webdav_models.dart` / `webdav_auth.dart` / `webdav_propfind.dart` / `webdav_client.dart`）、增量备份 `cloud_backup_incremental*.dart`。
 - 导入：`journal_import_service.dart` 与各来源 `journal_import_<来源>.dart`。
-- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、剪贴板图片规范化 `clipboard_image_encoder.dart`、`heif_image_converter.dart`、实况照片 `live_photo_parser.dart` / `live_photo_packer.dart` / `live_photo_service.dart` / `live_photo_parse_worker.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。
-- 其他：定位、天气、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
+- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、剪贴板图片规范化 `clipboard_image_encoder.dart`、`heif_image_converter.dart`、实况照片 `live_photo_parser.dart` / `live_photo_packer.dart` / `live_photo_service.dart` / `live_photo_parse_worker.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。iOS 原生入口在 `ios/Runner/`：`DiaryCameraCapture.swift`、`ImageTranscode.swift`、`VideoTools.swift`（探测与转码分文件）、`DeviceSpace.swift`、`LocationGeocoder.swift` 和 `WeatherConfig.swift`。
+- 其他：定位 `location_resolver_service.dart`（iOS 系统地址经 `location_ios_geocoder.dart`）、天气 `qweather_weather_service.dart` / 个人构建按次查询 `personal_weather_service.dart`、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
 
 子目录：
 - `ai/`：AI 助手引擎（纯 Dart）：协议客户端、服务商配置与本机存储、编排 `ai_service.dart`；`agent/` 为智能体循环与工具 schema；`memory/` 为记忆类型、敏感与注入防线、相对时间解析、RRF 融合与打分、冲突裁决和本地统计规律发现。

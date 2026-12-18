@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../home/widgets/home_bar/ios_native_home_platform_view.dart';
+import '../expressive_menu/ios_expressive_menu.dart';
 import 'glass_reveal.dart';
 import 'ios_liquid_glass_surface.dart';
 
@@ -20,11 +21,12 @@ class IosGlassToolbarItem {
     required this.centerX,
     required this.extent,
     required this.onPressed,
+    this.menu,
     this.selected = false,
     required this.selectedColor,
     this.dotColor,
     this.value,
-  });
+  }) : assert(menu == null || onPressed == null);
 
   final String id;
   final String label;
@@ -35,7 +37,12 @@ class IosGlassToolbarItem {
   /// 相对整块外壳左缘的逻辑坐标；RTL 由 UIKit 镜像。
   final double centerX;
   final double extent;
+
+  /// 直接动作与菜单互斥。没有动作也没有菜单时，UIKit 和 Flutter 都不命中。
   final VoidCallback? onPressed;
+  final IosExpressiveMenu? menu;
+  bool get _enabled => onPressed != null || menu != null;
+
   final bool selected;
   final Color selectedColor;
   final Color? dotColor;
@@ -50,7 +57,8 @@ class IosGlassToolbarItem {
     'color': color.toARGB32(),
     'centerX': centerX,
     'extent': extent,
-    'enabled': onPressed != null,
+    'enabled': _enabled,
+    'menu': ?menu?.rows,
     'selected': selected,
     'selectedColor': selectedColor.toARGB32(),
     'dotColor': ?dotColor?.toARGB32(),
@@ -82,6 +90,7 @@ class IosLiquidGlassToolbarRow extends StatefulWidget {
       if (item.id.isEmpty ||
           !ids.add(item.id) ||
           item.label.isEmpty ||
+          item.menu?.rows.isEmpty == true ||
           item.icon.fontPackage != 'font_awesome_flutter' ||
           item.icon.fontFamily == null ||
           !item.size.isFinite ||
@@ -206,11 +215,12 @@ class _ToolbarSurfaceState extends State<IosLiquidGlassToolbarSurface> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final reveal = GlassReveal.of(context);
     final route = ModalRoute.of(context);
+    final interactive = reveal > 0 && route?.isCurrent != false;
     final radius = BorderRadius.circular(widget.cornerRadius);
     return IosNativeHomeHitRegion(
       contains: (position, size) {
         if (_row?.owner != owner ||
-            reveal == 0 ||
+            !interactive ||
             position.dy < size.height - height ||
             !radius.toRRect(Offset.zero & size).contains(position)) {
           return false;
@@ -219,7 +229,7 @@ class _ToolbarSurfaceState extends State<IosLiquidGlassToolbarSurface> {
         final y = position.dy - (size.height - height / 2);
         return items.any(
           (item) =>
-              item.onPressed != null &&
+              item._enabled &&
               (x - item.centerX).abs() <= item.extent / 2 &&
               y.abs() <= item.extent / 2,
         );
@@ -233,13 +243,14 @@ class _ToolbarSurfaceState extends State<IosLiquidGlassToolbarSurface> {
           'rtl': rtl,
           'back': false,
           'toolbar': true,
+          'interactive': interactive,
           'barHeight': height,
           'items': encoded,
         },
         onNativeCall: (call) {
           final current = _row;
-          if (call.method != 'onAction' ||
-              call.arguments is! String ||
+          final id = call.arguments;
+          if (id is! String ||
               !mounted ||
               !widget.allowRow ||
               current == null ||
@@ -248,12 +259,17 @@ class _ToolbarSurfaceState extends State<IosLiquidGlassToolbarSurface> {
               route?.isCurrent == false) {
             return;
           }
-          // 禁用、移除或替换回调立即生效，即使 updateState 尚未送达。
+          // 只查当前行：普通按钮按工具 ID，菜单按版本化动作 ID 分派。
+          // 即使 updateState 尚未送达，已撤销的菜单也不能打开选择器。
           for (final item in current.items) {
-            if (item.id == call.arguments) {
-              item.onPressed?.call();
-              return;
-            }
+            final callback = switch (call.method) {
+              'onAction' when item.id == id => item.onPressed,
+              'onMenuAction' => item.menu?.actionFor(id),
+              _ => null,
+            };
+            if (callback == null) continue;
+            callback();
+            return;
           }
         },
       ),

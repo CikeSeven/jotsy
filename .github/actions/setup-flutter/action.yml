@@ -20,7 +20,7 @@ runs:
     # actions/cache 管理（flutter-action 自带的缓存引用浮动 tag，且任何 ref 都会写入）。
     - name: Resolve Flutter SDK
       id: flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         # CI 与发布工作流的 Flutter 版本只在这里定义。升级时单独提交，并先让 CI
@@ -50,7 +50,7 @@ runs:
 
     # 缓存命中时 SDK 已在原位，这一步只设置 PATH / PUB_CACHE；未命中才下载 SDK。
     - name: Install Flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: ${{ steps.flutter.outputs.CHANNEL }}
         flutter-version: ${{ steps.flutter.outputs.VERSION }}

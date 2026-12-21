@@ -11,6 +11,7 @@ import flutter_local_notifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let appSwitcherPrivacy = AppSwitcherPrivacy()
   private var memoryChannel: FlutterMethodChannel?
   private var memoryObservers: [NSObjectProtocol] = []
   private var holdHapticPlayerStorage: AnyObject?

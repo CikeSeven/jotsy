@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../models/lan_sync_view_state.dart';
 import 'lan_sync_device_row.dart';
 import 'lan_sync_device_tile.dart';
@@ -67,7 +68,9 @@ class LanSyncPeerRow extends StatelessWidget {
         onPressed: onReview,
       );
     } else {
-      subtitle = peer.online
+      subtitle = !AppPlatform.supportsLanSyncDiscovery
+          ? TextSpan(text: lastSync)
+          : peer.online
           ? TextSpan(
               children: <InlineSpan>[
                 TextSpan(

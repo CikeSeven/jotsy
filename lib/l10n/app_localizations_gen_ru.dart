@@ -11643,6 +11643,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncShowQr => 'Показать QR-код';
 
   @override
+  String get lanSyncManualOnlyHint =>
+      'Не сворачивайте Jotsy во время синхронизации. Для сопряжения введите адрес другого устройства или отсканируйте QR-код этого устройства с помощью Android.';
+
+  @override
   String get lanSyncManualAddress => 'Ввести адрес';
 
   @override

@@ -11262,6 +11262,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncShowQr => 'Show QR code';
 
   @override
+  String get lanSyncManualOnlyHint =>
+      'Keep Jotsy in the foreground to sync. Enter the other device’s address to pair, or scan this device’s QR code from Android.';
+
+  @override
   String get lanSyncManualAddress => 'Enter address';
 
   @override

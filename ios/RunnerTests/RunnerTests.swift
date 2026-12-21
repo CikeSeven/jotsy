@@ -11,9 +11,71 @@ class RunnerTests: XCTestCase {
 
 }
 
-#if compiler(>=6.2) && DEBUG
+#if DEBUG
 @testable import Runner
 
+final class LanSyncNoBackupDirectoryTests: XCTestCase {
+  private func temporarySupport() throws -> URL {
+    let files = FileManager.default
+    let support = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try files.createDirectory(at: support, withIntermediateDirectories: true)
+    addTeardownBlock { try FileManager.default.removeItem(at: support) }
+    return support
+  }
+
+  private func excludedFromBackup(_ url: URL) throws -> Bool? {
+    let fresh = URL(fileURLWithPath: url.path)
+    return try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+  }
+
+  @MainActor func testExcludesOnlyLanSyncParentAndReappliesFlagOnReuse() throws {
+    let support = try temporarySupport()
+    let sibling = support.appendingPathComponent("other", isDirectory: true)
+    try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: false)
+    let supportBefore = try excludedFromBackup(support)
+    let siblingBefore = try excludedFromBackup(sibling)
+
+    var directory = try AppDelegate.lanSyncNoBackupDirectory(in: support)
+    XCTAssertEqual(directory.path, support.appendingPathComponent("lan_sync_no_backup").path)
+    XCTAssertEqual(try excludedFromBackup(directory), true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = false
+    try directory.setResourceValues(values)
+    XCTAssertNotEqual(try excludedFromBackup(directory), true)
+    let reused = try AppDelegate.lanSyncNoBackupDirectory(in: support)
+    XCTAssertEqual(reused.path, directory.path)
+    XCTAssertEqual(try excludedFromBackup(reused), true)
+    XCTAssertEqual(try excludedFromBackup(support), supportBefore)
+    XCTAssertEqual(try excludedFromBackup(sibling), siblingBefore)
+  }
+
+  @MainActor func testConflictingFileIsNotReplacedOrExcluded() throws {
+    let support = try temporarySupport()
+    let file = support.appendingPathComponent("lan_sync_no_backup")
+    let content = Data("existing".utf8)
+    try content.write(to: file)
+    let before = try excludedFromBackup(file)
+    XCTAssertThrowsError(try AppDelegate.lanSyncNoBackupDirectory(in: support))
+    XCTAssertEqual(try Data(contentsOf: file), content)
+    XCTAssertEqual(try excludedFromBackup(file), before)
+  }
+
+  @MainActor func testSymbolicLinkDoesNotExcludeAnotherDirectory() throws {
+    let support = try temporarySupport()
+    let sibling = support.appendingPathComponent("other", isDirectory: true)
+    let files = FileManager.default
+    try files.createDirectory(at: sibling, withIntermediateDirectories: false)
+    try files.createSymbolicLink(
+      at: support.appendingPathComponent("lan_sync_no_backup"), withDestinationURL: sibling
+    )
+    let before = try excludedFromBackup(sibling)
+    XCTAssertThrowsError(try AppDelegate.lanSyncNoBackupDirectory(in: support))
+    XCTAssertEqual(try excludedFromBackup(sibling), before)
+  }
+}
+#endif
+
+#if compiler(>=6.2) && DEBUG
 @available(iOS 26.0, *)
 final class GlassIslandSurfaceTests: XCTestCase {
   @MainActor private func surface(_ args: [String: Any]?) throws -> UIVisualEffectView {

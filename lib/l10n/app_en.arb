@@ -14451,6 +14451,10 @@
   "@lanSyncShowQr": {
     "description": "Hero card button: show a QR code for another device to scan."
   },
+  "lanSyncManualOnlyHint": "Keep Jotsy in the foreground to sync. Enter the other device’s address to pair, or scan this device’s QR code from Android.",
+  "@lanSyncManualOnlyHint": {
+    "description": "Pairing options on devices without automatic discovery or background LAN sync."
+  },
   "lanSyncManualAddress": "Enter address",
   "@lanSyncManualAddress": {
     "description": "Button and sheet title: connect by typing the other device's address."

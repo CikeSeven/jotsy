@@ -165,9 +165,11 @@ void main() {
       }
     });
 
-    test('iOS has neither LAN sync nor QR scanning', () {
+    test('iOS allows foreground LAN sync without discovery or scanning', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      expect(AppPlatform.supportsLanSync, isFalse);
+      expect(AppPlatform.supportsLanSync, isTrue);
+      expect(AppPlatform.supportsLanSyncDiscovery, isFalse);
+      expect(AppPlatform.supportsLanSyncBackground, isFalse);
       expect(AppPlatform.supportsQrScan, isFalse);
     });
   });

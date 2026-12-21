@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/app_platform.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../models/lan_sync_view_state.dart';
 import '../widgets/lan_sync_labels.dart';
@@ -127,13 +128,21 @@ class LanSyncHeroCard extends StatelessWidget {
             address: local.displayAddress,
             onCopy: onCopyAddress,
           ),
-          LanSyncDiscoverableChip(
-            discoverable: local.discoverable,
-            onToggle: onToggleDiscoverable,
-          ),
+          if (AppPlatform.supportsLanSyncDiscovery)
+            LanSyncDiscoverableChip(
+              discoverable: local.discoverable,
+              onToggle: onToggleDiscoverable,
+            ),
         ],
       ),
-      if (searchingFirstUse) ...<Widget>[
+      if (!AppPlatform.supportsLanSyncDiscovery) ...<Widget>[
+        const SizedBox(height: 12),
+        Text(
+          l10n.lanSyncManualOnlyHint,
+          textAlign: align,
+          style: theme.textTheme.bodyMedium,
+        ),
+      ] else if (searchingFirstUse) ...<Widget>[
         const SizedBox(height: 12),
         Text(
           l10n.lanSyncSearchingNearbyJotsy,

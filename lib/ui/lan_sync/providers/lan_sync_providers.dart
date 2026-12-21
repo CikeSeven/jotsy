@@ -27,7 +27,7 @@ import 'lan_sync_engine_assembly.dart';
 /// - 应用前后台：这里挂一个 [AppLifecycleListener]，resumed → 前台，
 ///   paused / hidden / detached → 后台（[lanSyncForegroundOf]），与控制器
 ///   同生共死；初值取当前的生命周期（未知时按前台）。
-/// - 其他平台（iOS）：不联网的 [InertLanSyncUiController]。
+/// - 不支持同步的平台：不联网的 [InertLanSyncUiController]。
 ///
 /// 测试经 `overrideWithValue` 换成可驱动的假控制器。
 final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {

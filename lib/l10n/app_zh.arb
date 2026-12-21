@@ -14451,6 +14451,10 @@
   "@lanSyncShowQr": {
     "description": "Hero card button: show a QR code for another device to scan."
   },
+  "lanSyncManualOnlyHint": "同步时请保持 Jotsy 在前台。输入另一台设备的地址进行配对，或用 Android 设备扫描本机二维码。",
+  "@lanSyncManualOnlyHint": {
+    "description": "不支持自动发现和后台同步时的配对提示。"
+  },
   "lanSyncManualAddress": "手动输入地址",
   "@lanSyncManualAddress": {
     "description": "Button and sheet title: connect by typing the other device's address."

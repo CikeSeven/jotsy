@@ -18264,6 +18264,12 @@ abstract class AppLocalizations {
   /// **'Show QR code'**
   String get lanSyncShowQr;
 
+  /// Pairing options on devices without automatic discovery or background LAN sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Jotsy in the foreground to sync. Enter the other device’s address to pair, or scan this device’s QR code from Android.'**
+  String get lanSyncManualOnlyHint;
+
   /// Button and sheet title: connect by typing the other device's address.
   ///
   /// In en, this message translates to:

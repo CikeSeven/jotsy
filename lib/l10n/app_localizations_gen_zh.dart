@@ -10007,6 +10007,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncShowQr => '显示二维码';
 
   @override
+  String get lanSyncManualOnlyHint =>
+      '同步时请保持 Jotsy 在前台。输入另一台设备的地址进行配对，或用 Android 设备扫描本机二维码。';
+
+  @override
   String get lanSyncManualAddress => '手动输入地址';
 
   @override

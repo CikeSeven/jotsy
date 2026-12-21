@@ -6,6 +6,7 @@ extension _Discovery on LanSyncService {
   /// 后台保活是否激活：处于后台、用户开启“后台同步”且至少有一台已配对设备。
   /// 从没配对过的用户即使开启该选项也绝不碰网络或启动后台保活服务。
   bool get _backgroundActive =>
+      _supportsBackground &&
       _lifecycle == LanSyncAppLifecycle.background &&
       _store.prefs.backgroundSync &&
       _store.data.value.peers.isNotEmpty;
@@ -14,6 +15,7 @@ extension _Discovery on LanSyncService {
   /// 只要有已配对设备且开启“后台同步”（且未分离）即在前台期间就位，避免
   /// Android 12+ 退到后台后再启动前台服务被系统拒绝。
   bool get _keepAliveWanted =>
+      _supportsBackground &&
       !_disposed &&
       _lifecycle != LanSyncAppLifecycle.detached &&
       _store.prefs.backgroundSync &&
@@ -38,6 +40,10 @@ extension _Discovery on LanSyncService {
   /// 服务端或停掉刚起来的那个。每一步都按执行那一刻的状态判断。
   void _updateNetwork() {
     if (!_started || _disposed) return;
+    if (!_supportsBackground && !_networkWanted) {
+      _networkGeneration++;
+      _cancelConnections();
+    }
     _networkOp = _networkOp.then((_) => _applyNetwork()).catchError((
       Object error,
       StackTrace stack,
@@ -66,7 +72,7 @@ extension _Discovery on LanSyncService {
   /// 照样显示在线、上线照样触发自动同步，只是别人看不到本机——对方若是先发起
   /// 的一方，10 秒的双向重试让本机发起。
   void _updateDiscovery() {
-    if (!_started || _disposed) return;
+    if (!_supportsDiscovery || !_started || _disposed) return;
     if (!_networkWanted || _server == null) {
       final discovery = _discovery;
       if (discovery != null) {
@@ -127,6 +133,7 @@ extension _Discovery on LanSyncService {
   /// 本机地址：启动、回到前台、打开同步页时读，同步页打开期间定时再读
   /// （换了 Wi-Fi 时二维码与英雄卡跟着变）。读失败保留旧值。
   Future<void> _refreshAddresses() async {
+    if (!_supportsDiscovery && (_disposed || !_networkWanted)) return;
     try {
       _addresses = List<String>.unmodifiable(await hooks.localAddresses());
     } on Object catch (error) {
@@ -243,7 +250,7 @@ extension _Discovery on LanSyncService {
         platform: hooks.platformId(),
         addresses: _addresses,
         port: _server?.port,
-        discoverable: data.prefs.discoverable,
+        discoverable: _supportsDiscovery && data.prefs.discoverable,
         discoveryListening: !running || status!.listening,
       ),
       peers: [
@@ -265,8 +272,8 @@ extension _Discovery on LanSyncService {
                     address: presence.address.address,
                   ),
             ],
-      autoSync: data.prefs.autoSync,
-      backgroundSync: data.prefs.backgroundSync,
+      autoSync: _supportsDiscovery && data.prefs.autoSync,
+      backgroundSync: _supportsBackground && data.prefs.backgroundSync,
       syncSettings: data.prefs.syncSettings,
       searching: _attachments > 0 && running,
     );

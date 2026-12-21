@@ -83,11 +83,12 @@ abstract final class AppPlatform {
   /// Windows 窗口最小化不影响采音。iOS 只延续用户在前台开始的录音。
   static bool get supportsBackgroundRecording => isMobile || isWindows;
 
-  /// 局域网同步：Android 与桌面都能开组播发现、监听端口。iOS 已为 MCP 提供
-  /// 本地网络用途说明，现有同步发现另需签名包含受限的组播授权
-  /// `com.apple.developer.networking.multicast`，Runner 未配置该授权。
-  static bool get supportsLanSync =>
-      isAndroid || isLinux || isWindows || isMacOS;
+  /// iOS 仅在前台用已知地址连接，不申请组播授权或后台保活。
+  static bool get supportsLanSync => isMobile || isDesktop;
+
+  static bool get supportsLanSyncDiscovery => isAndroid || isDesktop;
+
+  static bool get supportsLanSyncBackground => isAndroid || isDesktop;
 
   /// 扫码配对只在 Android 接入；桌面可显示配对二维码供 Android 扫描。
   static bool get supportsQrScan => isAndroid;
@@ -169,9 +170,9 @@ abstract final class AppPlatform {
   /// 只有 Android 的数据小组件使用设置页与共享快照。
   static bool get supportsHomeWidgets => isAndroid;
 
-  /// 自定义数据存储位置（桌面端）：桌面应用支持将数据库、媒体与本机状态迁移
   static bool get supportsWidgetKitShortcuts => isIOS;
 
+  /// 自定义数据存储位置（桌面端）：桌面应用支持将数据库、媒体与本机状态迁移
   /// 到用户指定的文件夹；手机版固定使用系统分配的沙盒文档目录。
   static bool get supportsCustomDataDirectory => isDesktop;
 

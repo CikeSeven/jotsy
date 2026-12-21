@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../settings/widgets/settings_option_tiles.dart';
@@ -39,13 +40,17 @@ class LanSyncDeviceSettings extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SettingsSwitchTile(
-            title: l10n.lanSyncAutoSync,
-            subtitle: globalAutoSync ? null : l10n.lanSyncPeerAutoSyncGlobalOff,
-            value: peer.autoSync,
-            onChanged: onAutoSyncChanged,
-          ),
-          const SettingsCardGroupDivider(),
+          if (AppPlatform.supportsLanSyncDiscovery) ...[
+            SettingsSwitchTile(
+              title: l10n.lanSyncAutoSync,
+              subtitle: globalAutoSync
+                  ? null
+                  : l10n.lanSyncPeerAutoSyncGlobalOff,
+              value: peer.autoSync,
+              onChanged: onAutoSyncChanged,
+            ),
+            const SettingsCardGroupDivider(),
+          ],
           ListTile(
             contentPadding: const EdgeInsetsDirectional.only(
               start: 16,

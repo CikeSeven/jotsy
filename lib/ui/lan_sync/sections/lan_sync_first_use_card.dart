@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 
 /// 首次使用（没有已配对设备）时英雄卡下方的说明卡（DESIGN.md §5.28）：
@@ -16,7 +17,7 @@ class LanSyncFirstUseCard extends StatelessWidget {
     final steps = <String>[
       l10n.lanSyncFirstUseStep1,
       l10n.lanSyncFirstUseStep2,
-      l10n.lanSyncFirstUseStep3,
+      if (AppPlatform.supportsLanSyncDiscovery) l10n.lanSyncFirstUseStep3,
     ];
     return AppCardSurface(
       padding: const EdgeInsets.all(20),

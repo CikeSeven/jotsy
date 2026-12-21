@@ -10136,6 +10136,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncShowQr => 'QR コードを表示';
 
   @override
+  String get lanSyncManualOnlyHint =>
+      '同期中は Jotsy を開いたままにしてください。相手のアドレスを入力するか、Android 端末でこの端末の QR コードを読み取ってペアリングします。';
+
+  @override
   String get lanSyncManualAddress => 'アドレスを入力';
 
   @override

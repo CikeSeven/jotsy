@@ -3,6 +3,17 @@
 part of 'lan_sync_service.dart';
 
 extension _Lifecycle on LanSyncService {
+  void _cancelConnections() {
+    _active?.cancel();
+    for (final session in _rejecting.toList()) {
+      session.cancel();
+    }
+    _pairing?.respond(false).ignore();
+    for (final socket in _handshaking.toList()) {
+      socket.destroy();
+    }
+  }
+
   Future<void> _start() async {
     if (_started) return;
     _started = true;
@@ -109,14 +120,7 @@ extension _Lifecycle on LanSyncService {
     _networkEventTimer = null;
     _serverRecoverTimer?.cancel();
     _serverRecoverTimer = null;
-    _active?.cancel();
-    for (final session in _rejecting.toList()) {
-      session.cancel();
-    }
-    _pairing?.respond(false).ignore();
-    for (final socket in _handshaking.toList()) {
-      socket.destroy();
-    }
+    _cancelConnections();
     _cancelQrTimer();
     _addressTimer?.cancel();
     // 循环只是保险：`_disposed` 置位之后各入口（`_syncWith`、`_connectManual`、

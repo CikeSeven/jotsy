@@ -13,6 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/app_platform.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../models/lan_sync_platform.dart';
 import '../models/lan_sync_view_state.dart';
@@ -79,10 +80,13 @@ class LanSyncDeviceHero extends StatelessWidget {
         style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
         onPressed: peer.canSync ? onSyncNow : null,
         child: Text(
-          peer.canSync ? l10n.lanSyncPairSyncNow : l10n.lanSyncDeviceOffline,
+          peer.canSync || !AppPlatform.supportsLanSyncDiscovery
+              ? l10n.lanSyncPairSyncNow
+              : l10n.lanSyncDeviceOffline,
         ),
       );
-      action = peer.online || !peer.canSync
+      action =
+          !AppPlatform.supportsLanSyncDiscovery || peer.online || !peer.canSync
           ? button
           : Column(
               key: const ValueKey<String>('lanSyncDeviceSyncLastAddress'),
@@ -128,7 +132,8 @@ class LanSyncDeviceHero extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: <Widget>[
-                LanSyncOnlineChip(online: peer.online),
+                if (AppPlatform.supportsLanSyncDiscovery)
+                  LanSyncOnlineChip(online: peer.online),
                 LanSyncChip(
                   background: lanSyncNeutralChipFill(context),
                   foreground: colors.onSurface,

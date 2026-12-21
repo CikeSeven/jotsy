@@ -17,8 +17,8 @@ void main() {
 
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  test('iOS 不支持局域网同步：给不联网的空实现', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  test('不支持局域网同步的平台给不联网的空实现', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
     final container = ProviderContainer();
     addTearDown(container.dispose);
     expect(
@@ -27,15 +27,17 @@ void main() {
     );
   });
 
-  test('Linux 支持局域网同步：同步给出真控制器，初始状态可读', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final controller = container.read(lanSyncControllerProvider);
-    expect(controller, isA<EngineLanSyncUiController>());
-    expect(controller.state.value.peers, isEmpty);
-    expect(controller.state.value.local.name, isEmpty);
-  });
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.linux]) {
+    test('$platform 支持局域网同步：同步给出真控制器，初始状态可读', () {
+      debugDefaultTargetPlatformOverride = platform;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final controller = container.read(lanSyncControllerProvider);
+      expect(controller, isA<EngineLanSyncUiController>());
+      expect(controller.state.value.peers, isEmpty);
+      expect(controller.state.value.local.name, isEmpty);
+    });
+  }
 
   test('设置初始化失败时不会从语言监听派生未处理异常', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;

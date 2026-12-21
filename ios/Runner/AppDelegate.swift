@@ -88,6 +88,9 @@ import flutter_local_notifications
     if let registrar = registry.registrar(forPlugin: "JotsyDiagnosticLogs") {
       registerDiagnosticLogs(with: registrar)
     }
+    if let registrar = registry.registrar(forPlugin: "JotsyLanSync") {
+      registerLanSync(with: registrar)
+    }
     // 顶栏使用所有支持版本均有的 UIKit 模糊，独立于 iOS 26 液态玻璃探测。
     if let registrar = registry.registrar(forPlugin: "JotsyTopBarBlur") {
       registrar.register(
@@ -131,6 +134,41 @@ import flutter_local_notifications
       return nil
     }
     // 仅排除日志子目录。设置失败时不允许 Dart 将本轮日志写入可备份的位置。
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try directory.setResourceValues(values)
+    return directory
+  }
+
+  private func registerLanSync(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/lan_sync",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "noBackupDirectory" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        let support = try FileManager.default.url(
+          for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        result(try Self.lanSyncNoBackupDirectory(in: support).path)
+      } catch {
+        result(FlutterError(code: "lan_sync_directory", message: nil, details: nil))
+      }
+    }
+  }
+
+  static func lanSyncNoBackupDirectory(in applicationSupport: URL) throws -> URL {
+    let files = FileManager.default
+    var directory = applicationSupport.appendingPathComponent("lan_sync_no_backup", isDirectory: true)
+    try files.createDirectory(at: directory, withIntermediateDirectories: true)
+    let attributes = try files.attributesOfItem(atPath: directory.path)
+    guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+      throw CocoaError(.fileWriteFileExists)
+    }
     var values = URLResourceValues()
     values.isExcludedFromBackup = true
     try directory.setResourceValues(values)

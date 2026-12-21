@@ -95,5 +95,7 @@
 - `docs/`：项目文档与验证记录、`rules/` 专题约束、`releases/` 版本说明、官网静态页（`index.html` 等，资源在 `docs/assets/`）。
 - `.github/`：`workflows/`（`ci.yml` 门禁、`release-apk.yml` 发布、`download-stats.yml` 下载统计）、`actions/setup-flutter`（唯一定义 Flutter 版本）、`actions/main-cache`、`dependabot.yml`。
 - `android/`：主平台工程；`app/src/main/kotlin/com/jotsy/diary/` 下为原生通道（局域网同步、图片转码、拍摄、应用锁、录音前台服务等）与 `widgets/`（Jetpack Glance 桌面小组件）；`app/src/test/` 为原生回归测试；`app/proguard-rules.pro` 为 R8 规则。
-- `ios/ web/ macos/`：Flutter 默认工程（macOS entitlements 开了网络客户端 / 服务端）。
+- `ios/Runner/`：`AppDelegate.swift` 注册场景引擎与原生通道，`AppSwitcherPrivacy.swift` 保护系统切换器快照；`ios/RunnerTests/` 为原生回归测试。
+- `ios/JotsyWidgets/`：独立的 WidgetKit 快捷入口、扩展清单和四种语言的系统资源，构建配置在 `ios/Flutter/Widget.xcconfig`。
+- `web/ macos/`：Flutter 平台工程（macOS entitlements 开了网络客户端 / 服务端）。
 - `linux/ windows/`：桌面 runner；`linux/packaging/`（`.desktop`、图标、`install.sh`）、`windows/packaging/jotsy.iss`（Inno Setup 安装程序）。

@@ -142,6 +142,7 @@
           <p>日记、标签、纪念日、图片、视频、录音和附件都保存在你设备上应用的私有目录中，设置保存在设备本机。卸载应用或清除应用数据会删除这些内容。你可以随时导出完整备份（可加密）。如果你使用局域网同步，这些数据还会经加密连接同步到你配对的其他设备上，并保存在那些设备上；同步用的设备身份密钥只保存在本机，不会写入备份。AI 助手的记忆、回顾与读后回应会随局域网同步在配对设备间同步；AI 对话与消息同样保存在本机并随完整备份导出，不参与局域网同步。本地 MCP 服务的访问令牌与监听配置也只保存在本机，不会写入备份，也不参与局域网同步。</p>
 
           <h2 id="zh-network">何时会联网</h2>
+          <p>iOS 只在前台通过已知地址进行局域网同步，不广播设备名，不在后台发现设备或同步。iOS 主屏幕和锁屏小组件仅提供日期和快捷入口，不读取日记或待办内容。</p>
           <p>以下是 Jotsy 会联网的全部场景，每次只发送完成该功能所必需的内容：</p>
           <div class="table-wrap">
             <table>
@@ -159,7 +160,7 @@
             </table>
           </div>
           <p>iOS 和 macOS 仅在你主动操作时检查更新。其他平台默认在打开应用时自动检查更新，前台停留或回到应用时每 30 分钟最多一次（新版本安装包尚在上传时 10 分钟后可重查），只读取版本信息，可以在 <strong>设置 › 关于 › 检查更新</strong> 中关闭；局域网同步与本地 MCP 服务见下两段；AI 助手见“AI 助手”一节；其余几项只在你使用对应功能时才会联网。</p>
-          <p>局域网同步只在你打开 <strong>设置 › 局域网同步</strong> 时，或配对之后应用在前台、以及开启“后台同步”时的后台运行期间联网；从没配对过设备时，不打开同步页，局域网同步功能就不会监听端口、广播或启动后台保活。开启“后台同步”后（默认开启，可随时在同步页关闭），桌面端在窗口退至后台或最小化时继续保持本地局域网连接，Android 会通过一条静音低打扰通知维持后台同步并在退出应用或关闭开关时停止。只有你在两台设备上都确认核对码、或用一次性二维码配对过的设备才能同步，连接全程端到端加密。「可被发现」开启时，Jotsy 会在局域网内广播你设置的设备名，让附近的 Jotsy 找到你；可以在同步页关闭，关闭后不再广播，已配对的设备仍可同步。</p>
+          <p>局域网同步在你打开 <strong>设置 › 局域网同步</strong> 或已配对设备后，才会在前台联网。只有你在两台设备上都确认核对码、或用一次性二维码配对过的设备才能同步，连接全程端到端加密。iOS 退到后台即停止连接，不广播设备名。仅 Android 和桌面端支持「后台同步」（默认开启）和「可被发现」，均可在同步页关闭。后台同步开启时，桌面端在窗口最小化或退至后台后保持连接，Android 通过静音通知维持连接，退出应用或关闭开关时停止。开启「可被发现」会在局域网内广播你设置的设备名；关闭后不再广播，已配对的设备仍可同步。</p>
           <p>本地 MCP 服务默认关闭，未开启时不会监听任何端口。启用后默认只监听本机回环地址（<code>127.0.0.1</code>），只有你主动开启「允许局域网访问」时才会监听局域网；所有请求都必须携带应用内生成的访问令牌，并校验 <code>Host</code> / <code>Origin</code> 请求头。默认只开放读取权限，修改、删除与查看图片各自独立开关，可在应用内设置排除的日记本、标签与允许发送的字段；访问令牌与监听配置仅保存在本机，不会写入备份，也不参与局域网同步。</p>
 
           <h2 id="zh-backup">网盘备份</h2>
@@ -192,13 +193,13 @@
           <h2 id="zh-permissions">权限</h2>
           <ul>
             <li>网络：用于上述联网功能。</li>
-            <li>麦克风：仅在你录音或拍摄有声视频时使用。</li>
+            <li>麦克风：仅在你录音或拍摄有声视频时使用。iOS 上由你在前台开始的日记录音可在锁屏或切到后台后继续。</li>
             <li>位置（可选）：仅在你开启自动获取地点与天气时使用。</li>
             <li>照片、视频与文件：仅在你选择插入或导入时访问你选中的内容。</li>
             <li>相册照片与视频（可选）：补写过去某天的日记时，在你点按「允许访问」后列出相册里那天拍的照片和视频，供你预览并挑选插入；只申请图片与视频的读取权限，不读取音频与照片的位置信息，预览只在设备上进行，也不会改动相册中的原文件。</li>
             <li>安装应用：仅用于应用内更新，把通过大小、校验值与签名核对的安装包交给系统安装器。</li>
             <li>相机（可选）：用于你主动发起的拍照或录像，拍摄结果不会自动存入系统相册。Android 还可扫描局域网同步的配对二维码，扫码画面只在本机识别，不保存或发送。</li>
-            <li>本地网络（Apple 设备，可选）：用于你主动开启的 MCP 局域网访问；在 Mac 上也用于发现设备和同步已配对设备的日记。</li>
+            <li>本地网络（Apple 设备，可选）：用于局域网配对、在已配对设备间同步日记，以及你主动开启的 MCP 局域网访问。只有 Mac 会在局域网内发现设备。</li>
             <li>Wi-Fi 状态与组播（局域网）：仅用于局域网同步时发现同一网络里的 Jotsy 设备。</li>
             <li>通知、闹钟与忽略电池优化（可选）：用于按时推送你设置的待办提醒、每日摘要与专注计时结束提醒，以及在你配对设备并开启“后台同步”时维持局域网后台同步连接；所有调度与连接均仅限本机或局域网，不经外部服务器。</li>
             <li>日历（可选）：仅在你主动开启待办「本地日历提醒」时申请，用于列出可用系统日历并写入、更新或清理本应用托管的近期待办与打卡日程；绝不改动你的其他日程。</li>
@@ -225,6 +226,7 @@
           <p>Entries, tags, anniversaries, photos, videos, recordings and attachments are stored in the app's private directory on your device, and settings stay on the device. Uninstalling the app or clearing its data deletes them. You can export a full (optionally encrypted) backup at any time. If you use LAN sync, the same data is also synced over an encrypted connection to the other devices you paired, and stored on them; the device identity key used for syncing stays on the device and is never written into backups. AI memories, recaps and reflections sync between paired devices over LAN; AI chats stay only on the device, are included in full backups and are never synced over LAN. The access token and listener settings for the local MCP server also stay only on your device, are never written into backups and are never synced over LAN.</p>
 
           <h2 id="en-network">When Jotsy goes online</h2>
+          <p>On iOS, LAN sync uses known addresses only while Jotsy is in the foreground. It does not broadcast the device name or discover devices or sync in the background. Home Screen and Lock Screen widgets show only a date or shortcuts, without reading your entries or to-dos.</p>
           <p>These are all the cases in which Jotsy goes online, and each one sends only what that feature needs:</p>
           <div class="table-wrap">
             <table>
@@ -242,7 +244,7 @@
             </table>
           </div>
           <p>On iOS and macOS, Jotsy checks for updates only when you ask. On other platforms, update checks run automatically on launch and at most once every 30 minutes while returning to or staying in the foreground (or after 10 minutes while a new release is still uploading), read only version information, and can be turned off in <strong>Settings › About › Check for updates</strong>. LAN sync and the local MCP server are described in the next two paragraphs, and the AI assistant in its own section. Everything else goes online only when you use that feature.</p>
-          <p>LAN sync goes online only while <strong>Settings › Data &amp; Privacy › LAN sync</strong> is open or, once you have paired a device, while the app is in the foreground—or in the background when "Background sync" is turned on (enabled by default and can be turned off anytime on the sync page). Until you pair a device, the LAN sync feature opens no port, broadcasts nothing, and never starts background keep-alive unless the sync page is open. When "Background sync" is on, desktop apps stay reachable while minimized or in another workspace, and Android keeps a quiet low-priority notification that stops as soon as you turn off the option or exit the app. Only devices you paired by confirming the matching code on both devices, or by scanning a one-time QR code, can sync, and the connection is end-to-end encrypted. While "Discoverable" is on, Jotsy broadcasts the device name you set on the local network so nearby Jotsy apps can find you; you can turn it off on the sync page, after which nothing is broadcast and paired devices can still sync.</p>
+          <p>LAN sync connects in the foreground only while <strong>Settings › Data &amp; Privacy › LAN sync</strong> is open or once you have paired a device. Only devices you paired by confirming a matching code on both devices or by scanning a one-time QR code can sync. The connection is end-to-end encrypted. On iOS, Jotsy disconnects in the background and never broadcasts your device name. Only Android and desktop support "Background sync" (on by default) and "Discoverable". You can turn off either on the sync page. With background sync on, desktop apps stay reachable while minimized or in another workspace, and Android keeps a quiet notification until you turn off the option or exit the app. When discoverable, Jotsy broadcasts the device name you set on the local network. Turning this off stops broadcasts without preventing paired devices from syncing.</p>
           <p>The local MCP server is off by default and opens no port until you turn it on. When enabled, it binds only to loopback (<code>127.0.0.1</code>) by default and listens on your local network only if you explicitly enable "Allow LAN access". Every request requires the bearer token generated in the app and passes <code>Host</code> / <code>Origin</code> checks. Access defaults to read-only, with separate toggles for writes, deletes and image viewing, plus configurable notebook/tag exclusions and allowed fields; the access token and listener settings stay on your device, are never written into backups, and are never synced over LAN.</p>
 
           <h2 id="en-backup">Cloud backup</h2>
@@ -274,13 +276,13 @@
           <h2 id="en-permissions">Permissions</h2>
           <ul>
             <li>Network: for the online features above.</li>
-            <li>Microphone: only while you record audio or capture video with sound.</li>
+            <li>Microphone: only while you record audio or capture video with sound. On iOS, a diary recording you start in the foreground can continue when the screen locks or you switch apps.</li>
             <li>Location (optional): only when automatic location and weather is turned on.</li>
             <li>Photos, videos and files: only the items you pick to insert or import.</li>
             <li>Photo library (optional): when you write an entry for a past day, Jotsy lists the photos and videos you took that day for you to preview and add, only after you tap "Allow access". It asks for image and video access only, never reads audio or photo locations, previews them on the device only, and never changes the originals.</li>
             <li>Install apps: only for in-app updates, to hand a package that passed the size, checksum and signature checks to the system installer.</li>
             <li>Camera (optional): when you choose to take photos or record videos. Captures are not automatically saved to your photo library. On Android you can also scan LAN sync pairing codes. Scanning frames are processed on-device and never stored or sent.</li>
-            <li>Local network (Apple devices, optional): used when you enable LAN access for MCP. On Mac, it also lets Jotsy discover devices and sync entries with paired devices.</li>
+            <li>Local network (Apple devices, optional): used for pairing, syncing entries with paired devices, and MCP LAN access if you enable it. Of the Apple platforms, only Mac uses local device discovery.</li>
             <li>Wi-Fi state and multicast (local network): only for LAN sync, to find Jotsy devices on the same network.</li>
             <li>Notifications, alarms and battery optimization exemption (optional): used to deliver to-do reminders, daily digests and focus timer alerts on time, and—when paired with "Background sync" enabled—to keep local LAN sync active in the background. Everything stays on your device or local network and never contacts external servers.</li>
             <li>Calendar (optional): requested only when you enable To-dos "Local calendar reminders", used to list writable calendars and to create, update, or remove only the upcoming to-do and habit events managed by Jotsy; it never modifies your other calendar events.</li>

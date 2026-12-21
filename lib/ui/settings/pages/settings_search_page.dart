@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
-import '../../../core/services/app_features.dart';
 import '../../../core/services/app_platform.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
@@ -17,11 +16,9 @@ import '../../widgets/glass/glass_reveal.dart';
 import '../../widgets/primary_shortcut.dart';
 import '../../widgets/route_entrance_waiter.dart';
 import '../../widgets/width_layout_builder.dart';
-import '../controllers/settings_search_catalog.dart';
 import '../controllers/settings_search_navigation.dart';
 import '../models/settings_search_engine.dart';
 import '../models/settings_search_entry.dart';
-import '../providers/app_features_provider.dart';
 import '../providers/settings_search_provider.dart';
 import '../sections/settings_search_results.dart';
 import '../sections/settings_search_suggestions.dart';
@@ -156,12 +153,10 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
   /// 按当前输入与分类条件实时计算匹配结果，避免在连续输入后尚未重建的同一帧
   /// 触发方向键或回车时误用上一帧的旧结果。
   List<SettingsSearchMatch> _resolveMatches({
-    required AppLocalizations l10n,
-    required AppFeatures features,
     required String query,
     required SettingsSearchCategory? selectedCategory,
   }) {
-    final catalog = buildSettingsSearchCatalog(l10n: l10n, features: features);
+    final catalog = ref.read(settingsSearchCatalogProvider(context.l10n));
     final activeCategory =
         selectedCategory != null &&
             catalog.any((entry) => entry.category == selectedCategory)
@@ -180,8 +175,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
 
   void _moveFocus(int delta) {
     final matches = _resolveMatches(
-      l10n: context.l10n,
-      features: ref.read(appFeaturesProvider),
       query: _controller.text,
       selectedCategory: _selectedCategory,
     );
@@ -260,8 +253,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
     // “搜索”则收起键盘方便浏览全部匹配结果。
     if (AppPlatform.isDesktop) {
       final matches = _resolveMatches(
-        l10n: context.l10n,
-        features: ref.read(appFeaturesProvider),
         query: query,
         selectedCategory: _selectedCategory,
       );
@@ -290,14 +281,12 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final features = ref.watch(appFeaturesProvider);
+    final catalog = ref.watch(settingsSearchCatalogProvider(context.l10n));
     final recent = ref.watch(
       settingsSearchPreferencesProvider.select((prefs) => prefs.recent),
     );
     final prefsNotifier = ref.read(settingsSearchPreferencesProvider.notifier);
 
-    final catalog = buildSettingsSearchCatalog(l10n: l10n, features: features);
     final availableCategories = <SettingsSearchCategory>[
       for (final category in SettingsSearchCategory.values)
         if (catalog.any((entry) => entry.category == category)) category,

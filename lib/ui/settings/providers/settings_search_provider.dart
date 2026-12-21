@@ -3,7 +3,30 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_service.dart';
+import '../../../l10n/app_localizations.dart';
+import '../controllers/app_update_controller.dart';
+import '../controllers/settings_search_catalog.dart';
+import '../models/settings_search_entry.dart';
 import '../models/settings_search_preferences.dart';
+import 'app_features_provider.dart';
+import 'ios_liquid_glass_provider.dart';
+
+/// 列表与键盘导航共用目录。原生能力可能晚于首次搜索返回；关闭偏好不能隐藏入口。
+final settingsSearchCatalogProvider = Provider.autoDispose
+    .family<List<SettingsSearchEntry>, AppLocalizations>((ref, l10n) {
+      return buildSettingsSearchCatalog(
+        l10n: l10n,
+        features: ref.watch(appFeaturesProvider),
+        platform: SettingsSearchPlatformCaps.current(
+          supportsIosLiquidGlass: ref.watch(iosLiquidGlassSupportedProvider),
+          supportsPackageUpdates: ref.watch(
+            appUpdateControllerProvider.select(
+              (state) => state.supportsPackageUpdates,
+            ),
+          ),
+        ),
+      );
+    });
 
 /// 设置搜索页的本机偏好（最近搜索），见 [SettingsSearchPreferences]。
 ///

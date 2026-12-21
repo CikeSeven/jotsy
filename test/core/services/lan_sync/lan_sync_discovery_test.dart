@@ -204,8 +204,8 @@ void main() {
   });
 
   test('按网卡发送：从网卡地址的套接字发出，对方的单播回复也从它收回', () async {
-    // 接收方 R 占住 127.0.0.1 上的端口 P；B 的主套接字因此绑不上 P、退到随机
-    // 端口，信标只能经按网卡发送的套接字（本机地址 127.0.0.1）发往 P。
+    // macOS 可让主套接字与接收方共用端口。用空 targets 隔离网卡发送路径，
+    // 直接检查收到的信标源端口和单播回包，不依赖平台端口复用规则。
     final receiver = await RawDatagramSocket.bind(
       InternetAddress.loopbackIPv4,
       0,

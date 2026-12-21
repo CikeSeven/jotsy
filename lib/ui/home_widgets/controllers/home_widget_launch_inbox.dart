@@ -9,15 +9,22 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../../../core/services/home_widgets/home_widget_launch.dart';
 import '../providers/home_widget_providers.dart';
 
 final homeWidgetLaunchInboxProvider = Provider<void>((Ref ref) {
-  final gateway = ref.watch(homeWidgetGatewayProvider);
+  final gateway = ref.watch(homeWidgetLaunchGatewayProvider);
   if (gateway == null) return;
-  void deliver(Uri? uri) {
-    final launch = HomeWidgetLaunch.parse(uri);
+  final parse = AppPlatform.supportsWidgetKitShortcuts
+      ? HomeWidgetLaunch.parseWidgetKit
+      : HomeWidgetLaunch.parse;
+  var receivedTap = false;
+  void deliver(Uri? uri, {bool initial = false}) {
+    if (!ref.mounted || (initial && receivedTap)) return;
+    final launch = parse(uri);
     if (launch != null) {
+      receivedTap = true;
       ref.read(homeWidgetLaunchRequestProvider.notifier).request(launch);
     }
   }
@@ -30,7 +37,7 @@ final homeWidgetLaunchInboxProvider = Provider<void>((Ref ref) {
   ref.onDispose(subscription.cancel);
   unawaited(
     gateway.initialLaunch().then(
-      deliver,
+      (uri) => deliver(uri, initial: true),
       onError: (Object error) {
         debugPrint('home widgets: initial launch failed: $error');
       },

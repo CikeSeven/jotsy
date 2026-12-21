@@ -166,11 +166,12 @@ abstract final class AppPlatform {
   /// 平台的启动层只铺底色、不画品牌图形，没什么可同步的。
   static bool get supportsLaunchSplashTheme => isAndroid;
 
-  /// 桌面小组件（Jetpack Glance + home_widget）只接入了 Android。iOS / macOS
-  /// 没有 WidgetKit 扩展，设置隐藏入口，应用也不发布快照（docs/rules/home_widgets.md）。
+  /// 只有 Android 的数据小组件使用设置页与共享快照。
   static bool get supportsHomeWidgets => isAndroid;
 
   /// 自定义数据存储位置（桌面端）：桌面应用支持将数据库、媒体与本机状态迁移
+  static bool get supportsWidgetKitShortcuts => isIOS;
+
   /// 到用户指定的文件夹；手机版固定使用系统分配的沙盒文档目录。
   static bool get supportsCustomDataDirectory => isDesktop;
 

@@ -1,8 +1,7 @@
 // 与系统桌面小组件打交道的网关：Dart 侧只经它读写，测试换成假实现
 // （`test/support/fake_home_widget_gateway.dart`）。
 //
-// 插件实现见 `home_widget_gateway_plugin.dart`（home_widget，只在 Android
-// 上有意义，见 `AppPlatform.supportsHomeWidgets`）。
+// 插件实现见 `home_widget_gateway_plugin.dart`，iOS 快捷入口只使用链接收件箱。
 
 import 'dart:async';
 

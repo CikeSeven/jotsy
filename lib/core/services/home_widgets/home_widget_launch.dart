@@ -13,6 +13,14 @@ const String kHomeWidgetLaunchHost = 'widget';
 sealed class HomeWidgetLaunch {
   const HomeWidgetLaunch();
 
+  static HomeWidgetLaunch? parseWidgetKit(Uri? uri) => switch (uri
+      ?.toString()) {
+    'jotsy-widget://open/new-diary?homeWidget=1' =>
+      const HomeWidgetWriteLaunch(),
+    'jotsy-widget://open/todos?homeWidget=1' => const HomeWidgetTodosLaunch(),
+    _ => null,
+  };
+
   /// 解析链接；不是小组件链接返回 null，认不出的目标按“打开应用”处理。
   static HomeWidgetLaunch? parse(Uri? uri) {
     if (uri == null ||

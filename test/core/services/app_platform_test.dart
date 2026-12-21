@@ -128,16 +128,23 @@ void main() {
       });
     }
 
-    test('only Android exposes home widgets', () {
-      for (final platform in TargetPlatform.values) {
-        debugDefaultTargetPlatformOverride = platform;
-        expect(
-          AppPlatform.supportsHomeWidgets,
-          platform == TargetPlatform.android,
-          reason: platform.name,
-        );
-      }
-    });
+    test(
+      'only Android publishes data, only iOS exposes WidgetKit shortcuts',
+      () {
+        for (final platform in TargetPlatform.values) {
+          debugDefaultTargetPlatformOverride = platform;
+          expect(
+            AppPlatform.supportsHomeWidgets,
+            platform == TargetPlatform.android,
+            reason: platform.name,
+          );
+          expect(
+            AppPlatform.supportsWidgetKitShortcuts,
+            platform == TargetPlatform.iOS,
+          );
+        }
+      },
+    );
   });
 
   group('AppPlatform LAN sync', () {

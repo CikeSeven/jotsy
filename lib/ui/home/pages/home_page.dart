@@ -415,9 +415,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openFromHomeWidget(HomeWidgetLaunch? launch) {
     if (launch == null) return;
-    ref.read(homeWidgetLaunchRequestProvider.notifier).consume();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(ref.read(homeWidgetLaunchRequestProvider), launch)) {
+        return;
+      }
+      ref.read(homeWidgetLaunchRequestProvider.notifier).consume();
       await openHomeWidgetLaunch(
         context,
         ref,
@@ -430,6 +433,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       );
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _openTodoFromNotification(TodoNotificationTarget? target) {

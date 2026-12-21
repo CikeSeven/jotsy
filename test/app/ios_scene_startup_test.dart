@@ -4,6 +4,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
 
 void main() {
+  test(
+    'only audio may run in background and WidgetKit links go to the plugin',
+    () {
+      final plist = XmlDocument.parse(
+        File('ios/Runner/Info.plist').readAsStringSync(),
+      ).rootElement.getElement('dict')!;
+      expect(
+        _value(
+          plist,
+          'UIBackgroundModes',
+        ).childElements.map((entry) => entry.innerText),
+        ['audio'],
+      );
+      expect(_value(plist, 'FlutterDeepLinkingEnabled').name.local, 'false');
+      final widget = _value(
+        plist,
+        'CFBundleURLTypes',
+      ).findElements('dict').single;
+      expect(
+        _value(widget, 'CFBundleURLSchemes').childElements.single.innerText,
+        'jotsy-widget',
+      );
+      final extension = XmlDocument.parse(
+        File('ios/JotsyWidgets/Info.plist').readAsStringSync(),
+      ).rootElement.getElement('dict')!;
+      expect(
+        _value(
+          _value(extension, 'NSExtension'),
+          'NSExtensionPointIdentifier',
+        ).innerText,
+        'com.apple.widgetkit-extension',
+      );
+    },
+  );
+
   test('iOS opens a single Flutter window scene from the main storyboard', () {
     final plist = XmlDocument.parse(
       File('ios/Runner/Info.plist').readAsStringSync(),

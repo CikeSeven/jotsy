@@ -3,7 +3,8 @@
 > 专题约束，与 AGENTS.md 同等效力；改动本主题前先读本文件，新规则写在这里。界面规格见 DESIGN.md §5.36。
 
 ## 范围与分工
-- 必须：只在 Android（`AppPlatform.supportsHomeWidgets`），其他平台不出现入口、不同步；与插件打交道只经 `HomeWidgetGateway`。
+- 必须：数据小组件与应用内工作室只在 Android（`AppPlatform.supportsHomeWidgets`），其他平台不出现设置入口、不发布快照；与插件打交道只经 `HomeWidgetGateway`。
+- 例外：iOS（`AppPlatform.supportsWidgetKitShortcuts`）只在系统 WidgetKit 中提供日期和快捷入口，使用四语系统资源。禁止读取应用数据库或共享日记、待办及媒体内容。冷启动和运行中点按只接受固定的写日记与待办链接，拒绝自带参数的其他动作，沿用统一导航、功能开关与应用锁。下文数据快照、Glance 预览和写入规则只适用于 Android。
 - 必须：数据、隐私过滤、文案与配色在 Dart 侧算进快照，原生 Glance 只渲染；禁止在 Kotlin 重写查询、私密判断、农历或复数规则。
 
 ## 快照

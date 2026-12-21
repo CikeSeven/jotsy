@@ -64,13 +64,19 @@ struct GlassAction: Equatable {
     button.configuration = configuration
     button.isEnabled = enabled && menu?.isEmpty != true
     button.accessibilityLabel = label
-    if !back {
-      if (slot?.selected ?? selected) == true {
-        button.accessibilityTraits.insert(.selected)
-      } else {
-        button.accessibilityTraits.remove(.selected)
-      }
+    var traits = button.accessibilityTraits
+    traits.insert(.button)
+    if !back && (slot?.selected ?? selected) == true {
+      traits.insert(.selected)
+    } else {
+      traits.remove(.selected)
     }
+    if button.isEnabled {
+      traits.remove(.notEnabled)
+    } else {
+      traits.insert(.notEnabled)
+    }
+    button.accessibilityTraits = traits
   }
 }
 

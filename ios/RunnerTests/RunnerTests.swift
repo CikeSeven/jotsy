@@ -251,11 +251,14 @@ final class GlassButtonGroupTests: XCTestCase {
     back["activation"] = nil
     group.apply(["items": [back]])
     XCTAssertFalse(button.isEnabled)
+    XCTAssertTrue(button.accessibilityTraits.contains([.button, .notEnabled]))
     button.sendActions(for: .primaryActionTriggered)
     back["enabled"] = true
     back["activation"] = 2
     group.apply(["items": [back]])
     XCTAssertTrue(group.accessibilityElements?.first as? UIButton === button)
+    XCTAssertTrue(button.accessibilityTraits.contains(.button))
+    XCTAssertFalse(button.accessibilityTraits.contains(.notEnabled))
     button.sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(activations, [1, 2])
   }

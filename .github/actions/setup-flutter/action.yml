@@ -4,8 +4,8 @@ description: >-
   builds need, fetches pub dependencies exactly as locked in pubspec.lock and
   restores the files build hooks download (sqlite3's prebuilt libraries), plus
   JDK 17 and the Gradle dependency cache for Android builds when asked. Every
-  download is cached; caches are written only from main. Runs on the Ubuntu and
-  Windows runners alike (the bash steps use Git Bash on Windows).
+  download is cached; caches are written only from main. Runs on Ubuntu, macOS
+  and Windows (the bash steps use Git Bash on Windows).
 
 inputs:
   java:
@@ -70,6 +70,8 @@ runs:
       run: |
         if [[ "$RUNNER_OS_NAME" == 'Windows' ]]; then
           flutter precache --windows
+        elif [[ "$RUNNER_OS_NAME" == 'macOS' ]]; then
+          flutter precache --ios --macos
         else
           flutter precache --android_gen_snapshot --linux
         fi
@@ -116,7 +118,7 @@ runs:
     # 三个测试分片同时因此失败），没有缓存时整个 job 都会失败。
     # 键按 job 区分：缓存键一旦写入就不能覆盖，若共用一个键，先结束、却不跑钩子的
     # job（如静态检查）会抢先存下一份空的或旧的缓存，测试分片之后每次都要重新下载。
-    # Android 构建要 Android 各 ABI 的库，其余 job 只要本机的库：发布工作流的 job
+    # Android 构建另需各 ABI 的库，Apple 构建另需模拟器的库：发布工作流的 job
     # 在 tag 上只读，按这一段前缀退回 CI 里同类 job 的缓存。
     #
     # 这里和下面的 Gradle 缓存直接用 actions/cache，不经 main-cache：缓存要在 job
@@ -174,6 +176,8 @@ runs:
         # Android job 只预取了各 ABI 的库，本机的库落到钩子自己下载而失败。
         if [[ "$RUNNER_OS_NAME" == 'Windows' ]]; then
           assets=(sqlite3.x64.windows.dll)
+        elif [[ "$RUNNER_OS_NAME" == 'macOS' ]]; then
+          assets=(libsqlite3.arm64.macos.dylib libsqlite3.arm64.ios_sim.dylib)
         else
           assets=(libsqlite3.x64.linux.so)
         fi
@@ -216,6 +220,7 @@ runs:
           fi
           case "$asset" in
             *.dll) name=sqlite3.dll ;;
+            *.dylib) name=libsqlite3.dylib ;;
             *) name=libsqlite3.so ;;
           esac
           dir=".dart_tool/hooks_runner/shared/sqlite3/build/download-${hash:0:8}"

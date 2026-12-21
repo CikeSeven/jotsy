@@ -42,6 +42,7 @@ GitHub 按最近使用时间淘汰。其中 setup-java 整份缓存 `~/.gradle/c
 | Flutter SDK 与引擎产物 | flutter-action 给出的 SDK 目录 | `flutter-<os>-stable-<版本>-<arch>-<hash>-artifacts-v1` | 安装与 precache 之后立即保存 |
 | pub 包 | `PUB_CACHE` | `flutter-pub-…-<版本>-…-<pubspec.lock 哈希>`，未命中时退回同一 Flutter 版本的最近缓存 | `pub get` 之后立即保存 |
 | 构建钩子下载（sqlite3 预编译库） | `.dart_tool/hooks_runner/shared` | `hook-downloads-<os>-<android\|host>-<job>-<pubspec.lock 哈希>` | job 成功结束时 |
+| CocoaPods 与 SwiftPM 下载 | `~/.cocoapods/repos/trunk`、`~/Library/Caches/CocoaPods/Pods` 与 `~/Library/Caches/org.swift.swiftpm/repositories` | `apple-deps-<arch>-<pubspec.lock、Podfile、Podfile.lock 与 Package.resolved 哈希>`，按架构回退 | job 成功结束时 |
 | Gradle 发行版 | `~/.gradle/wrapper/dists` | `gradle-wrapper-<os>-<gradle-wrapper.properties 哈希>` | job 成功结束时 |
 | Gradle 依赖、transforms 与构建脚本 | `~/.gradle/caches`（除锁文件与 `gc.properties`） | `gradle-<os>-<Flutter 版本>-<Gradle 脚本与 pubspec.lock 哈希>` | job 成功结束时 |
 | Robolectric 的 Android jar | `~/.m2/repository/org/robolectric` | `robolectric-<os>-<Robolectric 版本>-<SDK 声明摘要>`，同版本按前缀回退 | job 成功结束时 |
@@ -72,7 +73,7 @@ flutter-action 自带的缓存引用浮动 tag，且任何 ref 都会写入，�
 结束时保存，先结束的 job 会决定缓存内容：静态检查 job 存下的 SDK 不含 Android
 与 Linux 桌面的引擎产物，此后 Android 与 Linux 构建每次都要临时下载。现在
 `setup-flutter` 先 `flutter precache`（Linux 取 `--android_gen_snapshot --linux`，
-Windows 取 `--windows`）再保存，缓存内容与哪个 job 先存无关。`--android`
+Windows 取 `--windows`，macOS 取 `--ios --macos`）再保存，缓存内容与哪个 job 先存无关。`--android`
 还会跑一遍 Gradle 依赖解析，那部分已在 Gradle 缓存里，所以不用。
 
 **钩子下载缓存按 job 区分键。** 这份缓存只有跑过构建或测试才有内容。若共用
@@ -110,13 +111,14 @@ transforms 不会一代代累积；Robolectric 的键带 Robolectric 版本与�
 的 6 个测试分片、静态检查与 Linux 构建都因此失败）。`setup-flutter` 在钩子运行前，从锁定版本的 sqlite3
 包里读出文件名、release tag 与 SHA-256（`lib/src/hook/asset_hashes.dart`），
 下载并校验后放进钩子会找的 `download-<哈希前 8 位>/libsqlite3.so`
-（Windows 为 `sqlite3.dll`）。这依赖 sqlite3 钩子的内部布局，所以只是尽力而为：
+（Windows 为 `sqlite3.dll`，Apple 为 `libsqlite3.dylib`）。这依赖 sqlite3 钩子的内部布局，所以只是尽力而为：
 包里找不到哈希、或下载失败时只告警，交给钩子照常下载；布局变了时预取的文件
 不会被用上，构建结果不受影响。2026-11-08 在本地删掉缓存、断网（代理指向无效
 地址）并清掉钩子的输出记录，钩子重新运行后直接用了预取的文件，测试通过。
 
 每个 job 都预取本机的库（Linux `libsqlite3.x64.linux.so`、Windows
-`sqlite3.x64.windows.dll`），Android 构建再加各 ABI 的库：Android job 里的
+`sqlite3.x64.windows.dll`、macOS `libsqlite3.arm64.macos.dylib`），Apple 构建再加
+`libsqlite3.arm64.ios_sim.dylib`，Android 构建再加各 ABI 的库：Android job 里的
 `dart run`（发布工作流写网盘密钥）也跑本机目标的钩子。2026-11-09 测试包构建
 就因 Android job 只预取了 Android 的库，本机的库落到钩子自己下载、遇上 504 而
 失败（钩子不看 HTTP 状态码，报的是 `Hash of downloaded file … is bef140a1…`，
@@ -148,6 +150,20 @@ Maven Central 镜像、失败退回 `repo1.maven.org`，带重试并校验 SHA-5
 **仍有的风险：** 缓存未命中又遇上 GitHub 下载服务长时间故障时，预取重试完仍会
 失败；Gradle 升级版本后的第一次运行会下载新发行版，这一步不重试。遇到时等服务
 恢复后重跑失败的 job。
+
+## Apple 无签名构建
+
+复用 `Workflow lint` 的 Linux runner 判断是否需要 Mac。PR 比较基线与检出的合并结果，
+main 推送比较 `before` 与本次提交；浅检出缺少基线时单独取回，无法比较时保守地构建。
+原生工程、应用图标、pub 依赖、应用入口与平台门控、Apple 专属 Dart 文件、共享 Dart
+代码中涉及 Apple 平台的变更，以及 CI 与共用安装、缓存 action 的改动都会触发。
+直接手动运行 CI 可强制检查；发布工作流传入 `skip-desktop-builds`，不额外启动 Mac。
+
+一台 `macos-26` 顺序编译 arm64 的 iOS 模拟器与 macOS Debug，不启动模拟器、不分发产物。
+iOS 用 `--no-codesign`；macOS 用 Flutter 的 `FLUTTER_XCODE_` 前缀向 Xcode 传入禁签设置。
+只装一次 SDK 与锁定的 pub 包，两个 Debug 构建都用 `--no-pub`，由 Flutter 按工程需要
+处理 CocoaPods 与 SwiftPM。只缓存共享下载，不缓存生成的 Pods 工程、插件链接、
+`SourcePackages` 工作副本或 DerivedData。此前 8.5 GB 的配额估算不含 Mac 缓存。
 
 ## 测试分片
 

@@ -80,8 +80,8 @@ abstract final class AppPlatform {
 
   /// 熄屏 / 切到后台继续录音（#251）：Android 经 microphone 类型的前台服务
   /// （原生 `RecordingForegroundService`，后台应用没有它只能录到静音）。
-  /// Windows 窗口最小化不影响采音。iOS 未配置后台音频模式，离开应用时暂停。
-  static bool get supportsBackgroundRecording => isAndroid || isWindows;
+  /// Windows 窗口最小化不影响采音。iOS 只延续用户在前台开始的录音。
+  static bool get supportsBackgroundRecording => isMobile || isWindows;
 
   /// 局域网同步：Android 与桌面都能开组播发现、监听端口。iOS 已为 MCP 提供
   /// 本地网络用途说明，现有同步发现另需签名包含受限的组播授权

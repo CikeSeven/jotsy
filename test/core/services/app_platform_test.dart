@@ -90,7 +90,7 @@ void main() {
       },
     );
 
-    test('iOS shares via the system and records only in the foreground', () {
+    test('iOS shares via the system and can continue recording', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       expect(AppPlatform.isIOS, isTrue);
       expect(AppPlatform.isMobile, isTrue);
@@ -99,7 +99,7 @@ void main() {
       expect(AppPlatform.supportsInAppInstall, isFalse);
       expect(AppPlatform.savesImagesToGallery, isTrue);
       expect(AppPlatform.supportsAudioRecording, isTrue);
-      expect(AppPlatform.supportsBackgroundRecording, isFalse);
+      expect(AppPlatform.supportsBackgroundRecording, isTrue);
     });
 
     test('macOS uses desktop save and hides unavailable capture tools', () {

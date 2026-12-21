@@ -1,5 +1,5 @@
 "NSFaceIDUsageDescription" = "Jotsy は、アプリや日記帳のロックを解除するときに、Face ID で本人確認を行います。";
 "NSLocalNetworkUsageDescription" = "MCP のローカルネットワークアクセスを有効にすると、同じネットワーク上のデバイスがアクセストークンで Jotsy に接続し、許可されたツールを使えるようになります。";
 "NSCameraUsageDescription" = "Jotsy に挿入する写真や動画を撮影します。撮影したものは写真ライブラリに自動保存されません。";
-"NSMicrophoneUsageDescription" = "日記の音声や、動画を撮影するときの音声を録音します。";
+"NSMicrophoneUsageDescription" = "日記や動画の音声を録音します。自分で開始した日記の録音はバックグラウンドや画面ロック中も続けられます。";
 "NSLocationWhenInUseUsageDescription" = "現在地を取得すると、日記に場所を入力し、その地域の天気を調べます。場所と天気は手入力もできます。";

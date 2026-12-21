@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:flutter/widgets.dart';
 import 'package:node_diary/core/database/audio_embed_codec.dart';
+import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/audio_recording_service.dart';
 import 'package:node_diary/core/services/diary_audio_storage_service.dart';
 import 'package:node_diary/core/services/recording_keep_alive.dart';
@@ -17,7 +18,7 @@ import 'package:record/record.dart' show RecordState;
 ///
 /// 离开应用（熄屏、切到别的应用、最小化）时是否继续录音取决于
 /// [RecordingKeepAlive]（#251）：开录时（应用在前台、权限已给）启动保活，
-/// 它回答能在后台采音（Android 前台服务起来了、桌面）就继续录，否则照旧
+/// 它回答能在后台采音（Android 前台服务起来了、iOS 音频会话、Windows）就继续录，否则照旧
 /// 暂停——Android 后台应用没有前台服务只能录到静音。保活在录音结束、取消、
 /// 失败与页面关闭时随待定文件一起释放（[_discardPending]）。
 class DiaryRecordingController extends ChangeNotifier
@@ -45,6 +46,12 @@ class DiaryRecordingController extends ChangeNotifier
   bool _disposed = false;
   bool _hasNativeSession = false;
   int _generation = 0;
+  AppLifecycleState? _lifecycle = WidgetsBinding.instance.lifecycleState;
+  DiaryRecordingPhase? _preparingFrom;
+  bool _interrupted = false;
+
+  bool get _canBeginCapture =>
+      !AppPlatform.isIOS || _lifecycle == AppLifecycleState.resumed;
 
   // 后台保活：这次录音的通知文案、保活是否在用、离开应用后能否继续采音，
   // 以及通知上一次显示的是不是“已暂停”（只在录音 ↔ 暂停切换时刷新通知）。
@@ -82,7 +89,9 @@ class DiaryRecordingController extends ChangeNotifier
   /// 开始录音。[notice] 为离开应用后继续录音时通知用的文案；为空时不启用
   /// 后台保活，离开应用即暂停。
   Future<void> start({RecordingNoticeTexts? notice}) async {
-    if (_disposed || _phase != DiaryRecordingPhase.idle) return;
+    if (_disposed || _phase != DiaryRecordingPhase.idle || !_canBeginCapture) {
+      return;
+    }
     final generation = ++_generation;
     _noticeTexts = notice;
     _failure = null;
@@ -90,6 +99,7 @@ class DiaryRecordingController extends ChangeNotifier
     _clock.reset();
     _setPhase(DiaryRecordingPhase.preparing);
     await _enqueue(() async {
+      if (_isStale(generation)) return;
       try {
         if (!await _recorder.hasPermission()) {
           if (!_isStale(generation)) {
@@ -113,8 +123,7 @@ class DiaryRecordingController extends ChangeNotifier
         _hasNativeSession = true;
         await _recorder.start(_pendingPath!);
         if (_isStale(generation)) return;
-        _clock.start();
-        _setPhase(DiaryRecordingPhase.recording);
+        _settleCapture();
         _timer = Timer.periodic(recordingAmplitudeSamplePeriod, (_) async {
           if (!_disposed && _phase == DiaryRecordingPhase.recording) {
             final amp = await _recorder.getAmplitude();
@@ -146,25 +155,33 @@ class DiaryRecordingController extends ChangeNotifier
       } catch (_) {
         if (!_isStale(generation)) {
           _failure = DiaryRecordingFailure.recordingFailed;
-          _clock.start();
-          _setPhase(DiaryRecordingPhase.recording);
+          _settleCapture();
         }
       }
     });
   }
 
   Future<void> resume() async {
-    if (_disposed || _phase != DiaryRecordingPhase.paused) return;
+    if (_disposed ||
+        _phase != DiaryRecordingPhase.paused ||
+        !_canBeginCapture) {
+      return;
+    }
     final generation = _generation;
     _failure = null;
     _setPhase(DiaryRecordingPhase.preparing);
     await _enqueue(() async {
+      if (_isStale(generation)) return;
+      if (!_canBeginCapture || _interrupted) {
+        _setPhase(DiaryRecordingPhase.paused);
+        return;
+      }
       try {
         await _recorder.resume();
-        if (!_isStale(generation)) {
-          _clock.start();
-          _setPhase(DiaryRecordingPhase.recording);
+        if (!_isStale(generation) && _interrupted && AppPlatform.isIOS) {
+          await _recorder.pause();
         }
+        if (!_isStale(generation)) _settleCapture();
       } catch (_) {
         if (!_isStale(generation)) {
           _failure = DiaryRecordingFailure.recordingFailed;
@@ -299,14 +316,36 @@ class DiaryRecordingController extends ChangeNotifier
     }
   }
 
+  /// 中断可能先于 start / resume 的 Future 返回，不能再由成功回调重启计时。
+  void _settleCapture() {
+    if (_interrupted) {
+      _clock.stop();
+      _setPhase(DiaryRecordingPhase.paused);
+    } else {
+      _clock.start();
+      _setPhase(DiaryRecordingPhase.recording);
+    }
+  }
+
+  bool get _acceptNativeEvents =>
+      !_disposed &&
+      _hasNativeSession &&
+      _phase != DiaryRecordingPhase.finishing;
+
   void _onNativeState(RecordState state) {
-    if (_disposed || !_hasNativeSession || isBusy) return;
+    if (!_acceptNativeEvents) return;
     switch (state) {
       case RecordState.record:
-        _clock.start();
-        _setPhase(DiaryRecordingPhase.recording);
+        if (!AppPlatform.isIOS && !isBusy) {
+          _clock.start();
+          _setPhase(DiaryRecordingPhase.recording);
+        }
       case RecordState.pause:
         _clock.stop();
+        if (_phase == DiaryRecordingPhase.preparing) {
+          _interrupted = true;
+          return;
+        }
         _setPhase(DiaryRecordingPhase.paused);
       case RecordState.stop:
         unawaited(_failAndDiscard());
@@ -314,7 +353,7 @@ class DiaryRecordingController extends ChangeNotifier
   }
 
   Future<void> _failAndDiscard() async {
-    if (_disposed || isBusy) return;
+    if (!_acceptNativeEvents) return;
     await cancel();
     if (!_disposed) {
       _failure = DiaryRecordingFailure.recordingFailed;
@@ -330,12 +369,18 @@ class DiaryRecordingController extends ChangeNotifier
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Permission dialogs only make the app inactive. Pause on actual background
-    // transitions; never restart capture automatically when the user returns.
-    // 保活确认能在后台采音时（#251）照常录下去。
-    if ((state == AppLifecycleState.paused ||
-            state == AppLifecycleState.hidden) &&
-        _phase == DiaryRecordingPhase.recording &&
+    _lifecycle = state;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.resumed) {
+      return;
+    }
+    if (AppPlatform.isIOS && _phase == DiaryRecordingPhase.preparing) {
+      if (_preparingFrom == DiaryRecordingPhase.idle) {
+        unawaited(cancel());
+      } else if (_preparingFrom == DiaryRecordingPhase.paused) {
+        _interrupted = true;
+      }
+    } else if (_phase == DiaryRecordingPhase.recording &&
         !_capturesInBackground) {
       unawaited(pause());
     }
@@ -343,6 +388,10 @@ class DiaryRecordingController extends ChangeNotifier
 
   bool _isStale(int generation) => _disposed || generation != _generation;
   void _setPhase(DiaryRecordingPhase phase) {
+    if (phase == DiaryRecordingPhase.preparing) {
+      _preparingFrom = _phase;
+      _interrupted = false;
+    }
     _phase = phase;
     _syncNotice();
     if (!_disposed) notifyListeners();

@@ -1,5 +1,5 @@
 "NSFaceIDUsageDescription" = "解锁应用或受保护的日记本时，Jotsy 会使用面容 ID 验证你的身份。";
 "NSLocalNetworkUsageDescription" = "开启 MCP 局域网访问后，同一网络中的设备可以凭访问令牌连接 Jotsy，使用你允许的工具。";
 "NSCameraUsageDescription" = "在 Jotsy 中拍照或录像并插入内容，拍摄结果不会自动保存到系统相册。";
-"NSMicrophoneUsageDescription" = "录制日记语音，或在拍摄视频时录制声音。";
+"NSMicrophoneUsageDescription" = "录制日记语音和视频声音。你主动开始的日记录音可在切到后台或锁屏后继续。";
 "NSLocationWhenInUseUsageDescription" = "当你请求定位时，Jotsy 会用你的位置填写日记地点并查询当地天气。你也可以手动填写。";

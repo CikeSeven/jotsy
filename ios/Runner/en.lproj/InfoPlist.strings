@@ -1,5 +1,5 @@
 "NSFaceIDUsageDescription" = "Jotsy uses Face ID to verify your identity when you unlock the app or a protected notebook.";
 "NSLocalNetworkUsageDescription" = "When you enable local network access for MCP, devices on the same network can use your access token to connect to Jotsy and run the tools you allow.";
 "NSCameraUsageDescription" = "Use the camera to take photos and record videos to insert into Jotsy. Captures are not saved to your photo library.";
-"NSMicrophoneUsageDescription" = "Use the microphone to record diary audio and sound for videos you capture.";
+"NSMicrophoneUsageDescription" = "Record audio for diaries and videos. Diary recordings you start can continue in the background or with the screen locked.";
 "NSLocationWhenInUseUsageDescription" = "When you request a location, Jotsy uses it to fill in your diary’s address and look up local weather. You can enter both manually.";

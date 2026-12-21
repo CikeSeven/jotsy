@@ -50,34 +50,33 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    test('desktop keeps capturing without any native service', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      final keepAlive = PlatformRecordingKeepAlive();
-      expect(
-        await keepAlive.start(
-          texts.notice(paused: false, elapsed: Duration.zero),
-        ),
-        isTrue,
-      );
-      await keepAlive.update(
-        texts.notice(paused: true, elapsed: Duration.zero),
-      );
-      await keepAlive.stop();
-      expect(calls, isEmpty);
-    });
-
-    test('iOS and Linux pause on leaving the app', () async {
-      for (final platform in [TargetPlatform.iOS, TargetPlatform.linux]) {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.iOS]) {
+      test('$platform keeps capturing without Android service calls', () async {
         debugDefaultTargetPlatformOverride = platform;
         final keepAlive = PlatformRecordingKeepAlive();
         expect(
           await keepAlive.start(
             texts.notice(paused: false, elapsed: Duration.zero),
           ),
-          isFalse,
-          reason: '$platform',
+          isTrue,
         );
-      }
+        await keepAlive.update(
+          texts.notice(paused: true, elapsed: Duration.zero),
+        );
+        await keepAlive.stop();
+        expect(calls, isEmpty);
+      });
+    }
+
+    test('Linux pauses on leaving the app', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final keepAlive = PlatformRecordingKeepAlive();
+      expect(
+        await keepAlive.start(
+          texts.notice(paused: false, elapsed: Duration.zero),
+        ),
+        isFalse,
+      );
       expect(calls, isEmpty);
     });
 

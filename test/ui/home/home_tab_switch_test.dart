@@ -21,10 +21,13 @@ import 'package:node_diary/ui/home/models/home_bar_style/home_bar_behavior.dart'
 import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_depth.dart';
+import 'package:node_diary/ui/home_widgets/providers/home_widget_providers.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu_item.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/fake_home_widget_gateway.dart';
 
 /// 挂载完整应用并停在首页；[appFeaturesRaw] 为功能管理开关的设置原文
 /// （null 即全部开启）。返回真实的 [SettingsService]，测试可在运行中改开关。
@@ -32,6 +35,7 @@ Future<SettingsService> _pumpHome(
   WidgetTester tester, {
   int diaryCount = 0,
   String? appFeaturesRaw,
+  FakeHomeWidgetGateway? widgetGateway,
   HomeBarSettingsPlacement settingsPlacement = HomeBarSettingsPlacement.bar,
   HomeBarBehavior? behavior,
 }) async {
@@ -65,6 +69,8 @@ Future<SettingsService> _pumpHome(
     ProviderScope(
       overrides: [
         appDatabaseProvider.overrideWithValue(database),
+        if (widgetGateway != null)
+          homeWidgetLaunchGatewayProvider.overrideWithValue(widgetGateway),
         settingsServiceProvider.overrideWith((ref) async => settings),
       ],
       child: const NodeDiaryApp(),
@@ -171,6 +177,28 @@ bool _createFabShown(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets(
+    'a WidgetKit launch received before the home page opens selects to-dos once',
+    (tester) async {
+      final gateway = FakeHomeWidgetGateway()
+        ..launchUri = Uri.parse('jotsy-widget://open/todos?homeWidget=1');
+      await _pumpHome(
+        tester,
+        appFeaturesRaw: '{"todos":true}',
+        widgetGateway: gateway,
+      );
+      expect(_tabShown(tester, TodosPage), isTrue);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomePage)),
+        listen: false,
+      );
+      expect(container.read(homeWidgetLaunchRequestProvider), isNull);
+      expect(tester.takeException(), isNull);
+      await _unmount(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets('the create FAB belongs to the diaries tab only', (tester) async {
     await _pumpHome(tester);
     final l10n = tester.element(find.byType(HomePage)).l10n;

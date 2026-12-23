@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../glass/ios_liquid_glass_surface.dart';
+import 'expressive_menu_geometry.dart' show kExpressiveMenuRadius;
 import 'expressive_menu_layout.dart';
 import 'expressive_menu_motion.dart';
 import 'expressive_menu_panel.dart';
@@ -27,8 +29,8 @@ typedef ExpressiveMenuTriggerBuilder =
 /// 为 500ms，PopupMenuButton 是整页路由、从中心放大且不随锚点对齐；这里用
 /// 底层锚点自己掌握表面、动效与定位。
 ///
-/// - 表面：玻璃面板（[ExpressiveMenuGlass]，22 圆角的超椭圆，环形外投影 +
-///   细描边），宽 160–288，高度受安全区限制、超出时内部滚动；行样式见
+/// - 表面：22 圆角的玻璃面板（UIKit 原生材质或 [ExpressiveMenuGlass]），
+///   宽 160–288，高度受安全区限制、超出时内部滚动；行样式见
 ///   [ExpressiveMenuItem]。不铺变暗层。
 /// - 从哪长出来（容器变换，见 [ExpressiveMenuMotion]）：
 ///   - 图标按钮（[iconTrigger]，或不超过 56 × 56 的锚点）：面板盖住按钮，从
@@ -609,32 +611,55 @@ class ExpressiveMenuAnchorState extends State<ExpressiveMenuAnchor>
     final colors = Theme.of(context).colorScheme;
     final submenu = _submenu;
     final maskAlpha = colors.brightness == Brightness.dark ? 0.3 : 0.15;
-    final cascade = ExpressiveMenuCascade(
-      anchor: anchor,
-      bounds: area.bounds,
-      cover: seed != null,
-      seed: seed,
-      gap: position == null ? ExpressiveMenuAnchor.anchorGap : 0,
-      placement: position == null
-          ? widget.placement
-          : ExpressiveMenuPlacement.start,
-      textDirection: Directionality.of(context),
-      motion: _motion,
-      shadowColor: ExpressiveMenuSurface.ringShadowOf(colors),
-      borderColor: ExpressiveMenuSurface.borderOf(colors),
-      submenuPill: submenu?.pill,
-      children: <Widget>[
-        ExpressiveMenuGlass(motion: _motion),
-        KeyedSubtree(
-          key: _primaryKey,
-          child: _primaryPanel(colors.scrim.withValues(alpha: maskAlpha)),
-        ),
-        if (submenu != null) ...<Widget>[
-          ExpressiveMenuGlass(motion: _motion),
-          _secondaryPanel(submenu),
+    final direction = Directionality.of(context);
+    final solid = ExpressiveMenuSurface.solidOf(context);
+    final cascade = IosLiquidGlassScope.resolve(context, (enabled) {
+      final native = enabled && !solid;
+      // 同一平台视图跟着最上层面板走。二级菜单形变期间，退后的主菜单只留
+      // 实色底，不再用暗幕压灰浅色菜单，避免两层玻璃互相采样，也不在切换时重建 UIKit。
+      const glass = IosLiquidGlassSurface(
+        key: ValueKey('expressiveMenuGlass'),
+        cornerRadius: kExpressiveMenuRadius,
+        child: SizedBox.expand(),
+      );
+      return ExpressiveMenuCascade(
+        anchor: anchor,
+        bounds: area.bounds,
+        cover: seed != null,
+        seed: seed,
+        gap: position == null ? ExpressiveMenuAnchor.anchorGap : 0,
+        placement: position == null
+            ? widget.placement
+            : ExpressiveMenuPlacement.start,
+        textDirection: direction,
+        motion: _motion,
+        nativeGlass: native,
+        shadowColor: ExpressiveMenuSurface.ringShadowOf(colors),
+        borderColor: ExpressiveMenuSurface.borderOf(colors),
+        submenuPill: submenu?.pill,
+        children: <Widget>[
+          if (!native)
+            ExpressiveMenuGlass(motion: _motion)
+          else if (submenu == null)
+            glass
+          else
+            ColoredBox(color: ExpressiveMenuSurface.solidColor(colors)),
+          KeyedSubtree(
+            key: _primaryKey,
+            child: _primaryPanel(
+              native
+                  ? Colors.transparent
+                  : colors.scrim.withValues(alpha: maskAlpha),
+              native,
+            ),
+          ),
+          if (submenu != null) ...<Widget>[
+            if (native) glass else ExpressiveMenuGlass(motion: _motion),
+            _secondaryPanel(submenu, native),
+          ],
         ],
-      ],
-    );
+      );
+    });
     return TapRegion(
       groupId: info.tapRegionGroupId,
       consumeOutsideTaps: true,
@@ -665,7 +690,7 @@ class ExpressiveMenuAnchorState extends State<ExpressiveMenuAnchor>
   /// 主菜单：二级菜单展开时让出焦点与语义，盖上一层可点按收回的遮罩
   /// （透明度随变形进度，收回途中不拦点按）。树结构始终不变，主菜单的
   /// 滚动位置与条目状态不受二级菜单开合影响。
-  Widget _primaryPanel(Color maskColor) {
+  Widget _primaryPanel(Color maskColor, bool nativeGlass) {
     final active = submenuOpen;
     return Stack(
       children: <Widget>[
@@ -674,6 +699,7 @@ class ExpressiveMenuAnchorState extends State<ExpressiveMenuAnchor>
           child: ExcludeSemantics(
             excluding: active,
             child: ExpressiveMenuPanel(
+              nativeGlass: nativeGlass,
               scrollController: _scroll,
               jelly: _motion.primaryJelly,
               ready: () =>
@@ -703,7 +729,7 @@ class ExpressiveMenuAnchorState extends State<ExpressiveMenuAnchor>
   }
 
   /// 二级菜单：标题行（触发行的副本）+ 分隔线 + 条目；收回途中不再响应。
-  Widget _secondaryPanel(_OpenSubmenu submenu) {
+  Widget _secondaryPanel(_OpenSubmenu submenu, bool nativeGlass) {
     final active = submenuOpen;
     return _SecondaryScope(
       child: KeyedSubtree(
@@ -716,6 +742,7 @@ class ExpressiveMenuAnchorState extends State<ExpressiveMenuAnchor>
             child: IgnorePointer(
               ignoring: !active,
               child: ExpressiveMenuPanel(
+                nativeGlass: nativeGlass,
                 jelly: _motion.secondaryJelly,
                 ready: () =>
                     interactive &&

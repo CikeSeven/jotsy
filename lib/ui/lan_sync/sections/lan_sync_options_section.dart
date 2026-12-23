@@ -53,53 +53,57 @@ class LanSyncOptionsSection extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              SettingsSwitchTile(
-                title: l10n.lanSyncAutoSync,
-                subtitle: l10n.lanSyncAutoSyncSubtitle,
-                value: autoSync,
-                onChanged: onAutoSyncChanged,
-              ),
-              const SettingsCardGroupDivider(),
-              SettingsSwitchTile(
-                title: l10n.lanSyncBackgroundSync,
-                subtitle: isAndroid
-                    ? l10n.lanSyncBackgroundSyncAndroidSubtitle
-                    : l10n.lanSyncBackgroundSyncDesktopSubtitle,
-                value: backgroundSync,
-                onChanged: onBackgroundSyncChanged,
-              ),
-              if (isAndroid)
-                SettingsReveal(
-                  visible: backgroundSync,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const SettingsCardGroupDivider(),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.bolt,
-                        title: l10n.lanSyncBatteryTitle,
-                        value: ignoringBattery == null
-                            ? null
-                            : ignoringBattery
-                            ? l10n.lanSyncBatteryUnrestricted
-                            : l10n.lanSyncBatteryRestricted,
-                        subtitle: ignoringBattery == false
-                            ? l10n.lanSyncBatterySubtitle
-                            : null,
-                        subtitleColor: scheme.error,
-                        onTap: onRequestBatteryOptimization,
-                      ),
-                      const SettingsCardGroupDivider(),
-                      SettingsNavTile(
-                        icon: FontAwesomeIcons.shieldHalved,
-                        title: l10n.lanSyncAutoStartTitle,
-                        subtitle: l10n.lanSyncAutoStartSubtitle,
-                        onTap: onOpenAutoStartSettings,
-                      ),
-                    ],
-                  ),
+              if (AppPlatform.supportsLanSyncDiscovery) ...[
+                SettingsSwitchTile(
+                  title: l10n.lanSyncAutoSync,
+                  subtitle: l10n.lanSyncAutoSyncSubtitle,
+                  value: autoSync,
+                  onChanged: onAutoSyncChanged,
                 ),
-              const SettingsCardGroupDivider(),
+                const SettingsCardGroupDivider(),
+              ],
+              if (AppPlatform.supportsLanSyncBackground) ...[
+                SettingsSwitchTile(
+                  title: l10n.lanSyncBackgroundSync,
+                  subtitle: isAndroid
+                      ? l10n.lanSyncBackgroundSyncAndroidSubtitle
+                      : l10n.lanSyncBackgroundSyncDesktopSubtitle,
+                  value: backgroundSync,
+                  onChanged: onBackgroundSyncChanged,
+                ),
+                if (isAndroid)
+                  SettingsReveal(
+                    visible: backgroundSync,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const SettingsCardGroupDivider(),
+                        SettingsNavTile(
+                          icon: FontAwesomeIcons.bolt,
+                          title: l10n.lanSyncBatteryTitle,
+                          value: ignoringBattery == null
+                              ? null
+                              : ignoringBattery
+                              ? l10n.lanSyncBatteryUnrestricted
+                              : l10n.lanSyncBatteryRestricted,
+                          subtitle: ignoringBattery == false
+                              ? l10n.lanSyncBatterySubtitle
+                              : null,
+                          subtitleColor: scheme.error,
+                          onTap: onRequestBatteryOptimization,
+                        ),
+                        const SettingsCardGroupDivider(),
+                        SettingsNavTile(
+                          icon: FontAwesomeIcons.shieldHalved,
+                          title: l10n.lanSyncAutoStartTitle,
+                          subtitle: l10n.lanSyncAutoStartSubtitle,
+                          onTap: onOpenAutoStartSettings,
+                        ),
+                      ],
+                    ),
+                  ),
+                const SettingsCardGroupDivider(),
+              ],
               SettingsSwitchTile(
                 title: l10n.lanSyncSyncSettings,
                 subtitle: l10n.lanSyncSyncSettingsSubtitle,

@@ -1,0 +1,4 @@
+"widget.name" = "Quick actions";
+"widget.description" = "Start a new diary entry. The medium widget also opens your to-dos.";
+"widget.newDiary" = "New entry";
+"widget.todos" = "To-dos";

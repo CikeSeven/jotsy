@@ -72,10 +72,13 @@ class _DiaryTemplateEditorPageState
   }
 
   Future<void> _saveAndClose() async {
-    if (await _save() && mounted) Navigator.of(context).pop();
+    if (await _save() && mounted && ModalRoute.isCurrentOf(context) == true) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _attemptExit() async {
+    if (_editor.saving || ModalRoute.isCurrentOf(context) != true) return;
     // 返回键 / Esc 先退出正文的段落选择模式（光标回到原段落，键盘不弹）。
     final blocks = _editor.body.blockSelection;
     if (blocks.isActive) {
@@ -87,7 +90,7 @@ class _DiaryTemplateEditorPageState
       return;
     }
     final decision = await showUnsavedChangesDialog(context);
-    if (!mounted) return;
+    if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     switch (decision) {
       case UnsavedChangesDecision.cancel:
         return;
@@ -164,7 +167,10 @@ class _DiaryTemplateEditorPageState
       ]),
       child: scaffold,
       builder: (BuildContext context, Widget? child) => PopScope(
-        canPop: !_editor.dirty && !_editor.body.blockSelection.isActive,
+        canPop:
+            !_editor.saving &&
+            !_editor.dirty &&
+            !_editor.body.blockSelection.isActive,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(_attemptExit());
         },

@@ -7,18 +7,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_surface.dart';
 import 'package:node_diary/ui/diaries/models/diary_find_query.dart';
+import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
+import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_highlight.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_revealer.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_text_background.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_floating_find_transitions.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
+import '../../../support/ios_liquid_glass_harness.dart';
 
 /// 预览页的正文查找（只找不替换）：“更多 → 查找”打开页面底部的悬浮
 /// 查找栏（没有替换），匹配处换成搜索结果的高亮样式；返回键先关查找；
@@ -62,15 +71,25 @@ void main() {
     WidgetTester tester,
     Widget page, {
     Size size = const Size(400, 900),
+    Brightness brightness = Brightness.light,
+    DiaryPreviewPageTransition? transition,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          if (transition != null)
+            diaryPreviewStyleProvider.overrideWithValue(
+              DiaryPreviewStyle(
+                navigation: DiaryPreviewNavigationStyle(transition: transition),
+              ),
+            ),
+        ],
         child: MaterialApp(
-          theme: expressiveTestTheme(Brightness.light),
+          theme: expressiveTestTheme(brightness),
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -234,6 +253,142 @@ void main() {
     );
     expect(find.byType(DiaryFindBar), findsNothing);
     await unmount(tester);
+  });
+
+  group('iOS 预览查找材质', () {
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+    final presence = find.ancestor(
+      of: find.byType(DiaryFindBar),
+      matching: find.byType(DiaryFloatingPresence),
+    );
+    final native = find.descendant(
+      of: presence,
+      matching: find.byType(UiKitView),
+    );
+
+    late GlassIslandHarness harness;
+    setUp(() => harness = GlassIslandHarness()..install());
+    tearDown(IosLiquidGlassPlatform.debugReset);
+
+    testWidgets('翻篇后旧编辑按钮和查找菜单不作用于当前篇', (tester) async {
+      final first = (await tester.runAsync(() => seed(['cat'])))!;
+      final second = (await tester.runAsync(() => seed(['dog'])))!;
+      await openPage(
+        tester,
+        DiaryPreviewPage(
+          diaryId: first,
+          sequence: DiaryPreviewSequence(ids: [first, second]),
+        ),
+        transition: DiaryPreviewPageTransition.slide,
+      );
+      TestIosPlatformView actions() => harness.buttons.lastWhere(
+        (group) => group.items.first['id'] == 'share',
+      );
+      final findLabel = l10nOf(tester).diaryFind;
+      Object? findId(TestIosPlatformView group) =>
+          (group.item('diaryMore')['menu'] as List).cast<Map>().singleWhere(
+            (item) => item['label'] == findLabel,
+          )['id'];
+      final old = actions();
+      final oldEdit = old.actionEvent('edit');
+      final oldFind = findId(old);
+      await tester.fling(find.byType(PageView), const Offset(-340, 0), 1400);
+      await tester.pumpAndSettle();
+      final current = actions();
+      expect(current, isNot(same(old)));
+      await old.send('onAction', oldEdit);
+      await old.send('onMenuAction', oldFind);
+      await current.send('onMenuAction', oldFind);
+      await tester.pumpAndSettle();
+      expect(find.byType(DiaryPreviewPage), findsOneWidget);
+      expect(find.byType(DiaryFindBar), findsNothing);
+      await current.send('onMenuAction', findId(current));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(), 'dog');
+      await tester.pumpAndSettle();
+      expect(count(tester), '1/1');
+      await unmount(tester);
+    }, variant: ios);
+
+    Future<void> openFind(
+      WidgetTester tester,
+      DiaryPreviewPageTransition transition, {
+      bool paged = true,
+      bool glass = false,
+    }) async {
+      final first = await tester.runAsync(() => seed(['cat']));
+      final second = paged ? await tester.runAsync(() => seed(['dog'])) : null;
+      await openPage(
+        tester,
+        AppGlassScope(
+          style: glass
+              ? const AppGlassStyle(mode: AppGlassMode.glass)
+              : AppGlassStyle.defaults,
+          child: DiaryPreviewPage(
+            diaryId: first!,
+            sequence: DiaryPreviewSequence(ids: [first, ?second]),
+            initialFind: DiaryFindQuery.fromSearchTerms(const ['cat']),
+          ),
+        ),
+        transition: transition,
+        brightness: glass ? Brightness.dark : Brightness.light,
+      );
+      expect(count(tester), '1/1');
+    }
+
+    for (final glass in [false, true]) {
+      testWidgets('淡入翻页前、中、后保留 Flutter ${glass ? '玻璃' : '经典'} 查找栏', (
+        tester,
+      ) async {
+        await openFind(tester, DiaryPreviewPageTransition.fade, glass: glass);
+        final bar = tester.state(find.byType(DiaryFindBar));
+        void checkMaterial() {
+          expect(tester.state(find.byType(DiaryFindBar)), same(bar));
+          expect(native, findsNothing);
+          expect(tester.widget<DiaryFloatingPresence>(presence).glass, glass);
+          expect(
+            find.descendant(
+              of: presence,
+              matching: find.byType(AppGlassSurface),
+            ),
+            glass ? findsOneWidget : findsNothing,
+          );
+        }
+
+        checkMaterial();
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await gesture.moveBy(const Offset(-40, 0));
+        await gesture.moveBy(const Offset(-80, 0));
+        await tester.pump();
+        final opacity = find.ancestor(
+          of: presence,
+          matching: find.byType(Opacity),
+        );
+        expect(
+          tester.widget<Opacity>(opacity.first).opacity,
+          inExclusiveRange(0, 1),
+        );
+        checkMaterial();
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        checkMaterial();
+        await unmount(tester);
+      }, variant: ios);
+    }
+
+    for (final transition in DiaryPreviewPageTransition.values) {
+      final paged = transition != DiaryPreviewPageTransition.fade;
+      testWidgets('${paged ? transition.name : '单篇设置淡入'} 保留原生查找栏', (
+        tester,
+      ) async {
+        await openFind(tester, transition, paged: paged);
+        expect(native, findsOneWidget);
+        expect(tester.widget<DiaryFloatingPresence>(presence).glass, isTrue);
+        await unmount(tester);
+      }, variant: ios);
+    }
   });
 
   testWidgets('ctrl+f opens find on the current page, single or paged', (

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/system_share.dart';
 import 'app_text_context_menu_panel.dart';
 import 'app_text_menu_action.dart';
 import 'app_text_selection_toolbar.dart';
@@ -75,9 +75,10 @@ AppTextMenuAction? appTextShareActionOf(
     onPressed: () {
       // 先取文字再收起：收起菜单的回调可能改动选区（如收成光标）。
       final text = textOf();
+      final anchor = ShareAnchor.capture(context);
       beforeShare?.call();
       if (text == null || text.trim().isEmpty) return;
-      Share.share(text);
+      SystemShare.send(anchor: anchor, text: text);
     },
   );
 }

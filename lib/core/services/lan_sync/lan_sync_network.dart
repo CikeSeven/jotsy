@@ -15,9 +15,9 @@ import '../app_platform.dart';
 // - 副作用：只有 Android 上的组播锁会改变系统状态（Wi-Fi 驱动放行组播包），
 //   其余都是只读查询（含 Linux 上读 `/proc/net/route`）。
 
-/// Android 原生通道的 Dart 端。
+/// Android 原生通道的 Dart 端；iOS 只复用非备份目录查询。
 ///
-/// 通道只在真机的 Android 工程里注册，所以每次调用旁都用运行时
+/// 组播锁与设备名只在 Android 工程里注册，所以每次调用旁都用运行时
 /// `Platform.isAndroid` 判断（AGENTS.md §6 只允许在原生调用旁这样做）：
 /// widget 测试会把 `defaultTargetPlatform` 覆盖成 Android，但宿主机上并没有这个
 /// 通道，按 `AppPlatform` 判断就会去调用并抛 `MissingPluginException`。
@@ -56,14 +56,14 @@ class LanSyncNativeChannel {
     return name == null || name.isEmpty ? null : name;
   }
 
-  /// `Context.noBackupFilesDir` 的绝对路径；非 Android 或失败时为 null。
+  /// 原生端排除备份的目录；失败时为 null。
   Future<String?> noBackupDirectory() async {
     final path = (await _invoke<String>('noBackupDirectory'))?.trim();
     return path == null || path.isEmpty ? null : path;
   }
 
   Future<T?> _invoke<T>(String method) async {
-    if (!_isAndroid) {
+    if (!_isAndroid && !(AppPlatform.isIOS && method == 'noBackupDirectory')) {
       return null;
     }
     try {

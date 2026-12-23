@@ -18,6 +18,7 @@ extension _Server on LanSyncService {
     if (_server != null || _disposed) return;
     ServerSocket? bound;
     for (final port in <int>{hooks.preferredPort, ?_port, 0}) {
+      if (_disposed || !_networkWanted) return;
       try {
         bound = await hooks.bindServer(port);
         break;
@@ -73,7 +74,9 @@ extension _Server on LanSyncService {
   }
 
   void _accept(Socket socket) {
-    if (_disposed || _handshakesInFlight >= _kMaxIncomingHandshakes) {
+    if (_disposed ||
+        !_networkWanted ||
+        _handshakesInFlight >= _kMaxIncomingHandshakes) {
       socket.destroy();
       return;
     }
@@ -254,6 +257,7 @@ extension _Server on LanSyncService {
         }
         final prefs = _store.prefs;
         final acceptAutomatic =
+            _supportsDiscovery &&
             _syncActive &&
             prefs.autoSync &&
             currentDevice.autoSync &&

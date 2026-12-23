@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:node_diary/core/services/app_background_storage_service.dart';
 import 'package:node_diary/core/services/diary_cover_storage_service.dart';
 import 'package:node_diary/core/services/diary_media_storage_service.dart';
 import 'package:node_diary/core/services/heif_image_converter.dart';
+import 'package:node_diary/core/services/live_photo_parser.dart';
 import 'package:path/path.dart' as p;
 
 /// ISO BMFF `ftyp` 盒：主品牌 + 兼容品牌。
@@ -28,7 +30,7 @@ List<int> ftyp(String major, [List<String> compatible = const []]) {
   ];
 }
 
-const List<int> jpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16];
+final jpegBytes = img.encodeJpg(img.Image(width: 4, height: 2));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -137,6 +139,139 @@ void main() {
       expect(p.basename(file.path), 'IMG_0002.heic');
       expect(await File(file.path).exists(), isTrue);
       expect(transcoded, hasLength(1));
+    });
+
+    test('a HEIC named .jpg is decoded into a fresh JPEG path', () async {
+      final source = File(p.join(root.path, '相机 01.jpg'));
+      await source.writeAsBytes(ftyp('heic'));
+      final target = await HeifImageConverter.convertImported(source.path);
+
+      expect(transcoded, [source.path]);
+      expect(target, p.join(root.path, '相机 01_1.jpg'));
+      expect(await File(target).readAsBytes(), jpegBytes);
+      expect(await source.exists(), isFalse);
+    });
+
+    test('missing or invalid JPEG output never replaces the HEIF', () async {
+      final source = File(p.join(root.path, 'original.heif'));
+      final bytes = ftyp('mif1', ['heic']);
+      await source.writeAsBytes(bytes);
+      final target = File(HeifImageConverter.jpegSiblingPath(source.path));
+
+      for (final output in <List<int>?>[
+        null,
+        [],
+        [1, 2, 3, 4],
+        [0xff, 0xd8, 0xff, 0xe0, 0, 16, 0xff, 0xd9],
+        jpegBytes.sublist(0, jpegBytes.length - 2),
+      ]) {
+        HeifImageConverter.debugTranscoder = (_, path) async {
+          if (output != null) await File(path).writeAsBytes(output);
+          return true;
+        };
+        expect(
+          await HeifImageConverter.convertImported(source.path),
+          source.path,
+        );
+        expect(await source.readAsBytes(), bytes);
+        expect(await target.exists(), isFalse);
+      }
+    });
+
+    test(
+      'a partial write or channel error keeps the source and removes only staging',
+      () async {
+        final source = await File(
+          p.join(root.path, 'original.heif'),
+        ).writeAsBytes(ftyp('heic'));
+        for (final error in [
+          null,
+          PlatformException(code: 'transcode_failed'),
+          PlatformException(code: 'cancelled'),
+          MissingPluginException(),
+          const FileSystemException('out of space'),
+        ]) {
+          HeifImageConverter.debugTranscoder = (_, path) async {
+            await File(path).writeAsBytes(jpegBytes);
+            if (error != null) throw error;
+            return false;
+          };
+          expect(
+            await HeifImageConverter.convertImported(source.path),
+            source.path,
+          );
+          expect(await source.readAsBytes(), ftyp('heic'));
+          expect(root.listSync().map((entry) => entry.path), [source.path]);
+        }
+      },
+    );
+
+    test(
+      'an occupied destination during encoding is never removed or overwritten',
+      () async {
+        final source = await File(
+          p.join(root.path, 'img.heic'),
+        ).writeAsBytes(ftyp('heic'));
+        final target = File(p.join(root.path, 'img.jpg'));
+        HeifImageConverter.debugTranscoder = (_, path) async {
+          await target.writeAsBytes([42]);
+          await File(path).writeAsBytes(jpegBytes);
+          return true;
+        };
+        expect(
+          await HeifImageConverter.convertImported(source.path),
+          source.path,
+        );
+        expect(await source.readAsBytes(), ftyp('heic'));
+        expect(await target.readAsBytes(), [42]);
+        expect(root.listSync(), hasLength(2));
+      },
+    );
+
+    test(
+      'a trailing QuickTime pair survives conversion without rotating or rewriting the movie',
+      () async {
+        final movie = [
+          ...ftyp('qt  ').take(16),
+          0,
+          0,
+          0,
+          40,
+          ...'mdat'.codeUnits,
+          ...List<int>.generate(32, (index) => index),
+        ];
+        final source = await File(
+          p.join(root.path, 'paired.heic'),
+        ).writeAsBytes([...ftyp('heic').take(16), ...movie]);
+        final output = await HeifImageConverter.convertImported(source.path);
+        final pair = parseLivePhotoFileSync(output)!;
+        expect(pair.mimeType, 'video/quicktime');
+        expect(pair.videoLength, movie.length);
+        expect(
+          (await File(output).readAsBytes()).skip(pair.videoOffset),
+          movie,
+        );
+        expect(root.listSync().single.path, output);
+      },
+    );
+
+    test('toJpeg refuses the original or an occupied target', () async {
+      final source = File(p.join(root.path, 'original.heic'));
+      final sibling = File(p.join(root.path, 'original.jpg'));
+      await source.writeAsBytes(ftyp('heic'));
+      await sibling.writeAsBytes([42]);
+
+      expect(
+        await HeifImageConverter.toJpeg(source.path, source.path),
+        isFalse,
+      );
+      expect(
+        await HeifImageConverter.toJpeg(source.path, sibling.path),
+        isFalse,
+      );
+      expect(await source.readAsBytes(), ftyp('heic'));
+      expect(await sibling.readAsBytes(), [42]);
+      expect(transcoded, isEmpty);
     });
 
     test('covers and backgrounds picked as HEIC become JPEGs', () async {

@@ -1,12 +1,12 @@
 name: CI
 
 # 合并门禁（规则见 AGENTS.md §7）：静态检查、生成代码一致性、全量测试、
-# Android / Linux / Windows release 构建、工作流 lint，PR 上另查提交信息。
+# Android / Linux / Windows release 构建、按变更运行的 Apple 无签名构建、工作流 lint，PR 上另查提交信息。
 # 发布工作流经 workflow_call 复用同一套检查，打包前先过门禁。
 #
 # 缓存（细节见 docs/ci_performance.md）：每样从网络下载的东西都有缓存——Flutter
 # SDK 与引擎产物、pub 包、构建钩子下载的 sqlite3 库、Gradle 依赖与发行版、
-# Robolectric 的 Android jar、actionlint。缓存只由 main 写入，PR / tag 只读，
+# Robolectric 的 Android jar、CocoaPods / SwiftPM、actionlint。缓存只由 main 写入，PR / tag 只读，
 # 仓库 10 GB 的缓存配额留给 main 上所有运行都会回退到的那一份。
 on:
   push:
@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       skip-desktop-builds:
-        description: Skip the Linux and Windows release builds (the caller builds and packages them itself).
+        description: Skip Linux and Windows release builds and the Apple compile check when called by release.
         type: boolean
         default: false
 
@@ -485,6 +485,8 @@ jobs:
     name: Workflow lint
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      apple-build: ${{ steps.apple-changes.outputs.build }}
     # Dependabot 不会更新这里的版本：升级时同时改版本号与发布页给出的校验和。
     env:
       ACTIONLINT_VERSION: 1.7.12
@@ -492,6 +494,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Check for Apple build changes
+        id: apple-changes
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          build=true
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null ||
+             git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            if git diff --quiet --no-renames "$BASE_SHA" HEAD -- \
+                ios/ macos/ assets/app_icon/ pubspec.yaml pubspec.lock \
+                .github/workflows/ci.yml .github/actions/setup-flutter/ .github/actions/main-cache/ \
+                lib/main.dart lib/core/services/app_platform.dart \
+                'lib/*ios*.dart' 'lib/*macos*.dart' 'lib/*apple*.dart' 'lib/*darwin*.dart' &&
+               git diff --quiet --no-renames -G'iOS|IOS|Ios|macOS|MacOS|Darwin|Apple|UiKitView|AppKitView' \
+                "$BASE_SHA" HEAD -- lib/; then
+              build=false
+            fi
+          else
+            echo '::warning::Base commit unavailable; running both Apple builds.'
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
       # 下载只发生在换版本后的第一次：GitHub 的 release 下载服务偶发 504，
       # 2026-11-08 这一步就因此失败过。故障时请求常挂起约 130 秒才回 504，
@@ -517,6 +544,49 @@ jobs:
       # shellcheck 已预装在 runner 镜像里，actionlint 会用它检查 run 脚本。
       - name: Run actionlint
         run: ~/.cache/actionlint/actionlint -color
+
+  apple:
+    name: Apple unsigned builds (iOS Simulator & macOS)
+    needs: actionlint
+    if: >-
+      !inputs.skip-desktop-builds &&
+      (github.event_name == 'workflow_dispatch' || needs.actionlint.outputs.apple-build == 'true')
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      FLUTTER_XCODE_ARCHS: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache CocoaPods and SwiftPM downloads
+        uses: ./.github/actions/main-cache
+        with:
+          path: |
+            ~/.cocoapods/repos/trunk
+            ~/Library/Caches/CocoaPods/Pods
+            ~/Library/Caches/org.swift.swiftpm/repositories
+          key: >-
+            apple-deps-${{ runner.arch }}-${{ hashFiles('pubspec.lock', 'ios/Podfile*', 'macos/Podfile*',
+            'ios/**/Package.resolved', 'macos/**/Package.resolved') }}
+          restore-keys: apple-deps-${{ runner.arch }}-
+
+      - name: Set up Flutter
+        id: setup
+        uses: ./.github/actions/setup-flutter
+
+      - name: Build iOS Simulator debug (unsigned)
+        run: flutter build ios --simulator --debug --no-codesign --no-pub
+
+      - name: Build macOS debug (unsigned)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          FLUTTER_XCODE_CODE_SIGNING_ALLOWED: 'NO'
+          FLUTTER_XCODE_CODE_SIGNING_REQUIRED: 'NO'
+          FLUTTER_XCODE_CODE_SIGN_IDENTITY: ''
+        run: flutter build macos --debug --no-pub
 
   commits:
     name: Commit messages

@@ -54,8 +54,9 @@ class ExpressiveMenuArea {
 ///   从贴着锚点那个角上的小圆长出来（[placeOutsideMenu]）；动效 [motion]；
 ///   二级菜单打开时另有触发行的胶囊 [submenuPill]（主菜单内容坐标，按下时取定）。
 /// - 子节点依次为：主菜单玻璃、主菜单内容，以及（二级菜单打开时）二级菜单
-///   玻璃、二级菜单内容。内容按最终尺寸布局一次；玻璃按面板（或主菜单与
-///   二级菜单的并集）外扩 [overshootRoom] 布局，裁成此刻的面板形状。
+///   玻璃、二级菜单内容。内容按最终尺寸布局一次；Flutter 玻璃按面板（或主菜单与
+///   二级菜单的并集）外扩 [overshootRoom] 布局。UIKit 只绘制最前面的面板，
+///   按形变矩形的实际大小布局，以免外扩后把系统材质的折射边缘裁掉。
 /// - 绘制（NexioSchedule 的 ListPopupContent）：面板矩形见
 ///   [expressiveMenuMorphRect]；先画只在外侧的环形投影，再裁成 22 圆角的超椭圆
 ///   画玻璃，内容以“矩形宽 / 面板宽”等比缩放到矩形中心、按 contentAlpha 淡入、
@@ -77,6 +78,7 @@ class ExpressiveMenuCascade extends MultiChildRenderObjectWidget {
     required this.shadowColor,
     required this.borderColor,
     required super.children,
+    this.nativeGlass = false,
     this.seed,
     this.gap = 0,
     this.submenuPill,
@@ -94,6 +96,7 @@ class ExpressiveMenuCascade extends MultiChildRenderObjectWidget {
   final ExpressiveMenuPlacement placement;
   final TextDirection textDirection;
   final ExpressiveMenuMotion motion;
+  final bool nativeGlass;
 
   /// 投影与描边在完全显现时的颜色。
   final Color shadowColor;
@@ -111,6 +114,7 @@ class ExpressiveMenuCascade extends MultiChildRenderObjectWidget {
         placement: placement,
         textDirection: textDirection,
         motion: motion,
+        nativeGlass: nativeGlass,
         shadowColor: shadowColor,
         borderColor: borderColor,
         submenuPill: submenuPill,
@@ -130,6 +134,7 @@ class ExpressiveMenuCascade extends MultiChildRenderObjectWidget {
       ..placement = placement
       ..textDirection = textDirection
       ..motion = motion
+      ..nativeGlass = nativeGlass
       ..shadowColor = shadowColor
       ..borderColor = borderColor
       ..submenuPill = submenuPill;
@@ -173,6 +178,7 @@ class RenderExpressiveMenuCascade extends RenderBox
     required this._placement,
     required this._textDirection,
     required this._motion,
+    required this._nativeGlass,
     required this._shadowColor,
     required this._borderColor,
     required this._submenuPill,
@@ -237,10 +243,33 @@ class RenderExpressiveMenuCascade extends RenderBox
   ExpressiveMenuMotion _motion;
   set motion(ExpressiveMenuMotion value) {
     if (value == _motion) return;
-    if (attached) _motion.removeListener(markNeedsPaint);
+    if (attached) _motion.removeListener(_handleMotion);
     _motion = value;
-    if (attached) _motion.addListener(markNeedsPaint);
-    markNeedsPaint();
+    if (attached) _motion.addListener(_handleMotion);
+    _handleMotion();
+  }
+
+  bool _nativeGlass;
+  set nativeGlass(bool value) {
+    if (value == _nativeGlass) return;
+    _nativeGlass = value;
+    markNeedsLayout();
+  }
+
+  bool get _nativePrimary => _nativeGlass && _submenuPill == null;
+
+  double get _surfaceProgress =>
+      _nativePrimary ? _motion.fraction.value : _motion.expand.value;
+  double? _laidOutProgress;
+
+  void _handleMotion() {
+    // 仅平台视图尺寸变化时重新布局；按压、平移与回弹仍只重绘。内容用
+    // 固定的最终约束，复用上帧布局。
+    if (_nativeGlass && _surfaceProgress != _laidOutProgress) {
+      markNeedsLayout();
+    } else {
+      markNeedsPaint();
+    }
   }
 
   Color _shadowColor;
@@ -307,12 +336,12 @@ class RenderExpressiveMenuCascade extends RenderBox
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _motion.addListener(markNeedsPaint);
+    _motion.addListener(_handleMotion);
   }
 
   @override
   void detach() {
-    _motion.removeListener(markNeedsPaint);
+    _motion.removeListener(_handleMotion);
     super.detach();
   }
 
@@ -345,6 +374,7 @@ class RenderExpressiveMenuCascade extends RenderBox
   @override
   void performLayout() {
     size = constraints.biggest;
+    if (_nativeGlass) _laidOutProgress = _surfaceProgress;
     final children = _children;
     if (children.length < 2) {
       _primary = null;
@@ -382,7 +412,11 @@ class RenderExpressiveMenuCascade extends RenderBox
           );
     _primary = placed;
     children[0].layout(
-      BoxConstraints.tight(placed.rect.size + Offset(room * 2, room * 2)),
+      BoxConstraints.tight(
+        _nativePrimary
+            ? _primaryRect(placed).size
+            : placed.rect.size + Offset(room * 2, room * 2),
+      ),
     );
 
     final pill = _submenuPill;
@@ -412,8 +446,12 @@ class RenderExpressiveMenuCascade extends RenderBox
     );
     _submenuRect = submenu;
     _union = placed.rect.expandToInclude(submenu);
+    final surfaceSize = _nativeGlass
+        ? lerpExpressiveRect(pillRect, submenu, _motion.expand.value).size
+        : _union.size + Offset(room * 2, room * 2);
+    // 触发行被滚动视口裁到只剩细边时，收回弹簧的过冲可能让矩形短暂反向。
     children[2].layout(
-      BoxConstraints.tight(_union.size + Offset(room * 2, room * 2)),
+      BoxConstraints.tight(surfaceSize.isEmpty ? Size.zero : surfaceSize),
     );
   }
 
@@ -478,7 +516,9 @@ class RenderExpressiveMenuCascade extends RenderBox
     return _PanelFrame(
       transform: group..multiply(_at(rect, jelly)),
       shape: expressiveMenuShape(rect, kExpressiveMenuRadius),
-      surfaceOffset: placed.rect.topLeft - const Offset(1, 1) * room,
+      surfaceOffset: _nativePrimary
+          ? rect.topLeft
+          : placed.rect.topLeft - const Offset(1, 1) * room,
       contentTransform: _morphTransform(placed.rect, rect)
         ..multiply(
           Matrix4.translationValues(placed.rect.left, placed.rect.top, 0),
@@ -514,7 +554,9 @@ class RenderExpressiveMenuCascade extends RenderBox
         rect,
         lerpDouble(kExpressiveMenuRowRadius, kExpressiveMenuRadius, e)!,
       ),
-      surfaceOffset: _union.topLeft - const Offset(1, 1) * room,
+      surfaceOffset: _nativeGlass
+          ? rect.topLeft
+          : _union.topLeft - const Offset(1, 1) * room,
       contentTransform: Matrix4.translationValues(
         contentOffset.dx,
         contentOffset.dy,
@@ -540,6 +582,7 @@ class RenderExpressiveMenuCascade extends RenderBox
       context,
       offset,
       primary,
+      native: _nativePrimary,
       surface: children[0],
       content: children[1],
       layer: _primaryLayer,
@@ -561,6 +604,7 @@ class RenderExpressiveMenuCascade extends RenderBox
       context,
       offset,
       secondary,
+      native: _nativeGlass,
       surface: children[2],
       content: children[3],
       layer: _secondaryLayer,
@@ -575,6 +619,7 @@ class RenderExpressiveMenuCascade extends RenderBox
     PaintingContext context,
     Offset offset,
     _PanelFrame frame, {
+    required bool native,
     required RenderBox surface,
     required RenderBox content,
     required LayerHandle<TransformLayer> layer,
@@ -595,14 +640,26 @@ class RenderExpressiveMenuCascade extends RenderBox
           clip.layer = null;
           return;
         }
-        _paintShadow(context.canvas, shape.shift(offset), frame.shadowOpacity);
+        // 系统自己绘制折射边缘与阴影。平台视图只跟整块面板的变换走，
+        // 不进 Flutter 的裁切、内容淡入或模糊图层。
+        if (native) {
+          context.paintChild(surface, offset + frame.surfaceOffset);
+        } else {
+          _paintShadow(
+            context.canvas,
+            shape.shift(offset),
+            frame.shadowOpacity,
+          );
+        }
         clip.layer = context.pushClipRSuperellipse(
           needsCompositing,
           offset,
           shape.outerRect,
           shape,
           (PaintingContext context, Offset offset) {
-            context.paintChild(surface, offset + frame.surfaceOffset);
+            if (!native) {
+              context.paintChild(surface, offset + frame.surfaceOffset);
+            }
             if (contentAlpha <= 0) {
               opacity.layer = null;
               blur.layer = null;
@@ -650,7 +707,13 @@ class RenderExpressiveMenuCascade extends RenderBox
           },
           oldLayer: clip.layer,
         );
-        _paintBorder(context.canvas, shape.shift(offset), frame.shadowOpacity);
+        if (!native) {
+          _paintBorder(
+            context.canvas,
+            shape.shift(offset),
+            frame.shadowOpacity,
+          );
+        }
       },
       oldLayer: layer.layer,
     );

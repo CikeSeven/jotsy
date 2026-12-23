@@ -1,7 +1,7 @@
 // 设置搜索项目录总入口：定义平台能力快照并汇总五个语义分组的可搜索设置项。
 //
 // 输入：当前界面的 [AppLocalizations]、功能开关 [AppFeatures] 与平台能力快照
-// [SettingsSearchPlatformCaps]（默认取自 `AppPlatform`，测试可注入）。
+// [SettingsSearchPlatformCaps]（由搜索目录提供者汇总，测试可注入）。
 // 输出：当前平台与当前功能开关下全部可达的设置搜索条目列表（纯函数、无副作用）。
 
 import 'package:flutter/foundation.dart';
@@ -16,14 +16,18 @@ import 'settings_search_catalog_more.dart';
 import 'settings_search_catalog_organize.dart';
 import 'settings_search_catalog_writing.dart';
 
-/// 平台能力快照：封装目录所需的 `AppPlatform` 门控，便于纯函数测试不同平台组合。
+/// 平台能力快照：合并 `AppPlatform` 门控与原生探测、更新服务给出的能力。
 @immutable
 class SettingsSearchPlatformCaps {
   const SettingsSearchPlatformCaps({
     required this.isDesktop,
     required this.isAndroid,
+    required this.supportsIosLiquidGlass,
+    required this.supportsPackageUpdates,
     required this.supportsHomeWidgets,
     required this.supportsLanSync,
+    required this.supportsLanSyncDiscovery,
+    required this.supportsLanSyncBackground,
     required this.supportsMcp,
     required this.supportsAutoLocation,
     required this.supportsReminders,
@@ -39,11 +43,18 @@ class SettingsSearchPlatformCaps {
     required this.supportsSecureScreen,
   });
 
-  factory SettingsSearchPlatformCaps.current() => SettingsSearchPlatformCaps(
+  factory SettingsSearchPlatformCaps.current({
+    required bool supportsIosLiquidGlass,
+    required bool supportsPackageUpdates,
+  }) => SettingsSearchPlatformCaps(
     isDesktop: AppPlatform.isDesktop,
     isAndroid: AppPlatform.isAndroid,
+    supportsIosLiquidGlass: supportsIosLiquidGlass,
+    supportsPackageUpdates: supportsPackageUpdates,
     supportsHomeWidgets: AppPlatform.supportsHomeWidgets,
     supportsLanSync: AppPlatform.supportsLanSync,
+    supportsLanSyncDiscovery: AppPlatform.supportsLanSyncDiscovery,
+    supportsLanSyncBackground: AppPlatform.supportsLanSyncBackground,
     supportsMcp: AppPlatform.supportsMcp,
     supportsAutoLocation: AppPlatform.supportsAutoLocation,
     supportsReminders: AppPlatform.supportsReminders,
@@ -61,8 +72,12 @@ class SettingsSearchPlatformCaps {
 
   final bool isDesktop;
   final bool isAndroid;
+  final bool supportsIosLiquidGlass;
+  final bool supportsPackageUpdates;
   final bool supportsHomeWidgets;
   final bool supportsLanSync;
+  final bool supportsLanSyncDiscovery;
+  final bool supportsLanSyncBackground;
   final bool supportsMcp;
   final bool supportsAutoLocation;
   final bool supportsReminders;
@@ -83,8 +98,12 @@ class SettingsSearchPlatformCaps {
       other is SettingsSearchPlatformCaps &&
           isDesktop == other.isDesktop &&
           isAndroid == other.isAndroid &&
+          supportsIosLiquidGlass == other.supportsIosLiquidGlass &&
+          supportsPackageUpdates == other.supportsPackageUpdates &&
           supportsHomeWidgets == other.supportsHomeWidgets &&
           supportsLanSync == other.supportsLanSync &&
+          supportsLanSyncDiscovery == other.supportsLanSyncDiscovery &&
+          supportsLanSyncBackground == other.supportsLanSyncBackground &&
           supportsMcp == other.supportsMcp &&
           supportsAutoLocation == other.supportsAutoLocation &&
           supportsReminders == other.supportsReminders &&
@@ -104,8 +123,12 @@ class SettingsSearchPlatformCaps {
   int get hashCode => Object.hashAll(<Object>[
     isDesktop,
     isAndroid,
+    supportsIosLiquidGlass,
+    supportsPackageUpdates,
     supportsHomeWidgets,
     supportsLanSync,
+    supportsLanSyncDiscovery,
+    supportsLanSyncBackground,
     supportsMcp,
     supportsAutoLocation,
     supportsReminders,
@@ -126,14 +149,13 @@ class SettingsSearchPlatformCaps {
 List<SettingsSearchEntry> buildSettingsSearchCatalog({
   required AppLocalizations l10n,
   required AppFeatures features,
-  SettingsSearchPlatformCaps? platform,
+  required SettingsSearchPlatformCaps platform,
 }) {
-  final caps = platform ?? SettingsSearchPlatformCaps.current();
   return <SettingsSearchEntry>[
-    ...buildSettingsSearchGeneralEntries(l10n, features, caps),
-    ...buildSettingsSearchWritingEntries(l10n, features, caps),
-    ...buildSettingsSearchOrganizeEntries(l10n, features, caps),
-    ...buildSettingsSearchDataSecurityEntries(l10n, features, caps),
-    ...buildSettingsSearchMoreEntries(l10n, features, caps),
+    ...buildSettingsSearchGeneralEntries(l10n, features, platform),
+    ...buildSettingsSearchWritingEntries(l10n, features, platform),
+    ...buildSettingsSearchOrganizeEntries(l10n, features, platform),
+    ...buildSettingsSearchDataSecurityEntries(l10n, features, platform),
+    ...buildSettingsSearchMoreEntries(l10n, features, platform),
   ];
 }

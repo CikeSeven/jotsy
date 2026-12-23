@@ -16,8 +16,8 @@ import '../widgets/app_update_notice_box.dart';
 /// - 检查中（含刚进入页面）：不显示操作；已是最新 / 检查失败：“检查更新”或“重试”；
 /// - 有新版本：“下载并安装（大小）”，取消过则为“继续下载（已完成 N%）”，
 ///   下方“跳过此版本”；桌面（Windows / Linux）为“前往下载”（在浏览器里下载
-///   本平台安装包）+ “在 GitHub 查看”发布页面 + “跳过此版本”；其余不能应用内
-///   安装的情况（含新版本里没有本平台安装包）为“前往下载页面”；
+///   本平台安装包）+ “在 GitHub 查看”发布页面 + “跳过此版本”；本次发布缺少
+///   匹配包时为“前往下载页面”，没有发布渠道的平台只保留“检查更新”；
 /// - 下载中：已下载 / 总大小、速度、所用线路与进度条，“取消下载”；
 /// - 校验中：等待指示；
 /// - 待安装：“安装”；未允许安装未知应用时说明原因并提供“去设置”；
@@ -99,6 +99,7 @@ class AppUpdateActionBar extends StatelessWidget {
       case AppUpdatePhase.idle || AppUpdatePhase.checking:
         return null;
       case AppUpdatePhase.upToDate:
+      case AppUpdatePhase.available when !state.supportsPackageUpdates:
         return _wide(
           FilledButton.tonal(
             onPressed: onCheck,

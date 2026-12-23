@@ -10,6 +10,9 @@ typedef _SyncedHandshake = ({
 });
 
 extension _Outgoing on LanSyncService {
+  bool get _outgoingBlocked =>
+      !_started || _disposed || (!_supportsBackground && !_networkWanted);
+
   /// 作为发起方与 [peerId] 同步。不是已配对设备、或已有会话在进行时返回
   /// null（不产生效果）。[established] 是按地址连接时已经握手成功的连接。
   ///
@@ -24,7 +27,7 @@ extension _Outgoing on LanSyncService {
     required bool automatic,
     LanSyncHandshakeResult? established,
   }) {
-    if (!_started || _disposed) {
+    if (_outgoingBlocked) {
       return Future<LanSyncSessionResult?>.value();
     }
     return _track(
@@ -398,18 +401,20 @@ extension _Outgoing on LanSyncService {
   /// 同步；任一方不认得（untrusted）就改走核对码配对；连不上或其他失败以
   /// 失败的配对告知界面。
   Future<void> _connectManual(String host, int port) {
-    if (!_started || _disposed) return Future<void>.value();
+    if (_outgoingBlocked) return Future<void>.value();
     return _track(_runConnectManual(host, port));
   }
 
   Future<void> _runConnectManual(String host, int port) async {
-    final connected = await _connectAny([(host, port)], () => _disposed);
-    if (connected == null) {
-      _emitFailedPairing(host, LanSyncFailure.unreachable);
+    final generation = _networkGeneration;
+    bool cancelled() => _outgoingBlocked || generation != _networkGeneration;
+    final connected = await _connectAny([(host, port)], cancelled);
+    if (cancelled()) {
+      connected?.socket.destroy();
       return;
     }
-    if (_disposed) {
-      connected.socket.destroy();
+    if (connected == null) {
+      _emitFailedPairing(host, LanSyncFailure.unreachable);
       return;
     }
     final LanSyncHandshakeResult result;
@@ -421,7 +426,7 @@ extension _Outgoing on LanSyncService {
         LanSyncSyncInitiation(isTrusted: _isTrusted),
       );
     } on LanSyncHandshakeException catch (error) {
-      if (_disposed) return;
+      if (cancelled()) return;
       if (error.reason == LanSyncHandshakeFailure.untrusted) {
         final peer = error.peer;
         _startOutgoingPairing(
@@ -442,6 +447,10 @@ extension _Outgoing on LanSyncService {
       peerId,
       (d) => d.copyWith(lastHost: () => host, lastPort: () => port),
     );
+    if (cancelled()) {
+      result.channel.destroy();
+      return;
+    }
     final outcome = await _syncWith(
       peerId,
       automatic: false,
@@ -461,7 +470,7 @@ extension _Outgoing on LanSyncService {
     required List<(String, int)> targets,
     required LanSyncInitiation Function(LanSyncPairing pairing) initiation,
   }) {
-    if (_pairing != null || !_started || _disposed) {
+    if (_pairing != null || _outgoingBlocked) {
       return _emitFailedPairing(name, LanSyncFailure.busy, platform: platform);
     }
     final pairing = _pairing = LanSyncPairing._(

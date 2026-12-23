@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
@@ -19,9 +20,11 @@ import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_highlight.
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_revealer.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_text_background.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
+import '../../../support/ios_liquid_glass_harness.dart';
 
 /// 编辑页的查找与替换（#231）：“更多”菜单打开后查找栏出现在键盘之上的
 /// 悬浮卡片里（顶栏不变），输入防抖后计数、匹配处换成搜索结果的高亮
@@ -249,6 +252,66 @@ void main() {
 
     await unmount(tester);
   });
+
+  testWidgets('打开查找立即撤销旧原生行，无匹配时关闭仍能接着编辑', (tester) async {
+    final bridge = GlassIslandHarness()..install();
+    addTearDown(IosLiquidGlassPlatform.debugReset);
+    final id = await tester.runAsync(() => seed(['body text']));
+    await openPage(tester, EditDiaryPage(diaryId: id!));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    final editor = tester.widget<DiaryEditor>(find.byType(DiaryEditor));
+    editor.focusNode!.requestFocus();
+    final selection = af.Selection.collapsed(
+      af.Position(path: [0], offset: 'body text'.length),
+    );
+    editor.controller.select(selection);
+    await settle(tester, 8);
+
+    final row = bridge.buttons.singleWhere((view) => view.isToolbar);
+    final topBar = bridge.buttons.singleWhere(
+      (view) =>
+          !view.isToolbar && view.items.any((item) => item['menu'] is List),
+    );
+    final more = topBar.items.singleWhere((item) => item['menu'] is List);
+    final menu = (more['menu'] as List).cast<Map>();
+    final action = menu.singleWhere(
+      (item) => item['label'] == l10nOf(tester).diaryFindReplace,
+    );
+    await topBar.send('onMenuAction', action['id']);
+    expect(editor.controller.find.isOpen, isTrue);
+    // 旧平台视图仍挂载，直接模拟下一帧前已经在途的回调。
+    await row.send('onAction', 'more');
+    await settle(tester, 8);
+    await typeFind(tester, 'missing');
+    expect(editor.controller.find.matches, isEmpty);
+    await tester.tap(find.byKey(const ValueKey<String>('diary-find-close')));
+    await settle(tester, 8);
+
+    expect(find.byType(DiaryFindBar), findsNothing);
+    expect(find.byType(DiaryToolbarMorePanel), findsNothing);
+    expect(editor.focusNode!.hasFocus, isTrue);
+    expect(editor.controller.selection, selection);
+    final restored = bridge.buttons.lastWhere((view) => view.isToolbar);
+    expect(restored, isNot(same(row)));
+    await row.send('onAction', 'more');
+    await tester.pump();
+    expect(find.byType(DiaryToolbarMorePanel), findsNothing);
+    await restored.send('onAction', 'more');
+    await settle(tester, 8);
+    expect(find.byType(DiaryToolbarMorePanel), findsOneWidget);
+    expect(editor.focusNode!.hasFocus, isTrue);
+    final input = TextEditingValue.fromJSON(tester.testTextInput.editingState!);
+    final caret = input.selection.extentOffset;
+    tester.testTextInput.updateEditingValue(
+      input.copyWith(
+        text: input.text.replaceRange(caret, caret, '!'),
+        selection: TextSelection.collapsed(offset: caret + 1),
+      ),
+    );
+    await settle(tester, 4);
+    expect(texts(tester), ['body text!']);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('the create page menu opens find and regex counts groups', (
     tester,

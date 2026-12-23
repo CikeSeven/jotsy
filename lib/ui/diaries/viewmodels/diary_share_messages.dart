@@ -39,7 +39,7 @@ String? diaryShareResultMessage(
       appName == null
           ? l10n.diaryShareTextCopied
           : l10n.diaryShareTextCopiedForApp(appName),
-    DiaryShareOutcome.shared => null,
+    DiaryShareOutcome.shared || DiaryShareOutcome.cancelled => null,
   };
   final lines = <String>[
     ?primary,

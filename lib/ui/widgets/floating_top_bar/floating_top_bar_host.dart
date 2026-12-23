@@ -216,8 +216,9 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
   /// 锚点下缘是否已滚进浮岛那一行（见类注释）；[metrics] 为 null 时（翻页
   /// 后补判）锚点不在树上按未滚过算。
   void _syncTitle(ScrollMetrics? metrics) {
+    if (!mounted) return;
     final anchor = widget.titleAnchor;
-    if (!mounted || anchor == null) {
+    if (anchor == null) {
       return;
     }
     final box = anchor.currentContext?.findRenderObject();
@@ -231,9 +232,17 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
       final bottom = box
           .localToGlobal(Offset(0, box.size.height), ancestor: host)
           .dy;
+      // 回滚时多让出岛下缘的间隙，避免亚像素回摆在同一条线上反复拆装标题岛。
+      // 回到开头、换篇补判时不沿用上一次的滞回区。
+      final keepTitle =
+          _titlePast &&
+          metrics != null &&
+          metrics.pixels > metrics.minScrollExtent;
       past =
           bottom <=
-          MediaQuery.viewPaddingOf(context).top + FloatingTopBar.extent;
+          _statusBar +
+              FloatingTopBar.extent +
+              (keepTitle ? FloatingTopBar.islandGap : 0);
     } else {
       past = metrics != null && metrics.pixels > metrics.minScrollExtent;
     }

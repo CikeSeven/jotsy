@@ -5,12 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/desktop_save_service.dart';
 import '../../../core/services/diary_share_channel.dart';
 import '../../../core/services/image_export_service.dart';
+import '../../../core/services/system_share.dart';
 import '../models/diary_share_target.dart';
 
 typedef DiaryShareClipboardWriter = Future<void> Function(String text);
@@ -20,6 +20,9 @@ typedef DiarySystemShare =
 enum DiaryShareOutcome {
   /// 已交给目标应用或系统分享面板。
   shared,
+
+  /// iOS 分享面板被取消，或所属窗口已关闭。
+  cancelled,
 
   /// 只复制了文字。
   copied,
@@ -96,9 +99,8 @@ class DiaryShareController {
     this._cacheDirectory = getTemporaryDirectory,
     this._desktopSaver = const DesktopSaveService(),
     DiaryShareClipboardWriter? writeClipboard,
-    DiarySystemShare? systemShare,
-  }) : _writeClipboard = writeClipboard ?? _copyToClipboard,
-       _systemShare = systemShare ?? _shareWithSystemSheet;
+    this._systemShare,
+  }) : _writeClipboard = writeClipboard ?? _copyToClipboard;
 
   /// 须与原生 `res/xml/diary_share_paths.xml` 的 cache-path 一致。
   static const String stagingDirectoryName = 'diary_share';
@@ -108,7 +110,7 @@ class DiaryShareController {
   final Future<Directory> Function() _cacheDirectory;
   final DesktopSaveService _desktopSaver;
   final DiaryShareClipboardWriter _writeClipboard;
-  final DiarySystemShare _systemShare;
+  final DiarySystemShare? _systemShare;
 
   /// 已安装、能接收分享的应用目标（不含始终可用的系统分享）。
   Future<Set<DiaryShareTarget>> availableTargets() async {
@@ -175,6 +177,7 @@ class DiaryShareController {
     required String text,
     required List<String> images,
     String? chooserTitle,
+    ShareAnchor? anchor,
   }) async {
     final cap = target.maxImages;
     final chosen = cap == null || images.length <= cap
@@ -201,10 +204,20 @@ class DiaryShareController {
     final component = target.component;
     if (component == null) {
       // 系统分享另把文字一并传入：邮件、便签等应用会读取它。
-      await _systemShare(
+      final body = normalizedText.isEmpty ? null : normalizedText;
+      final share = _systemShare;
+      if (share != null) {
+        await share(imagePaths: staged, text: body);
+      } else if (!await _shareWithSystemSheet(
+        anchor: anchor,
         imagePaths: staged,
-        text: normalizedText.isEmpty ? null : normalizedText,
-      );
+        text: body,
+      )) {
+        return DiaryShareResult(
+          DiaryShareOutcome.cancelled,
+          textCopied: copyText,
+        );
+      }
     } else {
       final launched = await _channel.shareTo(
         component,
@@ -290,7 +303,8 @@ class DiaryShareController {
   static Future<void> _copyToClipboard(String text) =>
       Clipboard.setData(ClipboardData(text: text));
 
-  static Future<void> _shareWithSystemSheet({
+  static Future<bool> _shareWithSystemSheet({
+    required ShareAnchor? anchor,
     required List<String> imagePaths,
     String? text,
   }) async {
@@ -299,12 +313,9 @@ class DiaryShareController {
     if (!AppPlatform.supportsSystemFileShare) {
       throw UnsupportedError('System share is unavailable on this platform');
     }
-    if (imagePaths.isEmpty) {
-      await Share.share(text ?? '');
-      return;
-    }
-    await Share.shareXFiles(
-      imagePaths.map(XFile.new).toList(growable: false),
+    return SystemShare.send(
+      anchor: anchor,
+      files: imagePaths.map(XFile.new).toList(growable: false),
       text: text,
     );
   }

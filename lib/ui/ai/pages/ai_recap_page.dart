@@ -470,10 +470,12 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
                       label: l10n.aiPanelCopy,
                       onPressed: () => unawaited(copyAiText(context, text)),
                     ),
-                    AiRecapAction(
-                      icon: FontAwesomeIcons.shareNodes,
-                      label: l10n.aiRecapShare,
-                      onPressed: () => unawaited(shareAiText(context, text)),
+                    Builder(
+                      builder: (button) => AiRecapAction(
+                        icon: FontAwesomeIcons.shareNodes,
+                        label: l10n.aiRecapShare,
+                        onPressed: () => unawaited(shareAiText(button, text)),
+                      ),
                     ),
                     AiRecapAction(
                       icon: FontAwesomeIcons.filePen,

@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/system_share.dart';
 import '../../widgets/expressive_button_group.dart';
 import '../../widgets/day_boundary_scope.dart';
 import '../models/calendar_display_options.dart';
@@ -56,7 +57,7 @@ class CalendarYearView extends StatelessWidget {
   final bool exporting;
   final ValueChanged<DateTime> onMonthTap;
   final ValueChanged<CalendarYearBasis> onBasisChanged;
-  final VoidCallback onExport;
+  final ValueChanged<ShareAnchor?> onExport;
 
   /// 上一年 / 下一年；页头已有翻页箭头（宽窗口、桌面）时为 null，不重复
   /// 放。手机页头没有箭头、年视图又不能左右滑，就放在着色依据两侧。
@@ -169,18 +170,22 @@ class CalendarYearView extends StatelessWidget {
             Positioned(
               top: -6,
               right: 0,
-              child: IconButton(
-                // 没有系统分享的平台（Linux）导出为保存图片，图标随之换成保存。
-                tooltip: AppPlatform.supportsSystemFileShare
-                    ? l10n.calendarYearExport
-                    : l10n.calendarYearSaveImage,
-                visualDensity: VisualDensity.compact,
-                onPressed: exporting ? null : onExport,
-                icon: FaIcon(
-                  AppPlatform.supportsSystemFileShare
-                      ? FontAwesomeIcons.shareNodes
-                      : FontAwesomeIcons.download,
-                  size: 16,
+              child: Builder(
+                builder: (button) => IconButton(
+                  // 没有系统分享的平台（Linux）导出为保存图片，图标随之换成保存。
+                  tooltip: AppPlatform.supportsSystemFileShare
+                      ? l10n.calendarYearExport
+                      : l10n.calendarYearSaveImage,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: exporting
+                      ? null
+                      : () => onExport(ShareAnchor.capture(button)),
+                  icon: FaIcon(
+                    AppPlatform.supportsSystemFileShare
+                        ? FontAwesomeIcons.shareNodes
+                        : FontAwesomeIcons.download,
+                    size: 16,
+                  ),
                 ),
               ),
             ),

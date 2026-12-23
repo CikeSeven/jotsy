@@ -9,9 +9,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../core/services/log_recorder.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_dialog.dart';
-import '../../widgets/expressive_image_frame.dart';
-import '../../widgets/long_image/long_image_policy.dart';
 import '../widgets/external_link.dart';
+import '../widgets/settings_app_icon.dart';
 import '../widgets/support_developer_sheet.dart';
 import 'changelog_page.dart';
 import 'log_recording_page.dart';
@@ -26,7 +25,6 @@ class AboutPage extends ConsumerStatefulWidget {
   const AboutPage({super.key});
 
   static const String _appName = 'Jotsy';
-  static const String _appIconAssetPath = 'assets/app_icon/mingcute_icon.png';
   static const String _repoUrl = 'https://github.com/CikeSeven/jotsy';
   static const String _issueUrl = 'https://github.com/CikeSeven/jotsy/issues';
   static const String _qqFeedbackGroupNumber = '678136434';
@@ -143,48 +141,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                                   ).colorScheme;
                                   return Column(
                                     children: <Widget>[
-                                      Container(
-                                        width: 92,
-                                        height: 92,
-                                        decoration: BoxDecoration(
-                                          color: colorScheme
-                                              .surfaceContainerHighest,
-                                          borderRadius: BorderRadius.circular(
-                                            28,
-                                          ),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                          child: Image(
-                                            image: boundedImageProvider(
-                                              const AssetImage(
-                                                AboutPage._appIconAssetPath,
-                                              ),
-                                              width:
-                                                  (72 *
-                                                          MediaQuery.devicePixelRatioOf(
-                                                            context,
-                                                          ))
-                                                      .round(),
-                                              height:
-                                                  (72 *
-                                                          MediaQuery.devicePixelRatioOf(
-                                                            context,
-                                                          ))
-                                                      .round(),
-                                              cover: true,
-                                            ),
-                                            width: 72,
-                                            height: 72,
-                                            fit: BoxFit.cover,
-                                            frameBuilder:
-                                                expressiveImageFrameBuilder,
-                                          ),
-                                        ),
-                                      ),
+                                      const SettingsAppIcon.about(),
                                       const SizedBox(height: 16),
                                       Text(
                                         AboutPage._appName,

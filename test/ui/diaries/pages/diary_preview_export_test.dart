@@ -89,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  List<String> recordShares(WidgetTester tester) {
+  List<String> recordShares(WidgetTester tester, {List<Rect>? origins}) {
     final shared = <String>[];
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(pathProvider, (MethodCall call) async {
@@ -97,6 +97,14 @@ void main() {
     });
     messenger.setMockMethodCallHandler(shareChannel, (MethodCall call) async {
       final arguments = call.arguments as Map<Object?, Object?>;
+      origins?.add(
+        Rect.fromLTWH(
+          arguments['originX'] as double,
+          arguments['originY'] as double,
+          arguments['originWidth'] as double,
+          arguments['originHeight'] as double,
+        ),
+      );
       shared.addAll((arguments['paths'] as List<Object?>).whereType<String>());
       return 'success';
     });
@@ -152,6 +160,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(Duration.zero);
   });
+
+  testWidgets(
+    'iOS file share keeps the export button origin after the sheet is gone',
+    (tester) async {
+      final origins = <Rect>[];
+      final shared = recordShares(tester, origins: origins);
+      await openExportSheet(tester);
+      await tapInSheet(tester, '纯文本');
+      final button = find.widgetWithText(OutlinedButton, '分享');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(button);
+      await shareInSheet(tester, shared);
+      expect(find.byType(DiaryExportSheet), findsNothing);
+      expect(shared.single, endsWith('.txt'));
+      expect(origins.single, rect);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets(
     'plain text is generated and handed to the share sheet by file name',

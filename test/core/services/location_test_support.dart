@@ -88,6 +88,9 @@ class FakeLocationPlatform extends GeolocatorPlatform {
   Position? lastKnownPosition;
   Position? systemLastKnownPosition;
   final settings = <AndroidSettings>[];
+  final appleSettings = <AppleSettings>[];
+  LocationAccuracyStatus accuracyStatus = LocationAccuracyStatus.precise;
+  Stream<Position> Function()? applePositions;
   final lastKnownProviders = <bool>[];
   Future<Position> Function(AndroidSettings)? currentPosition;
   Future<Position?> Function(bool)? readLastKnown;
@@ -112,6 +115,15 @@ class FakeLocationPlatform extends GeolocatorPlatform {
     lastKnownProviders.add(forceLocationManager);
     if (readLastKnown != null) return readLastKnown!(forceLocationManager);
     return forceLocationManager ? systemLastKnownPosition : lastKnownPosition;
+  }
+
+  @override
+  Future<LocationAccuracyStatus> getLocationAccuracy() async => accuracyStatus;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    appleSettings.add(locationSettings! as AppleSettings);
+    return applePositions?.call() ?? Stream.value(locationPosition());
   }
 
   @override

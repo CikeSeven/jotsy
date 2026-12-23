@@ -9,7 +9,7 @@
 //
 // Android 9 起，没有前台服务的后台应用从麦克风只拿到静音，所以服务没起来时
 // 必须回答 false，录音控制器照旧在离开应用时暂停，免得录下一段空白。桌面
-// 窗口最小化不影响采音，不需要任何东西；iOS 没有配置后台音频模式，回答 false。
+// 窗口最小化不影响采音；iOS 由 record 管理音频会话，配合后台音频模式继续采音。
 // 只有 Android 真机注册了这条通道：测试里覆盖成 Android 也不调用，按 false 处理。
 
 import 'dart:io' show Platform;
@@ -92,7 +92,7 @@ abstract interface class RecordingKeepAlive {
   Future<void> stop();
 }
 
-/// 按平台实现的保活：Android 为前台服务，桌面不需要，其余平台不支持。
+/// 按平台实现的保活：只有 Android 需要独立的前台服务。
 class PlatformRecordingKeepAlive implements RecordingKeepAlive {
   PlatformRecordingKeepAlive({MethodChannel? channel})
     : _channel =
@@ -107,7 +107,7 @@ class PlatformRecordingKeepAlive implements RecordingKeepAlive {
   @override
   Future<bool> start(RecordingNotice notice) async {
     if (!AppPlatform.supportsBackgroundRecording) return false;
-    // 桌面：最小化不影响采音，不需要前台服务。
+    // iOS 和 Windows 不走 Android 通知通道。
     if (!AppPlatform.isAndroid) return true;
     if (!_channelAvailable) return false;
     try {

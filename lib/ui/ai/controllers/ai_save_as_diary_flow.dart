@@ -13,11 +13,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../diaries/controllers/diary_ai_editing.dart';
 import '../../diaries/models/edit_diary_create_seed.dart';
@@ -86,7 +86,7 @@ Future<void> shareAiText(BuildContext context, String markdown) async {
     if (context.mounted) _hint(context, context.l10n.aiRecapShareUnavailable);
     return;
   }
-  await Share.share(text);
+  await SystemShare.send(anchor: ShareAnchor.capture(context), text: text);
 }
 
 void _hint(BuildContext context, String message) {

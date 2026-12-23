@@ -69,7 +69,7 @@ class ExploreContentView extends StatefulWidget {
   final ValueChanged<ExplorePeriod>? onPeriodChanged;
   final VoidCallback? onPickCustomRange;
 
-  /// 首页直接接入外层视口，卡片按需构建；设置页的有限预览保留盒布局。
+  /// 首页和自定义预览直接接入各自的视口，避免转场时挂载屏幕外的图表和查询。
   final bool sliver;
 
   /// 当前会出现在页面上的卡片（按布局顺序）。

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/long_image/offscreen_long_image_capture.dart';
 import '../models/diary_share_content.dart';
@@ -95,6 +96,7 @@ class DiaryPreviewExportController extends ChangeNotifier {
   Future<void> _shareLongImage(
     BuildContext context, {
     required DiaryLongImageDestination destination,
+    required ShareAnchor? anchor,
   }) async {
     final readSnapshot = readLongImageSnapshot;
     if (_sharingImage || _showLoading || readSnapshot == null) {
@@ -105,12 +107,10 @@ class DiaryPreviewExportController extends ChangeNotifier {
       context,
       label: sharing ? context.l10n.autoT0114 : context.l10n.imageViewerSaving,
       action: () async {
+        if (!context.mounted) return;
         final l10n = context.l10n;
         _update(() => _sharingImage = true);
         try {
-          if (!context.mounted) {
-            return;
-          }
           final snapshot = readSnapshot();
           if (snapshot == null) {
             throw Exception(l10n.autoT0111);
@@ -130,6 +130,7 @@ class DiaryPreviewExportController extends ChangeNotifier {
           final message = await longImageDelivery.deliver(
             imageBytes,
             destination: destination,
+            anchor: anchor,
             l10n: l10n,
           );
           if (message != null && context.mounted) {
@@ -204,6 +205,7 @@ class DiaryPreviewExportController extends ChangeNotifier {
       await _shareLongImage(
         context,
         destination: _longImageDestination(request.action),
+        anchor: request.anchor,
       );
       return;
     }
@@ -217,11 +219,13 @@ class DiaryPreviewExportController extends ChangeNotifier {
       label: l10n.diaryShareInProgress,
       action: () async {
         try {
+          if (!context.mounted) return;
           final target = request.target;
           final result = target == null
               ? await _share.copyText(request.text)
               : await _share.share(
                   target,
+                  anchor: request.anchor,
                   text: request.text,
                   images: request.images,
                   chooserTitle: l10n.diaryShareTargetsSection,

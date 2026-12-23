@@ -19,11 +19,14 @@ Flutter/App.framework
 Flutter/Flutter.framework
 Flutter/Flutter.podspec
 Flutter/Generated.xcconfig
+Flutter/LocalSigning.xcconfig
+Flutter/LocalWeather.xcconfig
 Flutter/ephemeral/
 Flutter/app.flx
 Flutter/app.zip
 Flutter/flutter_assets/
 Flutter/flutter_export_environment.sh
+Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 ServiceDefinitions.json
 Runner/GeneratedPluginRegistrant.*
 

@@ -279,27 +279,29 @@ class _AiChatExportPageState extends ConsumerState<AiChatExportPage> {
                     if (AppPlatform.supportsSystemFileShare) ...<Widget>[
                       const SizedBox(width: 8),
                       Expanded(
-                        child: FilledButton.tonalIcon(
-                          style: AppGlassField.tonalButtonStyle(context),
-                          onPressed: ready
-                              ? () {
-                                  final out = _compose(all);
-                                  if (out == null) return;
-                                  unawaited(
-                                    shareAiChatExport(
-                                      context,
-                                      text: out.text,
-                                      fileName: out.fileName,
-                                      format: out.format,
-                                    ),
-                                  );
-                                }
-                              : null,
-                          icon: const FaIcon(
-                            FontAwesomeIcons.shareNodes,
-                            size: 14,
+                        child: Builder(
+                          builder: (button) => FilledButton.tonalIcon(
+                            style: AppGlassField.tonalButtonStyle(context),
+                            onPressed: ready
+                                ? () {
+                                    final out = _compose(all);
+                                    if (out == null) return;
+                                    unawaited(
+                                      shareAiChatExport(
+                                        button,
+                                        text: out.text,
+                                        fileName: out.fileName,
+                                        format: out.format,
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: const FaIcon(
+                              FontAwesomeIcons.shareNodes,
+                              size: 14,
+                            ),
+                            label: Text(l10n.commonShare),
                           ),
-                          label: Text(l10n.commonShare),
                         ),
                       ),
                     ],

@@ -8,6 +8,7 @@ import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../app/theme/expressive_motion.dart';
 import '../../core/services/app_platform.dart';
+import '../../core/services/system_share.dart';
 import '../app_surface/widgets/on_glass.dart';
 import '../diaries/models/diary_share_target.dart';
 import '../diaries/widgets/diary_share_widgets.dart';
@@ -21,7 +22,9 @@ sealed class ImageViewerAction {
 
 /// 分享到 [target]；[DiaryShareTarget.system] 即“更多应用”（系统分享面板）。
 final class ImageViewerShareAction extends ImageViewerAction {
-  const ImageViewerShareAction(this.target);
+  const ImageViewerShareAction(this.target, {this.anchor});
+
+  final ShareAnchor? anchor;
 
   final DiaryShareTarget target;
 }
@@ -143,8 +146,9 @@ class ImageViewerActionsSheet extends StatelessWidget {
                           ),
                           DiaryShareTarget.system,
                         ],
-                        onSelected: (DiaryShareTarget target) =>
-                            choose(ImageViewerShareAction(target)),
+                        onSelected: (target, anchor) => choose(
+                          ImageViewerShareAction(target, anchor: anchor),
+                        ),
                       ),
                     );
                   },
@@ -189,7 +193,7 @@ class _ShareTargetGrid extends StatelessWidget {
   static const double _minSpacing = 4;
 
   final List<DiaryShareTarget> targets;
-  final ValueChanged<DiaryShareTarget> onSelected;
+  final void Function(DiaryShareTarget target, ShareAnchor? anchor) onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -211,10 +215,12 @@ class _ShareTargetGrid extends StatelessWidget {
           runSpacing: AppSpacing.m,
           children: <Widget>[
             for (final target in targets)
-              DiaryShareTargetButton.forTarget(
-                l10n,
-                target,
-                onTap: () => onSelected(target),
+              Builder(
+                builder: (button) => DiaryShareTargetButton.forTarget(
+                  l10n,
+                  target,
+                  onTap: () => onSelected(target, ShareAnchor.capture(button)),
+                ),
               ),
           ],
         );

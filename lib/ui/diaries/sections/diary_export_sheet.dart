@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/system_share.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/expressive_button_group.dart';
 import '../../widgets/expressive_choice_tile.dart';
@@ -21,10 +22,12 @@ class DiaryExportRequest {
     this.options,
     this.action, {
     this.bookStructure = true,
+    this.anchor,
   });
 
   final DiaryExportOptions options;
   final DiaryExportAction action;
+  final ShareAnchor? anchor;
 
   /// 导出成书时是否写出扉页、目录与章节标题；不是成书时没有意义。
   final bool bookStructure;
@@ -180,16 +183,22 @@ class _DiaryExportSheetState extends State<DiaryExportSheet> {
                 // share_plus 在 Linux 上不能分享文件：只保留“保存到文件”。
                 if (AppPlatform.supportsSystemFileShare) ...<Widget>[
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(
-                        DiaryExportRequest(
-                          _options,
-                          DiaryExportAction.share,
-                          bookStructure: _bookStructure,
+                    child: Builder(
+                      builder: (button) => OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).pop(
+                          DiaryExportRequest(
+                            _options,
+                            DiaryExportAction.share,
+                            anchor: ShareAnchor.capture(button),
+                            bookStructure: _bookStructure,
+                          ),
                         ),
+                        icon: const FaIcon(
+                          FontAwesomeIcons.shareNodes,
+                          size: 16,
+                        ),
+                        label: Text(l10n.commonShare),
                       ),
-                      icon: const FaIcon(FontAwesomeIcons.shareNodes, size: 16),
-                      label: Text(l10n.commonShare),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.m),

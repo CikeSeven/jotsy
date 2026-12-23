@@ -236,7 +236,10 @@ List<SettingsSearchEntry> buildSettingsSearchMoreEntries(
       icon: FontAwesomeIcons.arrowsRotate,
       title: l10n.appUpdateTitle,
       breadcrumb: <String>[more, aboutTitle],
-      subtitle: '${l10n.appUpdateAutoCheck} · ${l10n.appUpdateSource}',
+      subtitle: caps.supportsPackageUpdates
+          ? '${l10n.appUpdateAutoCheck} · ${l10n.appUpdateSource}'
+          : l10n.appUpdateActionCheck,
+      keywords: <String>[l10n.aboutCheckUpdate],
       destination: const SettingsSearchDestination(
         SettingsSearchDestinationKind.appUpdate,
       ),

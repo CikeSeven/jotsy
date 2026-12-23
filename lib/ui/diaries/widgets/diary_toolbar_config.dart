@@ -7,6 +7,7 @@ import 'package:node_diary/app/theme/expressive_controls.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/diary_media_storage_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_block_editing.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_insert.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_paragraph_indent_editing.dart';
@@ -23,6 +24,7 @@ import 'package:node_diary/ui/widgets/expressive_state_blend.dart';
 import 'diary_link_dialog.dart';
 
 /// 工具栏保持同一套尺寸与图标，动作直接作用于 AppFlowy 选区和节点。
+const double kDiaryToolbarIconSize = 14;
 const BoxConstraints kDiaryToolbarButtonConstraints = BoxConstraints.tightFor(
   width: 32,
   height: 32,
@@ -104,64 +106,46 @@ Widget buildDiaryToolbarItem(
   void Function(DiaryMediaKind)? onMediaPressed,
   DiaryMediaKind? activeMediaKind,
   bool mediaImportBusy = false,
-}) {
-  Widget button(DiaryToolbarItem tool, {bool outdent = false}) =>
-      _DiaryToolbarItemButton(
-        tool: tool,
-        outdent: outdent,
-        controller: controller,
-        onPressed: onPressed,
-        panelOpen: panelOpen,
-        currentTimeFormatPattern: currentTimeFormatPattern,
-        onRecordingPressed: onRecordingPressed,
-        recordingOpen: recordingOpen,
-        onAiPressed: onAiPressed,
-        aiOpen: aiOpen,
-        onMediaPressed: onMediaPressed,
-        activeMediaKind: activeMediaKind,
-        mediaImportBusy: mediaImportBusy,
-      );
-  if (item == DiaryToolbarItem.indent) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        button(item),
-        const SizedBox(width: kDiaryToolbarIndentGap),
-        button(item, outdent: true),
-      ],
-    );
-  }
-  return button(item);
-}
+}) => DiaryToolbarAction(
+  tool: item,
+  controller: controller,
+  onPressed: onPressed,
+  panelOpen: panelOpen,
+  currentTimeFormatPattern: currentTimeFormatPattern,
+  onRecordingPressed: onRecordingPressed,
+  recordingOpen: recordingOpen,
+  onAiPressed: onAiPressed,
+  aiOpen: aiOpen,
+  onMediaPressed: onMediaPressed,
+  activeMediaKind: activeMediaKind,
+  mediaImportBusy: mediaImportBusy,
+).buildButton();
 
-typedef _ToolbarButtonSnapshot = ({
+typedef DiaryToolbarButtonSnapshot = ({
   bool active,
   bool enabled,
   DiaryTextAlign? align,
 });
 
-/// 单个工具栏按钮：静态动作（插图、插视频、附件、录音、AI、时间、分割线、清除
-/// 格式）不订阅控制器，普通打字零重建；其余按钮按 `(active, enabled, align)`
-/// 快照去重，只在状态确实翻转时重建。
-class _DiaryToolbarItemButton extends StatefulWidget {
-  const _DiaryToolbarItemButton({
+/// Flutter 与原生常驻行共用的工具动作。只读取当前会话，监听范围由渲染端决定。
+@immutable
+class DiaryToolbarAction {
+  const DiaryToolbarAction({
     required this.tool,
-    required this.outdent,
     required this.controller,
-    required this.onPressed,
-    required this.panelOpen,
-    required this.currentTimeFormatPattern,
-    required this.onRecordingPressed,
-    required this.recordingOpen,
-    required this.onAiPressed,
-    required this.aiOpen,
-    required this.onMediaPressed,
-    required this.activeMediaKind,
-    required this.mediaImportBusy,
+    this.onPressed,
+    this.panelOpen = false,
+    this.currentTimeFormatPattern,
+    this.onRecordingPressed,
+    this.recordingOpen = false,
+    this.onAiPressed,
+    this.aiOpen = false,
+    this.onMediaPressed,
+    this.activeMediaKind,
+    this.mediaImportBusy = false,
   });
 
   final DiaryToolbarItem tool;
-  final bool outdent;
   final DiaryEditorController controller;
   final VoidCallback? onPressed;
   final bool panelOpen;
@@ -174,19 +158,7 @@ class _DiaryToolbarItemButton extends StatefulWidget {
   final DiaryMediaKind? activeMediaKind;
   final bool mediaImportBusy;
 
-  @override
-  State<_DiaryToolbarItemButton> createState() =>
-      _DiaryToolbarItemButtonState();
-}
-
-class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
-  late _ToolbarButtonSnapshot _snapshot;
-  Listenable? _listened;
-
-  static Listenable? _resolveListenable(
-    DiaryToolbarItem tool,
-    DiaryEditorController controller,
-  ) => switch (tool) {
+  Listenable? get listenable => switch (tool) {
     DiaryToolbarItem.image ||
     DiaryToolbarItem.video ||
     DiaryToolbarItem.attachment ||
@@ -201,69 +173,33 @@ class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
     _ => controller,
   };
 
-  bool get _observesController => _listened != null;
-
-  @override
-  void initState() {
-    super.initState();
-    _listened = _resolveListenable(widget.tool, widget.controller);
-    _snapshot = _computeSnapshot();
-    _listened?.addListener(_onControllerChanged);
-  }
-
-  @override
-  void didUpdateWidget(_DiaryToolbarItemButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final nextListened = _resolveListenable(widget.tool, widget.controller);
-    if (!identical(_listened, nextListened)) {
-      _listened?.removeListener(_onControllerChanged);
-      _listened = nextListened;
-      _listened?.addListener(_onControllerChanged);
-    }
-    _snapshot = _computeSnapshot();
-  }
-
-  @override
-  void dispose() {
-    _listened?.removeListener(_onControllerChanged);
-    super.dispose();
-  }
-
-  void _onControllerChanged() {
-    if (!mounted) return;
-    final next = _computeSnapshot();
-    if (next != _snapshot) {
-      setState(() => _snapshot = next);
-    }
-  }
-
-  _ToolbarButtonSnapshot _computeSnapshot() {
-    final tool = widget.tool;
-    final controller = widget.controller;
-    final outdent = widget.outdent;
+  DiaryToolbarButtonSnapshot snapshot({bool outdent = false}) {
     final active =
-        widget.panelOpen ||
-        (tool == DiaryToolbarItem.recording && widget.recordingOpen) ||
-        (tool == DiaryToolbarItem.ai && widget.aiOpen) ||
-        (_observesController &&
-            tool != DiaryToolbarItem.undo &&
-            tool != DiaryToolbarItem.redo &&
-            isDiaryToolbarItemActive(tool, controller.activeAttributes));
+        panelOpen ||
+        switch (tool) {
+          DiaryToolbarItem.recording => recordingOpen,
+          DiaryToolbarItem.ai => aiOpen,
+          // 颜色只用标记展示选区色，面板打开才点亮整个按钮。
+          DiaryToolbarItem.textColor ||
+          DiaryToolbarItem.backgroundColor => false,
+          DiaryToolbarItem.table => diarySelectionInTable(controller),
+          DiaryToolbarItem.codeBlock => diarySelectionInCodeBlock(controller),
+          _ =>
+            listenable == controller &&
+                isDiaryToolbarItemActive(tool, controller.activeAttributes),
+        };
     final enabled =
         !controller.readOnly &&
         switch (tool) {
           DiaryToolbarItem.undo => controller.hasUndo,
           DiaryToolbarItem.redo => controller.hasRedo,
           DiaryToolbarItem.recording =>
-            !widget.mediaImportBusy && widget.onRecordingPressed != null,
-          DiaryToolbarItem.ai =>
-            !widget.mediaImportBusy && widget.onAiPressed != null,
+            !mediaImportBusy && onRecordingPressed != null,
+          DiaryToolbarItem.ai => !mediaImportBusy && onAiPressed != null,
           DiaryToolbarItem.image ||
           DiaryToolbarItem.video ||
           DiaryToolbarItem.attachment =>
-            !widget.mediaImportBusy &&
-                !widget.recordingOpen &&
-                widget.onMediaPressed != null,
+            !mediaImportBusy && !recordingOpen && onMediaPressed != null,
           // 格子里只能放段落，不缩进（缩进即成为上一段的子块）。
           // 正文段落只缩进首行（见 diary_paragraph_indent_editing）。
           DiaryToolbarItem.indent =>
@@ -290,61 +226,128 @@ class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
     return (active: active, enabled: enabled, align: align);
   }
 
+  DiaryMediaKind? get mediaKind => switch (tool) {
+    DiaryToolbarItem.image => DiaryMediaKind.image,
+    DiaryToolbarItem.video => DiaryMediaKind.video,
+    DiaryToolbarItem.attachment => DiaryMediaKind.attachment,
+    _ => null,
+  };
+
+  bool get loading => activeMediaKind != null && activeMediaKind == mediaKind;
+
+  String label(AppLocalizations l10n, {bool outdent = false}) =>
+      tool == DiaryToolbarItem.indent
+      ? (outdent ? l10n.diaryEditorOutdent : l10n.diaryEditorIndent)
+      : tool.label(l10n);
+
+  FaIconData icon(
+    DiaryToolbarButtonSnapshot snapshot, {
+    bool outdent = false,
+  }) => outdent
+      ? FontAwesomeIcons.outdent
+      : snapshot.align != null
+      ? diaryTextAlignIcon(snapshot.align!)
+      : tool.iconData;
+
+  VoidCallback? callback(
+    BuildContext context,
+    DiaryToolbarButtonSnapshot snapshot, {
+    bool outdent = false,
+  }) {
+    if (!snapshot.enabled) return null;
+    if (onPressed != null) return onPressed;
+    if (mediaKind case final kind?) return () => onMediaPressed!(kind);
+    return switch (tool) {
+      DiaryToolbarItem.recording => onRecordingPressed,
+      DiaryToolbarItem.ai => onAiPressed,
+      DiaryToolbarItem.currentTime => () => insertDiaryToolbarCurrentTime(
+        context,
+        controller,
+        formatPattern: currentTimeFormatPattern,
+      ),
+      DiaryToolbarItem.link => () => unawaited(
+        editDiaryLink(context, controller),
+      ),
+      _ => () => _apply(tool, controller, outdent: outdent),
+    };
+  }
+
+  Widget buildButton() {
+    final button = _DiaryToolbarItemButton(action: this);
+    if (tool != DiaryToolbarItem.indent) return button;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        button,
+        const SizedBox(width: kDiaryToolbarIndentGap),
+        _DiaryToolbarItemButton(action: this, outdent: true),
+      ],
+    );
+  }
+}
+
+/// Flutter 按钮只订阅所需的控制器，快照变化时才重建。
+class _DiaryToolbarItemButton extends StatefulWidget {
+  const _DiaryToolbarItemButton({required this.action, this.outdent = false});
+
+  final DiaryToolbarAction action;
+  final bool outdent;
+
+  @override
+  State<_DiaryToolbarItemButton> createState() =>
+      _DiaryToolbarItemButtonState();
+}
+
+class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
+  late DiaryToolbarButtonSnapshot _snapshot;
+  Listenable? _listened;
+
+  @override
+  void initState() {
+    super.initState();
+    _listened = widget.action.listenable;
+    _snapshot = widget.action.snapshot(outdent: widget.outdent);
+    _listened?.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(_DiaryToolbarItemButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextListened = widget.action.listenable;
+    if (!identical(_listened, nextListened)) {
+      _listened?.removeListener(_onControllerChanged);
+      _listened = nextListened;
+      _listened?.addListener(_onControllerChanged);
+    }
+    _snapshot = widget.action.snapshot(outdent: widget.outdent);
+  }
+
+  @override
+  void dispose() {
+    _listened?.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final next = widget.action.snapshot(outdent: widget.outdent);
+    if (next != _snapshot) {
+      setState(() => _snapshot = next);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tool = widget.tool;
+    final action = widget.action;
     final outdent = widget.outdent;
-    final controller = widget.controller;
-    final kind = switch (tool) {
-      DiaryToolbarItem.image => DiaryMediaKind.image,
-      DiaryToolbarItem.video => DiaryMediaKind.video,
-      DiaryToolbarItem.attachment => DiaryMediaKind.attachment,
-      _ => null,
-    };
     final snapshot = _snapshot;
     return ExpressiveStateBlend(
       active: snapshot.active,
       builder: (context, t, _) {
         final colors = Theme.of(context).colorScheme;
         return IconButton(
-          tooltip: tool == DiaryToolbarItem.indent
-              ? (outdent
-                    ? context.l10n.diaryEditorOutdent
-                    : context.l10n.diaryEditorIndent)
-              : tool.label(context.l10n),
-          onPressed: snapshot.enabled
-              ? () {
-                  if (widget.onPressed != null) {
-                    widget.onPressed!();
-                    return;
-                  }
-                  if (kind != null) {
-                    widget.onMediaPressed!(kind);
-                    return;
-                  }
-                  if (tool == DiaryToolbarItem.recording) {
-                    widget.onRecordingPressed!();
-                    return;
-                  }
-                  if (tool == DiaryToolbarItem.ai) {
-                    widget.onAiPressed!();
-                    return;
-                  }
-                  if (tool == DiaryToolbarItem.currentTime) {
-                    insertDiaryToolbarCurrentTime(
-                      context,
-                      controller,
-                      formatPattern: widget.currentTimeFormatPattern,
-                    );
-                    return;
-                  }
-                  if (tool == DiaryToolbarItem.link) {
-                    unawaited(editDiaryLink(context, controller));
-                    return;
-                  }
-                  _apply(tool, controller, outdent: outdent);
-                }
-              : null,
+          tooltip: action.label(context.l10n, outdent: outdent),
+          onPressed: action.callback(context, snapshot, outdent: outdent),
           constraints: kDiaryToolbarButtonConstraints,
           padding: EdgeInsets.zero,
           visualDensity: VisualDensity.compact,
@@ -358,20 +361,14 @@ class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
               Color.lerp(colors.onSurface, colors.onPrimaryContainer, t),
             ),
           ),
-          icon: kind != null && kind == widget.activeMediaKind
+          icon: action.loading
               ? ExpressiveLoadingIndicator(
                   size: 16,
                   semanticLabel: context.l10n.diaryMediaImporting,
                 )
               : FaIcon(
-                  outdent
-                      ? FontAwesomeIcons.outdent
-                      : tool == DiaryToolbarItem.align
-                      ? diaryTextAlignIcon(
-                          snapshot.align ?? DiaryTextAlign.left,
-                        )
-                      : tool.iconData,
-                  size: 14,
+                  action.icon(snapshot, outdent: outdent),
+                  size: kDiaryToolbarIconSize,
                 ),
         );
       },

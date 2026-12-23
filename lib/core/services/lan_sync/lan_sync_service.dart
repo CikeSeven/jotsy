@@ -74,6 +74,7 @@ import 'package:drift/drift.dart' show TableUpdate, TableUpdateQuery;
 import 'package:flutter/foundation.dart';
 
 import '../../database/app_database.dart';
+import '../app_platform.dart';
 import '../data_archive_service.dart';
 import '../editing_session_registry.dart';
 import '../settings_service.dart';
@@ -152,6 +153,9 @@ class LanSyncService {
   final AppDatabase database;
   final Directory dataRoot;
   final Directory stateDir;
+  final bool _supportsDiscovery = AppPlatform.supportsLanSyncDiscovery;
+  final bool _supportsBackground = AppPlatform.supportsLanSyncBackground;
+  int _networkGeneration = 0;
 
   /// 设置服务；为 null 时不同步设置（“同步设置”开关照常记录）。
   final SettingsService? settings;
@@ -294,8 +298,10 @@ class LanSyncService {
   }
 
   /// 关闭后发现只听不发：别人看不到本机，本机仍能看到已配对设备在线。
-  Future<void> setDiscoverable(bool discoverable) =>
-      _store.updatePrefs((p) => p.copyWith(discoverable: discoverable));
+  Future<void> setDiscoverable(bool discoverable) async {
+    if (!_supportsDiscovery) return;
+    await _store.updatePrefs((p) => p.copyWith(discoverable: discoverable));
+  }
 
   Future<void> setAutoSync(bool enabled) async {
     await _store.updatePrefs((p) => p.copyWith(autoSync: enabled));
@@ -305,6 +311,7 @@ class LanSyncService {
   /// 开关后台同步：开启后有已配对设备时，切到后台 / 最小化 / 切换窗口仍保持
   /// 在线并自动 / 手动同步；关闭后退到后台立即停止网络与保活。
   Future<void> setBackgroundSync(bool enabled) async {
+    if (!_supportsBackground) return;
     await _store.updatePrefs((p) => p.copyWith(backgroundSync: enabled));
     if (!enabled && _lifecycle == LanSyncAppLifecycle.background) {
       _auto.pause();

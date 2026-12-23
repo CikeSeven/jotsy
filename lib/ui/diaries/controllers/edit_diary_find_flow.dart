@@ -82,10 +82,17 @@ extension _EditDiaryFindFlow on _EditDiaryPageState {
       // 显示）：先记下，构建里工具栏会显示就直接交叉淡化回工具栏。
       _findExitPending = true;
     });
-    if (match == null ||
-        match.node.parent == null ||
-        _contentController.readOnly) {
+    if (_contentController.readOnly) {
       FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    if (match == null || match.node.parent == null) {
+      // 没有匹配时保留原正文选区。键盘开着时也要把输入交还正文。
+      if (keyboardShown) {
+        _contentFocusNode.requestFocus();
+      } else {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
       return;
     }
     final selection = editor.Selection(

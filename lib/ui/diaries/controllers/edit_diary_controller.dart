@@ -42,6 +42,7 @@ class EditDiaryController {
   /// 页面状态引用，承载控制器需要读写的输入与临时状态。
   final _EditDiaryPageState _state;
   late final DebouncedAutoSaveController<EditDiarySnapshot> _editAutoSave;
+  (String, int, String?)? _lastEditInput;
   late final DebouncedAutoSaveController<NewDiaryDraftSnapshot> _draftAutoSave;
 
   /// 编辑态发表时间文案（精确到分钟）；详情回填前为 null。
@@ -121,6 +122,13 @@ class EditDiaryController {
       _state._templates.onEditorChanged();
       scheduleCreateDraftAutoSave();
       return;
+    }
+    if (AppPlatform.isIOS && _state._isEditEntry) {
+      // 标题、正文、源码都把选区变化与输入发给同一个监听者。纯选区变化
+      // 由 PopScope 独立监听，不应重启保存计时、撤销已经确认的落盘状态。
+      final input = _editInput;
+      if (_lastEditInput == input) return;
+      _lastEditInput = input;
     }
     scheduleEditAutoSave();
   }

@@ -26,8 +26,8 @@
 - 本地备份：编排 `local_backup_service.dart`（part `local_backup_service_ops.dart`）、模型与纯函数策略 `local_backup_models.dart` / `local_backup_policy.dart`、配置 `local_backup_settings_service.dart`、跨平台目录网关 `local_backup_folder_gateway.dart` / `local_backup_dart_folder.dart` / `local_backup_free_space.dart` / `local_backup_channel_folder.dart`、校验与快照导出 `local_backup_verify.dart`。
 - 网盘备份：`cloud_backup_service.dart`、各网盘 `cloud_backup_<网盘>.dart`、WebDAV 协议层 `webdav_*.dart`（`webdav_models.dart` / `webdav_auth.dart` / `webdav_propfind.dart` / `webdav_client.dart`）、增量备份 `cloud_backup_incremental*.dart`。
 - 导入：`journal_import_service.dart` 与各来源 `journal_import_<来源>.dart`。
-- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、剪贴板图片规范化 `clipboard_image_encoder.dart`、`heif_image_converter.dart`、实况照片 `live_photo_parser.dart` / `live_photo_packer.dart` / `live_photo_service.dart` / `live_photo_parse_worker.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。
-- 其他：定位、天气、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
+- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、剪贴板图片规范化 `clipboard_image_encoder.dart`、`heif_image_converter.dart`、实况照片 `live_photo_parser.dart` / `live_photo_packer.dart` / `live_photo_service.dart` / `live_photo_parse_worker.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。iOS 原生入口在 `ios/Runner/`：`DiaryCameraCapture.swift`、`ImageTranscode.swift`、`VideoTools.swift`（探测与转码分文件）、`DeviceSpace.swift`、`LocationGeocoder.swift` 和 `WeatherConfig.swift`。
+- 其他：定位 `location_resolver_service.dart`（iOS 系统地址经 `location_ios_geocoder.dart`）、天气 `qweather_weather_service.dart` / 个人构建按次查询 `personal_weather_service.dart`、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
 
 子目录：
 - `ai/`：AI 助手引擎（纯 Dart）：协议客户端、服务商配置与本机存储、编排 `ai_service.dart`；`agent/` 为智能体循环与工具 schema；`memory/` 为记忆类型、敏感与注入防线、相对时间解析、RRF 融合与打分、冲突裁决和本地统计规律发现。
@@ -73,7 +73,7 @@
   - 平铺文件：`app_top_bar.dart`、`day_boundary_scope.dart`（`DiaryDayBoundaryScope`）、`form_width.dart`、`keyboard_visibility.dart`（`KeyboardVisibility` / `KeyboardInsetPadding`）、`snack_bar_clearance.dart`（`SnackBarClearanceHost` / `SnackBarClearanceArea`）、`width_layout_builder.dart`、`expressive_*.dart`（按钮组、加载、确定进度条 `ExpressiveProgressBar`、入场、图片淡入 `expressiveImageFrameBuilder`）、`delayed_loading_indicator.dart` / `action_loading_overlay.dart`、`launch_reveal.dart`、看图 `image_viewer_page.dart`（`openImageViewer`）、`reorder_handle.dart`、`desktop_horizontal_scroll.dart`、`editing_session_blocker.dart`、滚动显隐判定 `scroll_chrome_hider.dart`、颜色选择、图标单选网格 `accent_icon_grid.dart`（日记本与打卡共用）。
   - 列表动效与稳定排布：进出场 `list_item_presence.dart`、让位（FLIP）`list_make_room.dart` / `list_make_room_slivers.dart`、位置稳定瀑布流 `sliver_stable_masonry_grid.dart`、数据变化编排 `list_change_host.dart`（`ListChangeHost`，日记与待办共用）、整块折叠 `sliver_collapse.dart`（`AnimatedSliverCollapse`）、逐位滚动的计数 `rolling_text.dart` / `animated_rolling_text.dart`。
   - `floating_top_bar/`：日记页浮岛顶栏（`FloatingTopBarHost`、岛与动作胶囊、标题岛、状态栏渐隐带、`FloatingTopBarCover`）。
-  - `app_modal/`：`showAppModalBottomSheet` / `showAppDialog` 唯一入口。
+  - `app_modal/`：`showAppModalBottomSheet` / `showAppDialog` 唯一入口，`app_date_time_picker.dart` 统一单日与时刻选择。`ios_system_modal.dart` 绑定原生弹层生命周期，`ios_system_alert.dart`、`ios_picker_sheet.dart` 和 `ios_choice_sheet.dart` 负责确认、选择器和列表配置；iOS 端在 `ios/Runner/IosModalPresenter.swift`、`IosDateTimeController.swift` 与 `IosChoicesController.swift`。
   - `expressive_menu/`：锚定弹出菜单 `ExpressiveMenuAnchor` / `ExpressiveMenuButton` 与二级菜单。
   - `text_selection_menu/`：文字选区菜单（`appTextContextMenuBuilder`、`AppTextSelectionMenu.adaptive`）。
   - `glass/`：磨砂玻璃 `GlassSurface`、背景取样与模糊缓存、`GlassReveal`。
@@ -88,12 +88,14 @@
 - `utils/`：字数 `text_stats.dart`（`TextStats` / `DiaryWordCounts`）、UTF-16 / Emoji 安全截断 `text_truncate.dart`（`safeCodeUnitEnd` / `truncateCodeUnits` / `truncateCodeUnitsWithEllipsis`）、盘古之白 `pangu_spacing.dart`（`findPanguGapRanges`）、查询保活、日期与时间格式化、日期选择统一范围 `date_picker_range.dart`、三态选择、序列的最长公共子序列 `sequence_lcs.dart`；`pinyin/` 为拼音表与 A–Z 索引。
 
 ## 其他顶层目录
-- `assets/`：内置字体、天气图标、应用图标（`app_icon/mingcute_icon.png` 为启动器图标源图；`app_icon.svg` 是它的矢量稿，笔记本沿用 `LaunchBrandMark` 的设计网格，不打进应用）、示例与收款图片、AI 使用指南 `ai_guide/zh|en/`（`docs/releases/` 也作为资源打进应用）。
+- `assets/`：内置字体、天气图标、应用图标（Apple 平台使用 `app_icon/AppIcon.icon`，`app_icon/apple/` 为其导出的应用内明暗图标；其他平台使用 `app_icon/mingcute_icon.png`，矢量稿 `app_icon.svg` 沿用 `LaunchBrandMark` 的设计网格，不打进应用）、示例与收款图片、AI 使用指南 `ai_guide/zh|en/`（`docs/releases/` 也作为资源打进应用）。
 - `test/`：按 `lib/` 镜像组织；源码约束 `ui/source_rules_test.dart` 与 `ui/widgets/*_source_test.dart`；`support/` 为假实现与夹具（如 `fake_ai.dart`、`lan_sync_two_devices.dart`）；`performance/` 为手动启用的微基准。
 - `integration_test/`：实机录音 / 播放集成测试。
 - `tool/`：`check_arb.dart`、`merge_lcov.dart`、`robolectric_cache_key.dart`、`write_update_manifest.dart`、`generate_pinyin_table.dart`、`write_cloud_backup_keys.dart`、`ai_mock_server.dart`（本地模拟 AI 流式接口）、`ai_memory_eval/`（AI 记忆系统离线评测工具）。
 - `docs/`：项目文档与验证记录、`rules/` 专题约束、`releases/` 版本说明、官网静态页（`index.html` 等，资源在 `docs/assets/`）。
 - `.github/`：`workflows/`（`ci.yml` 门禁、`release-apk.yml` 发布、`download-stats.yml` 下载统计）、`actions/setup-flutter`（唯一定义 Flutter 版本）、`actions/main-cache`、`dependabot.yml`。
 - `android/`：主平台工程；`app/src/main/kotlin/com/jotsy/diary/` 下为原生通道（局域网同步、图片转码、拍摄、应用锁、录音前台服务等）与 `widgets/`（Jetpack Glance 桌面小组件）；`app/src/test/` 为原生回归测试；`app/proguard-rules.pro` 为 R8 规则。
-- `ios/ web/ macos/`：Flutter 默认工程（macOS entitlements 开了网络客户端 / 服务端）。
+- `ios/Runner/`：`AppDelegate.swift` 注册场景引擎与原生通道，`AppSwitcherPrivacy.swift` 保护系统切换器快照；`ios/RunnerTests/` 为原生回归测试。
+- `ios/JotsyWidgets/`：独立的 WidgetKit 快捷入口、扩展清单和四种语言的系统资源，构建配置在 `ios/Flutter/Widget.xcconfig`。
+- `web/ macos/`：Flutter 平台工程（macOS entitlements 开了网络客户端 / 服务端）。
 - `linux/ windows/`：桌面 runner；`linux/packaging/`（`.desktop`、图标、`install.sh`）、`windows/packaging/jotsy.iss`（Inno Setup 安装程序）。

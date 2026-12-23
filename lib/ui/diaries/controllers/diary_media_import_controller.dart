@@ -35,6 +35,9 @@ enum DiaryMediaImportOutcome {
   /// 拍照 / 录像：没有相机权限（用户拒绝，或之前选了“不再询问”）。
   cameraPermissionDenied,
 
+  /// iOS 录像需要单独的麦克风授权，拒绝后仍可拍照。
+  microphonePermissionDenied,
+
   /// 拍照 / 录像：设备没有相机或可用的相机应用。
   cameraUnavailable,
 }
@@ -247,6 +250,9 @@ class DiaryMediaImportController extends ChangeNotifier {
         return DiaryMediaImportOutcome.pickerUnavailable;
       }
       if (error.code == 'camera_permission_denied') {
+        if (error.details case {'permission': 'microphone'}) {
+          return DiaryMediaImportOutcome.microphonePermissionDenied;
+        }
         return DiaryMediaImportOutcome.cameraPermissionDenied;
       }
       if (error.code == 'camera_unavailable') {

@@ -40,6 +40,8 @@ import 'package:node_diary/ui/home/widgets/home_bar/home_create_morph_anchor.dar
 import 'package:node_diary/ui/home/widgets/home_bar/home_floating_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_nav_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_bar/home_nav_rail.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_bottom_bar.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/ios_native_home_create_fab.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_depth.dart';
 import 'package:node_diary/ui/home/widgets/home_tab_entrance.dart';
 import 'package:node_diary/ui/widgets/primary_shortcut.dart';
@@ -56,6 +58,7 @@ import 'package:node_diary/ui/settings/widgets/app_update_auto_check_host.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
+import 'package:node_diary/ui/settings/providers/ios_liquid_glass_provider.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/ui/settings/pages/settings_search_page.dart';
 import 'package:node_diary/core/services/app_platform.dart';
@@ -412,9 +415,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _openFromHomeWidget(HomeWidgetLaunch? launch) {
     if (launch == null) return;
-    ref.read(homeWidgetLaunchRequestProvider.notifier).consume();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted ||
+          !identical(ref.read(homeWidgetLaunchRequestProvider), launch)) {
+        return;
+      }
+      ref.read(homeWidgetLaunchRequestProvider.notifier).consume();
       await openHomeWidgetLaunch(
         context,
         ref,
@@ -427,6 +433,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       );
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _openTodoFromNotification(TodoNotificationTarget? target) {
@@ -618,7 +625,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     final l10n = context.l10n;
     final navItems = <BottomNavItem>[
       for (final tab in _tabs)
-        BottomNavItem(label: tab.label(l10n), icon: tab.icon),
+        BottomNavItem(
+          id: tab.name,
+          label: tab.label(l10n),
+          icon: tab.icon,
+          iosSymbolName: tab.iosSymbolName,
+        ),
     ];
 
     // 首页栏外观：主题、高对比度或用户样式变化时解析一次，经
@@ -626,6 +638,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     final barStyle = HomeBarResolvedStyle.resolve(
       ref.watch(homeBarStyleProvider),
       baseTheme.colorScheme,
+      useNativeBottomBar:
+          !_wide &&
+          ref.watch(iosLiquidGlassEnabledProvider) &&
+          AppPlatform.supportsIosLiquidGlassTabBar,
       highContrast: MediaQuery.highContrastOf(context),
     );
     // 关闭“滚动时隐藏”时直接复位隐藏态（正在 build，随后的组装读的就是

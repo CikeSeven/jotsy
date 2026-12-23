@@ -12,10 +12,17 @@ import 'home_nav_indicator.dart';
 
 /// 底部导航栏单项配置。
 class BottomNavItem {
-  const BottomNavItem({required this.label, required this.icon});
+  const BottomNavItem({
+    required this.label,
+    required this.icon,
+    this.id,
+    this.iosSymbolName,
+  });
 
   final String label;
   final FaIconData icon;
+  final String? id;
+  final String? iosSymbolName;
 }
 
 /// 首页底栏的导航项一行（取代 Material `NavigationBar`）。

@@ -159,6 +159,7 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
   Widget _buildBody(BuildContext context, LanSyncViewState state) {
     final controller = _controller;
     final local = state.local;
+    final discovery = AppPlatform.supportsLanSyncDiscovery;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final side = FormWidth.gutter(constraints.maxWidth);
@@ -177,8 +178,9 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
             LanSyncHeroCard(
               local: local,
               collapsed: state.hasActiveSession,
-              searchingFirstUse: firstUse && state.searching,
-              animateRadar: local.discoverable && lanSyncPageVisible,
+              searchingFirstUse: discovery && firstUse && state.searching,
+              animateRadar:
+                  discovery && local.discoverable && lanSyncPageVisible,
               onRename: () => renameLanSyncDevice(context, controller),
               onCopyAddress: () {
                 final address = local.primaryAddress;
@@ -208,12 +210,14 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
                 onOpen: _openDevice,
               ),
             const SizedBox(height: 24),
-            LanSyncNearbySection(
-              nearby: state.nearby,
-              searching: state.searching,
-              onPair: controller.pairWith,
-            ),
-            const SizedBox(height: 24),
+            if (discovery) ...[
+              LanSyncNearbySection(
+                nearby: state.nearby,
+                searching: state.searching,
+                onPair: controller.pairWith,
+              ),
+              const SizedBox(height: 24),
+            ],
             SettingsSpotlightTarget(
               id: SettingsSpotlightIds.lanSyncOptions,
               foreground: true,
@@ -237,13 +241,15 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
                     ),
               ),
             ),
-            const SizedBox(height: 16),
-            LanSyncFooterLinks(
-              onTroubleshoot: () =>
-                  showLanSyncTroubleshooting(context, controller),
-              onManualAddress: () =>
-                  connectLanSyncByAddress(context, controller),
-            ),
+            if (discovery) ...[
+              const SizedBox(height: 16),
+              LanSyncFooterLinks(
+                onTroubleshoot: () =>
+                    showLanSyncTroubleshooting(context, controller),
+                onManualAddress: () =>
+                    connectLanSyncByAddress(context, controller),
+              ),
+            ],
           ],
         );
       },

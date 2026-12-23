@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../widgets/glass/glass_reveal.dart';
 
 /// 查找栏所在悬浮卡片的出现与收起（编辑页键盘收着时打开查找、预览页的
@@ -36,6 +37,10 @@ class _DiaryFloatingPresenceState extends State<DiaryFloatingPresence>
   late final AnimationController _controller = AnimationController(vsync: this)
     ..addStatusListener(_onStatus);
   bool _started = false;
+
+  // iOS 能力探测迟到或用户切换开关时，Opacity 与 GlassReveal 会换掉父节点。
+  // 移植原来的位移子树，保留展开的面板、输入焦点和正在组词的文本。
+  late final _contentKey = AppPlatform.isIOS ? GlobalKey() : null;
 
   @override
   void didChangeDependencies() {
@@ -73,24 +78,31 @@ class _DiaryFloatingPresenceState extends State<DiaryFloatingPresence>
   Widget build(BuildContext context) {
     return IgnorePointer(
       ignoring: !widget.visible,
-      child: AnimatedBuilder(
-        animation: _controller,
-        child: widget.child,
-        builder: (BuildContext context, Widget? child) {
-          final progress = ExpressiveMotion.effects.transform(
-            _controller.value,
-          );
-          final moved = FractionalTranslation(
-            translation: Offset(0, 0.08 * (1 - progress)),
-            child: child,
-          );
-          return widget.glass
-              ? GlassReveal(progress: progress, child: moved)
-              : Opacity(opacity: progress, child: moved);
-        },
+      child: ExcludeFocus(
+        excluding: !widget.visible,
+        child: ExcludeSemantics(
+          excluding: !widget.visible,
+          child: _animatedContent(),
+        ),
       ),
     );
   }
+
+  Widget _animatedContent() => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (BuildContext context, Widget? child) {
+      final progress = ExpressiveMotion.effects.transform(_controller.value);
+      final moved = FractionalTranslation(
+        key: _contentKey,
+        translation: Offset(0, 0.08 * (1 - progress)),
+        child: child,
+      );
+      return widget.glass
+          ? GlassReveal(progress: progress, child: moved)
+          : Opacity(opacity: progress, child: moved);
+    },
+  );
 }
 
 /// 悬浮卡片里两种内容的切换（编辑页：工具栏 ↔ 查找栏）：卡片本身不动、
@@ -214,12 +226,18 @@ class _SwapChild extends StatelessWidget {
       active: fadingOut,
       child: IgnorePointer(
         ignoring: fadingOut,
-        child: FadeTransition(
-          opacity: CurvedAnimation(
-            parent: opacity,
-            curve: ExpressiveMotion.effects,
+        child: ExcludeFocus(
+          excluding: fadingOut,
+          child: ExcludeSemantics(
+            excluding: fadingOut,
+            child: FadeTransition(
+              opacity: CurvedAnimation(
+                parent: opacity,
+                curve: ExpressiveMotion.effects,
+              ),
+              child: child,
+            ),
           ),
-          child: child,
         ),
       ),
     );

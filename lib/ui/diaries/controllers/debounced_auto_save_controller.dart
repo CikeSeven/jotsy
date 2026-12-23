@@ -62,6 +62,11 @@ class DebouncedAutoSaveController<T> {
   /// 自动保存时不维护，恒为 false。需要准确结果时用 [hasUnsavedChanges]。
   final ValueNotifier<bool> unsaved = ValueNotifier<bool>(false);
 
+  /// 可以不经补存直接离开。与手动保存按钮不同，收到输入通知就撤销确认，
+  /// 不等防抖 / 节流，也不在输入或构建期间额外序列化整篇正文。
+  final ValueNotifier<bool> _confirmedSaved = ValueNotifier<bool>(false);
+  ValueListenable<bool> get confirmedSaved => _confirmedSaved;
+
   T? _savedSnapshot;
   bool _initialized = false;
   Timer? _timer;
@@ -75,6 +80,7 @@ class DebouncedAutoSaveController<T> {
     _unsavedCheckTimer?.cancel();
     _unsavedCheckTimer = null;
     unsaved.value = false;
+    _confirmedSaved.value = _pendingSave == null;
   }
 
   /// 当前内容与上次写入（或初始化）的快照不同。当场读取快照，O(正文长度)。
@@ -84,6 +90,7 @@ class DebouncedAutoSaveController<T> {
   /// 自动保存：防抖后写入。手动保存：只节流比对，更新 [unsaved]。
   void schedule() {
     if (_disposed || !_initialized) return;
+    _confirmedSaved.value = false;
     if (manual()) {
       // 窗口内的后续通知不重排：窗口末尾读到的就是最新内容。
       _unsavedCheckTimer ??= Timer(unsavedCheckInterval, _checkUnsaved);
@@ -96,7 +103,12 @@ class DebouncedAutoSaveController<T> {
   void _checkUnsaved() {
     _unsavedCheckTimer = null;
     if (_disposed || !_initialized) return;
-    unsaved.value = manual() && hasUnsavedChanges;
+    final isManual = manual();
+    unsaved.value = isManual && hasUnsavedChanges;
+    // 移动光标、撤销回原文也会排程；若旧写入尚未结束，仍不能放行。
+    if (isManual && _pendingSave == null) {
+      _confirmedSaved.value = !unsaved.value;
+    }
   }
 
   /// 只等进行中的写入结束，不发起新的写入；没有写入时为 true。手动保存时
@@ -129,10 +141,12 @@ class DebouncedAutoSaveController<T> {
     while (!_disposed) {
       final snapshot = readSnapshot();
       if (snapshot == _savedSnapshot) {
-        // 全部落盘：手动保存的“保存”按钮随之停用。
+        // 最后一笔写入结束后还要确认期间没有新输入，失败分支不会到这里。
+        _confirmedSaved.value = true;
         unsaved.value = false;
         return true;
       }
+      _confirmedSaved.value = false;
       try {
         await writeSnapshot(snapshot);
       } catch (error) {
@@ -162,6 +176,7 @@ class DebouncedAutoSaveController<T> {
     _timer?.cancel();
     _unsavedCheckTimer?.cancel();
     unsaved.dispose();
+    _confirmedSaved.dispose();
     _exitGuard.dispose();
     final pending = _pendingSave;
     if (pending == null) {

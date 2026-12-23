@@ -14,6 +14,8 @@ import '../../../core/services/app_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../providers/app_features_provider.dart';
+import '../providers/ios_liquid_glass_provider.dart';
+import '../sections/settings_ios_liquid_glass_tile.dart';
 import '../widgets/settings_card_group.dart';
 import '../widgets/settings_spotlight.dart';
 import '../../widgets/form_width.dart';
@@ -30,7 +32,9 @@ class AppearancePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final supportsGlass = ref.watch(iosLiquidGlassSupportedProvider);
     final settingsAsync = ref.watch(settingsServiceProvider);
+    final settings = settingsAsync.asData?.value;
 
     // 设置区域的背景画在 Scaffold 外面；页面底色经 Builder 从背景组件之下
     // 读（有背景时透明，没有时就是原来的页面底色）。
@@ -57,6 +61,10 @@ class AppearancePage extends ConsumerWidget {
                 ),
                 padding: EdgeInsets.fromLTRB(side, 12, side, 24),
                 children: <Widget>[
+                  if (supportsGlass && settings != null) ...[
+                    SettingsIosLiquidGlassTile(settings: settings),
+                    const SizedBox(height: 16),
+                  ],
                   SettingsThemeSection(settingsAsync: settingsAsync),
                   const SizedBox(height: 16),
                   SettingsCardGroup(

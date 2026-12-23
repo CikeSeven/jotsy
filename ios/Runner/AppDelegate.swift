@@ -10,10 +10,10 @@ import WebKit
 import flutter_local_notifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let appSwitcherPrivacy = AppSwitcherPrivacy()
   private var memoryChannel: FlutterMethodChannel?
   private var memoryObservers: [NSObjectProtocol] = []
-  // 部署目标为 iOS 12，不能直接把 @available(iOS 13.0, *) 类型作为存储属性。
   private var holdHapticPlayerStorage: AnyObject?
 
   deinit {
@@ -33,42 +33,73 @@ import flutter_local_notifications
       diskCapacity: 16 * 1024 * 1024,
       diskPath: nil
     )
-    // 待办提醒：通知上的“完成 / 稍后提醒”在后台 isolate 里处理，让它也能
-    // 调用插件；应用在前台时照样弹出通知（见 flutter_local_notifications）。
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    observeMemoryLifecycle()
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    // 通知按钮可在后台 isolate 中调用插件，后台引擎有独立的注册表。
     FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
-    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
-    GeneratedPluginRegistrant.register(with: self)
-    if let registrar = registrar(forPlugin: "JotsyBackupFileSaver") {
+    // Main storyboard 创建 Scene 时，主引擎才可用于注册插件和原生通道。
+    let registry = engineBridge.pluginRegistry
+    GeneratedPluginRegistrant.register(with: registry)
+    if let registrar = registry.registrar(forPlugin: "JotsyBackupFileSaver") {
       BackupFileSaver.register(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyLocalBackupFolder") {
+    if let registrar = registry.registrar(forPlugin: "JotsyLocalBackupFolder") {
       LocalBackupFolder.register(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyWebCookies") {
+    if let registrar = registry.registrar(forPlugin: "JotsyDiaryCameraCapture") {
+      DiaryCameraCapture.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyImageTranscode") {
+      ImageTranscode.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyVideoTools") {
+      VideoTools.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyLocationGeocoder") {
+      LocationGeocoder.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyWeatherConfig") {
+      WeatherConfig.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyWebCookies") {
       registerWebCookies(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyNotifications") {
+    if let registrar = registry.registrar(forPlugin: "JotsyNotifications") {
       registerNotifications(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsySystemCalendar") {
+    if let registrar = registry.registrar(forPlugin: "JotsySystemCalendar") {
       SystemCalendarBridge.register(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyScreenWake") {
+    if let registrar = registry.registrar(forPlugin: "JotsyScreenWake") {
       registerScreenWake(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyHoldHaptics") {
+    if let registrar = registry.registrar(forPlugin: "JotsyHoldHaptics") {
       registerHoldHaptics(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyMemory") {
+    if let registrar = registry.registrar(forPlugin: "JotsyMemory") {
       registerMemory(with: registrar)
     }
-    if let registrar = registrar(forPlugin: "JotsyDiagnosticLogs") {
+    if let registrar = registry.registrar(forPlugin: "JotsyDiagnosticLogs") {
       registerDiagnosticLogs(with: registrar)
     }
-    observeMemoryLifecycle()
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    if let registrar = registry.registrar(forPlugin: "JotsyLanSync") {
+      registerLanSync(with: registrar)
+    }
+    // 顶栏使用所有支持版本均有的 UIKit 模糊，独立于 iOS 26 液态玻璃探测。
+    if let registrar = registry.registrar(forPlugin: "JotsyTopBarBlur") {
+      registrar.register(
+        IosTopBarBlurFactory(messenger: registrar.messenger()), withId: IosTopBarBlurFactory.viewType
+      )
+    }
+    if let registrar = registry.registrar(forPlugin: "JotsyIosLiquidGlass") {
+      IosLiquidGlassChannel.register(with: registrar)
+    }
   }
 
   private func registerDiagnosticLogs(with registrar: FlutterPluginRegistrar) {
@@ -109,8 +140,44 @@ import flutter_local_notifications
     return directory
   }
 
+  private func registerLanSync(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/lan_sync",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "noBackupDirectory" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        let support = try FileManager.default.url(
+          for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+        )
+        result(try Self.lanSyncNoBackupDirectory(in: support).path)
+      } catch {
+        result(FlutterError(code: "lan_sync_directory", message: nil, details: nil))
+      }
+    }
+  }
+
+  static func lanSyncNoBackupDirectory(in applicationSupport: URL) throws -> URL {
+    let files = FileManager.default
+    var directory = applicationSupport.appendingPathComponent("lan_sync_no_backup", isDirectory: true)
+    try files.createDirectory(at: directory, withIntermediateDirectories: true)
+    let attributes = try files.attributesOfItem(atPath: directory.path)
+    guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+      throw CocoaError(.fileWriteFileExists)
+    }
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try directory.setResourceValues(values)
+    return directory
+  }
+
   private func observeMemoryLifecycle() {
     let center = NotificationCenter.default
+    // 内存警告仍由进程接收，触觉取消和退后台清理跟随窗口所在的 Scene。
     memoryObservers = [
       center.addObserver(
         forName: UIApplication.didReceiveMemoryWarningNotification,
@@ -122,14 +189,14 @@ import flutter_local_notifications
         self.memoryChannel?.invokeMethod("onMemoryPressure", arguments: ["level": "pressure"])
       },
       center.addObserver(
-        forName: UIApplication.willResignActiveNotification,
+        forName: UIScene.willDeactivateNotification,
         object: nil,
         queue: .main
       ) { [weak self] _ in
         self?.cancelHoldHaptics()
       },
       center.addObserver(
-        forName: UIApplication.didEnterBackgroundNotification,
+        forName: UIScene.didEnterBackgroundNotification,
         object: nil,
         queue: .main
       ) { [weak self] _ in

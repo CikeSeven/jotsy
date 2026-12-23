@@ -2,6 +2,7 @@
 /// `SettingsSpotlightTarget` 共用，避免散写字符串常量。
 abstract final class SettingsSpotlightIds {
   // 外观
+  static const String appearanceIosLiquidGlass = 'appearance.ios_liquid_glass';
   static const String appearanceThemeMode = 'appearance.theme_mode';
   static const String appearanceThemeColor = 'appearance.theme_color';
   static const String appearanceFontScale = 'appearance.font_scale';

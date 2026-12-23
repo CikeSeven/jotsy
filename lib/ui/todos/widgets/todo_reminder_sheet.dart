@@ -4,6 +4,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../viewmodels/todo_reminder_pick.dart';
 import 'todo_time_picker.dart';
 import 'todo_labels.dart';
@@ -86,7 +87,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
 
   Future<void> _custom() async {
     final due = _due;
-    final pickedDate = await showDatePicker(
+    final pickedDate = await showAppDatePicker(
       context: context,
       initialDate: due,
       firstDate: DateTime(

@@ -192,8 +192,11 @@ List<SettingsSearchEntry> buildSettingsSearchDataSecurityEntries(
         icon: FontAwesomeIcons.arrowsRotate,
         title: l10n.lanSyncSectionOptions,
         breadcrumb: <String>[group, lanSync],
-        subtitle:
-            '${l10n.lanSyncAutoSync} · ${l10n.lanSyncBackgroundSync} · ${l10n.lanSyncSyncSettings}',
+        subtitle: [
+          if (caps.supportsLanSyncDiscovery) l10n.lanSyncAutoSync,
+          if (caps.supportsLanSyncBackground) l10n.lanSyncBackgroundSync,
+          l10n.lanSyncSyncSettings,
+        ].join(' · '),
         keywords: <String>[l10n.settingsSearchSyncKeywords],
         destination: const SettingsSearchDestination(
           SettingsSearchDestinationKind.lanSync,

@@ -1935,9 +1935,9 @@
   "@autoT0204": {
     "description": "Auto-generated metadata for autoT0204."
   },
-  "autoT0205": "未检测到和风天气 key，请先配置 qweather.api_key",
+  "autoT0205": "当前版本未配置天气服务，你可以手动填写天气。",
   "@autoT0205": {
-    "description": "Auto-generated metadata for autoT0205."
+    "description": "Hint when the app was built without a weather provider."
   },
   "autoT0206": "将执行软删除，后续可恢复。确定继续吗？",
   "@autoT0206": {
@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "iOS 原生液态玻璃",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "首页底栏、新建按钮、顶栏按钮、悬浮工具栏和部分弹层使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which controls and overlays use the iOS system style and how to restore tab bar customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "液态玻璃设置保存失败，请重试。",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "顶栏玻璃",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "底栏",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "导航栏样式",
   "@homeBarStyleTitle": {
     "description": "导航栏样式设置页：页面标题与外观页入口标题。"
@@ -14430,6 +14450,10 @@
   "lanSyncShowQr": "显示二维码",
   "@lanSyncShowQr": {
     "description": "Hero card button: show a QR code for another device to scan."
+  },
+  "lanSyncManualOnlyHint": "同步时请保持 Jotsy 在前台。输入另一台设备的地址进行配对，或用 Android 设备扫描本机二维码。",
+  "@lanSyncManualOnlyHint": {
+    "description": "不支持自动发现和后台同步时的配对提示。"
   },
   "lanSyncManualAddress": "手动输入地址",
   "@lanSyncManualAddress": {
@@ -28541,7 +28565,7 @@
   "@onboardingPromisePermTitle": {
     "description": "Third privacy promise title"
   },
-  "onboardingPromisePermDesc": "麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。",
+  "onboardingPromisePermDesc": "相机、麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。",
   "@onboardingPromisePermDesc": {
     "description": "Third privacy promise description"
   },
@@ -28641,7 +28665,7 @@
   "@onboardingPrivacySec4Title": {
     "description": "Privacy Policy sheet section 4 title"
   },
-  "onboardingPrivacySec4Body": "麦克风仅在录音时使用；位置仅在开启自动获取地点与天气时使用；照片与文件仅在你选择插入或导入时访问；通知仅用于你设置的待办提醒与专注计时。",
+  "onboardingPrivacySec4Body": "相机用于你发起的拍照、录像或扫码配对，麦克风用于录音和视频收音。仅在开启自动获取地点与天气时使用位置。照片与文件仅在你选择插入或导入时访问，通知用于待办提醒与专注计时。",
   "@onboardingPrivacySec4Body": {
     "description": "Privacy Policy sheet section 4 body"
   },
@@ -33981,6 +34005,28 @@
   "mcpToolGroupNavigation": "打开页面",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "weatherOnceTitle": "查询这里的天气？",
+  "@weatherOnceTitle": {
+    "description": "Title of the one-time approximate weather consent prompt."
+  },
+  "weatherOncePurpose": "仅这一次，Jotsy 会把所选地点的经纬度四舍五入至小数点后一位，发给 Open-Meteo。不会发送地址或日记正文。天气数据来自 Open-Meteo（open-meteo.com，CC BY 4.0）。",
+  "@weatherOncePurpose": {
+    "description": "Purpose, coordinate precision and weather data attribution for an optional lookup."
+  },
+  "weatherOnceAllow": "仅查询一次",
+  "@weatherOnceAllow": {
+    "description": "Confirm one weather request without saving consent."
+  },
+  "weatherCondition": "{condition, select, clear{晴} cloudy{多云} overcast{阴} fog{雾} drizzle{毛毛雨} rain{雨} freezing{冻雨} snow{雪} showers{阵雨} storm{雷暴} other{当前天气}}",
+  "@weatherCondition": {
+    "description": "Localized sky condition from the current weather code.",
+    "placeholders": {
+      "condition": {
+        "type": "String",
+        "example": "clear"
+      }
+    }
   },
   "logRecordingTitle": "日志录制",
   "@logRecordingTitle": {

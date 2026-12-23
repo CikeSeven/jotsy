@@ -86,9 +86,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       _checkToken?.cancel();
       _downloadToken?.cancel();
     });
-    final supportsInAppInstall = ref
-        .read(appUpdateServiceProvider)
-        .supportsInAppInstall;
+    final supportsInAppInstall =
+        AppPlatform.supportsInAppInstall && _service.supportsInAppInstall;
     return AppUpdateState(
       supportsInAppInstall: supportsInAppInstall,
       desktopTarget: supportsInAppInstall ? null : _desktopTargetOf(),
@@ -197,6 +196,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       final service = _service;
       final installed = await service.installedApp();
+      // 只查版本的平台即使首次检查断网，也应能看到本机版本。
+      if (!silent && !previous.supportsPackageUpdates && ref.mounted) {
+        state = state.copyWith(installed: installed);
+      }
       final preferences = await _ensurePreferences();
       final outcome = await service.fetchLatest(
         sources: AppUpdateSource.ordered(preferences),
@@ -239,7 +242,10 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         unawaited(service.cleanUp(installed: installed.version));
         return AppUpdateAutoCheckOutcome.settled;
       }
-      final asset = release.assetFor(await service.supportedAbis());
+      // 空 ABI 也可能匹配通用 APK，非 Android 不应查找缓存或进入待安装阶段。
+      final asset = previous.supportsInAppInstall
+          ? release.assetFor(await service.supportedAbis())
+          : null;
       final downloaded = asset == null
           ? null
           : await service.findDownloaded(release, asset);
@@ -336,7 +342,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     bool coldStart = false,
   }) async {
     _lastAutoCheckOutcome = AppUpdateAutoCheckOutcome.settled;
-    if (!_service.supportsInAppInstall && state.desktopTarget == null) {
+    if (!state.supportsPackageUpdates) {
       return null;
     }
     final preferences = await _ensurePreferences();

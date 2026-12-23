@@ -9,6 +9,10 @@ import '../../../app/theme/expressive_surfaces.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../home/widgets/home_bar/home_chrome_scope.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
+import '../../widgets/floating_top_bar/floating_island.dart';
+import '../../widgets/floating_top_bar/floating_island_button.dart';
+import '../../widgets/glass/glass_reveal.dart';
+import '../../widgets/page_header.dart';
 import '../../widgets/select_all_button.dart';
 import 'diary_view_options_menu.dart';
 import '../widgets/draft_count_badge.dart';
@@ -117,30 +121,47 @@ class DiaryHeadSection extends StatelessWidget {
       ),
       child: SizedBox(
         height: _headerContentHeight,
-        // 普通态与多选态之间交叉淡入并轻微横移，避免长按进入多选时整行
-        // 按钮硬切；两态各自以 key 区分，内部按钮状态互不复用。
-        child: AnimatedSwitcher(
-          duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
-          switchInCurve: ExpressiveMotion.effects,
-          switchOutCurve: ExpressiveMotion.exit,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.centerLeft,
-            children: <Widget>[...previousChildren, ?currentChild],
-          ),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.12),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
+        child: HomeHeaderActions.resolve(context, (native) {
+          final row = isSelectionMode
+              ? _buildSelectionRow(context, native: native)
+              : _buildDefaultRow(context, native: native);
+          // 单独切换整行，原生菜单和操作按钮不进入 FadeTransition；退出多选时
+          // 旧按钮随行销毁，不能在新一轮选择里响应上一次删除的触摸。
+          if (native) {
+            return TweenAnimationBuilder<double>(
+              key: ValueKey(isSelectionMode),
+              duration: ExpressiveMotion.duration(
+                context,
+                ExpressiveMotion.standard,
+              ),
+              curve: ExpressiveMotion.spatial,
+              tween: Tween(begin: 0.96, end: 1),
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: row,
+            );
+          }
+          return AnimatedSwitcher(
+            duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
+            switchInCurve: ExpressiveMotion.effects,
+            switchOutCurve: ExpressiveMotion.exit,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: Alignment.centerLeft,
+              children: <Widget>[...previousChildren, ?currentChild],
             ),
-          ),
-          child: isSelectionMode
-              ? _buildSelectionRow(context)
-              : _buildDefaultRow(context),
-        ),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.12),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: row,
+          );
+        }),
       ),
     );
   }
@@ -151,20 +172,37 @@ class DiaryHeadSection extends StatelessWidget {
   /// 与改版前同样是 5 个图标按钮 + 数量，320dp 宽也放得下；数量文字放不下
   /// 时按比例缩小而不是省略（“已选择 1…”读不出数量）。一篇都没选（取消
   /// 全选后）时批量操作停用。
-  Widget _buildSelectionRow(BuildContext context) {
+  Widget _buildSelectionRow(BuildContext context, {required bool native}) {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
     final hasSelection = selectedCount > 0;
     final onRemove = onRemoveFromNotebookSelected;
     final onMove = onMoveToNotebookSelected;
+    Widget group(List<FloatingIslandButton> buttons, {bool leading = false}) {
+      Widget fallback(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [for (final button in buttons) button.flutterButton()],
+      );
+      if (!native) return fallback(context);
+      return IosGlassButtons(
+        buttons: buttons,
+        back: leading,
+        fallback: fallback,
+      );
+    }
+
+    const more = FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18);
     return Row(
       key: const ValueKey<String>('head_selection'),
       children: [
-        IconButton(
-          tooltip: l10n.commonCancel,
-          onPressed: onCancelSelection,
-          icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
-        ),
+        group([
+          FloatingIslandButton(
+            id: 'cancel',
+            tooltip: l10n.commonCancel,
+            onPressed: onCancelSelection,
+            icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
+          ),
+        ], leading: true),
         Expanded(
           child: Align(
             alignment: AlignmentDirectional.centerStart,
@@ -175,93 +213,137 @@ class DiaryHeadSection extends StatelessWidget {
             ),
           ),
         ),
-        if (onAddToNotebookSelected case final onAddToNotebook?)
-          IconButton(
-            tooltip: l10n.notebookPickerTitle,
-            onPressed: hasSelection ? onAddToNotebook : null,
-            icon: const FaIcon(FontAwesomeIcons.bookBookmark, size: 18),
+        group([
+          if (onAddToNotebookSelected case final onAddToNotebook?)
+            FloatingIslandButton(
+              id: 'notebook',
+              tooltip: l10n.notebookPickerTitle,
+              onPressed: hasSelection ? onAddToNotebook : null,
+              icon: const FaIcon(FontAwesomeIcons.bookBookmark, size: 18),
+            ),
+          FloatingIslandButton(
+            id: 'archive',
+            tooltip: l10n.autoT0140,
+            onPressed: hasSelection ? onArchiveSelected : null,
+            icon: const FaIcon(FontAwesomeIcons.boxArchive, size: 18),
           ),
-        IconButton(
-          tooltip: l10n.autoT0140,
-          onPressed: hasSelection ? onArchiveSelected : null,
-          icon: const FaIcon(FontAwesomeIcons.boxArchive, size: 18),
-        ),
-        IconButton(
-          tooltip: l10n.commonDelete,
-          onPressed: hasSelection ? onDeleteSelected : null,
-          // 停用时不用错误色，交给 IconButton 的停用色。
-          icon: FaIcon(
-            FontAwesomeIcons.trashCan,
-            size: 18,
-            color: hasSelection ? colorScheme.error : null,
+          FloatingIslandButton(
+            id: 'delete',
+            tooltip: l10n.commonDelete,
+            onPressed: hasSelection ? onDeleteSelected : null,
+            // 停用时不用错误色，交给 IconButton 的停用色。
+            icon: FaIcon(
+              FontAwesomeIcons.trashCan,
+              size: 18,
+              color: hasSelection ? colorScheme.error : null,
+            ),
           ),
-        ),
-        ExpressiveMenuButton(
-          enabled: hasSelection,
-          tooltip: l10n.notebookSelectionMore,
-          icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18),
-          items: <Widget>[
-            // 选中项全部已置顶时为“取消置顶”。
-            ExpressiveMenuItem(
-              leadingIcon: FaIcon(
-                isPinActionUnpin
-                    ? FontAwesomeIcons.thumbtackSlash
-                    : FontAwesomeIcons.thumbtack,
-              ),
-              onPressed: onPinSelected,
-              child: Text(
-                isPinActionUnpin
-                    ? l10n.diaryUnpinSelected
-                    : l10n.diaryPinSelected,
-              ),
+          if (!hasSelection)
+            FloatingIslandButton(
+              id: 'more',
+              tooltip: l10n.notebookSelectionMore,
+              icon: more,
+              onPressed: null,
+            )
+          else
+            FloatingIslandButton.menu(
+              id: 'more',
+              tooltip: l10n.notebookSelectionMore,
+              icon: more,
+              items: <Widget>[
+                // 选中项全部已置顶时为“取消置顶”。
+                ExpressiveMenuItem(
+                  leadingIcon: FaIcon(
+                    isPinActionUnpin
+                        ? FontAwesomeIcons.thumbtackSlash
+                        : FontAwesomeIcons.thumbtack,
+                  ),
+                  onPressed: onPinSelected,
+                  child: Text(
+                    isPinActionUnpin
+                        ? l10n.diaryUnpinSelected
+                        : l10n.diaryPinSelected,
+                  ),
+                ),
+                ExpressiveMenuItem(
+                  leadingIcon: const FaIcon(FontAwesomeIcons.tags),
+                  onPressed: onSetTagsSelected,
+                  child: Text(l10n.diaryTagBatchAction),
+                ),
+                ExpressiveMenuItem(
+                  leadingIcon: const FaIcon(FontAwesomeIcons.fileExport),
+                  onPressed: onExportSelected,
+                  child: Text(l10n.diaryExportSelected),
+                ),
+                if (onRemove != null)
+                  ExpressiveMenuItem(
+                    leadingIcon: const FaIcon(FontAwesomeIcons.folderMinus),
+                    onPressed: onRemove,
+                    child: Text(l10n.notebookRemoveFromCurrent),
+                  ),
+                if (onMove != null)
+                  ExpressiveMenuItem(
+                    leadingIcon: const FaIcon(FontAwesomeIcons.rightLeft),
+                    onPressed: onMove,
+                    child: Text(l10n.notebookMoveTo),
+                  ),
+              ],
             ),
-            ExpressiveMenuItem(
-              leadingIcon: const FaIcon(FontAwesomeIcons.tags),
-              onPressed: onSetTagsSelected,
-              child: Text(l10n.diaryTagBatchAction),
-            ),
-            ExpressiveMenuItem(
-              leadingIcon: const FaIcon(FontAwesomeIcons.fileExport),
-              onPressed: onExportSelected,
-              child: Text(l10n.diaryExportSelected),
-            ),
-            if (onRemove != null)
-              ExpressiveMenuItem(
-                leadingIcon: const FaIcon(FontAwesomeIcons.folderMinus),
-                onPressed: onRemove,
-                child: Text(l10n.notebookRemoveFromCurrent),
-              ),
-            if (onMove != null)
-              ExpressiveMenuItem(
-                leadingIcon: const FaIcon(FontAwesomeIcons.rightLeft),
-                onPressed: onMove,
-                child: Text(l10n.notebookMoveTo),
-              ),
-          ],
-        ),
+        ]),
       ],
     );
   }
 
   /// 普通态：搜索预览占满左侧，右侧为操作区。
-  Widget _buildDefaultRow(BuildContext context) {
+  Widget _buildDefaultRow(BuildContext context, {required bool native}) {
+    final search = _SearchPreview(
+      key: const ValueKey<String>('search_preview'),
+      height: _searchPreviewHeight,
+      onTap: onOpenSearchPage,
+      hint: searchHint,
+    );
     return Row(
       key: const ValueKey<String>('head_default'),
       children: [
         Expanded(
-          child: _SearchPreview(
-            key: const ValueKey<String>('search_preview'),
-            height: _searchPreviewHeight,
-            onTap: onOpenSearchPage,
-            hint: searchHint,
-          ),
+          child: native
+              ? Builder(
+                  // 只有搜索预览随启动进度淡入，不逐帧重建原生菜单快照。
+                  builder: (context) =>
+                      Opacity(opacity: GlassReveal.of(context), child: search),
+                )
+              : search,
         ),
         const SizedBox(width: AppSpacing.s),
-        _TrailingActions(
-          onOpenAi: onOpenAi,
-          onOpenDrafts: onOpenDrafts,
-          draftCount: draftCount,
-          viewOptions: viewOptions,
+        DiaryViewOptionsMenuButton(
+          options: viewOptions,
+          leadingActions: [
+            if (onOpenAi != null)
+              FloatingIslandButton(
+                id: 'ai',
+                tooltip: context.l10n.aiHubTooltip,
+                onPressed: onOpenAi,
+                icon: const FaIcon(
+                  FontAwesomeIcons.wandMagicSparkles,
+                  size: 18,
+                ),
+              ),
+            FloatingIslandButton(
+              id: 'drafts',
+              tooltip: native && draftCount > 0
+                  ? context.l10n.exploreDraftsCount(draftCount)
+                  : context.l10n.diaryDraftsTitle,
+              onPressed: onOpenDrafts,
+              icon: const FaIcon(FontAwesomeIcons.filePen, size: 18),
+              // 0 份时也保留新建页收回的落点，只有角标随份数变化。
+              badge: (icon) => DraftCountBadge(
+                key: const ValueKey<String>('diary_head_draft_count'),
+                count: draftCount,
+                maxLabelWidth: native ? 28 : null,
+                child: icon,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -463,52 +545,6 @@ class _SearchPreview extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 普通态搜索条右侧：AI 助手（可用时）、草稿箱、“更多”菜单。
-///
-/// 草稿箱常用、要一眼看到还有几份没写完，留在顶栏（AI 开着时紧挨在它右侧）；
-/// 归档日记不常用，收在“更多”菜单里，搜索条因此不至于太窄（320dp 宽时右侧
-/// 最多三枚图标）。
-class _TrailingActions extends StatelessWidget {
-  const _TrailingActions({
-    required this.onOpenAi,
-    required this.onOpenDrafts,
-    required this.draftCount,
-    required this.viewOptions,
-  });
-
-  final VoidCallback? onOpenAi;
-  final VoidCallback onOpenDrafts;
-  final int draftCount;
-  final DiaryViewMenuOptions viewOptions;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (onOpenAi != null)
-          IconButton(
-            tooltip: context.l10n.aiHubTooltip,
-            onPressed: onOpenAi,
-            icon: const FaIcon(FontAwesomeIcons.wandMagicSparkles, size: 18),
-          ),
-        IconButton(
-          tooltip: context.l10n.diaryDraftsTitle,
-          onPressed: onOpenDrafts,
-          // 角标用主色而不是默认的错误色：草稿是“还没写完”，不是警告。份数
-          // 逐位滚动，也是新建页整页收回的落点（见 DraftCountBadge）。
-          icon: DraftCountBadge(
-            key: const ValueKey<String>('diary_head_draft_count'),
-            count: draftCount,
-            child: const FaIcon(FontAwesomeIcons.filePen, size: 18),
-          ),
-        ),
-        DiaryViewOptionsMenuButton(options: viewOptions),
-      ],
     );
   }
 }

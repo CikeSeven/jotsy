@@ -16,7 +16,7 @@ import 'storage/storage_usage_models.dart';
 /// - 输入：视频的绝对路径；调用方已经知道字节数与修改时间时一并传入（存储
 ///   管理扫描时就有），省一次 stat。
 /// - 输出：临时目录 [directoryName] 下的 JPEG 路径，或 [StorageVideoInfo]。
-///   平台取不到帧（只有 Android 有原生实现，见 [MediaCompressor.supportsVideoInfo]）、
+///   平台取不到帧（只有手机有原生实现，见 [MediaCompressor.supportsVideoInfo]）、
 ///   文件不存在或解码失败时为 null，调用方画占位。
 /// - 副作用：写缓存文件。缓存键含路径、大小、修改时间与最长边：同一路径的
 ///   文件被替换后自然换一帧；旧帧由存储管理的“清理缓存”回收（目录登记在

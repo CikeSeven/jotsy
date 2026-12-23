@@ -234,7 +234,7 @@ class StorageMediaEntry {
   }
 }
 
-/// 视频的元数据（Android 原生读取，见 `media_compressor.dart`）。
+/// 视频的元数据（手机原生读取，见 `media_compressor.dart`）。
 class StorageVideoInfo {
   const StorageVideoInfo({
     required this.width,
@@ -255,7 +255,7 @@ class StorageVideoInfo {
   Duration get duration => Duration(milliseconds: durationMs);
 }
 
-/// 设备存储空间（只有 Android 读得到）。
+/// 设备存储空间（iOS 读取应用所在卷，应用本身的占用沿用目录扫描）。
 ///
 /// [totalBytes] / [freeBytes] 为内部存储的总量与可用（Android 8+ 取系统的
 /// 存储统计，总量是标称容量，与系统设置一致）；[appCodeBytes] /

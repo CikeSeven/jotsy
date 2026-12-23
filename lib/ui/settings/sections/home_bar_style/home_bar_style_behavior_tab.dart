@@ -25,9 +25,14 @@ import '../../widgets/settings_option_tiles.dart';
 /// `PrimaryScrollController`），把可拖动排序的导航项作为 `SliverReorderableList`
 /// 直接嵌入，不出现嵌套滚动；松手即持久化并刷新上方预览。
 class HomeBarStyleBehaviorTab extends ConsumerWidget {
-  const HomeBarStyleBehaviorTab({super.key, required this.controller});
+  const HomeBarStyleBehaviorTab({
+    super.key,
+    required this.controller,
+    required this.native,
+  });
 
   final HomeBarStyleEditorController controller;
+  final bool native;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -233,7 +238,7 @@ class HomeBarStyleBehaviorTab extends ConsumerWidget {
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
         SliverToBoxAdapter(
           child: SettingsCardGroup(
-            footer: l10n.homeBarStyleBehaviorFooter,
+            footer: native ? null : l10n.homeBarStyleBehaviorFooter,
             children: <Widget>[
               SettingsSwitchTile(
                 title: l10n.homeBarStyleHideOnScroll,
@@ -242,13 +247,14 @@ class HomeBarStyleBehaviorTab extends ConsumerWidget {
                   controller.behavior.copyWith(hideOnScroll: v),
                 ),
               ),
-              SettingsSwitchTile(
-                title: l10n.homeBarStyleIndicatorFollows,
-                value: behavior.indicatorFollowsSwipe,
-                onChanged: (bool v) => controller.setBehavior(
-                  controller.behavior.copyWith(indicatorFollowsSwipe: v),
+              if (!native)
+                SettingsSwitchTile(
+                  title: l10n.homeBarStyleIndicatorFollows,
+                  value: behavior.indicatorFollowsSwipe,
+                  onChanged: (bool v) => controller.setBehavior(
+                    controller.behavior.copyWith(indicatorFollowsSwipe: v),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

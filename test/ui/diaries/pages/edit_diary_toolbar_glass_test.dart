@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
@@ -20,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/diary_drafts_harness.dart';
 import '../../../support/expressive_test_theme.dart';
+import '../../../support/ios_liquid_glass_harness.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_panel.dart';
 import '../../../support/publish_panel_driver.dart';
 
@@ -177,6 +179,44 @@ void main() {
       await unmount(tester);
     },
   );
+
+  testWidgets('原生工具栏随键盘入场时不用透明度层，收起键盘后不残留背景', (tester) async {
+    final bridge = GlassIslandHarness()..install();
+    addTearDown(IosLiquidGlassPlatform.debugReset);
+    // Flutter 默认经典材质也必须为 UIKit 背景使用玻璃入场动画。
+    await pumpPage(
+      tester,
+      const EditDiaryPage(entryMode: EditDiaryEntryMode.create),
+      style: null,
+    );
+    final layer = find.byKey(_toolbarLayer);
+    final background = find.descendant(
+      of: layer,
+      matching: find.byType(UiKitView),
+    );
+    expect(background, findsNothing);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(revealOf(tester, background), inExclusiveRange(0, 1));
+    expect(fadeLayersBetween(background, layer), isEmpty);
+    await tester.pumpAndSettle();
+    expect(revealOf(tester, background), 1);
+    expect(
+      tester.getRect(background),
+      tester.getRect(find.byType(DiaryFloatingToolbar)),
+    );
+    expect(tester.widget<UiKitView>(background).viewType, glassButtonsType);
+    final row = bridge.buttons.singleWhere((view) => view.isToolbar);
+    expect(row.initial['dark'], isFalse);
+    expect(row.initial['barHeight'], 44.0);
+    expect(row.item('more')['enabled'], isTrue);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(background, findsNothing);
+    expect(find.byType(DiaryFloatingToolbar), findsNothing);
+    await unmount(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('glass recording panel is its own glass card under the toolbar', (
     tester,

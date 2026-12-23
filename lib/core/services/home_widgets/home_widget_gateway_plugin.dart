@@ -1,5 +1,4 @@
-// home_widget 插件的网关实现（只在 Android 上创建，见
-// `homeWidgetGatewayProvider`）。
+// Android 使用快照和点按事件，iOS WidgetKit 只接收点按链接。
 //
 // 快照存进插件的 SharedPreferences（`HomeWidgetPreferences`），原生经
 // `HomeWidgetGlanceStateDefinition` 读取；键名与原生 `WidgetSnapshot.KEY`
@@ -27,8 +26,9 @@ const MethodChannel _previewChannel = MethodChannel(
 );
 
 class PluginHomeWidgetGateway implements HomeWidgetGateway {
-  /// 插件只在真机的 Android 工程里注册。
   static bool get _available => !kIsWeb && Platform.isAndroid;
+  static bool get _launchesAvailable =>
+      _available || (!kIsWeb && Platform.isIOS);
 
   @override
   Future<List<InstalledHomeWidget>> installed() async {
@@ -174,7 +174,7 @@ class PluginHomeWidgetGateway implements HomeWidgetGateway {
 
   @override
   Future<Uri?> initialLaunch() async {
-    if (!_available) return null;
+    if (!_launchesAvailable) return null;
     return HomeWidget.initiallyLaunchedFromHomeWidget();
   }
 
@@ -187,7 +187,7 @@ class PluginHomeWidgetGateway implements HomeWidgetGateway {
   }
 
   @override
-  Stream<Uri> get launches => _available
+  Stream<Uri> get launches => _launchesAvailable
       ? HomeWidget.widgetClicked.where((Uri? uri) => uri != null).cast<Uri>()
       : const Stream<Uri>.empty();
 

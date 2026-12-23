@@ -13,6 +13,42 @@ Finder _rich(String text) => find.textContaining(text, findRichText: true);
 
 void main() {
   for (final brightness in Brightness.values) {
+    testWidgets('iOS 仅展示手动连接和二维码，改用核对码打开地址面板 ${brightness.name}', (
+      tester,
+    ) async {
+      final controller = FakeLanSyncController(
+        const LanSyncViewState(local: lanSyncTestLocal, searching: true),
+      );
+      await pumpLanSyncPage(
+        tester,
+        controller,
+        brightness: brightness,
+        height: 1450,
+      );
+      expect(find.textContaining('同步时请保持 Jotsy 在前台'), findsOneWidget);
+      expect(find.text('手动输入地址'), findsOneWidget);
+      expect(find.text('同步设置'), findsOneWidget);
+      for (final text in [
+        '扫码连接',
+        '附近的设备',
+        '可被发现',
+        '找不到设备？',
+        '后台同步',
+        '自动同步',
+        '正在寻找附近的 Jotsy…',
+      ]) {
+        expect(find.text(text), findsNothing);
+      }
+      await tester.tap(find.text('显示二维码'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('改用核对码配对'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('lanSyncManualHost')),
+        findsOneWidget,
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     for (final width in <double>[390, 1280]) {
       testWidgets('first use shows the explainer and searching line '
           '(${brightness.name}, $width)', (tester) async {

@@ -18,7 +18,7 @@ extension _CalendarYearActions on _CalendarPageController {
   /// 屏幕上（年视图已关闭）时直接放弃；失败以本地化提示告知，不暴露底层
   /// 异常文本。没有系统分享的平台（Linux）改为弹出保存对话框，保存后提示
   /// 路径，取消不提示。
-  Future<void> exportYearImage() async {
+  Future<void> exportYearImage(ShareAnchor? anchor) async {
     if (_state._exportingYear) {
       return;
     }
@@ -64,7 +64,8 @@ extension _CalendarYearActions on _CalendarPageController {
       final directory = await getTemporaryDirectory();
       final file = File(p.join(directory.path, 'jotsy_year_$year.png'));
       await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
-      await Share.shareXFiles(<XFile>[XFile(file.path)]);
+      if (!_state.mounted) return;
+      await SystemShare.send(anchor: anchor, files: <XFile>[XFile(file.path)]);
     } catch (_) {
       if (_state.mounted) {
         unawaited(

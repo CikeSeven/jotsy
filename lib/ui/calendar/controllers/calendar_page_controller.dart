@@ -234,12 +234,11 @@ class _CalendarPageController {
         ? lastDate
         : focused;
 
-    final pickedDate = await showDatePicker(
+    final pickedDate = await showAppDatePicker(
       context: _state.context,
       initialDate: initialDate,
       firstDate: firstDate,
       lastDate: lastDate,
-      locale: Localizations.localeOf(_state.context),
       helpText: _state.context.l10n.autoT0177,
       cancelText: _state.context.l10n.commonCancel,
       confirmText: _state.context.l10n.commonConfirm,

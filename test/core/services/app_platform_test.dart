@@ -62,17 +62,89 @@ void main() {
       expect(AppPlatform.supportsInlineVideo, isFalse);
     });
 
-    test('iOS is mobile but has no direct-to-app share or in-app install', () {
+    test(
+      'only Android and iOS expose capture, conversion, compression and location',
+      () {
+        for (final platform in TargetPlatform.values) {
+          debugDefaultTargetPlatformOverride = platform;
+          final mobile =
+              platform == TargetPlatform.android ||
+              platform == TargetPlatform.iOS;
+          expect(
+            AppPlatform.supportsCameraCapture,
+            mobile,
+            reason: platform.name,
+          );
+          expect(AppPlatform.supportsHeifToJpeg, mobile, reason: platform.name);
+          expect(
+            AppPlatform.supportsMediaCompression,
+            mobile,
+            reason: platform.name,
+          );
+          expect(
+            AppPlatform.supportsAutoLocation,
+            mobile,
+            reason: platform.name,
+          );
+        }
+      },
+    );
+
+    test('iOS shares via the system and can continue recording', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       expect(AppPlatform.isIOS, isTrue);
       expect(AppPlatform.isMobile, isTrue);
+      expect(AppPlatform.supportsSystemFileShare, isTrue);
       expect(AppPlatform.supportsShareTargets, isFalse);
       expect(AppPlatform.supportsInAppInstall, isFalse);
-      expect(AppPlatform.supportsAutoLocation, isFalse);
       expect(AppPlatform.savesImagesToGallery, isTrue);
-      // 没有配置后台音频模式：离开应用仍暂停录音。
+      expect(AppPlatform.supportsAudioRecording, isTrue);
+      expect(AppPlatform.supportsBackgroundRecording, isTrue);
+    });
+
+    test('macOS uses desktop save and hides unavailable capture tools', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(AppPlatform.isMacOS, isTrue);
+      expect(AppPlatform.isDesktop, isTrue);
+      expect(AppPlatform.isMobile, isFalse);
+      expect(AppPlatform.supportsSystemFileShare, isTrue);
+      expect(AppPlatform.savesImagesToGallery, isFalse);
+      expect(AppPlatform.supportsInlineVideo, isTrue);
+      expect(AppPlatform.supportsAudioRecording, isFalse);
       expect(AppPlatform.supportsBackgroundRecording, isFalse);
     });
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      test('${platform.name} exposes EventKit, MCP and system auth', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(AppPlatform.supportsSystemCalendarSync, isTrue);
+        expect(AppPlatform.supportsCalendarIcsExport, isFalse);
+        expect(AppPlatform.supportsMcp, isTrue);
+        expect(AppPlatform.supportsDeviceAuth, isTrue);
+        expect(AppPlatform.supportsBiometricOnly, isTrue);
+        expect(AppPlatform.supportsScreenOffLock, isFalse);
+        expect(AppPlatform.supportsSecureScreen, isFalse);
+        expect(AppPlatform.supportsIdleLock, platform == TargetPlatform.macOS);
+      });
+    }
+
+    test(
+      'only Android publishes data, only iOS exposes WidgetKit shortcuts',
+      () {
+        for (final platform in TargetPlatform.values) {
+          debugDefaultTargetPlatformOverride = platform;
+          expect(
+            AppPlatform.supportsHomeWidgets,
+            platform == TargetPlatform.android,
+            reason: platform.name,
+          );
+          expect(
+            AppPlatform.supportsWidgetKitShortcuts,
+            platform == TargetPlatform.iOS,
+          );
+        }
+      },
+    );
   });
 
   group('AppPlatform LAN sync', () {
@@ -93,9 +165,11 @@ void main() {
       }
     });
 
-    test('iOS has neither LAN sync nor QR scanning', () {
+    test('iOS allows foreground LAN sync without discovery or scanning', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      expect(AppPlatform.supportsLanSync, isFalse);
+      expect(AppPlatform.supportsLanSync, isTrue);
+      expect(AppPlatform.supportsLanSyncDiscovery, isFalse);
+      expect(AppPlatform.supportsLanSyncBackground, isFalse);
       expect(AppPlatform.supportsQrScan, isFalse);
     });
   });

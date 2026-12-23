@@ -207,6 +207,11 @@ class SettingsService {
   /// （`HomeBarSettings`）负责，服务层只保存原文。
   final ValueNotifier<String?> homeBarStyleRawNotifier;
 
+  /// 设备级的原生组件偏好。独立于样式库和背景材质，不进备份或局域网同步。
+  late final ValueNotifier<bool> iosLiquidGlassEnabledNotifier = ValueNotifier(
+    _readIosLiquidGlassEnabled(),
+  );
+
   /// 背景与材质（单个 JSON 字符串：全局 / 各区域背景、各类组件的经典 /
   /// 玻璃材质）；解析与默认值由 `AppSurfaceSettings` 负责，服务层只保存原文。
   /// 背景图本身存于托管目录 `app_backgrounds/`，这里只有文件名。
@@ -350,6 +355,7 @@ class SettingsService {
   static const _keyDiaryPreviewStyle = 'app.settings.diary_preview_style';
   static const _keyDiaryCodeBlockStyle = 'app.settings.diary_code_block_style';
   static const _keyHomeBarStyle = 'app.settings.home_bar_style';
+  static const _keyIosLiquidGlass = 'app.settings.ios_liquid_glass';
   static const _keyAppSurface = 'app.settings.app_surface';
   static const _keyDiaryTemplatePrefs = 'app.settings.diary_template_prefs';
   // 键名沿用早先“最近颜色”的叫法，已有记录原样成为我的颜色。
@@ -515,6 +521,25 @@ class SettingsService {
           : null,
       onboardingRaw: storedOnboarding is String ? storedOnboarding : null,
     );
+  }
+
+  bool _readIosLiquidGlassEnabled() {
+    final raw = _prefs.get(_keyIosLiquidGlass);
+    if (raw is! String) return true;
+    try {
+      final json = jsonDecode(raw);
+      return json is! Map || json['enabled'] != false;
+    } on FormatException {
+      return true;
+    }
+  }
+
+  Future<void> setIosLiquidGlassEnabled(bool enabled) async {
+    final notifier = iosLiquidGlassEnabledNotifier;
+    await _writePreference(
+      _prefs.setString(_keyIosLiquidGlass, jsonEncode({'enabled': enabled})),
+    );
+    notifier.value = enabled;
   }
 
   /// 设置主题模式

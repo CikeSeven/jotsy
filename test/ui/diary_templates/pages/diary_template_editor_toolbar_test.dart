@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/ios_liquid_glass_platform.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_toolbar_preferences.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_panel.dart';
 import 'package:node_diary/ui/diary_templates/models/built_in/diary_template_built_ins.dart';
 import 'package:node_diary/ui/diary_templates/models/diary_template.dart';
 import 'package:node_diary/ui/diary_templates/pages/diary_template_editor_page.dart';
@@ -10,6 +13,7 @@ import 'package:node_diary/ui/diary_templates/pages/diary_template_editor_page.d
 import '../../../support/diary_content_test_helpers.dart';
 import '../../../support/diary_drafts_harness.dart';
 import '../../../support/expressive_test_theme.dart';
+import '../../../support/ios_liquid_glass_harness.dart';
 
 /// 模板工具栏展开后的视口与移动端自动滚动回归，覆盖明暗主题。
 void main() {
@@ -29,6 +33,57 @@ void main() {
     await tester.pumpAndSettle();
     return h;
   }
+
+  testWidgets('iOS 模板页的原生常驻行与 Flutter 更多面板都遵守模板限制和用户隐藏设置', (tester) async {
+    final bridge = GlassIslandHarness()..install();
+    addTearDown(IosLiquidGlassPlatform.debugReset);
+    final h = await DiaryDraftsHarness.create(tester);
+    addTearDown(h.unmount);
+    await h.settings.setDiaryToolbarAlwaysVisible(true);
+    await h.settings.setDiaryToolbarOrderRaw(
+      'image,video,recording,current_time,attachment,ai,underline,italic,bold',
+    );
+    await h.settings.setDiaryToolbarHiddenItemsRaw('underline');
+    await h.pump(const DiaryTemplateEditorPage());
+    await tester.pumpAndSettle();
+    final row = bridge.buttons.singleWhere((view) => view.isToolbar);
+    expect(row.items.take(2).map((item) => item['id']), ['italic', 'bold']);
+    expect(row.items.last['id'], 'more');
+    expect(find.byTooltip(h.l10n.diaryToolbarMoreTools), findsNothing);
+    await row.send('onAction', 'more');
+    await tester.pumpAndSettle();
+    final more = tester.widget<DiaryToolbarMorePanel>(
+      find.byType(DiaryToolbarMorePanel),
+    );
+    // 检查所有行（包括滚动视口外），防止整理顺序时又把排除项补进末尾。
+    final ids = [
+      for (final item in row.items)
+        if (item['id'] != 'more') item['id'],
+      for (final item in more.rows.expand((row) => row)) item.storageKey,
+    ];
+    const excluded = {
+      'image',
+      'video',
+      'recording',
+      'current_time',
+      'attachment',
+      'ai',
+      'underline',
+    };
+    expect(
+      ids,
+      unorderedEquals(
+        DiaryToolbarItem.values
+            .map((item) => item.storageKey)
+            .where((id) => !excluded.contains(id)),
+      ),
+    );
+    expect(row.item('more')['selected'], isTrue);
+    await row.send('onAction', 'more');
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryToolbarMorePanel), findsNothing);
+    expect(row.item('more')['selected'], isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   for (final brightness in Brightness.values) {
     testWidgets(

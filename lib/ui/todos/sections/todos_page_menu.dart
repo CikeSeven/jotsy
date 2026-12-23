@@ -15,6 +15,7 @@ import '../models/todo_view.dart';
 import '../providers/todo_providers.dart';
 import '../widgets/todo_labels.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
+import '../../widgets/floating_top_bar/floating_island_button.dart';
 
 /// 视图 [view] 里已完成的条数（“清除已完成”用）：已完成视图为全部，清单与
 /// 收集箱为其中已完成的，其余视图没有已完成的可清。
@@ -31,12 +32,11 @@ int countCompletedInView(TodoView view, List<TodoRow> completed) {
 /// - 编辑清单、删除清单（清单视图）；
 /// - 成就、管理清单。
 ///
-/// 排序在二级菜单里：点了即生效、菜单保持打开、对勾随之移动（选中态由二级
-/// 菜单页自己维护，初值取展开时的设置，二级菜单的内容在展开时取定）。其余
-/// 都是动作，点按先关菜单再执行。
-class TodosPageMenu extends ConsumerWidget {
+/// 排序在二级菜单里：点了即生效、菜单保持打开、对勾随之移动。系统菜单随
+/// 设置刷新选项快照；Flutter 二级菜单页自己维护选中态。其余动作先关再执行。
+@immutable
+class TodosPageMenu {
   const TodosPageMenu({
-    super.key,
     required this.view,
     required this.settings,
     required this.completedInView,
@@ -55,9 +55,20 @@ class TodosPageMenu extends ConsumerWidget {
     if (service != null) await saveTodoSettings(service, next);
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  FloatingIslandButton button(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool native,
+  }) {
     final l10n = context.l10n;
+    void selectSort(TodoSortMode mode) {
+      // 展开期间设置可能从别处更新，只换当前排序这一项。
+      final latest = ref.read(todoSettingsProvider);
+      if (latest.sort != mode) {
+        unawaited(_save(ref, latest.copyWith(sort: mode)));
+      }
+    }
+
     final list = this.list;
     final first = <Widget>[
       // 已完成按完成日期排、打卡没有待办行，都没有排序。
@@ -65,17 +76,14 @@ class TodosPageMenu extends ConsumerWidget {
           view.smart != TodoSmartView.habits)
         ExpressiveSubmenuItem(
           leadingIcon: const FaIcon(FontAwesomeIcons.arrowDownWideShort),
-          menuChildren: <Widget>[
-            _TodoSortMenuPage(
-              initial: settings.sort,
-              // 设置可能在二级菜单打开期间被别处改过：以最新读到的为准，
-              // 只换排序这一项。
-              onChanged: (TodoSortMode mode) {
-                final latest = ref.read(todoSettingsProvider);
-                unawaited(_save(ref, latest.copyWith(sort: mode)));
-              },
-            ),
-          ],
+          menuChildren: native
+              ? _sortItems(l10n, settings.sort, selectSort)
+              : [
+                  _TodoSortMenuPage(
+                    initial: settings.sort,
+                    onChanged: selectSort,
+                  ),
+                ],
           child: Text(l10n.todoSortTitle),
         ),
       if (view.isSingleList)
@@ -143,7 +151,8 @@ class TodosPageMenu extends ConsumerWidget {
       listItems,
       <Widget>[achievements, manage],
     ].where((List<Widget> group) => group.isNotEmpty).toList();
-    return ExpressiveMenuButton(
+    return FloatingIslandButton.menu(
+      id: 'todoMore',
       tooltip: l10n.todoMore,
       icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 18),
       items: <Widget>[
@@ -177,18 +186,20 @@ class _TodoSortMenuPageState extends State<_TodoSortMenuPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ListBody(
-      children: <Widget>[
-        for (final mode in TodoSortMode.values)
-          ExpressiveMenuItem(
-            closeOnActivate: false,
-            selected: mode == _mode,
-            onPressed: () => _select(mode),
-            child: Text(TodoLabels.sortMode(l10n, mode)),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      ListBody(children: _sortItems(context.l10n, _mode, _select));
 }
+
+List<Widget> _sortItems(
+  AppLocalizations l10n,
+  TodoSortMode selected,
+  ValueChanged<TodoSortMode> select,
+) => [
+  for (final mode in TodoSortMode.values)
+    ExpressiveMenuItem(
+      closeOnActivate: false,
+      selected: mode == selected,
+      onPressed: () => select(mode),
+      child: Text(TodoLabels.sortMode(l10n, mode)),
+    ),
+];

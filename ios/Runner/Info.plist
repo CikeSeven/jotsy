@@ -14,6 +14,23 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>Jotsy</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>jotsy-widget</string>
+			</array>
+		</dict>
+	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,6 +41,27 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>FlutterSceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
@@ -45,14 +83,28 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Jotsy uses Face ID to verify your identity when you unlock the app or a protected notebook.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Jotsy uses the local network to pair and sync your devices. If you enable LAN access for MCP, devices with your access token can use the tools you allow.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>补写日记时，列出相册里那一天拍的照片和视频供你挑选插入。</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>需要访问相册以保存图片到你的设备。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera to take photos and record videos to insert into Jotsy. Captures are not saved to your photo library.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>需要使用麦克风录制日记中的音频。</string>
+	<string>Record audio for diaries and videos. Diary recordings you start can continue in the background or with the screen locked.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>When you request a location, Jotsy uses it to fill in your diary’s address and look up local weather. You can enter both manually.</string>
+	<key>JotsyQWeatherApiHost</key>
+	<string>$(QWEATHER_API_HOST)</string>
+	<key>JotsyQWeatherCredentialId</key>
+	<string>$(QWEATHER_CREDENTIAL_ID)</string>
+	<key>JotsyQWeatherApiKey</key>
+	<string>$(QWEATHER_API_KEY)</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>开启本地日历提醒后，用于将待办与打卡提醒写入系统日历并在完成后自动清理。</string>
 	<key>NSCalendarsUsageDescription</key>

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../models/lan_sync_view_state.dart';
 import '../widgets/lan_sync_labels.dart';
@@ -180,11 +181,13 @@ class LanSyncHeroCollapsedRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          LanSyncDiscoverableChip(
-            discoverable: local.discoverable,
-            onToggle: onToggleDiscoverable,
-          ),
+          if (AppPlatform.supportsLanSyncDiscovery) ...[
+            const SizedBox(width: 12),
+            LanSyncDiscoverableChip(
+              discoverable: local.discoverable,
+              onToggle: onToggleDiscoverable,
+            ),
+          ],
         ],
       ),
     );

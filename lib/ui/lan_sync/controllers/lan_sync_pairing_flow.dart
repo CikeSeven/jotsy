@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/app_platform.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../models/lan_sync_pairing_auth.dart';
@@ -40,6 +41,7 @@ import '../models/lan_sync_ui_events.dart';
 import '../widgets/lan_sync_pairing_sheet.dart';
 import '../widgets/lan_sync_qr_sheet.dart';
 import '../widgets/lan_sync_labels.dart';
+import 'lan_sync_page_flows.dart';
 import 'lan_sync_pairing_auth_gate.dart';
 
 /// 见文件头注释。
@@ -156,6 +158,10 @@ class LanSyncPairingFlow {
     );
     _qrRoute = null;
     if (useCode != true || !context.mounted) return;
+    if (!AppPlatform.supportsLanSyncDiscovery) {
+      await connectLanSyncByAddress(context, controller);
+      return;
+    }
     final l10n = context.l10n;
     final name = lanSyncLocalName(l10n, controller.state.value.local.name);
     unawaited(

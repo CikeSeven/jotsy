@@ -426,7 +426,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   /// 右上角顶栏的“Markdown 源码 / 富文本”切换按钮：富文本时为 `markdown`
   /// （与工具栏“行内代码”的 `code` 区分，#460），源码模式时切为主色 `eye`，
   /// 以 [ExpressiveIconSwap] 平滑过渡。
-  Widget _buildSourceModeToggleButton() {
+  FloatingIslandButton _buildSourceModeToggleButton() {
     final l10n = context.l10n;
     final busy =
         _saving ||
@@ -434,7 +434,8 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
         _sourceImportLocked ||
         _mediaImportController.isBusy;
     final active = _sourceMode;
-    return IconButton(
+    return FloatingIslandButton(
+      id: 'toggleSourceMode',
       tooltip: active
           ? l10n.diaryEditorRichTextMode
           : l10n.diaryEditorSourceMode,

@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../core/services/day_start_settings.dart';
 import '../../../utils/date_picker_range.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../../widgets/day_boundary_scope.dart';
 
 /// 依次弹出日期、时间选择器，返回新的发表时间（精确到分钟）。
@@ -36,7 +37,7 @@ Future<DateTime?> showPublishTimePicker(
       ? currentDate
       : DatePickerRange.firstDate;
 
-  final pickedDate = await showDatePicker(
+  final pickedDate = await showAppDatePicker(
     context: context,
     initialDate: currentDate.isAfter(lastDate) ? lastDate : currentDate,
     firstDate: firstDate,
@@ -47,16 +48,11 @@ Future<DateTime?> showPublishTimePicker(
     return null;
   }
 
-  final pickedTime = await showTimePicker(
+  final pickedTime = await showAppTimePicker(
     context: context,
     initialTime: TimeOfDay(hour: local.hour, minute: local.minute),
     helpText: context.l10n.autoT0097,
-    builder: (BuildContext context, Widget? child) {
-      return MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child ?? const SizedBox.shrink(),
-      );
-    },
+    force24Hour: true,
   );
   if (pickedTime == null || !context.mounted) {
     return null;

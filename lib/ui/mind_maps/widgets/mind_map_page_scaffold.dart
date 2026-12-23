@@ -32,7 +32,8 @@ class MindMapPageScaffold extends StatefulWidget {
     required this.controller,
     required this.onBack,
     required this.body,
-    this.actions = const <Widget>[],
+    this.actionsBuilder,
+    this.actionsListenable,
     this.menuItems = const <Widget>[],
     this.menuTooltip,
     this.paintBackground = true,
@@ -43,7 +44,10 @@ class MindMapPageScaffold extends StatefulWidget {
   final VoidCallback onBack;
 
   /// 动作胶囊里撤销 / 重做之后、“更多”之前的按钮。
-  final List<Widget> actions;
+  final List<FloatingIslandButton> Function(BuildContext)? actionsBuilder;
+
+  /// 宿主的局部动作状态（如日记手动保存），无需重建画布。
+  final Listenable? actionsListenable;
 
   /// “更多”菜单的项；为空时没有“更多”（视图切换挤进菜单时仍会出现）。
   final List<Widget> menuItems;
@@ -115,49 +119,48 @@ class _MindMapPageScaffoldState extends State<MindMapPageScaffold> {
     );
   }
 
-  Widget _buildMore() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: _switchInBar,
-      builder: (BuildContext context, bool inBar, Widget? _) {
-        if (inBar && widget.menuItems.isEmpty) return const SizedBox.shrink();
-        Widget menu(BuildContext context) => ExpressiveMenuButton(
-          tooltip: widget.menuTooltip ?? context.l10n.mindMapMore,
-          icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16),
-          items: <Widget>[
-            if (!inBar) _viewMenuItem(context),
-            ...widget.menuItems,
-          ],
-        );
-        return inBar
-            ? menu(context)
-            : ListenableBuilder(
-                listenable: widget.controller,
-                builder: (BuildContext context, Widget? _) => menu(context),
-              );
-      },
-    );
-  }
-
-  Widget _buildUndoRedo(BuildContext context) {
-    final l10n = context.l10n;
+  /// 撤销栈、宿主动作和窄屏下的视图切换项共同决定这一颗胶囊的状态。
+  Widget _buildActions() {
     final controller = widget.controller;
     return ListenableBuilder(
-      listenable: controller,
-      builder: (BuildContext context, Widget? _) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          IconButton(
-            tooltip: l10n.mindMapUndo,
-            onPressed: controller.canUndo ? controller.undo : null,
-            icon: const FaIcon(FontAwesomeIcons.arrowRotateLeft, size: 16),
-          ),
-          IconButton(
-            tooltip: l10n.mindMapRedo,
-            onPressed: controller.canRedo ? controller.redo : null,
-            icon: const FaIcon(FontAwesomeIcons.arrowRotateRight, size: 16),
-          ),
-        ],
-      ),
+      listenable: Listenable.merge([
+        _switchInBar,
+        controller,
+        widget.actionsListenable,
+      ]),
+      builder: (context, _) {
+        final l10n = context.l10n;
+        final switchInMenu = !_switchInBar.value;
+        return FloatingActionIsland.buttons(
+          buttons: <FloatingIslandButton>[
+            if (!controller.readOnly) ...[
+              FloatingIslandButton(
+                id: 'undo',
+                tooltip: l10n.mindMapUndo,
+                onPressed: controller.canUndo ? controller.undo : null,
+                icon: const FaIcon(FontAwesomeIcons.arrowRotateLeft, size: 16),
+              ),
+              FloatingIslandButton(
+                id: 'redo',
+                tooltip: l10n.mindMapRedo,
+                onPressed: controller.canRedo ? controller.redo : null,
+                icon: const FaIcon(FontAwesomeIcons.arrowRotateRight, size: 16),
+              ),
+            ],
+            ...?widget.actionsBuilder?.call(context),
+            if (switchInMenu || widget.menuItems.isNotEmpty)
+              FloatingIslandButton.menu(
+                id: 'mindMapMore',
+                tooltip: widget.menuTooltip ?? l10n.mindMapMore,
+                icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16),
+                items: <Widget>[
+                  if (switchInMenu) _viewMenuItem(context),
+                  ...widget.menuItems,
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -177,13 +180,7 @@ class _MindMapPageScaffoldState extends State<MindMapPageScaffold> {
               hideOnScroll: true,
               leading: FloatingBackIsland(onPressed: widget.onBack),
               middle: _buildMiddle(),
-              trailing: FloatingActionIsland(
-                children: <Widget>[
-                  if (!widget.controller.readOnly) _buildUndoRedo(context),
-                  ...widget.actions,
-                  _buildMore(),
-                ],
-              ),
+              trailing: _buildActions(),
               child: SizedBox.expand(child: widget.body(context, topInset)),
             ),
           ),

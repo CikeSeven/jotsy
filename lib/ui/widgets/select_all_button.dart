@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import 'expressive_icon_swap.dart';
+import 'floating_top_bar/floating_island_button.dart';
 
 /// 多选列表顶栏的“全选 / 取消全选”按钮（草稿箱、回收站共用）。
 ///
@@ -18,11 +19,26 @@ class SelectAllButton extends StatelessWidget {
   final bool allSelected;
   final VoidCallback? onPressed;
 
+  String _label(BuildContext context) => allSelected
+      ? context.l10n.commonDeselectAll
+      : context.l10n.commonSelectAll;
+
+  FloatingIslandButton islandButton(BuildContext context) =>
+      FloatingIslandButton(
+        id: 'selectAll',
+        tooltip: _label(context),
+        onPressed: onPressed,
+        selected: allSelected,
+        icon: SelectAllIcon(
+          allSelected: allSelected,
+          enabled: onPressed != null,
+        ).glyph(context),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     return IconButton(
-      tooltip: allSelected ? l10n.commonDeselectAll : l10n.commonSelectAll,
+      tooltip: _label(context),
       isSelected: allSelected,
       onPressed: onPressed,
       icon: SelectAllIcon(allSelected: allSelected, enabled: onPressed != null),
@@ -48,19 +64,17 @@ class SelectAllIcon extends StatelessWidget {
   final bool enabled;
   final Color? color;
 
+  FaIcon glyph(BuildContext context) => FaIcon(
+    allSelected
+        ? FontAwesomeIcons.solidSquareCheck
+        : FontAwesomeIcons.squareCheck,
+    size: 18,
+    color: allSelected && enabled
+        ? Theme.of(context).colorScheme.primary
+        : color,
+  );
+
   @override
-  Widget build(BuildContext context) {
-    return ExpressiveIconSwap(
-      switchKey: allSelected,
-      child: FaIcon(
-        allSelected
-            ? FontAwesomeIcons.solidSquareCheck
-            : FontAwesomeIcons.squareCheck,
-        size: 18,
-        color: allSelected && enabled
-            ? Theme.of(context).colorScheme.primary
-            : color,
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ExpressiveIconSwap(switchKey: allSelected, child: glyph(context));
 }

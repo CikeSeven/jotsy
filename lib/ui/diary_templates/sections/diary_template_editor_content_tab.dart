@@ -13,7 +13,6 @@ import '../../widgets/width_layout_builder.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
-import '../../../core/services/settings_service.dart';
 import '../../diaries/models/diary_saved_colors.dart';
 import '../../diaries/providers/diary_saved_colors_provider.dart';
 import '../../diaries/providers/diary_typography_provider.dart';
@@ -118,28 +117,23 @@ class _DiaryTemplateEditorContentTabState
       return;
     }
     final title = widget.controller.titlePattern;
-    final text = title.text;
-    final selection = title.selection;
-    final start = selection.isValid ? selection.start : text.length;
-    final end = selection.isValid ? selection.end : text.length;
+    final value = title.value;
+    final text = value.text;
+    final selection = value.selection;
+    var start = selection.isValid ? selection.start : text.length;
+    var end = selection.isValid ? selection.end : text.length;
+    // 插入变量会结束输入法组字，保留已显示的组字文本并在其后插入。
+    if (value.isComposingRangeValid &&
+        !value.composing.isCollapsed &&
+        start < value.composing.end &&
+        end >= value.composing.start) {
+      start = end = value.composing.end;
+    }
     title.value = TextEditingValue(
       text: text.replaceRange(start, end, token),
       selection: TextSelection.collapsed(offset: start + token.length),
     );
     _titleFocus.requestFocus();
-  }
-
-  List<DiaryToolbarItem> _toolbarOrder(SettingsService? settings) {
-    final order = decodeDiaryToolbarOrder(settings?.diaryToolbarOrderRaw);
-    final hidden = decodeDiaryToolbarHiddenItems(
-      settings?.diaryToolbarHiddenItemsRaw,
-    );
-    return filterEnabledDiaryToolbarOrder(order, hidden)
-        .where(
-          (item) => !DiaryTemplateEditorContentTab.excludedToolbarItems
-              .contains(item),
-        )
-        .toList(growable: false);
   }
 
   @override
@@ -150,7 +144,15 @@ class _DiaryTemplateEditorContentTabState
         appearance.typography.panguSpacing;
     final titleStyle = appearance.titleStyle(theme.textTheme.headlineSmall);
     final settings = ref.watch(settingsServiceProvider).asData?.value;
-    final order = _toolbarOrder(settings);
+    // 工具栏会为旧版排序补全缺项，模板限制和用户隐藏项不能靠截短排序表达。
+    final hiddenItems = {
+      ...DiaryTemplateEditorContentTab.excludedToolbarItems,
+      ...decodeDiaryToolbarHiddenItems(settings?.diaryToolbarHiddenItemsRaw),
+    };
+    final order = filterEnabledDiaryToolbarOrder(
+      decodeDiaryToolbarOrder(settings?.diaryToolbarOrderRaw),
+      hiddenItems,
+    );
     // 焦点在工具栏内（颜色代码输入框）时不看键盘：交接焦点时输入法可能先收起
     // 再弹出，键盘短暂消失也不能卸载工具栏（与日记编辑页同一口径）。打开
     // “始终显示工具栏”后不看键盘与焦点，接实体键盘时也能排版。
@@ -164,7 +166,7 @@ class _DiaryTemplateEditorContentTabState
         ((alwaysVisible ||
                 (widget.keyboardVisible && _bodyFocus.hasFocus) ||
                 _toolbarFocus.hasFocus) &&
-            order.isNotEmpty);
+            order.any((item) => !hiddenItems.contains(item)));
     final savedColors = ref.watch(diarySavedColorsProvider);
     // 只随宽度重建：键盘升降时正文区逐帧变矮，不必逐帧重建整列（见
     // WidthLayoutBuilder；按高度限制面板的那一层仍是 LayoutBuilder）。
@@ -183,6 +185,7 @@ class _DiaryTemplateEditorContentTabState
           savedColors: savedColors,
           titleStyle: titleStyle,
           order: order,
+          hiddenItems: hiddenItems,
           toolbarSize: DiaryToolbarSize.decode(settings?.diaryToolbarSizeRaw),
           showToolbar: showToolbar,
         );
@@ -197,6 +200,7 @@ class _DiaryTemplateEditorContentTabState
     required DiarySavedColors savedColors,
     required TextStyle? titleStyle,
     required List<DiaryToolbarItem> order,
+    required Set<DiaryToolbarItem> hiddenItems,
     required DiaryToolbarSize toolbarSize,
     required bool showToolbar,
   }) {
@@ -312,6 +316,7 @@ class _DiaryTemplateEditorContentTabState
                             child: DiaryFloatingToolbar(
                               controller: widget.controller.body,
                               order: order,
+                              hiddenItems: hiddenItems,
                               maxPanelExtent: _maxPanelExtent,
                               savedColors: savedColors,
                               onEditSavedColors: ref

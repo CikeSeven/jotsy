@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../widgets/app_modal/app_date_time_picker.dart';
+import '../../widgets/app_modal/ios_choice_sheet.dart';
+import '../../widgets/app_modal/ios_picker_sheet.dart';
 import '../viewmodels/todo_reschedule.dart';
 import 'todo_labels.dart';
 import 'todo_sheet.dart';
+import 'todo_time_picker.dart';
 
 /// 截止日面板的结果：新的日期与时刻；[date] 为 null 即移除日期。
 @immutable
@@ -27,102 +31,121 @@ Future<TodoDueChoice?> showTodoDueSheet(
   required int? minute,
   required DateTime today,
 }) {
+  final l10n = context.l10n;
+  final days = TodoRescheduleDays.of(today);
+  String dayOf(DateTime day) => l10n.todoHeroDate(
+    TodoLabels.weekdayName(l10n, day.weekday),
+    l10n.formatMonthDay(day),
+  );
+  bool same(DateTime a) => date != null && DateUtils.isSameDay(a, date);
+  TodoDueChoice pick(DateTime day) => TodoDueChoice(date: day, minute: minute);
+  TodoDueChoice timed(TimeOfDay time) =>
+      TodoDueChoice(date: date ?? today, minute: time.hour * 60 + time.minute);
+  final initialDay = DateUtils.dateOnly(date ?? today);
+  // 导入的旧截止日也要能原样打开，不让系统滚轮静默夹到另一天。
+  final lower = DateTime(today.year - 10);
+  final upper = DateTime(today.year + 30, 12, 31);
+  final first = initialDay.isBefore(lower) ? initialDay : lower;
+  final last = initialDay.isAfter(upper) ? initialDay : upper;
+  final initialTime = todoTimeOfDay(minute ?? 9 * 60);
+  final datePicker = iosDateSheet(
+    context,
+    initial: initialDay,
+    first: first,
+    last: last,
+  ).map(pick);
+  final timePicker = iosTimeSheet(
+    context,
+    initial: initialTime,
+    use24Hour: iosUses24Hours(context),
+  ).map(timed);
+  final presets = [
+    (FontAwesomeIcons.solidSun, l10n.todoDueToday, days.today),
+    (FontAwesomeIcons.arrowRight, l10n.todoDueTomorrow, days.tomorrow),
+    (FontAwesomeIcons.mugHot, l10n.todoDueThisWeekend, days.weekend),
+    (FontAwesomeIcons.forward, l10n.todoDueNextWeek, days.nextMonday),
+    (FontAwesomeIcons.calendarWeek, l10n.todoDueInAWeek, days.inAWeek),
+  ];
+  final rows = <AppSheetChoice<TodoDueChoice>>[
+    for (final (icon, label, day) in presets)
+      AppSheetChoice(
+        icon: icon,
+        title: label,
+        detail: dayOf(day),
+        selected: same(day),
+        value: pick(day),
+      ),
+    AppSheetChoice(
+      icon: FontAwesomeIcons.calendarDays,
+      title: l10n.todoDuePickDate,
+      detail: date == null || presets.any((p) => same(p.$3))
+          ? null
+          : dayOf(date),
+      picker: datePicker,
+    ),
+    AppSheetChoice(
+      icon: FontAwesomeIcons.clock,
+      title: l10n.todoDueSetTime,
+      detail: minute == null
+          ? null
+          : TodoLabels.formatTodoTime(context, minute),
+      picker: timePicker,
+    ),
+    if (date != null && minute != null)
+      AppSheetChoice(
+        icon: FontAwesomeIcons.solidCalendar,
+        title: l10n.todoDueAllDay,
+        value: TodoDueChoice(date: date),
+      ),
+    if (date != null)
+      AppSheetChoice(
+        icon: FontAwesomeIcons.xmark,
+        title: l10n.todoDueRemove,
+        destructive: true,
+        value: const TodoDueChoice.remove(),
+      ),
+  ];
   return showTodoSheet<TodoDueChoice>(
     context: context,
+    iosSheet: iosChoiceSheet(context, l10n.todoFieldDue, rows),
     builder: (BuildContext sheetContext) {
-      final l10n = sheetContext.l10n;
-      final days = TodoRescheduleDays.of(today);
-      String dayOf(DateTime day) => l10n.todoHeroDate(
-        TodoLabels.weekdayName(l10n, day.weekday),
-        l10n.formatMonthDay(day),
-      );
-      void pick(DateTime day) => Navigator.of(
-        sheetContext,
-      ).pop(TodoDueChoice(date: day, minute: minute));
-      bool same(DateTime a) => date != null && DateUtils.isSameDay(a, date);
-
-      Future<void> pickDate() async {
-        final picked = await showDatePicker(
-          context: sheetContext,
-          initialDate: date ?? today,
-          firstDate: DateTime(today.year - 10),
-          lastDate: DateTime(today.year + 30, 12, 31),
-        );
-        if (picked != null && sheetContext.mounted) pick(picked);
-      }
-
-      Future<void> pickTime() async {
-        final initial = minute ?? 9 * 60;
-        final picked = await showTimePicker(
-          context: sheetContext,
-          initialTime: TimeOfDay(hour: initial ~/ 60, minute: initial % 60),
-        );
-        if (picked == null || !sheetContext.mounted) return;
-        Navigator.of(sheetContext).pop(
-          TodoDueChoice(
-            date: date ?? today,
-            minute: picked.hour * 60 + picked.minute,
-          ),
-        );
+      Future<void> select(AppSheetChoice<TodoDueChoice> row) async {
+        var choice = row.value;
+        if (row.picker == datePicker) {
+          final picked = await showAppDatePicker(
+            context: sheetContext,
+            initialDate: initialDay,
+            firstDate: first,
+            lastDate: last,
+          );
+          if (picked != null) choice = pick(picked);
+        } else if (row.picker == timePicker) {
+          final picked = await showAppTimePicker(
+            context: sheetContext,
+            initialTime: initialTime,
+          );
+          if (picked != null) choice = timed(picked);
+        }
+        if (choice != null && sheetContext.mounted) {
+          Navigator.of(sheetContext).pop(choice);
+        }
       }
 
       return TodoSheetBody(
         title: l10n.todoFieldDue,
-        children: <Widget>[
-          for (final (icon, label, day) in <(FaIconData, String, DateTime)>[
-            (FontAwesomeIcons.solidSun, l10n.todoDueToday, days.today),
-            (FontAwesomeIcons.arrowRight, l10n.todoDueTomorrow, days.tomorrow),
-            (FontAwesomeIcons.mugHot, l10n.todoDueThisWeekend, days.weekend),
-            (FontAwesomeIcons.forward, l10n.todoDueNextWeek, days.nextMonday),
-            (FontAwesomeIcons.calendarWeek, l10n.todoDueInAWeek, days.inAWeek),
-          ])
+        children: [
+          for (final row in rows) ...[
+            if (row.picker == timePicker)
+              const Divider(indent: 16, endIndent: 16),
             TodoSheetOption(
-              icon: icon,
-              label: label,
-              detail: dayOf(day),
-              selected: same(day),
-              onTap: () => pick(day),
+              icon: row.icon,
+              label: row.title,
+              detail: row.detail,
+              selected: row.selected,
+              destructive: row.destructive,
+              onTap: () => select(row),
             ),
-          TodoSheetOption(
-            icon: FontAwesomeIcons.calendarDays,
-            label: l10n.todoDuePickDate,
-            detail:
-                date == null ||
-                    <DateTime>[
-                      days.today,
-                      days.tomorrow,
-                      days.weekend,
-                      days.nextMonday,
-                      days.inAWeek,
-                    ].any(same)
-                ? null
-                : dayOf(date),
-            onTap: pickDate,
-          ),
-          const Divider(indent: 16, endIndent: 16),
-          TodoSheetOption(
-            icon: FontAwesomeIcons.clock,
-            label: l10n.todoDueSetTime,
-            detail: minute == null
-                ? null
-                : TodoLabels.formatTodoTime(sheetContext, minute),
-            onTap: pickTime,
-          ),
-          if (date != null && minute != null)
-            TodoSheetOption(
-              icon: FontAwesomeIcons.solidCalendar,
-              label: l10n.todoDueAllDay,
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(TodoDueChoice(date: date)),
-            ),
-          if (date != null)
-            TodoSheetOption(
-              icon: FontAwesomeIcons.xmark,
-              label: l10n.todoDueRemove,
-              destructive: true,
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(const TodoDueChoice.remove()),
-            ),
+          ],
         ],
       );
     },

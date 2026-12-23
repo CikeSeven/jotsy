@@ -1,11 +1,12 @@
 # 局域网同步（LAN Sync）设计规格
 
-> 状态：已实现（Android、Linux、Windows；macOS 可编译）。本文是各模块的共同依据：数据模型、合并规则、协议与状态存储以此为准；改动实现前先改本文再改代码。协作规则见 AGENTS.md §6“局域网同步”，界面规格见 DESIGN.md §5.28。
+> 状态：已实现（Android、桌面；iOS 为仅前台手动版，待真机验收）。本文是各模块的共同依据：数据模型、合并规则、协议与状态存储以此为准；改动实现前先改本文再改代码。协作规则见 AGENTS.md §6“局域网同步”，界面规格见 DESIGN.md §5.28。
 
 ## 0. 目标与边界
 
-- 同一局域网内的 Jotsy（Android、Linux、Windows；macOS 可编译，iOS 不支持——`AppPlatform.supportsLanSync`）互相发现、配对后双向同步全部日记数据。
-- 时机：同步页里手动“立即同步”；已配对设备间在前台自动同步，且默认开启“后台同步”（可在同步选项中关闭）时应用退到后台或桌面窗口最小化 / 切换工作区后继续保持在线与自动同步（未配对任何设备时绝不联网也不启动后台保活）。
+- 同一局域网内的 Jotsy（Android、Linux、Windows、macOS、iOS）配对后双向同步全部日记数据。没有已配对设备时仅在同步页处于前台时联网。
+- Android 与桌面支持发现、手动与自动同步；已配对时可开启“后台同步”（默认开启），应用退到后台或桌面窗口最小化 / 切换工作区后继续保持在线与自动同步。
+- iOS 仅在前台使用 TCP，输入对方地址后核对配对码，或显示本机二维码供 Android 扫描。不启动 UDP 发现或保活，不能扫码；没有信标不表示对方离线。已配对设备可按历史地址手动同步；地址变化时重新输入地址。入站配对没有对方监听端口时，先由对方发起一次同步，从已认证连接及 `sync.hello` 记录地址与端口。
 - 同步范围：日记（含回收站中的）、草稿（`diary_drafts`）、标签、日记本（含成员、书序、层级）、留言、日记模板（含改过的内置模板）、纪念日、这天的心情、待办（含清单、打卡与专注记录）、AI 记忆与实体（内嵌来源，不含对话与日志）、AI 回顾（`ai_results` 中 `kind = 'recap'`）、AI 读后回应（`ai_results` 中 `kind = 'reply'`，不含对话与消息）、托管媒体、心情符号与颜色；设置为可选（两端都开启才同步）。
 - **不同步**：导入的字体文件（设置里只带按文件内容的字体引用 `jotsy-font:<sha256>`，写入时换回本机导入的同一文件；本机没有时回落内置字体，见 §2.2 settings 行）、本机偏好（不随备份导出的那些键）、网盘凭据、应用锁开关与应用密码。
 - 同步不是导入：不走 `chooseBackupImportMode`，不复用 `BackupMerge` 的合并/覆盖模式，也不调用 UI 写库函数（它们会改写 `updatedAt`、清掉归档/删除标记等）。
@@ -106,7 +107,9 @@ class SyncManifest {
 
 ## 3. 本机同步状态（`stateDir`，不随系统备份克隆）
 
-`stateDir`：Android 为 `noBackupFilesDir/lan_sync/`（原生通道取得），桌面为应用支持目录下 `lan_sync/`；测试注入临时目录。全部文件写临时文件后原子改名。
+`stateDir`：Android 为 `noBackupFilesDir/lan_sync/`（原生通道取得），桌面为应用支持目录下 `lan_sync/`，iOS 为 `Application Support/lan_sync_no_backup/lan_sync/`。测试注入临时目录。全部文件写临时文件后原子改名。
+
+iOS 的 `ios/Runner/AppDelegate.swift` 只在 `com.jotsy.diary/lan_sync` 通道实现 `noBackupDirectory`。每次请求时创建或复用独立的 `lan_sync_no_backup/`，拒绝同名文件和符号链接，只对该目录设置 `isExcludedFromBackup`，成功后返回其绝对路径，由 Dart 追加 `lan_sync/`。通道不可用、创建目录或设置属性失败时，Dart 使用不备份的缓存目录；缓存被系统清理后需要重新配对。
 
 | 文件 | 内容 |
 |---|---|
@@ -215,6 +218,8 @@ class SyncManifest {
 ## 5. 协议
 
 ### 5.1 发现（UDP）
+
+仅适用于 `AppPlatform.supportsLanSyncDiscovery` 为真的平台。iOS 不创建发现实例，也不向已配对设备发送 UDP 单播探测。
 - 信标 JSON：`{"j":"jotsy-lan","v":1,"id":deviceId,"n":名称,"p":平台,"port":TCP端口,"fp":身份公钥指纹前 8 字节十六进制,"f":kSyncFormatVersion}`。
 - 发送到 255.255.255.255:24561 与组播 239.255.47.61:24561；同步页打开时每 2 秒，前台自动模式每 5 秒，后台模式每 6 秒；收到他人信标即记入在线表，18 秒没收到即离线（放宽至 3 个后台周期以上，容忍 Wi-Fi 省电抖动与单播 / 组播瞬时丢包）；忽略自己的 deviceId。
 - 多地址记录与单播探测提示（`setPeerHints`）：同一台设备从多块网卡发来信标时保留主地址及最多 4 个备用地址（`alternateAddresses`），供连接时并行尝试；服务同时把已配对设备的上次地址（最多 16 个）传给发现器，每拍向这些地址发送单播信标（路由器丢弃广播 / 组播或处于 AP 隔离环境时仍能直接互发发现）；对方首次出现、发现新的未见过源地址或 TCP 端口变化时立即经原接收套接字回发单播信标（多网卡已知地址交替到达时不重复回包）。
@@ -321,9 +326,10 @@ class SyncManifest {
 
 `LanSyncService` 是应用生命周期内的一份编排，界面适配层只经它的 `state` / `events` / `qrTicket` 与指令方法（对照见 `lan_sync_service.dart` 顶部）。全部外部能力经构造注入（数据库、数据根、状态目录、设置服务、编辑会话接口、套接字 / 发现 / 地址 / 时钟 / 计时器），测试在一个进程里跑两三台。
 
-- **界面接线**：`lanSyncControllerProvider` 在支持的平台上建 `EngineLanSyncUiController`，由 `createAppLanSyncService` 装配引擎；应用根组件 `NodeDiaryApp` 启动时就常驻监听这个 provider，所以引擎随应用创建并启动（读身份与 store），不等用户打开同步页——已配对设备的自动同步与对方发起的手动同步都要连得上。创建引擎本身不碰网络：什么时候起服务端与发现由下面的规则决定。provider 挂一个 `AppLifecycleListener` 并监听原生窗口遮蔽状态（`LanSyncPlatformBridge.windowHidden`，Windows 经 `EVENT_OBJECT_CLOAKED` / `DWMWA_CLOAKED` 感知虚拟桌面切换），经 `resolveLanSyncLifecycle` 合成三态生命周期 `LanSyncAppLifecycle`（`resumed` 为 `foreground`，`paused` / `hidden` 或窗口被遮蔽为 `background`，`detached` 为 `detached`，普通同桌面失焦 `inactive` 不改变，切回桌面取消遮蔽时恢复 `foreground`），通过 `setLifecycle` 交给引擎；并监听界面语言切换，及时刷新 Android 后台通知文案。同步页只经 `LanSyncUiController` 读取 Android 电池优化状态与跳转系统设置，不直接触碰原生桥接。引擎异步启动完成之前，界面指令排队、页面引用计数与生命周期先记下，启动后补给引擎（生命周期在 `start` 之前交给引擎）；二维码面板先拿到准备中的占位码，引擎能签发时再换上真码。不支持的平台（iOS）为不联网的 `InertLanSyncUiController`。
+- **界面接线**：`lanSyncControllerProvider` 在支持的平台上建 `EngineLanSyncUiController`，由 `createAppLanSyncService` 装配引擎；应用根组件 `NodeDiaryApp` 启动时就常驻监听这个 provider，所以引擎随应用创建并启动（读身份与 store），不等用户打开同步页——已配对设备的自动同步与对方发起的手动同步都要连得上。创建引擎本身不碰网络：什么时候起服务端与发现由下面的规则决定。provider 挂一个 `AppLifecycleListener` 并监听原生窗口遮蔽状态（`LanSyncPlatformBridge.windowHidden`，Windows 经 `EVENT_OBJECT_CLOAKED` / `DWMWA_CLOAKED` 感知虚拟桌面切换），经 `resolveLanSyncLifecycle` 合成三态生命周期 `LanSyncAppLifecycle`（`resumed` 为 `foreground`，`paused` / `hidden` 或窗口被遮蔽为 `background`，`detached` 为 `detached`，普通同桌面失焦 `inactive` 不改变，切回桌面取消遮蔽时恢复 `foreground`），通过 `setLifecycle` 交给引擎；并监听界面语言切换，及时刷新 Android 后台通知文案。同步页只经 `LanSyncUiController` 读取 Android 电池优化状态与跳转系统设置，不直接触碰原生桥接。引擎异步启动完成之前，界面指令排队、页面引用计数与生命周期先记下，启动后补给引擎（生命周期在 `start` 之前交给引擎）；二维码面板先拿到准备中的占位码，引擎能签发时再换上真码。不支持的平台为不联网的 `InertLanSyncUiController`。
 - **启动**：读身份（`created` → 清空已配对设备、同步记录与同步状态）→ 打开 `store.json` → 建同步部件（`SyncLocalState`、媒体索引 / 库、`SyncApplier`）→ `SyncMediaStaging.sweepStale` → 订阅系统网络切换 / 休眠唤醒事件与本机表更新（覆盖全部可同步表，含 `todoFocusSessions`、`todoCheckins`）→ 按下面的规则决定是否起服务端（优先 24562，占用时上次的端口，再随机）与发现；登记覆盖恢复监听（§3）。
-- **什么时候碰网络与后台同步**：没有已配对设备时，服务端与发现只在同步页打开（`attachPage`，二维码面板也只在同步页上）且位于前台期间运行，离开即全部停掉，且绝不启动后台保活——从没用过局域网同步的用户不该在应用启动时就开 TCP 端口、向局域网广播带设备名的信标或弹出常驻通知。有至少一台已配对设备时：前台保持服务端与发现运行；切到后台（桌面窗口最小化 / 切到其他虚拟桌面或工作区触发的 `hidden`，以及手机切到后台触发的 `paused`）时，若“后台同步”（`backgroundSync`，默认开启）开启，则继续保持服务端、发现与自动同步运行，仅当“后台同步”关闭或应用进入 `detached` 时停止。配对成功、取消配对、开关切换、页面进出、生命周期切换后立即按新的状态重新判定（串行执行，避免交错起两个服务端）；服务端停下时作废正在显示的二维码。
+- **iOS 前台限制**：启动时和恢复时都按配对数及页面引用数决定是否监听。退到后台或退出时关闭监听、撤销二维码、取消配对和会话，忽略旧连接迟到的结果；恢复前台后不自动续传。无配对且离开同步页时同样停止网络。
+- **Android 与桌面何时联网与后台同步**：没有已配对设备时，服务端与发现只在同步页打开（`attachPage`，二维码面板也只在同步页上）且位于前台期间运行，离开即全部停掉，且绝不启动后台保活——从没用过局域网同步的用户不该在应用启动时就开 TCP 端口、向局域网广播带设备名的信标或弹出常驻通知。有至少一台已配对设备时：前台保持服务端与发现运行；切到后台（桌面窗口最小化 / 切到其他虚拟桌面或工作区触发的 `hidden`，以及手机切到后台触发的 `paused`）时，若“后台同步”（`backgroundSync`，默认开启）开启，则继续保持服务端、发现与自动同步运行，仅当“后台同步”关闭或应用进入 `detached` 时停止。配对成功、取消配对、开关切换、页面进出、生命周期切换后立即按新的状态重新判定（串行执行，避免交错起两个服务端）；服务端停下时作废正在显示的二维码。
 - **跨平台保活、传输锁与系统事件恢复**：
   - **Android**：已配对且开启“后台同步”时，主动在前台启动低打扰静音前台服务 `LanSyncForegroundService`（`FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`，避开 Android 15+ `dataSync` 的 6 小时限额，无需额外危险权限；进程被划掉或关闭开关时自动停止；通道与服务实际前台状态同步，启动被拒或停止后下次回到前台自动重试）；同步传输期间短时持有带 10 分钟安全上限的局部 `WakeLock` 与 `WifiLock`（API < 34 使用熄屏有效的 `WIFI_MODE_FULL_HIGH_PERF`，API 34+ 按系统限制降级为 `WIFI_MODE_FULL_LOW_LATENCY`，后台熄屏传输依靠 `connectedDevice` 前台服务 + 电池优化豁免 + TCP keepalive / 自动重试），传输结束即释放；同步选项下展示系统电池优化豁免与厂商自启动设置入口；监听 `ConnectivityManager.NetworkCallback` 与亮屏 / Doze 退出事件触发快速重连。
   - **Linux**：窗口最小化 / 切换工作区时进程与服务端持续运行；通过 GLib `GNetworkMonitor`（网络变化）与 `systemd-logind` D-Bus `PrepareForSleep(false)`（休眠唤醒）触发快速恢复。

@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/services/desktop_save_service.dart';
 import '../../../core/services/image_export_service.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/image_export_messages.dart';
 
@@ -47,6 +47,7 @@ class DiaryLongImageDelivery {
     Uint8List bytes, {
     required DiaryLongImageDestination destination,
     required AppLocalizations l10n,
+    ShareAnchor? anchor,
   }) async {
     // 同一个时间戳给文件名和相册名：相册里同名时系统自动加序号，不覆盖。
     final name = 'jotsy_diary_${DateTime.now().millisecondsSinceEpoch}';
@@ -69,7 +70,10 @@ class DiaryLongImageDelivery {
         final directory = await getTemporaryDirectory();
         final file = File(p.join(directory.path, '$name.png'));
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(<XFile>[XFile(file.path)]);
+        await SystemShare.send(
+          anchor: anchor,
+          files: <XFile>[XFile(file.path)],
+        );
         return null;
     }
   }

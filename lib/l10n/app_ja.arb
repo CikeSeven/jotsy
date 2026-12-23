@@ -1935,9 +1935,9 @@
   "@autoT0204": {
     "description": "Auto-generated metadata for autoT0204."
   },
-  "autoT0205": "QWeather のキーがありません。qweather.api_key を設定してください",
+  "autoT0205": "このバージョンでは天気サービスが設定されていません。天気は手入力できます。",
   "@autoT0205": {
-    "description": "Auto-generated metadata for autoT0205."
+    "description": "Hint when the app was built without a weather provider."
   },
   "autoT0206": "日記はゴミ箱に移動し、あとで復元できます。続けますか？",
   "@autoT0206": {
@@ -11210,6 +11210,26 @@
       }
     }
   },
+  "settingsIosLiquidGlass": "iOS の Liquid Glass",
+  "@settingsIosLiquidGlass": {
+    "description": "Device appearance switch for native iOS Liquid Glass components."
+  },
+  "settingsIosLiquidGlassHint": "ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバー、一部のシートやダイアログ、メニューに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。",
+  "@settingsIosLiquidGlassHint": {
+    "description": "Explains which controls and overlays use the iOS system style and how to restore tab bar customization."
+  },
+  "settingsIosLiquidGlassSaveFailed": "Liquid Glass の設定を保存できませんでした。もう一度お試しください。",
+  "@settingsIosLiquidGlassSaveFailed": {
+    "description": "Shown if the device could not save the Liquid Glass preference."
+  },
+  "homeBarStyleTopBarGlass": "上部バーのガラス効果",
+  "@homeBarStyleTopBarGlass": {
+    "description": "Section heading for glass settings that apply only to the home top bars."
+  },
+  "homeBarStyleBottomBar": "タブバー",
+  "@homeBarStyleBottomBar": {
+    "description": "Section heading for the native home tab bar options."
+  },
   "homeBarStyleTitle": "ナビゲーションバーのスタイル",
   "@homeBarStyleTitle": {
     "description": "Navigation bar style settings: page title and appearance entry title."
@@ -14430,6 +14450,10 @@
   "lanSyncShowQr": "QR コードを表示",
   "@lanSyncShowQr": {
     "description": "Hero card button: show a QR code for another device to scan."
+  },
+  "lanSyncManualOnlyHint": "同期中は Jotsy を開いたままにしてください。相手のアドレスを入力するか、Android 端末でこの端末の QR コードを読み取ってペアリングします。",
+  "@lanSyncManualOnlyHint": {
+    "description": "自動検出とバックグラウンド同期に対応していない端末のペアリング方法。"
   },
   "lanSyncManualAddress": "アドレスを入力",
   "@lanSyncManualAddress": {
@@ -28541,7 +28565,7 @@
   "@onboardingPromisePermTitle": {
     "description": "Third privacy promise title"
   },
-  "onboardingPromisePermDesc": "マイク、位置情報、写真、通知は関連機能を初めて使うときだけ確認します。",
+  "onboardingPromisePermDesc": "カメラ、マイク、位置情報、写真、通知の許可は、必要な機能を初めて使うときにのみ求めます。",
   "@onboardingPromisePermDesc": {
     "description": "Third privacy promise description"
   },
@@ -28641,7 +28665,7 @@
   "@onboardingPrivacySec4Title": {
     "description": "Privacy Policy sheet section 4 title"
   },
-  "onboardingPrivacySec4Body": "マイクは録音時のみ、位置情報は場所・天気取得時のみ、写真とファイルは選択した項目のみ、通知は設定した ToDo リマインダーと集中タイマーのみに使用します。",
+  "onboardingPrivacySec4Body": "カメラは写真や動画の撮影、ペアリングコードの読み取りに、マイクは録音や動画の音声に使います。位置情報は場所と天気の自動取得が有効なときのみ使用します。写真やファイルは挿入や読み込みで選択したものだけにアクセスし、通知はリマインダーや集中タイマーに使います。",
   "@onboardingPrivacySec4Body": {
     "description": "Privacy Policy sheet section 4 body"
   },
@@ -33981,6 +34005,28 @@
   "mcpToolGroupNavigation": "ページ移動",
   "@mcpToolGroupNavigation": {
     "description": "Group heading for page navigation tools in the MCP tools list."
+  },
+  "weatherOnceTitle": "この場所の天気を調べますか？",
+  "@weatherOnceTitle": {
+    "description": "Title of the one-time approximate weather consent prompt."
+  },
+  "weatherOncePurpose": "今回のみ、選択した場所の緯度と経度を小数第 1 位に丸めて Open-Meteo に送信します。住所や日記の本文は送りません。気象データ：Open-Meteo（open-meteo.com、CC BY 4.0）。",
+  "@weatherOncePurpose": {
+    "description": "Purpose, coordinate precision and weather data attribution for an optional lookup."
+  },
+  "weatherOnceAllow": "今回のみ調べる",
+  "@weatherOnceAllow": {
+    "description": "Confirm one weather request without saving consent."
+  },
+  "weatherCondition": "{condition, select, clear{晴れ} cloudy{晴れ時々曇り} overcast{曇り} fog{霧} drizzle{霧雨} rain{雨} freezing{着氷性の雨} snow{雪} showers{にわか雨} storm{雷雨} other{現在の天気}}",
+  "@weatherCondition": {
+    "description": "Localized sky condition from the current weather code.",
+    "placeholders": {
+      "condition": {
+        "type": "String",
+        "example": "clear"
+      }
+    }
   },
   "logRecordingTitle": "ログの記録",
   "@logRecordingTitle": {

@@ -6,14 +6,15 @@
 - 必须：扫描、删除、压缩与清理只经 `StorageMediaService`；不进 `AppFeatures`（与回收站同类的工具页）。
 - 必须：媒体一律按定位键匹配，禁止按绝对路径；解析不认识的引用算“在用”，禁止从存储管理删除或压缩。
 - 必须：新增会引用托管媒体的数据时，同时接进存储管理的引用索引、改写规划与媒体回收。
-- 必须：设备空间只经 `MediaCompressor.deviceSpace`；总览与设置首页的“已用”同一口径。
+- 必须：设备空间只经 `MediaCompressor.deviceSpace`；总览与设置首页的“已用”同一口径。iOS 只在本机展示卷容量，读不到或数据矛盾时隐藏卡片，禁止把未知容量当成零或将容量上传。
 - 必须：偏好只存单个 JSON 键 `app.settings.storage_manager`，不随备份、不同步。
 
 ## 删除与压缩
 - 必须：删除先移除引用、再只删已无引用的文件，禁止直接删仍被引用的文件；确认对话框写明影响范围与无法恢复。
 - 必须：AI 消息的图片位置留墓碑、不前移编号；改写的行刷新修改时间，以便同步带到对端。
 - 必须：有编辑阻塞者或撤销提示未关闭时拒绝写入。
-- 必须：压缩只在 `AppPlatform.supportsMediaCompression`（Android）；禁止原地改写托管文件，输出写到新路径，不到原文件 90% 即丢弃。
+- 必须：压缩只在 `AppPlatform.supportsMediaCompression`（Android / iOS）；禁止原地改写托管文件，输出写到新路径，达到原文件 90% 即丢弃。
+- 必须：iOS 转码只发布可重新解码的完整文件，保留图像方向和视频音轨；无法无损保留轨道、失败或取消时不得用未完成的产物替换原件。
 - 必须：不压动图、实况照片、带透明的图、小于 300 KB 的文件与已够小的视频；预计节省一律写“约”。
 - 禁止：删除 `proguard-rules.pro` 保留 Media3 `LogSessionId` 字段的规则（Android 7–11 压视频会闪退）；Media3 须与 `video_player_android` 同版本，升级后在发布包复查。
 - 必须：查看媒体只经 `openStorageMedia`（图片经 `openImageViewer`）；打码项不提供查看。

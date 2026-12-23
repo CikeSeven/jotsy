@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/audio_recording_service.dart';
@@ -135,6 +136,142 @@ void main() {
     controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
     expect(controller.phase, DiaryRecordingPhase.paused);
     expect(recorder.resumeCalls, 0);
+  });
+
+  group('iOS background capture', () {
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    });
+
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('lock keeps capture; interruption needs a foreground tap', () async {
+      await controller.start(notice: texts);
+      controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+      clock.elapse(const Duration(seconds: 4));
+      expect(controller.phase, DiaryRecordingPhase.recording);
+      expect(recorder.pauseCalls, 0);
+
+      recorder.stateController.add(RecordState.pause);
+      await controller.resume();
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      recorder.stateController.add(RecordState.record);
+      clock.elapse(const Duration(seconds: 5));
+      expect(controller.phase, DiaryRecordingPhase.paused);
+      expect(recorder.resumeCalls, 0);
+
+      await controller.resume();
+      clock.elapse(const Duration(seconds: 2));
+      final audio = await controller.finish();
+      expect(audio?.duration, const Duration(seconds: 6));
+      expect(recorder.startCalls, 1);
+      expect(recorder.resumeCalls, 1);
+      expect(keepAlive.stopCalls, 1);
+    });
+
+    test('never starts in background or on returning from it', () async {
+      controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      await controller.start(notice: texts);
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(recorder.permissionCalls, 0);
+      expect(recorder.startCalls, 0);
+      expect(controller.phase, DiaryRecordingPhase.idle);
+    });
+
+    test(
+      'background invalidates the pending permission even after unlock',
+      () async {
+        final permission = Completer<bool>();
+        recorder.permissionResult = permission.future;
+        final starting = controller.start(notice: texts);
+        await Future<void>.delayed(Duration.zero);
+        controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+        expect(controller.phase, DiaryRecordingPhase.preparing);
+        controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+        controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        permission.complete(true);
+        await starting;
+        await Future<void>.delayed(Duration.zero);
+        expect(recorder.startCalls, 0);
+        expect(keepAlive.started, isEmpty);
+        expect(controller.phase, DiaryRecordingPhase.idle);
+      },
+    );
+
+    test('lock during native start cancels the unfinished session', () async {
+      final pending = Completer<void>();
+      recorder.startResult = pending.future;
+      final starting = controller.start(notice: texts);
+      await Future<void>.delayed(Duration.zero);
+      expect(recorder.startCalls, 1);
+      controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+      pending.complete();
+      await starting;
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.phase, DiaryRecordingPhase.idle);
+      expect(recorder.cancelCalls, 1);
+      expect(keepAlive.stopCalls, 1);
+      expect(storage.deletedPending, isNotNull);
+    });
+
+    test('interruption during start wins over late completion', () async {
+      final pending = Completer<void>();
+      recorder.startResult = pending.future;
+      final starting = controller.start(notice: texts);
+      await Future<void>.delayed(Duration.zero);
+      recorder.stateController.add(RecordState.pause);
+      pending.complete();
+      await starting;
+      clock.elapse(const Duration(seconds: 3));
+      expect(controller.phase, DiaryRecordingPhase.paused);
+      expect(controller.elapsed, Duration.zero);
+      await controller.resume();
+      expect(controller.phase, DiaryRecordingPhase.recording);
+    });
+
+    test('lock while resuming leaves the session paused', () async {
+      await controller.start(notice: texts);
+      await controller.pause();
+      final pending = Completer<void>();
+      recorder.resumeResult = pending.future;
+      final resuming = controller.resume();
+      await Future<void>.delayed(Duration.zero);
+      controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      pending.complete();
+      await resuming;
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(recorder.pauseCalls, 2);
+      expect(recorder.resumeCalls, 1);
+      expect(controller.phase, DiaryRecordingPhase.paused);
+    });
+
+    test('unexpected native stop releases the interrupted session', () async {
+      await controller.start(notice: texts);
+      recorder.stateController.add(RecordState.pause);
+      recorder.stateController.add(RecordState.stop);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.phase, DiaryRecordingPhase.idle);
+      expect(controller.failure, DiaryRecordingFailure.recordingFailed);
+      expect(keepAlive.stopCalls, 1);
+      expect(storage.deletedPending, isNotNull);
+      expect(storage.persistedPath, isNull);
+    });
+
+    test('failed reactivation remains paused and preserves the file', () async {
+      await controller.start(notice: texts);
+      clock.elapse(const Duration(seconds: 2));
+      recorder.stateController.add(RecordState.pause);
+      recorder.resumeError = StateError('Audio session busy');
+      await controller.resume();
+      expect(controller.phase, DiaryRecordingPhase.paused);
+      expect(controller.failure, DiaryRecordingFailure.recordingFailed);
+      clock.elapse(const Duration(seconds: 3));
+      expect((await controller.finish())?.duration, const Duration(seconds: 2));
+      expect(keepAlive.stopCalls, 1);
+    });
   });
 
   group('background capture (#251)', () {
@@ -309,7 +446,10 @@ class FakeRecorder implements AudioRecordingService {
   final stateController = StreamController<RecordState>.broadcast(sync: true);
   bool permission = true;
   Future<bool>? permissionResult;
+  Future<void>? startResult;
+  Future<void>? resumeResult;
   Object? startError;
+  Object? resumeError;
   int permissionCalls = 0;
   int startCalls = 0;
   int pauseCalls = 0;
@@ -329,6 +469,7 @@ class FakeRecorder implements AudioRecordingService {
   Future<void> start(String path) async {
     startCalls++;
     if (startError != null) throw startError!;
+    if (startResult != null) await startResult;
     stateController.add(RecordState.record);
   }
 
@@ -341,6 +482,8 @@ class FakeRecorder implements AudioRecordingService {
   @override
   Future<void> resume() async {
     resumeCalls++;
+    if (resumeError != null) throw resumeError!;
+    if (resumeResult != null) await resumeResult;
     stateController.add(RecordState.record);
   }
 

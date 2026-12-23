@@ -29,12 +29,15 @@ void main() {
   });
   tearDown(() => database.close());
 
-  Future<void> pumpPreview(WidgetTester tester) async {
+  Future<void> pumpPreview(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(database)],
         child: MaterialApp(
-          theme: expressiveTestTheme(Brightness.light),
+          theme: expressiveTestTheme(brightness),
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -43,6 +46,45 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'iOS shares from the tapped target after dismissal and allows retry in $brightness',
+      (tester) async {
+        const channel = MethodChannel('dev.fluttercommunity.plus/share');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return calls.length == 1 ? '' : 'success';
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await pumpPreview(tester, brightness: brightness);
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byTooltip('分享'));
+          await tester.pumpAndSettle();
+          final target = find.bySemanticsLabel('更多应用');
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          final rect = tester.getRect(target);
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+          expect(find.text('分享日记'), findsNothing);
+          expect(calls, hasLength(i + 1));
+          expect(calls.last.method, 'share');
+          final args = calls.last.arguments as Map;
+          expect(args['text'], startsWith('春日小记\n\n看花'));
+          expect(args['originX'], closeTo(rect.left, 0.01));
+          expect(args['originY'], closeTo(rect.top, 0.01));
+          expect(args['originWidth'], closeTo(rect.width, 0.01));
+          expect(args['originHeight'], closeTo(rect.height, 0.01));
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
   }
 
   testWidgets('top bar Share copies the composed text and remembers toggles', (

@@ -8,6 +8,7 @@ import '../database/app_database.dart';
 import 'amap_config_channel.dart';
 import 'app_features_legacy.dart';
 import 'app_memory_manager.dart';
+import 'app_platform.dart';
 import 'app_update_service.dart';
 import 'cloud_backup_service.dart';
 import 'cloud_backup_settings_service.dart';
@@ -110,33 +111,34 @@ final heifMediaRepairServiceProvider = Provider<HeifMediaRepairService>((
   return service;
 });
 
-/// 自动定位服务；高德 Web 服务 key 由原生层注入（见 [AMapConfigChannel]），
-/// 未配置或非 Android 平台时为 null。key 是构建期配置，进程内只读一次。
-/// 测试可覆盖为假服务，不必再模拟平台通道与网络。
+/// iOS 通过系统逆地理编码，不依赖高德或和风配置。这里只装配服务，
+/// 不在启动或进入页面时弹出位置权限框。
 final locationResolverServiceProvider =
     FutureProvider<LocationResolverService?>((Ref ref) async {
+      if (!AppPlatform.supportsAutoLocation) return null;
+      if (AppPlatform.isIOS) return const LocationResolverService();
       final apiKey = await AMapConfigChannel.getAmapWebApiKey();
-      if (apiKey == null || apiKey.isEmpty) {
-        return null;
-      }
+      if (apiKey == null) return null;
       return LocationResolverService(webApiKey: apiKey);
     });
 
-/// 和风天气服务；未配置 key 时为 null，其余同 [locationResolverServiceProvider]。
+/// 构建配置在进程内只读一次。缺少凭据或服务地址时不创建网络服务。
 final weatherServiceProvider = FutureProvider<QWeatherWeatherService?>((
   Ref ref,
 ) async {
+  if (!AppPlatform.supportsAutoLocation) return null;
   final apiKey = await AMapConfigChannel.getQWeatherApiKey();
-  if (apiKey == null || apiKey.trim().isEmpty) {
+  if (apiKey == null) return null;
+  final config = QWeatherConfig(
+    apiKey: apiKey,
+    credentialId: await AMapConfigChannel.getQWeatherCredentialId(),
+    apiHost: await AMapConfigChannel.getQWeatherApiHost(),
+  );
+  // iOS 只向构建时明确指定的和风 Host 发坐标；不从凭据 ID 推测地址。
+  if (!config.isValid || (AppPlatform.isIOS && config.apiHost == null)) {
     return null;
   }
-  return QWeatherWeatherService(
-    config: QWeatherConfig(
-      apiKey: apiKey,
-      credentialId: await AMapConfigChannel.getQWeatherCredentialId(),
-      apiHost: await AMapConfigChannel.getQWeatherApiHost(),
-    ),
-  );
+  return QWeatherWeatherService(config: config);
 });
 
 /// 当前心情符号配置 provider。

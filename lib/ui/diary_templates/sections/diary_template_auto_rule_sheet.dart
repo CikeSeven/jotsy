@@ -6,6 +6,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../calendar/widgets/calendar_options_controls.dart';
 import '../../settings/widgets/settings_card_group.dart';
+import '../../widgets/app_modal/app_date_time_picker.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../models/diary_template_auto_rule.dart';
 import '../viewmodels/diary_template_auto_labels.dart';
@@ -80,7 +81,7 @@ class _DiaryTemplateAutoRuleSheetState
 
   Future<void> _pickTime({required bool start}) async {
     final minute = start ? _rule.startMinute : _rule.endMinute;
-    final picked = await showTimePicker(
+    final picked = await showAppTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: minute ~/ 60, minute: minute % 60),
     );

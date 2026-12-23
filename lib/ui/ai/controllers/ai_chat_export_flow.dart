@@ -12,9 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/services/backup_file_save_service.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../viewmodels/ai_chat_export.dart';
@@ -92,10 +92,12 @@ Future<void> shareAiChatExport(
   required AiChatExportFormat format,
 }) async {
   try {
+    final anchor = ShareAnchor.capture(context);
     final file = await _stage(text, fileName);
-    await Share.shareXFiles(<XFile>[
-      XFile(file.path, mimeType: format.mimeType),
-    ]);
+    await SystemShare.send(
+      anchor: anchor,
+      files: <XFile>[XFile(file.path, mimeType: format.mimeType)],
+    );
   } catch (error) {
     debugPrint('AI chat export share failed: $error');
     if (context.mounted) _hint(context, context.l10n.aiChatExportFailed);

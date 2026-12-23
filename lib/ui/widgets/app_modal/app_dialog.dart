@@ -2,18 +2,29 @@ import 'dart:ui' show ImageFilter, SemanticsHitTestBehavior;
 
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_radii.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
 import '../../app_surface/widgets/app_page_backdrop.dart';
+import '../../app_surface/widgets/on_glass.dart';
+import '../glass/glass_reveal.dart';
+import '../glass/ios_liquid_glass_surface.dart';
+import 'ios_system_modal.dart';
+
+part 'app_dialog_motion.dart';
+part 'ios_dialog_route.dart';
+part 'ios_system_alert.dart';
+part 'ios_liquid_glass_dialog.dart';
 
 /// 全应用打开对话框的唯一入口（`test/ui/widgets/app_modal_source_test.dart`
 /// 源码检查兜底：本目录之外不得直接调用 `showDialog`）。SDK 自带的
 /// `showDatePicker` / `showTimePicker` 等内部调用不经这里。
 ///
 /// 输入：与 [showDialog] 同名同义的参数（原样透传）；输出：对话框关闭时的
-/// 返回值。材质取自调用处的 `AppGlass.of(context).isGlass(AppGlassComponent.dialogs)`：
+/// 返回值。打开时读取原生能力和对话框材质：
 ///
+/// - iOS 优先使用系统确认框，含输入或复杂布局时保留 Flutter 内容；
 /// - 经典：原样调用 [showDialog]，行为与像素和接入前完全相同；
 /// - 玻璃：推入 [AppGlassDialogRoute]——底层一块铺满路由的“整页磨砂”，
 ///   其上对话框本体淡入并从 0.95 放大到 1；对话框卡片经主题覆盖变成半透明
@@ -39,7 +50,9 @@ Future<T?> showAppDialog<T>({
   bool? requestFocus,
 }) {
   final glass = AppGlass.of(context);
-  if (!glass.isGlass(AppGlassComponent.dialogs)) {
+  final native = IosLiquidGlassScope.enabledForOverlay(context);
+  final flutterGlass = glass.isGlass(AppGlassComponent.dialogs);
+  if (!native && !flutterGlass) {
     return showDialog<T>(
       context: context,
       builder: builder,
@@ -56,6 +69,32 @@ Future<T?> showAppDialog<T>({
   }
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  final duration = ExpressiveMotion.duration(context, ExpressiveMotion.medium);
+  if (native) {
+    return navigator.push<T>(
+      _IosDialogRoute<T>(
+        context: context,
+        builder: builder,
+        themes: themes,
+        flutterBackdrop: flutterGlass
+            ? AppPageBackdrop.estimatedColorOf(context)
+            : null,
+        barrierColor: barrierColor,
+        fallbackBarrierColor: flutterGlass
+            ? appGlassDialogBarrierColor(context, glass)
+            : _classicBarrierColor(context),
+        barrierDismissible: barrierDismissible,
+        barrierLabel: barrierLabel,
+        useSafeArea: useSafeArea,
+        settings: routeSettings,
+        anchorPoint: anchorPoint,
+        traversalEdgeBehavior:
+            traversalEdgeBehavior ?? TraversalEdgeBehavior.closedLoop,
+        requestFocus: requestFocus,
+        duration: duration,
+      ),
+    );
+  }
   return navigator.push<T>(
     AppGlassDialogRoute<T>(
       builder: builder,
@@ -73,13 +112,15 @@ Future<T?> showAppDialog<T>({
       traversalEdgeBehavior:
           traversalEdgeBehavior ?? TraversalEdgeBehavior.closedLoop,
       requestFocus: requestFocus,
-      transitionDuration: ExpressiveMotion.duration(
-        context,
-        ExpressiveMotion.medium,
-      ),
+      transitionDuration: duration,
     ),
   );
 }
+
+Color _classicBarrierColor(BuildContext context) =>
+    DialogTheme.of(context).barrierColor ??
+    Theme.of(context).dialogTheme.barrierColor ??
+    Colors.black54;
 
 /// 玻璃对话框的遮罩色。
 ///
@@ -92,9 +133,7 @@ Future<T?> showAppDialog<T>({
 /// [showDialog] 相同的遮罩色，保证对话框与页面分得开。
 Color appGlassDialogBarrierColor(BuildContext context, AppGlassResolved glass) {
   if (!glass.canBlur) {
-    return DialogTheme.of(context).barrierColor ??
-        Theme.of(context).dialogTheme.barrierColor ??
-        Colors.black54;
+    return _classicBarrierColor(context);
   }
   return Theme.of(context).colorScheme.scrim.withValues(alpha: 0.24);
 }
@@ -118,7 +157,7 @@ Color appGlassDialogBarrierColor(BuildContext context, AppGlassResolved glass) {
 /// - 对话框本体：淡入（effects / 退场 exit）+ 从 0.95 放大（spatial 弹簧 /
 ///   退场 exit）。本体不含 BackdropFilter，可以放进 FadeTransition；
 /// - 时长 medium；系统减少动画时为 0，直接显示。
-class AppGlassDialogRoute<T> extends RawDialogRoute<T> {
+class AppGlassDialogRoute<T> extends RawDialogRoute<T> with _DialogMotion<T> {
   AppGlassDialogRoute({
     required WidgetBuilder builder,
     CapturedThemes? themes,
@@ -155,61 +194,13 @@ class AppGlassDialogRoute<T> extends RawDialogRoute<T> {
              },
        );
 
-  CurvedAnimation? _fade;
-  CurvedAnimation? _scale;
-
-  /// 曲线动画挂在路由上、随路由释放：带 reverseCurve 的 CurvedAnimation 会
-  /// 监听父动画的状态，每次 build 新建会漏掉监听。
-  void _bind(Animation<double> animation) {
-    if (_fade?.parent == animation) return;
-    _fade?.dispose();
-    _scale?.dispose();
-    _fade = CurvedAnimation(
-      parent: animation,
-      curve: ExpressiveMotion.effects,
-      reverseCurve: ExpressiveMotion.exit,
-    );
-    _scale = CurvedAnimation(
-      parent: animation,
-      curve: ExpressiveMotion.spatial,
-      reverseCurve: ExpressiveMotion.exit,
-    );
-  }
-
-  static final Animatable<double> _scaleTween = Tween<double>(
-    begin: 0.95,
-    end: 1,
-  );
-
   @override
   Widget buildTransitions(
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    _bind(animation);
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        AppGlassDialogBackdrop(animation: animation),
-        FadeTransition(
-          opacity: _fade!,
-          child: ScaleTransition(
-            scale: _scaleTween.animate(_scale!),
-            child: child,
-          ),
-        ),
-      ],
-    );
-  }
-
-  @override
-  void dispose() {
-    _fade?.dispose();
-    _scale?.dispose();
-    super.dispose();
-  }
+  ) => _glassTransition(animation, child);
 }
 
 /// 玻璃对话框下面的整页磨砂层（见 [AppGlassDialogRoute] 的转场说明）。

@@ -11,8 +11,12 @@ void main() {
   const androidCaps = SettingsSearchPlatformCaps(
     isDesktop: false,
     isAndroid: true,
+    supportsIosLiquidGlass: false,
+    supportsPackageUpdates: true,
     supportsHomeWidgets: true,
     supportsLanSync: true,
+    supportsLanSyncDiscovery: true,
+    supportsLanSyncBackground: true,
     supportsMcp: true,
     supportsAutoLocation: true,
     supportsReminders: true,
@@ -31,8 +35,12 @@ void main() {
   const linuxCaps = SettingsSearchPlatformCaps(
     isDesktop: true,
     isAndroid: false,
+    supportsIosLiquidGlass: false,
+    supportsPackageUpdates: true,
     supportsHomeWidgets: false,
     supportsLanSync: true,
+    supportsLanSyncDiscovery: true,
+    supportsLanSyncBackground: true,
     supportsMcp: true,
     supportsAutoLocation: false,
     supportsReminders: true,
@@ -51,16 +59,20 @@ void main() {
   const iosCaps = SettingsSearchPlatformCaps(
     isDesktop: false,
     isAndroid: false,
+    supportsIosLiquidGlass: false,
+    supportsPackageUpdates: false,
     supportsHomeWidgets: false,
-    supportsLanSync: false,
+    supportsLanSync: true,
+    supportsLanSyncDiscovery: false,
+    supportsLanSyncBackground: false,
     supportsMcp: true,
-    supportsAutoLocation: false,
+    supportsAutoLocation: true,
     supportsReminders: true,
     supportsSystemCalendarSync: true,
     supportsCalendarIcsExport: false,
     supportsNotificationVisibility: false,
     supportsCustomDataDirectory: false,
-    supportsMediaCompression: false,
+    supportsMediaCompression: true,
     supportsDeviceAuth: true,
     supportsBiometricOnly: true,
     supportsScreenOffLock: false,
@@ -71,8 +83,12 @@ void main() {
   const webCaps = SettingsSearchPlatformCaps(
     isDesktop: false,
     isAndroid: false,
+    supportsIosLiquidGlass: false,
+    supportsPackageUpdates: false,
     supportsHomeWidgets: false,
     supportsLanSync: false,
+    supportsLanSyncDiscovery: false,
+    supportsLanSyncBackground: false,
     supportsMcp: false,
     supportsAutoLocation: false,
     supportsReminders: false,
@@ -287,10 +303,10 @@ void main() {
           features: allFeaturesOn,
           platform: iosCaps,
         ).map((e) => e.id).toSet();
-        expect(iosIds.contains('lan_sync'), isFalse);
+        expect(iosIds.contains('lan_sync'), isTrue);
         expect(iosIds.contains('mcp_settings'), isTrue);
         expect(iosIds.contains('feature_mcp'), isTrue);
-        expect(iosIds.contains('editor_auto_location'), isFalse);
+        expect(iosIds.contains('editor_auto_location'), isTrue);
         expect(iosIds.contains('home_widgets'), isFalse);
         expect(iosIds.contains('app_lock_secure_screen'), isFalse);
 
@@ -375,6 +391,17 @@ void main() {
           platform: iosCaps,
         );
         expect(
+          iosZh.singleWhere((entry) => entry.id == 'lan_sync_options').subtitle,
+          zh.lanSyncSyncSettings,
+        );
+        expect(
+          SettingsSearchEngine.search(
+            entries: iosZh,
+            query: zh.storageMgmtCompress,
+          ).any((m) => m.entry.id == 'storage_media'),
+          isTrue,
+        );
+        expect(
           SettingsSearchEngine.search(entries: iosZh, query: '防截屏'),
           isEmpty,
         );
@@ -441,27 +468,21 @@ void main() {
       },
     );
 
-    testWidgets(
-      'SettingsSearchPlatformCaps.current matches androidCaps on Android',
-      (tester) async {
-        expect(SettingsSearchPlatformCaps.current(), androidCaps);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.android),
-    );
-
-    testWidgets(
-      'SettingsSearchPlatformCaps.current matches linuxCaps on Linux',
-      (tester) async {
-        expect(SettingsSearchPlatformCaps.current(), linuxCaps);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.linux),
-    );
-
-    testWidgets('SettingsSearchPlatformCaps.current matches iosCaps on iOS', (
-      tester,
-    ) async {
-      expect(SettingsSearchPlatformCaps.current(), iosCaps);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    for (final (platform, expected) in [
+      (TargetPlatform.android, androidCaps),
+      (TargetPlatform.linux, linuxCaps),
+      (TargetPlatform.iOS, iosCaps),
+    ]) {
+      testWidgets('platform snapshot matches $platform', (tester) async {
+        expect(
+          SettingsSearchPlatformCaps.current(
+            supportsIosLiquidGlass: false,
+            supportsPackageUpdates: expected.supportsPackageUpdates,
+          ),
+          expected,
+        );
+      }, variant: TargetPlatformVariant.only(platform));
+    }
 
     test('merges overlapping highlight ranges case-insensitively', () {
       final ranges = SettingsSearchEngine.matchRanges(

@@ -42,6 +42,23 @@ String appUpdateFailureTitle(AppLocalizations l10n, AppUpdateFailure failure) {
   };
 }
 
+/// 只查版本时没有下载线路可切换，也不应提示用户手动安装 APK。
+String? appUpdateCheckFailureMessage(
+  AppLocalizations l10n,
+  AppUpdateState state,
+) {
+  final kind = state.failure?.kind ?? AppUpdateFailureKind.network;
+  if (state.supportsPackageUpdates) {
+    return appUpdateFailureMessage(l10n, kind);
+  }
+  return switch (kind) {
+    AppUpdateFailureKind.network ||
+    AppUpdateFailureKind.cancelled => l10n.cloudErrorNetwork,
+    AppUpdateFailureKind.notFound => l10n.appUpdateFailureNotFound,
+    _ => null,
+  };
+}
+
 String appUpdateFailureMessage(
   AppLocalizations l10n,
   AppUpdateFailureKind kind,

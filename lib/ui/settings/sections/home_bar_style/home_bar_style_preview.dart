@@ -338,6 +338,7 @@ class _PreviewTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return HomeTopBarSurface(
+      preview: true,
       // 与真实日记页顶栏一样取区域的实色栏底色：无背景为 surface，图片
       // 背景时仍不透明，纯色背景时与背景同色。
       solidColor: AppPageBackdrop.solidBarColorOf(context),

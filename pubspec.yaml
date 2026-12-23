@@ -117,6 +117,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app_icon/mingcute_icon.png
+    # 关于与软件更新共用 AppIcon.icon 导出的明暗图标。
+    - path: assets/app_icon/apple/
+      platforms: [ios, macos]
     - assets/weather_icons/qweather/
     # 设置页“日记卡片样式”预览用的示例封面，不出现在用户数据里。
     - assets/img/diary_card_samples/
@@ -143,5 +146,6 @@ flutter:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  # Apple 平台共用由 Xcode 编译的 assets/app_icon/AppIcon.icon。
+  ios: false
   image_path: assets/app_icon/mingcute_icon.png

@@ -81,8 +81,14 @@ class E2eDevice {
           device.lastSocket = socket;
           return socket;
         },
-        discovery: () => discovery,
-        localAddresses: () async => ['127.0.0.1'],
+        discovery: () {
+          device.discoveryCreations++;
+          return discovery;
+        },
+        localAddresses: () async {
+          device.addressReads++;
+          return ['127.0.0.1'];
+        },
         defaultDeviceName: () async => name,
         platformId: () => 'linux',
         timer: timers.create,
@@ -136,6 +142,8 @@ class E2eDevice {
 
   /// 服务端绑定过几次（证明没配对、没打开同步页时不碰网络）。
   int binds = 0;
+  int discoveryCreations = 0;
+  int addressReads = 0;
 
   /// 服务端现在监听的端口；没在监听时为 null。
   int? get port => service.state.value.local.port;

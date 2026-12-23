@@ -148,15 +148,12 @@ extension _EditDiaryMindMapFlow on _EditDiaryPageState {
       paintBackground: false,
       controller: controller,
       onBack: () => unawaited(_controller.attemptExit()),
-      actions: <Widget>[
+      actionsListenable: _manualSaveChanges,
+      actionsBuilder: (context) => <FloatingIslandButton>[
         if (_isCreateEntry)
-          IconButton(
-            tooltip: l10n.autoT0136,
-            onPressed: busy ? null : _controller.openPublishPage,
-            icon: const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
-          )
+          _buildPublishButton(busy: busy)
         else if (_controller.manualEditSave)
-          _buildReadingSaveButton(),
+          _buildReadingSaveButton(context),
       ],
       menuTooltip: l10n.diaryEditorMoreActions,
       menuItems: <Widget>[

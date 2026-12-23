@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../../widgets/app_modal/ios_system_modal.dart';
 import '../../widgets/keyboard_visibility.dart';
 
 /// 待办的底部面板统一经这里弹出：按内容高度展开（矮屏在面板内滚动）、
@@ -12,9 +13,11 @@ import '../../widgets/keyboard_visibility.dart';
 Future<T?> showTodoSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  IosSheet<T>? iosSheet,
 }) {
   return showAppModalBottomSheet<T>(
     context: context,
+    iosSheet: iosSheet,
     useSafeArea: true,
     showDragHandle: true,
     isScrollControlled: true,

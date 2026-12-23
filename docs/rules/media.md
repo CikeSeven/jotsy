@@ -37,8 +37,9 @@
 - 必须：设为封面只限图片，经 `DiaryMetaActions.setCoverFromFile` 拷贝（新建写草稿，编辑写这篇日记；已插入正文的同一张图直接共用那份文件）；禁止引用相册原图路径。
 
 ## 拍照 / 录像
-- 必须：只在 `AppPlatform.supportsCameraCapture`（Android）交给系统相机，经 `DiaryMediaImportController.captureAndInsert` 插入；禁止引入相机插件；文件不存系统相册。
-- 必须：入口只有工具栏图片 / 视频按钮的来源菜单、`/` 菜单与桌面小组件“拍照记”；附件与留言没有拍摄入口。界面见 DESIGN.md §5.6。
+- 必须：只在 `AppPlatform.supportsCameraCapture`（Android / iOS）交给系统相机，经 `DiaryMediaImportController.captureAndInsert` 插入；禁止引入相机插件；文件不存系统相册。
+- 必须：正文拍摄经工具栏图片 / 视频来源菜单、`/` 菜单或“拍照记”进入；附件与日记留言不提供拍摄。界面见 DESIGN.md §5.6。
+- 必须：iOS 拍摄须由用户主动触发，只有录像申请麦克风权限。取消、拒绝、无相机或退到后台不得插入媒体，保留从相册选择的路径。成功只向导入流程交付应用缓存中的临时文件。
 
 ## HEIF 与托管文件
 - 必须：托管图片入库经 `HeifImageConverter.convertImported`；新增图片入库路径须经 `DiaryMediaStorageService` / `DiaryCoverStorageService` / `AppBackgroundStorageService` 之一。
@@ -53,6 +54,11 @@
 - 必须：复用前把那份文件的修改时间设为现在，再等正在进行的媒体回收结束、确认文件还在；有托管媒体写入者（压缩、HEIC 修复、同步）时不复用；任何失败都退回用新副本。
 - 必须：导入失败、取消或移除还没保存的图片时，回滚只经 `deleteManagedDiaryFile` / `deleteManagedCover`，只删本进程刚导入、没被复用过的文件（`FreshManagedFiles`）；禁止另写直接删除托管文件的回滚。
 - 例外：第三方笔记导入与备份合并导入不在入库时复用，留下的重复由存储管理合并。
+
+## 日记录音
+- 必须：iOS 仅允许用户在前台主动开始的录音在切后台或锁屏后继续；只用系统后台音频模式和 `record` 音频会话，不启动 Android 前台服务。
+- 禁止：进入后台后补开录音，或在回前台、解锁、系统中断结束时自动开始或恢复录音；暂停期间不计时，继续须由用户在前台点按。
+- 必须：结束、取消、启动失败和关闭页面均须释放本次录音占用的音频会话；未完成的录音不得插入正文。
 
 ## 导入音频
 - 必须：导入的音频经 `probeAudioDuration` 读得出时长才做成录音块，否则当附件。

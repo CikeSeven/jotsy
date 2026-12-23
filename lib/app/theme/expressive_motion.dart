@@ -263,6 +263,9 @@ abstract final class ExpressiveMotion {
   static const exit = Curves.easeInCubic;
   static const spatial = _ExpressiveSpringCurve();
 
+  /// 面板接近落点后才轻微伸展；提前回弹会被还在上行的位移抵消。
+  static const sheetLanding = Interval(0.55, 1, curve: spatial);
+
   /// 真弹簧（按物理模拟推进，而不是 [spatial] 那样固定时长的曲线）：只用于
   /// 位移、尺寸与缩放。中途改目标时带着当前速度接着走，不会像补间那样从
   /// 零速重新起步——连点、滚动中途反向时动作才连贯。参数对齐 M3 Expressive

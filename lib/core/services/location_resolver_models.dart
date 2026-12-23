@@ -45,13 +45,9 @@ class LocationResolveException implements Exception {
 
   String get userMessage => message;
 
+  // 底层网络异常可能含完整 URI（含坐标与凭据），不得拼进诊断文本。
   @override
-  String toString() {
-    if (cause == null) {
-      return 'LocationResolveException($type): $message';
-    }
-    return 'LocationResolveException($type): $message, cause: $cause';
-  }
+  String toString() => 'LocationResolveException($type): $message';
 }
 
 class _ReverseGeocodeResult {

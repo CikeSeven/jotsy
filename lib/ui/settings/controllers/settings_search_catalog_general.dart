@@ -39,6 +39,19 @@ List<SettingsSearchEntry> buildSettingsSearchGeneralEntries(
       isTopLevel: true,
       quickAccess: true,
     ),
+    if (caps.supportsIosLiquidGlass)
+      SettingsSearchEntry(
+        id: 'appearance_ios_liquid_glass',
+        category: SettingsSearchCategory.general,
+        icon: FontAwesomeIcons.layerGroup,
+        title: l10n.settingsIosLiquidGlass,
+        breadcrumb: <String>[general, appearance],
+        subtitle: l10n.settingsIosLiquidGlassHint,
+        destination: const SettingsSearchDestination(
+          SettingsSearchDestinationKind.appearance,
+          spotlightId: SettingsSpotlightIds.appearanceIosLiquidGlass,
+        ),
+      ),
     SettingsSearchEntry(
       id: 'appearance_theme_mode',
       category: SettingsSearchCategory.general,

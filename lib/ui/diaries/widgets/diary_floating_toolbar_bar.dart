@@ -3,8 +3,33 @@ part of 'diary_floating_toolbar.dart';
 /// 工具栏一排与单个工具的构建，从 [DiaryFloatingToolbar] 拆出；面板状态机
 /// 仍在主文件里，这里只读取状态并转发点按。
 extension _DiaryFloatingToolbarBar on _DiaryFloatingToolbarState {
+  Widget _buildBar(
+    BuildContext context,
+    DiaryToolbarLayout layout,
+    double width,
+  ) {
+    final actions = [for (final item in layout.pinned) _toolAction(item)];
+    final more = layout.hasOverflow
+        ? DiaryToolbarMoreButton(
+            controller: widget.controller,
+            overflow: layout.overflow,
+            expanded: _moreExpanded,
+            recordingOpen: widget.recordingOpen,
+            onPressed: _toggleMore,
+          )
+        : null;
+    final fallback = more == null
+        ? _buildCompactBar(context, actions)
+        : _buildOverflowBar(context, layout, actions, more);
+    if (!IosLiquidGlassToolbarRow.available(context)) return fallback;
+    return _nativeBar(context, layout, width, actions, more, fallback);
+  }
+
   /// 全部放得下：紧凑居中（与改版前一致）。
-  Widget _buildCompactBar(BuildContext context, List<DiaryToolbarItem> items) {
+  Widget _buildCompactBar(
+    BuildContext context,
+    List<DiaryToolbarAction> items,
+  ) {
     return Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -23,31 +48,22 @@ extension _DiaryFloatingToolbarBar on _DiaryFloatingToolbarState {
   Widget _buildOverflowBar(
     BuildContext context,
     DiaryToolbarLayout layout,
-    double width,
+    List<DiaryToolbarAction> actions,
+    DiaryToolbarMoreButton more,
   ) {
-    final cellWidth = _overflowCellWidth(layout, width);
+    final cellWidth = _overflowCellWidth(layout, _width);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: kDiaryToolbarHorizontalPadding,
       ),
       child: Row(
         children: <Widget>[
-          for (final item in layout.pinned)
-            _overflowCell(context, item, layout),
+          for (final action in actions) _overflowCell(context, action, layout),
           const Spacer(),
           SizedBox(
             width: cellWidth,
             child: Center(
-              child: _scaledTool(
-                DiaryToolbarMoreButton(
-                  controller: widget.controller,
-                  overflow: layout.overflow,
-                  expanded: _moreExpanded,
-                  recordingOpen: widget.recordingOpen,
-                  onPressed: _toggleMore,
-                ),
-                width: kDiaryToolbarButtonExtent,
-              ),
+              child: _scaledTool(more, width: kDiaryToolbarButtonExtent),
             ),
           ),
         ],
@@ -60,78 +76,91 @@ extension _DiaryFloatingToolbarBar on _DiaryFloatingToolbarState {
 
   Widget _overflowCell(
     BuildContext context,
-    DiaryToolbarItem item,
-    DiaryToolbarLayout layout, {
-    bool inMorePanel = false,
-  }) => SizedBox(
-    width: _overflowCellWidth(layout, _width) * diaryToolbarItemSlots(item),
-    child: Center(child: _buildTool(context, item, inMorePanel: inMorePanel)),
+    DiaryToolbarAction action,
+    DiaryToolbarLayout layout,
+  ) => SizedBox(
+    width:
+        _overflowCellWidth(layout, _width) * diaryToolbarItemSlots(action.tool),
+    child: Center(child: _buildTool(context, action)),
   );
 
-  /// 单个工具占固定尺寸的格子：排布按常量计算，按钮实际尺寸受主题影响时
-  /// 也不会把整排挤歪。
-  Widget _buildTool(
-    BuildContext context,
+  DiaryColorTarget? _colorTargetFor(DiaryToolbarItem item) => switch (item) {
+    DiaryToolbarItem.textColor => DiaryColorTarget.text,
+    DiaryToolbarItem.backgroundColor => DiaryColorTarget.background,
+    _ => null,
+  };
+
+  /// 常驻按钮与「更多」共用动作路由，面板的开关仍由工具栏状态机处理。
+  DiaryToolbarAction _toolAction(
     DiaryToolbarItem item, {
-    bool inMorePanel = false,
+    bool fromMore = false,
   }) {
-    final colorTarget = switch (item) {
-      DiaryToolbarItem.textColor => DiaryColorTarget.text,
-      DiaryToolbarItem.backgroundColor => DiaryColorTarget.background,
-      _ => null,
-    };
-    final Widget tool;
-    if (colorTarget != null) {
-      tool = DiaryToolbarColorButton(
-        controller: widget.controller,
-        target: colorTarget,
-        selected:
-            !inMorePanel &&
-            _panel == _ToolbarPanel.color &&
-            _colorTarget == colorTarget &&
-            !_panelFromMore,
-        tooltip: item.label(context.l10n),
-        onPressed: () => _handleColorTool(colorTarget, fromMore: inMorePanel),
-      );
+    VoidCallback? onPressed;
+    var panelOpen = false;
+    if (_colorTargetFor(item) case final target?) {
+      onPressed = () => _handleColorTool(target, fromMore: fromMore);
+      panelOpen =
+          _panel == _ToolbarPanel.color &&
+          _colorTarget == target &&
+          !_panelFromMore;
     } else if (item == DiaryToolbarItem.orderedList ||
         item == DiaryToolbarItem.bulletList) {
-      tool = buildDiaryToolbarItem(
-        context,
-        item,
-        widget.controller,
-        onPressed: () => _handleListTool(item, fromMore: inMorePanel),
-        panelOpen: !inMorePanel && _listPanelOpenFor(item),
-      );
+      onPressed = () => _handleListTool(item, fromMore: fromMore);
+      panelOpen = _listPanelOpenFor(item);
     } else if (_textStylePanelFor(item) != null) {
-      tool = buildDiaryToolbarItem(
-        context,
-        item,
-        widget.controller,
-        onPressed: () => _handleTextStyleTool(item, fromMore: inMorePanel),
-        panelOpen: !inMorePanel && _textStylePanelOpenFor(item),
-      );
+      onPressed = () => _handleTextStyleTool(item, fromMore: fromMore);
+      panelOpen = _textStylePanelOpenFor(item);
     } else if (item == DiaryToolbarItem.callout) {
-      tool = buildDiaryToolbarItem(
-        context,
-        item,
-        widget.controller,
-        onPressed: () => _handleCalloutTool(fromMore: inMorePanel),
-        panelOpen: !inMorePanel && _calloutPanelOpen,
+      onPressed = () => _handleCalloutTool(fromMore: fromMore);
+      panelOpen = _calloutPanelOpen;
+    } else if (item == DiaryToolbarItem.table) {
+      onPressed = () => _handleTableTool(fromMore: fromMore);
+      panelOpen = _tablePanelOpen;
+    } else if (item == DiaryToolbarItem.codeBlock) {
+      onPressed = () => _handleCodeBlockTool(fromMore: fromMore);
+      panelOpen = _panel == _ToolbarPanel.code && !_panelFromMore;
+    }
+    return DiaryToolbarAction(
+      tool: item,
+      controller: widget.controller,
+      onPressed: onPressed,
+      panelOpen: !fromMore && panelOpen,
+      currentTimeFormatPattern: widget.currentTimeFormatPattern,
+      onRecordingPressed: widget.onRecordingPressed,
+      recordingOpen: widget.recordingOpen,
+      onAiPressed: widget.onAiPressed,
+      aiOpen: widget.aiOpen,
+      onMediaPressed: widget.onMediaPressed,
+      activeMediaKind: widget.mediaImportController?.activeKind,
+      mediaImportBusy: widget.mediaImportController?.isBusy ?? false,
+    );
+  }
+
+  /// 特殊按钮保留各自的 Flutter 外观和来源菜单。
+  Widget _buildTool(BuildContext context, DiaryToolbarAction action) {
+    final item = action.tool;
+    final Widget tool;
+    if (_colorTargetFor(item) case final target?) {
+      tool = DiaryToolbarColorButton(
+        controller: widget.controller,
+        target: target,
+        selected: action.panelOpen,
+        tooltip: item.label(context.l10n),
+        onPressed: action.onPressed!,
       );
     } else if (item == DiaryToolbarItem.table) {
       tool = DiaryToolbarTableButton(
         controller: widget.controller,
-        panelOpen: !inMorePanel && _tablePanelOpen,
+        panelOpen: action.panelOpen,
         tooltip: item.label(context.l10n),
-        onPressed: () => _handleTableTool(fromMore: inMorePanel),
+        onPressed: action.onPressed!,
       );
     } else if (item == DiaryToolbarItem.codeBlock) {
       tool = DiaryToolbarCodeBlockButton(
         controller: widget.controller,
-        panelOpen:
-            !inMorePanel && _panel == _ToolbarPanel.code && !_panelFromMore,
+        panelOpen: action.panelOpen,
         tooltip: item.label(context.l10n),
-        onPressed: () => _handleCodeBlockTool(fromMore: inMorePanel),
+        onPressed: action.onPressed!,
       );
     } else if (_cameraKindFor(item) case final kind?) {
       // 能拍摄时图片 / 视频先选来源；按钮本身（停用、导入中的加载图标）
@@ -155,20 +184,7 @@ extension _DiaryFloatingToolbarBar on _DiaryFloatingToolbarState {
         ),
       );
     } else {
-      final mediaImportController = widget.mediaImportController;
-      tool = buildDiaryToolbarItem(
-        context,
-        item,
-        widget.controller,
-        currentTimeFormatPattern: widget.currentTimeFormatPattern,
-        onRecordingPressed: widget.onRecordingPressed,
-        recordingOpen: widget.recordingOpen,
-        onAiPressed: widget.onAiPressed,
-        aiOpen: widget.aiOpen,
-        onMediaPressed: widget.onMediaPressed,
-        activeMediaKind: mediaImportController?.activeKind,
-        mediaImportBusy: mediaImportController?.isBusy ?? false,
-      );
+      tool = action.buildButton();
     }
     return KeyedSubtree(
       key: ValueKey('diary-toolbar-tool-${item.storageKey}'),

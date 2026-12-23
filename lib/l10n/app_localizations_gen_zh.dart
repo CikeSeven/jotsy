@@ -1358,7 +1358,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoT0204 => '未检测到高德 Web 服务 key，请先配置 amap.web.api.key';
 
   @override
-  String get autoT0205 => '未检测到和风天气 key，请先配置 qweather.api_key';
+  String get autoT0205 => '当前版本未配置天气服务，你可以手动填写天气。';
 
   @override
   String get autoT0206 => '将执行软删除，后续可恢复。确定继续吗？';
@@ -7746,6 +7746,22 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'iOS 原生液态玻璃';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      '首页底栏、新建按钮、顶栏按钮、悬浮工具栏和部分弹层使用 iOS 系统样式。关闭后可恢复底栏的全部自定义选项。';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed => '液态玻璃设置保存失败，请重试。';
+
+  @override
+  String get homeBarStyleTopBarGlass => '顶栏玻璃';
+
+  @override
+  String get homeBarStyleBottomBar => '底栏';
+
+  @override
   String get homeBarStyleTitle => '导航栏样式';
 
   @override
@@ -9989,6 +10005,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanSyncShowQr => '显示二维码';
+
+  @override
+  String get lanSyncManualOnlyHint =>
+      '同步时请保持 Jotsy 在前台。输入另一台设备的地址进行配对，或用 Android 设备扫描本机二维码。';
 
   @override
   String get lanSyncManualAddress => '手动输入地址';
@@ -19667,7 +19687,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardingPromisePermTitle => '权限用到时才申请';
 
   @override
-  String get onboardingPromisePermDesc => '麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。';
+  String get onboardingPromisePermDesc => '相机、麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。';
 
   @override
   String get onboardingOpenSourceNote => 'Jotsy 开源，不含广告与第三方统计 SDK。';
@@ -19747,7 +19767,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardingPrivacySec4Body =>
-      '麦克风仅在录音时使用；位置仅在开启自动获取地点与天气时使用；照片与文件仅在你选择插入或导入时访问；通知仅用于你设置的待办提醒与专注计时。';
+      '相机用于你发起的拍照、录像或扫码配对，麦克风用于录音和视频收音。仅在开启自动获取地点与天气时使用位置。照片与文件仅在你选择插入或导入时访问，通知用于待办提醒与专注计时。';
 
   @override
   String get onboardingPrivacySec5Title => '第三方服务';
@@ -23380,6 +23400,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => '打开页面';
+
+  @override
+  String get weatherOnceTitle => '查询这里的天气？';
+
+  @override
+  String get weatherOncePurpose =>
+      '仅这一次，Jotsy 会把所选地点的经纬度四舍五入至小数点后一位，发给 Open-Meteo。不会发送地址或日记正文。天气数据来自 Open-Meteo（open-meteo.com，CC BY 4.0）。';
+
+  @override
+  String get weatherOnceAllow => '仅查询一次';
+
+  @override
+  String weatherCondition(String condition) {
+    String _temp0 = intl.Intl.selectLogic(condition, {
+      'clear': '晴',
+      'cloudy': '多云',
+      'overcast': '阴',
+      'fog': '雾',
+      'drizzle': '毛毛雨',
+      'rain': '雨',
+      'freezing': '冻雨',
+      'snow': '雪',
+      'showers': '阵雨',
+      'storm': '雷暴',
+      'other': '当前天气',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get logRecordingTitle => '日志录制';

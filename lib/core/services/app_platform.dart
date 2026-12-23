@@ -1,14 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import 'ios_liquid_glass_platform.dart';
+
 /// 应用运行平台与按平台区分的能力开关。
 ///
 /// 一律由 [defaultTargetPlatform]（加 [kIsWeb]）推出，而不是 `dart:io` 的
 /// `Platform`：widget 测试默认按 Android 运行、保持移动端行为，需要验证桌面
 /// 分支时用 `debugDefaultTargetPlatformOverride` 切换即可。
 ///
-/// 这里只回答“界面要不要提供这个功能”。真正调用原生 MethodChannel 的地方
-/// 仍在调用旁用 `Platform.isAndroid` 等运行时判断——那些通道只在真机的
-/// Android 工程里注册，测试覆盖了目标平台也不能去调用它们。
+/// 这里只回答“应用要不要提供这个功能”。原生通道在各自的 Runner 中注册，
+/// 覆盖测试的目标平台不会注册通道。设备授权和调用可用性由对应服务检查。
 abstract final class AppPlatform {
   static TargetPlatform get _platform => defaultTargetPlatform;
 
@@ -23,6 +24,19 @@ abstract final class AppPlatform {
 
   /// 桌面（Linux / Windows / macOS）。
   static bool get isDesktop => isLinux || isWindows || isMacOS;
+
+  /// 系统和 Runner SDK 的能力。关闭本机偏好后仍需显示重新开启的入口。
+  static bool get supportsIosLiquidGlass =>
+      isIOS && IosLiquidGlassPlatform.isAvailable;
+
+  static Listenable get iosLiquidGlassAvailabilityChanges =>
+      IosLiquidGlassPlatform.availabilityChanges;
+
+  static bool get supportsIosLiquidGlassTabBar => supportsIosLiquidGlass;
+
+  /// UIKit 材质会改变页面底色。默认沿用 Flutter 顶栏，独立于底栏液态玻璃。
+  static bool get useIosNativeTopBarBlur =>
+      const bool.fromEnvironment('JOTSY_IOS_NATIVE_TOP_BAR_BLUR') && isIOS;
 
   /// 系统身份验证（应用锁、上锁日记本）：local_auth 没有 Linux 实现。
   static bool get supportsDeviceAuth =>
@@ -52,49 +66,43 @@ abstract final class AppPlatform {
   /// 应用内下载并安装新版本：只有 Android 能把安装包交给系统安装器。
   static bool get supportsInAppInstall => isAndroid;
 
-  /// 自动定位与按坐标获取天气：定位解析与高德 / 和风密钥都只经 Android 通道
-  /// 提供，其他平台只能手动填写地点与天气。
-  static bool get supportsAutoLocation => isAndroid;
+  /// 前台定位与天气共用发布页入口；桌面只手动填写。实际定位、授权与
+  /// 天气配置由对应服务检查，设备拒绝授权不影响手动输入。
+  static bool get supportsAutoLocation => isMobile;
 
-  /// 录音：record 在 Windows 用系统 Media Foundation，可直接使用；Linux 的
-  /// record_linux 靠外部命令 `parecord`（PulseAudio / PipeWire 工具）采音、
-  /// `ffmpeg` 编码，许多发行版默认不装，启动时找不到命令只会抛 ProcessException，
-  /// 所以 Linux 按不支持处理。
-  static bool get supportsAudioRecording =>
-      isAndroid || isIOS || isWindows || isMacOS;
+  /// 无和风配置时，个人非商业构建可提供逐次确认的天气查询；公开构建默认关闭。
+  static bool get supportsPersonalWeather =>
+      isIOS && const bool.fromEnvironment('JOTSY_IOS_PERSONAL_WEATHER');
+
+  /// 录音：Windows 可用系统 Media Foundation。macOS Runner 缺少麦克风用途
+  /// 说明与音频输入授权，Linux 依赖发行版可能未安装的 `parecord` 与 `ffmpeg`。
+  static bool get supportsAudioRecording => isMobile || isWindows;
 
   /// 熄屏 / 切到后台继续录音（#251）：Android 经 microphone 类型的前台服务
-  /// （原生 `RecordingForegroundService`，后台应用没有它只能录到静音），桌面
-  /// 窗口最小化本来就不影响采音。iOS 没有配置后台音频模式，离开应用仍暂停。
-  static bool get supportsBackgroundRecording =>
-      isAndroid || isWindows || isMacOS;
+  /// （原生 `RecordingForegroundService`，后台应用没有它只能录到静音）。
+  /// Windows 窗口最小化不影响采音。iOS 只延续用户在前台开始的录音。
+  static bool get supportsBackgroundRecording => isMobile || isWindows;
 
-  /// 局域网同步：Android 与桌面都能开组播发现、监听端口。iOS 14+ 需要受限的
-  /// 组播权限（com.apple.developer.networking.multicast）与本地网络权限说明，
-  /// 本项目没有配置，所以不列入。
-  static bool get supportsLanSync =>
-      isAndroid || isLinux || isWindows || isMacOS;
+  /// iOS 仅在前台用已知地址连接，不申请组播授权或后台保活。
+  static bool get supportsLanSync => isMobile || isDesktop;
 
-  /// 扫码配对：mobile_scanner 没有 Linux / Windows 实现，桌面只负责显示二维码，
-  /// 由手机来扫。
+  static bool get supportsLanSyncDiscovery => isAndroid || isDesktop;
+
+  static bool get supportsLanSyncBackground => isAndroid || isDesktop;
+
+  /// 扫码配对只在 Android 接入；桌面可显示配对二维码供 Android 扫描。
   static bool get supportsQrScan => isAndroid;
 
-  /// 把 HEIF 系图片（HEIC / HEIF / AVIF）转成 JPEG：只有 Android 原生通道
-  /// （系统 ImageDecoder，Android 9+）。桌面的 Flutter 解码器不认这些格式，
-  /// 所以由手机在图片进库时转码、并修复已存的旧图（`heif_image_converter.dart`）。
-  static bool get supportsHeifToJpeg => isAndroid;
+  /// Android 9+ 的 ImageDecoder 和 iOS 的 ImageIO 在入库及旧图修复时
+  /// 将可解码的 HEIF 系图片转成 JPEG，桌面沿用兼容占位。
+  static bool get supportsHeifToJpeg => isMobile;
 
-  /// 存储管理里的压缩（图片重编码、视频转码）、视频元数据与缩略图、设备
-  /// 剩余空间：只有 Android 原生通道（系统 ImageDecoder、Media3 Transformer、
-  /// MediaMetadataRetriever、StatFs，见 `storage/media_compressor.dart`）。
-  /// 桌面替代：存储管理照常查看占用、删除与清理，不出现压缩入口，视频显示
-  /// 图标占位，不显示设备空间。
-  static bool get supportsMediaCompression => isAndroid;
+  /// 手机原生通道提供压缩、取帧、视频元数据及设备空间。桌面仍可查看
+  /// 应用占用、删除与清理，设备空间未知时不显示容量卡。
+  static bool get supportsMediaCompression => isMobile;
 
-  /// 正文里直接拍照 / 录像：只有 Android 原生通道（交给系统相机应用，
-  /// `diary_camera_capture_service.dart`）。桌面没有可调用的相机应用，iOS
-  /// 没有接这条通道，那里的图片 / 视频按钮仍直接打开选择器。
-  static bool get supportsCameraCapture => isAndroid;
+  /// 允许调用系统相机；无镜头、权限受限等情况由拍摄通道返回，保留相册入口。
+  static bool get supportsCameraCapture => isMobile;
 
   /// 文字选区菜单里的“分享”：手机上 share_plus 把选中的文字交给系统分享
   /// 面板。桌面不提供——Linux 没有系统分享，桌面的右键菜单按习惯只放剪切 /
@@ -159,10 +167,10 @@ abstract final class AppPlatform {
   /// 平台的启动层只铺底色、不画品牌图形，没什么可同步的。
   static bool get supportsLaunchSplashTheme => isAndroid;
 
-  /// 桌面小组件（Jetpack Glance + home_widget）：只做了 Android；iOS 需要另写
-  /// WidgetKit 扩展，桌面系统没有桌面小组件。不支持时设置里不出现入口，也
-  /// 不同步快照（docs/rules/home_widgets.md）。
+  /// 只有 Android 的数据小组件使用设置页与共享快照。
   static bool get supportsHomeWidgets => isAndroid;
+
+  static bool get supportsWidgetKitShortcuts => isIOS;
 
   /// 自定义数据存储位置（桌面端）：桌面应用支持将数据库、媒体与本机状态迁移
   /// 到用户指定的文件夹；手机版固定使用系统分配的沙盒文档目录。

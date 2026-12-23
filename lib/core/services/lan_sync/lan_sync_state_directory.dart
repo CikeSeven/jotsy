@@ -25,18 +25,21 @@ import 'lan_sync_network.dart';
 ///   应用备份，这里经 [appDataRootDirectory] 取得（桌面上它就是应用支持目录），
 ///   遵守“托管数据根目录只经它取得”的约定；`lan_sync/` 不在备份的媒体目录名单
 ///   里，也不会被应用自己的备份打包。
-/// - 其他平台（iOS 不支持局域网同步，仅为完整性）：应用支持目录。
+/// - iOS：原生排除备份的目录；旧 Runner 未提供通道时只使用不备份的缓存目录，
+///   缓存被系统清理后按新设备重新配对，不能回退到会随换机克隆的应用支持目录。
 ///
 /// 只供生产装配处（`lib/ui/lan_sync/providers/lan_sync_engine_assembly.dart`
 /// 的 `createAppLanSyncService`）调用；同步引擎各类一律由构造参数注入
 /// `stateDir`，测试传临时目录。
 Future<Directory> lanSyncStateDirectory({LanSyncNativeChannel? channel}) async {
   final Directory base;
-  if (AppPlatform.isAndroid) {
+  if (AppPlatform.isAndroid || AppPlatform.isIOS) {
     final noBackup = await (channel ?? LanSyncNativeChannel.instance)
         .noBackupDirectory();
     if (noBackup != null) {
       base = Directory(noBackup);
+    } else if (AppPlatform.isIOS) {
+      base = await getApplicationCacheDirectory();
     } else {
       debugPrint(
         'lanSyncStateDirectory: noBackupFilesDir unavailable, '

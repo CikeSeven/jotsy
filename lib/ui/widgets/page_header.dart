@@ -5,7 +5,50 @@ import '../../app/theme/app_spacing.dart';
 import '../../app/theme/expressive_motion.dart';
 import '../app_surface/widgets/app_page_backdrop.dart';
 import '../home/widgets/home_bar/home_top_bar_surface.dart';
+import 'expressive_menu/expressive_menu.dart';
+import 'floating_top_bar/floating_island.dart';
+import 'floating_top_bar/floating_island_button.dart';
+import 'glass/glass_reveal.dart';
+import 'glass/ios_liquid_glass_surface.dart';
 import 'launch_reveal.dart';
+
+/// 首页同侧操作作为一组交给 UIKit，不能编码时整组恢复原布局。系统菜单需要
+/// 完整的选项快照，Flutter 菜单则可以挂载自行维护选择状态的子页面。
+class HomeHeaderActions extends StatelessWidget {
+  const HomeHeaderActions({super.key, required this.buttons, this.fallback});
+
+  final List<FloatingIslandButton> Function(bool native) buttons;
+  final WidgetBuilder? fallback;
+
+  static Widget resolve(BuildContext context, Widget Function(bool) builder) =>
+      IosLiquidGlassScope.resolve(
+        context,
+        (enabled) =>
+            builder(enabled && !ExpressiveMenuSurface.solidOf(context)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    Widget original(BuildContext context) =>
+        fallback?.call(context) ??
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final button in buttons(false)) button.flutterButton(),
+          ],
+        );
+    return resolve(
+      context,
+      (native) => native
+          ? IosGlassButtons(
+              buttons: buttons(true),
+              back: false,
+              fallback: original,
+            )
+          : original(context),
+    );
+  }
+}
 
 /// 首页 Tab（日历、探索、待办）的顶栏：铺到状态栏的标题栏，作为页面 Stack 的直接
 /// 子项叠在内容之上（因此根节点必须是 [Positioned]）。
@@ -53,7 +96,7 @@ class PageHeader extends StatelessWidget {
   final Widget? titleChild;
 
   /// 页头内容（标题行与右侧按钮）的身份：变化时新旧内容交叉淡入
-  /// （`medium`），底板（实色 / 玻璃）不动——同一处页头换成另一套内容
+  /// （`medium`），原生模式只淡入标题，底板（实色 / 玻璃）不动——同一处页头换成另一套内容
   /// （如进入多选）时用；为 null 时直接换。
   final Object? contentKey;
 
@@ -74,6 +117,7 @@ class PageHeader extends StatelessWidget {
       left: 0,
       right: 0,
       child: HomeTopBarSurface(
+        fixedHeaderHeight: topSafeInset + contentHeight,
         // 实色顶栏：区域设了纯色背景时与背景同色，图片背景时仍是 surface。
         solidColor: AppPageBackdrop.solidBarColorOf(context),
         child: Column(
@@ -90,9 +134,26 @@ class PageHeader extends StatelessWidget {
                   AppSpacing.l,
                   AppSpacing.s,
                 ),
-                child: LaunchReveal(
-                  slot: LaunchRevealSlot.masthead,
-                  child: _switchContent(context, _buildTitleRow(context)),
+                child: HomeHeaderActions.resolve(
+                  context,
+                  // 原生按钮只跟随启动位移，不能放进整行的透明度层。
+                  (native) => native
+                      ? LaunchReveal.builder(
+                          slot: LaunchRevealSlot.masthead,
+                          builder: (context, opacity, child) =>
+                              GlassReveal(progress: opacity, child: child!),
+                          child: _buildTitleRow(
+                            context,
+                            switchTitleOnly: contentKey != null,
+                          ),
+                        )
+                      : LaunchReveal(
+                          slot: LaunchRevealSlot.masthead,
+                          child: _switchContent(
+                            context,
+                            _buildTitleRow(context),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -113,7 +174,7 @@ class PageHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildTitleRow(BuildContext context) {
+  Widget _buildTitleRow(BuildContext context, {bool switchTitleOnly = false}) {
     final style = titleStyleOf(context);
     final custom = titleChild;
     Widget text = custom == null
@@ -133,13 +194,14 @@ class PageHeader extends StatelessWidget {
     if (actions.isEmpty) {
       return Align(alignment: Alignment.centerLeft, child: text);
     }
+    // 让两种标题在各自的起始边对齐，再交叉淡入；右侧胶囊留在切换器外，
+    // 进出多选都复用同一个平台视图。
+    if (switchTitleOnly || onTitleTap != null || titleTrailing != null) {
+      text = Align(alignment: AlignmentDirectional.centerStart, child: text);
+    }
     return Row(
       children: <Widget>[
-        Expanded(
-          child: onTitleTap == null && titleTrailing == null
-              ? text
-              : Align(alignment: AlignmentDirectional.centerStart, child: text),
-        ),
+        Expanded(child: switchTitleOnly ? _switchContent(context, text) : text),
         ...actions,
       ],
     );

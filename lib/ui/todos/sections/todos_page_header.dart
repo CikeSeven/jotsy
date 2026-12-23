@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../widgets/animated_rolling_text.dart';
+import '../../widgets/floating_top_bar/floating_island_button.dart';
 import '../../widgets/page_header.dart';
 import '../../widgets/select_all_button.dart';
 import '../controllers/todo_navigation.dart';
@@ -19,13 +21,13 @@ import 'todos_page_menu.dart';
 /// 时朝 [titleDirection] 滑换（与列表的退场 / 入场同一方向）。
 ///
 /// 多选时（给了 [selection]）同一个页头换成“已选 N”、全选 / 取消全选与
-/// 退出（`xmark`）：底板不动，标题行与按钮交叉淡入（[PageHeader.contentKey]）。
+/// 退出（`xmark`）：底板不动，原生模式仅标题交叉淡入（[PageHeader.contentKey]）。
 ///
 /// 窄窗口（[narrow]，按页面实际可用宽度判断）标题后带 `angleDown`、整体可点
 /// 弹出视图面板（[onOpenViews]）；宽窗口有左栏，标题不带箭头、不可点。
 /// 右侧依次为：宽窗口外壳（没有全局 FAB）的“新待办”（无左栏时支持长按
 /// 弹出视图面板）、搜索、“更多”。
-class TodosPageHeader extends StatelessWidget {
+class TodosPageHeader extends ConsumerWidget {
   const TodosPageHeader({
     super.key,
     required this.view,
@@ -60,10 +62,20 @@ class TodosPageHeader extends StatelessWidget {
   final TodosHeaderSelection? selection;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final selection = this.selection;
     if (selection != null) {
+      final selectAll = SelectAllButton(
+        allSelected: selection.allSelected,
+        onPressed: selection.onToggleAll,
+      );
+      final close = FloatingIslandButton(
+        id: 'todoExitSelection',
+        tooltip: l10n.todoSelectionExit,
+        onPressed: selection.onClose,
+        icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
+      );
       return PageHeader(
         contentKey: #selection,
         title: l10n.todoSelectedCount(selection.count),
@@ -71,19 +83,29 @@ class TodosPageHeader extends StatelessWidget {
           l10n.todoSelectedCount(selection.count),
           number: selection.count,
         ),
-        actions: <Widget>[
-          SelectAllButton(
-            allSelected: selection.allSelected,
-            onPressed: selection.onToggleAll,
-          ),
-          IconButton(
-            tooltip: l10n.todoSelectionExit,
-            onPressed: selection.onClose,
-            icon: const FaIcon(FontAwesomeIcons.xmark, size: 18),
+        actions: [
+          HomeHeaderActions(
+            buttons: (_) => [selectAll.islandButton(context), close],
+            fallback: (_) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [selectAll, close.flutterButton()],
+            ),
           ),
         ],
       );
     }
+    final search = FloatingIslandButton(
+      id: 'todoSearch',
+      tooltip: l10n.todoSearchHint,
+      onPressed: () => unawaited(openTodoSearch(context)),
+      icon: const FaIcon(FontAwesomeIcons.magnifyingGlass, size: 18),
+    );
+    final menu = TodosPageMenu(
+      view: view,
+      settings: settings,
+      completedInView: completedInView,
+      list: list,
+    );
     return PageHeader(
       contentKey: #view,
       title: title,
@@ -97,23 +119,26 @@ class TodosPageHeader extends StatelessWidget {
           : null,
       onTitleTap: narrow ? onOpenViews : null,
       titleTooltip: narrow ? l10n.todoViewSheetTitle : null,
-      actions: <Widget>[
-        if (wideShell)
-          _TodoHeaderCreateButton(
-            onCreate: onCreate,
-            onOpenViews: narrow ? onOpenViews : null,
+      actions: [
+        // 中等宽窗口的新建还有长按切换视图的手势，不能只转换点按。
+        if (wideShell && narrow) ...[
+          _TodoHeaderCreateButton(onCreate: onCreate, onOpenViews: onOpenViews),
+          search.flutterButton(),
+          menu.button(context, ref, native: false).flutterButton(),
+        ] else
+          HomeHeaderActions(
+            buttons: (native) => [
+              if (wideShell)
+                FloatingIslandButton(
+                  id: 'todoCreate',
+                  tooltip: l10n.todoNew,
+                  onPressed: onCreate,
+                  icon: const FaIcon(FontAwesomeIcons.plus, size: 18),
+                ),
+              search,
+              menu.button(context, ref, native: native),
+            ],
           ),
-        IconButton(
-          tooltip: l10n.todoSearchHint,
-          onPressed: () => unawaited(openTodoSearch(context)),
-          icon: const FaIcon(FontAwesomeIcons.magnifyingGlass, size: 18),
-        ),
-        TodosPageMenu(
-          view: view,
-          settings: settings,
-          completedInView: completedInView,
-          list: list,
-        ),
       ],
     );
   }
@@ -125,22 +150,17 @@ class TodosPageHeader extends StatelessWidget {
 /// 有长按动作时把 Tooltip 设为 [TooltipTriggerMode.manual]，避免触控长按时
 /// 弹出残留的气泡（鼠标悬停仍照常显示提示）。
 class _TodoHeaderCreateButton extends StatelessWidget {
-  const _TodoHeaderCreateButton({required this.onCreate, this.onOpenViews});
+  const _TodoHeaderCreateButton({
+    required this.onCreate,
+    required this.onOpenViews,
+  });
 
   final VoidCallback onCreate;
-  final VoidCallback? onOpenViews;
+  final VoidCallback onOpenViews;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final openViews = onOpenViews;
-    if (openViews == null) {
-      return IconButton(
-        tooltip: l10n.todoNew,
-        onPressed: onCreate,
-        icon: const FaIcon(FontAwesomeIcons.plus, size: 18),
-      );
-    }
     return MergeSemantics(
       child: Semantics(
         onLongPressHint: l10n.todoViewSheetTitle,
@@ -153,7 +173,7 @@ class _TodoHeaderCreateButton extends StatelessWidget {
               if (Theme.of(context).platform == TargetPlatform.iOS) {
                 unawaited(HapticFeedback.mediumImpact());
               }
-              openViews();
+              onOpenViews();
             },
             child: IconButton(
               onPressed: onCreate,

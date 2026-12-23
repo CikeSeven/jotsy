@@ -210,6 +210,7 @@ part '../controllers/edit_diary_reading_actions.dart';
 part '../controllers/edit_diary_mind_map_flow.dart';
 part '../controllers/edit_diary_find_flow.dart';
 part '../controllers/edit_diary_source_flow.dart';
+part '../widgets/diary_reading_editor/diary_edit_pop_scope.dart';
 
 /// 日记编辑页。
 ///
@@ -324,6 +325,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   bool _syncingSourceText = false;
   bool _sourceImportLocked = false;
   _DiarySourceSnapshot? _sourceSnapshotCache;
+  // AI 面板还有独立的入场动画，iOS 材质切换换掉这一层时保留指令输入焦点。
+  late final _aiPanelSurfaceKey = AppPlatform.isIOS ? GlobalKey() : null;
   // 包住悬浮工具栏：颜色面板里的颜色代码输入框拿到焦点时，正文与标题都失焦，
   // 工具栏仍须留着（它的显示条件含“正在编辑”），否则输入框随之卸载。
   // 自身不可获得焦点，只用来判断焦点是否在工具栏内。
@@ -496,11 +499,12 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // ==================== 生命周期与保存状态 ====================
   bool _initialized = false;
   bool _saving = false;
+  ValueListenable<bool>? _backGesture;
   // 编辑已有日记是否手动保存（`DiaryEditPrefs`，见 EditDiaryPersistenceFlow）：
   // 打开时读入，设置中途切换（“更多 → 编辑器设置”）随之生效。
   bool _manualSave = false;
   // 手动保存成功后“保存”按钮短暂显示对勾（[_flashEditSaved]）。
-  bool _editSavedFlash = false;
+  final _editSavedFlash = ValueNotifier<bool>(false);
   Timer? _editSavedFlashTimer;
   // 新建模式对应的草稿（草稿表业务 id）：续写时取入口传入的 id，新建空白在
   // 第一次有内容写入时由数据库生成。草稿写入与发布后的删除都按它进行。
@@ -634,6 +638,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       (bool? previous, bool next) => _onManualSaveChanged(next),
     );
     _controller = EditDiaryController(this);
+    if (AppPlatform.isIOS && _isEditEntry) {
+      _controller._editAutoSave.confirmedSaved.addListener(
+        _guardSwipeInProgress,
+      );
+    }
     _imageCoverActions = (
       isCover: _controller.isBodyImageCover,
       onSetCover: _controller.setBodyImageCover,
@@ -680,6 +689,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (AppPlatform.isIOS && _isEditEntry) {
+      final gesture = Navigator.of(context).userGestureInProgressNotifier;
+      if (_backGesture != gesture) {
+        _backGesture?.removeListener(_guardSwipeInProgress);
+        _backGesture = gesture..addListener(_guardSwipeInProgress);
+      }
+    }
     _onRouteCurrentChanged(ModalRoute.isCurrentOf(context) ?? true);
     // 从新建按钮展开时（MorphPageRoute），返回时按此刻有没有写东西决定收回到
     // 草稿箱角标还是新建按钮（直接发表时为列表里的新卡片）。
@@ -705,6 +721,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     // 发布后草稿自动保存已关闭，这里不会把刚删除的草稿写回去。
     if (_isCreateEntry) unawaited(_controller.flushCreateDraft());
     _editSavedFlashTimer?.cancel();
+    _editSavedFlash.dispose();
     _aiTitleToken?.cancel();
     for (final token in _aiImageTokens.values) {
       token.cancel();
@@ -719,6 +736,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _readingExport.dispose();
     _routeEntranceWaiter.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    _backGesture?.removeListener(_guardSwipeInProgress);
+    _controller._editAutoSave.confirmedSaved.removeListener(
+      _guardSwipeInProgress,
+    );
     _controller.dispose();
     _titleController.removeListener(_controller.onCreateDraftInputChanged);
     _contentController.removeListener(_controller.onCreateDraftInputChanged);
@@ -796,9 +817,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   /// 计时只决定对勾停留多久，切换动画本身取 ExpressiveMotion。
   void _flashEditSaved() {
     _editSavedFlashTimer?.cancel();
-    setState(() => _editSavedFlash = true);
+    _editSavedFlash.value = true;
     _editSavedFlashTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) setState(() => _editSavedFlash = false);
+      _editSavedFlash.value = false;
     });
   }
 
@@ -1625,11 +1646,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final findCardShown = findOpen || _findExitPending;
     final showFloatingSlot = showFloatingToolbar || findCardShown;
     _floatingToolbarShown = showFloatingSlot;
-    // 悬浮工具栏、录音面板与元数据面板同属“工具栏”材质。玻璃时它们外面的
-    // 入场与淡出都改用 GlassReveal（见 ExpressiveEntrance.glass），不再套
-    // Opacity——透明度层里的玻璃采不到下面的正文。只影响外观，遮挡高度与
-    // 正文末尾占位不随材质变化。
-    final toolbarGlass = AppGlass.of(
+    // 外层与 AI 面板都含工具栏外壳；录音面板自绘 Flutter 材质，不能因
+    // 原生玻璃开关跳过它自己在经典模式下的淡入。
+    final toolbarGlass =
+        showFloatingSlot && DiaryFloatingToolbarSurface.usesGlass(context, ref);
+    final recordingGlass = AppGlass.of(
       context,
     ).isGlass(AppGlassComponent.toolbar);
     // 面板进度由 ValueNotifier 驱动，占位随之局部刷新，不触发整页重建。
@@ -1849,6 +1870,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           DiaryFloatingToolbarSurface(
+                                            allowNativeRow:
+                                                showFloatingToolbar &&
+                                                !findCardShown &&
+                                                !blockMode,
                                             // 工具栏与查找栏在同一张卡片里交叉
                                             // 淡化，卡片高度随外层补间。
                                             child: DiaryFloatingContentSwap(
@@ -1874,7 +1899,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                           if (_recordingPanelOpen) ...[
                                             const SizedBox(height: 8),
                                             ExpressiveEntrance(
-                                              glass: toolbarGlass,
+                                              glass: recordingGlass,
                                               child: _buildRecordingPanel(),
                                             ),
                                           ],
@@ -1936,31 +1961,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                       data: reading.resolved.theme,
                       child: Builder(builder: buildScaffold),
                     );
-              final isActive = DiaryEditActiveScope.isActiveOf(context);
-              // 根节点必须恒为 PopScope：若按 `_recordingPanelOpen` 在 Scaffold 与
-              // PopScope(Scaffold) 之间切换，根 widget 类型变化会销毁整棵子树，
-              // 连带 原生块编辑器、播放器与输入法连接一起重建。只用 canPop 表达差异。
-              return PopScope(
-                // 编辑模式返回时先补存最后一次输入，面板和录音仍优先收起；
-                // 新建模式设为“返回时直接发表”时同样先拦下（见上）。
-                // 换篇滑出中的离场页（!isActive）不再拦截也不处理系统返回，
-                // 保证只由当前编辑页决定是否弹确认框或出栈（#539）。
-                canPop:
-                    !isActive ||
-                    (!_isEditEntry &&
-                        !_bottomPanelOpen &&
-                        !publishOnLeave &&
-                        !_contentController.blockSelection.isActive &&
-                        !_findOpen),
-                onPopInvokedWithResult: (didPop, result) {
-                  if (!isActive) return;
-                  if (!didPop) {
-                    unawaited(_controller.attemptExit());
-                    return;
-                  }
-                  // 新建模式直接返回：补存防抖窗口里的输入，草稿静默留在草稿箱。
-                  if (_isCreateEntry) unawaited(_controller.flushCreateDraft());
-                },
+              return _buildExitScope(
+                context,
+                publishOnLeave: publishOnLeave,
                 // 桌面上 Esc 与顶栏返回按钮相同（补存、先收起面板与录音）；
                 // 手动保存时 Ctrl / ⌘ + S 与顶栏“保存”相同。页面快捷键包在
                 // DesktopPageKeys 外面：它自带一个 autofocus 的 Focus，正文
@@ -2221,6 +2224,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         child: body,
       );
 
+  FloatingIslandButton _buildPublishButton({required bool busy}) =>
+      FloatingIslandButton(
+        id: 'publish',
+        tooltip: context.l10n.autoT0136,
+        onPressed: busy ? null : _controller.openPublishPage,
+        icon: const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
+      );
+
   /// 把正文放到浮岛顶栏下面：阅读式版式见 [_wrapReadingIslands]；新建页
   /// （表单式）为返回岛 + [切换 · 发布 · 更多]（“更多”在最右侧），常驻、不随
   /// 滚动隐藏，没有标题胶囊（页头就是标题输入框）。
@@ -2254,16 +2265,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       contentMaxWidth: AppContentWidth.editor,
       statusBarColor: AppPageBackdrop.solidBarColorOf(context),
       leading: FloatingBackIsland(onPressed: _controller.attemptExit),
-      trailing: FloatingActionIsland(
-        children: <Widget>[
+      trailing: FloatingActionIsland.buttons(
+        buttons: <FloatingIslandButton>[
           _buildSourceModeToggleButton(),
           if (widget.entryMode == EditDiaryEntryMode.create)
-            IconButton(
-              tooltip: l10n.autoT0136,
-              onPressed: busy ? null : _controller.openPublishPage,
-              icon: const FaIcon(FontAwesomeIcons.paperPlane, size: 16),
-            ),
-          ExpressiveMenuButton(
+            _buildPublishButton(busy: busy),
+          FloatingIslandButton.menu(
+            id: 'editorMore',
             tooltip: l10n.diaryEditorMoreActions,
             icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 16),
             items: _createMoreItems(
@@ -2361,6 +2369,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final l10n = context.l10n;
     final prefs = ref.watch(aiPreferencesProvider);
     return DiaryFloatingToolbarSurface(
+      key: _aiPanelSurfaceKey,
       child: DiaryAiWritingPanel(
         session: session,
         actions: aiWritingActions(l10n, l10n, prefs),

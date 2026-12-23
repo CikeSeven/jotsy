@@ -16,6 +16,11 @@ final homeWidgetGatewayProvider = Provider<HomeWidgetGateway?>((Ref ref) {
   return PluginHomeWidgetGateway();
 });
 
+final homeWidgetLaunchGatewayProvider = Provider<HomeWidgetGateway?>((ref) {
+  if (AppPlatform.supportsWidgetKitShortcuts) return PluginHomeWidgetGateway();
+  return ref.watch(homeWidgetGatewayProvider);
+});
+
 /// 小组件设置。同步 Notifier：设置就绪前为空设置；小组件页与工作室写入后
 /// 经 raw notifier 推过来，按编码结果去重。
 final homeWidgetSettingsProvider =

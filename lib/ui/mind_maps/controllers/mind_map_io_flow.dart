@@ -11,7 +11,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
@@ -22,6 +21,7 @@ import '../../../core/services/mind_map_io/mind_map_file_formats.dart';
 import '../../../core/services/mind_map_io/mind_map_markdown_io.dart';
 import '../../../core/services/mind_map_io/mind_map_xml_formats.dart';
 import '../../../core/services/mind_map_io/mind_map_xmind_io.dart';
+import '../../../core/services/system_share.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_truncate.dart';
 import '../../diaries/export/diary_export_format.dart';
@@ -247,8 +247,9 @@ Future<void> exportMindMap(
   BuildContext context,
   MindMapDocument document,
   MindMapExportKind kind,
-  MindMapDelivery delivery,
-) async {
+  MindMapDelivery delivery, {
+  ShareAnchor? anchor,
+}) async {
   final l10n = context.l10n;
   final fileName = mindMapExportFileName(l10n, document, kind);
   File? staged;
@@ -271,9 +272,11 @@ Future<void> exportMindMap(
         if (context.mounted) _hint(context, l10n.mindMapExportSavedGallery);
       case MindMapDelivery.share:
         staged = await _stage(bytes, fileName);
-        await Share.shareXFiles(<XFile>[
-          XFile(staged.path, mimeType: kind.mimeType),
-        ]);
+        if (!context.mounted) return;
+        await SystemShare.send(
+          anchor: anchor ?? ShareAnchor.capture(context),
+          files: <XFile>[XFile(staged.path, mimeType: kind.mimeType)],
+        );
         staged = null;
       case MindMapDelivery.save:
         staged = await _stage(bytes, fileName);

@@ -15,7 +15,18 @@ part of 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 ///   分享导出、AI 回应与删除都不写库，只等进行中的保存（[settleEditAutoSave]），
 ///   未保存的修改留在页面上，分享导出的是上次保存的版本。
 extension EditDiaryPersistenceFlow on EditDiaryController {
+  // 刚切到源码时仍是同一份正文，只有改过的源码才贡献额外的输入版本。
+  (String, int, String?) get _editInput {
+    final source = _state._sourceMode ? _state._sourceController.text : null;
+    return (
+      _state._titleController.text,
+      _state._contentController.revision,
+      source == _state._sourceSession?.initialText ? null : source,
+    );
+  }
+
   void initializeEditAutoSave() {
+    if (AppPlatform.isIOS) _lastEditInput = _editInput;
     _editAutoSave.initialize(_captureEditSnapshot());
   }
 

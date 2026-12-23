@@ -286,17 +286,34 @@ void main() {
       prefs: <String, Object>{'app.settings.app_features': '{"comments":true}'},
       size: const Size(1200, 1600),
     );
+    final preview = find.ancestor(
+      of: find.byType(ExploreContentView),
+      matching: find.byType(Scrollable),
+    );
+    Future<void> revealComments() async {
+      await tester.scrollUntilVisible(
+        find.byType(ExploreCommentsCard),
+        600,
+        scrollable: preview,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(ExploreCommentsCard, skipOffstage: false), findsNothing);
+    await revealComments();
     // 我的数据：没有留言，卡片为空态。
     expect(find.byType(ExploreCommentsCard), findsOneWidget);
     expect(find.text(l10n.exploreCommentsEmpty), findsOneWidget);
 
     await tester.tap(find.text(l10n.exploreLayoutPreviewSample));
     await tester.pumpAndSettle();
+    await revealComments();
     expect(find.text(l10n.exploreCommentsEmpty), findsNothing);
     expect(find.text(l10n.exploreSampleComment), findsWidgets);
 
     await tester.tap(find.text(l10n.exploreLayoutPreviewMine));
     await tester.pumpAndSettle();
+    await revealComments();
     expect(find.text(l10n.exploreCommentsEmpty), findsOneWidget);
     expect(find.text(l10n.exploreSampleComment), findsNothing);
   });

@@ -25,8 +25,8 @@ import 'outer_shadow_painter.dart';
 ///   会从底下透出来，把表面中间压暗。
 /// - 底色由一层 canvas 类型的 [Material] 画出，因此内容里的 InkWell 水波纹
 ///   可以直接画在玻璃上。
-/// - 自上而下渐变（[fadeToBottom]）时底色改由 [GlassBottomFadePainter] 画，
-///   且不与其他玻璃共用背景读取，见该字段的说明。
+/// - 自上而下渐变（[fadeToBottom]）时默认由 [GlassBottomFadePainter] 画底色，
+///   也可由 [fadingBackdropBuilder] 提供原生材质。
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -41,7 +41,9 @@ class GlassSurface extends StatelessWidget {
     this.shadowColor,
     this.progress = 1,
     this.fadeToBottom,
+    this.fadingBackdropBuilder,
     this.fadeFraction = GlassBottomFadePainter.defaultFadeFraction,
+    this.clipForeground = true,
     this.extendAbove = 0,
     this.extendAboveVisible,
     this.grouped = false,
@@ -122,11 +124,19 @@ class GlassSurface extends StatelessWidget {
   /// 只适合直角、不画描边与投影的表面（顶栏）。
   final bool? fadeToBottom;
 
+  /// 渐隐且启用模糊时，用平台材质同时绘制底色和模糊。只替换背景槽，
+  /// 切换分隔线或高对比度时，前景内容仍在原位置。
+  final Widget Function(Color fill, double fadeFraction)? fadingBackdropBuilder;
+
   /// 自下缘往上量的渐变高度占比（范围 `(0, 1]`，默认
   /// [GlassBottomFadePainter.defaultFadeFraction]）：首页顶栏保留上半截完整、
   /// 下半截淡出（0.5）；浮岛顶栏状态栏渐隐带设为 1，不保留上半截实段，从最上缘
   /// 即开始平滑淡出。只用于渐变结构（[fadeToBottom] 非 null）。
   final double fadeFraction;
+
+  /// 原生按钮的投影和按压效果需要越过栏底。背景模糊仍须裁在栏内，
+  /// 因此非分层结构只允许无模糊的直角栏放开裁切。
+  final bool clipForeground;
 
   /// 玻璃越过表面的上缘再往上铺多高（只画、不占布局、不接点按）：一条
   /// 顶栏由上下几片拼成时（日记页：刊头 + 钉住的标签栏），整条栏只用最下面
@@ -196,28 +206,20 @@ class GlassSurface extends StatelessWidget {
         child: content,
       );
     }
-    // 始终保留 BackdropFilter 节点、只切换 enabled：增删节点会让内容整棵
+    // 包着内容时始终保留 BackdropFilter、只切换 enabled：增删节点会让内容整棵
     // 重建，丢掉焦点、滚动位置与水波纹。
     // 内容玻璃有预模糊背景可取样时不开背景模糊（见 [backdropSample]）；
     // 渐变结构不取样（它叠在内容上，模糊的是会滚动的内容）。
     final sampleSlot = backdropKey != null && fadeToBottom == null;
     final sample = sampleSlot ? backdropSample : null;
     final enabled = blur && t > 0 && blurSigma > 0 && sample == null;
-    final sigma = blurSigma * t;
-    final blurFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
-    final saturate = 1 + (saturation - 1) * t;
-    // 先模糊再提饱和度：一次背景读取里完成，不多一层离屏。
-    final filter = saturate == 1
-        ? blurFilter
-        : ImageFilter.compose(
-            outer: ColorFilter.matrix(
-              GlassBackdropBlurCache.saturationMatrix(saturate),
-            ),
-            inner: blurFilter,
-          );
     final fade = fadeToBottom;
     final Widget glass;
     if (fade == null) {
+      final clip =
+          clipForeground || enabled || borderRadius != BorderRadius.zero
+          ? Clip.antiAlias
+          : Clip.none;
       final surface = Material(
         type: MaterialType.canvas,
         color: _scaled(fill, t),
@@ -230,14 +232,15 @@ class GlassSurface extends StatelessWidget {
               ? BorderSide.none
               : side.copyWith(color: _scaled(side.color, t)),
         ),
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: clip,
         child: content,
       );
       glass = ClipRRect(
         borderRadius: borderRadius,
+        clipBehavior: clip,
         child: _backdrop(
           enabled: enabled,
-          filter: filter,
+          strength: t,
           shared: true,
           child: sampleSlot
               ? Stack(
@@ -262,9 +265,8 @@ class GlassSurface extends StatelessWidget {
     } else {
       glass = _layeredGlass(
         fading: fade,
-        fill: _scaled(fill, t),
+        strength: t,
         enabled: enabled,
-        filter: filter,
         content: content,
       );
     }
@@ -287,10 +289,22 @@ class GlassSurface extends StatelessWidget {
   /// 切换时节点不重建。
   Widget _backdrop({
     required bool enabled,
-    required ImageFilter filter,
+    required double strength,
     required bool shared,
     required Widget child,
   }) {
+    final sigma = blurSigma * strength;
+    final blurFilter = ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
+    final saturate = 1 + (saturation - 1) * strength;
+    // 先模糊再提饱和度：一次背景读取里完成，不多一层离屏。
+    final filter = saturate == 1
+        ? blurFilter
+        : ImageFilter.compose(
+            outer: ColorFilter.matrix(
+              GlassBackdropBlurCache.saturationMatrix(saturate),
+            ),
+            inner: blurFilter,
+          );
     if (shared && grouped) {
       return BackdropFilter.grouped(
         enabled: enabled,
@@ -313,19 +327,40 @@ class GlassSurface extends StatelessWidget {
   ///   之外，点按本来也落不到 Stack 的范围之外，往上铺的那截不挡上面那片的
   ///   内容；
   /// - 内容外包一层透明 Material 接住水波纹与悬停高亮（没有它，墨迹会画到
-  ///   更外层、被玻璃盖住的 Material 上），并按表面裁切，与不渐变时一样；
+  ///   更外层、被玻璃盖住的 Material 上），默认按表面裁切；
   /// - Stack 用 passthrough：把外面的约束原样交给内容，表面的大小与不渐变
   ///   时相同。
   ///
   /// [fading] 为 false（不渐变、只是保留结构）时底色均匀，背景读取照常
-  /// 共用；树结构与渐变时完全相同。
+  /// 共用，前景结构与渐变时相同。
   Widget _layeredGlass({
     required bool fading,
-    required Color fill,
+    required double strength,
     required bool enabled,
-    required ImageFilter filter,
     required Widget content,
   }) {
+    final tint = _scaled(fill, strength);
+    final nativeBackdrop = fading && enabled
+        ? fadingBackdropBuilder?.call(tint, fadeFraction)
+        : null;
+    final backdrop =
+        nativeBackdrop ??
+        _backdrop(
+          enabled: enabled,
+          strength: strength,
+          shared: !fading,
+          child: CustomPaint(
+            painter: GlassBottomFadePainter(
+              fade: fading,
+              fill: tint,
+              eraseBackdrop: enabled && fading,
+              fadeFraction: fadeFraction,
+              overhang: extendAbove,
+              visibleOverhang: extendAboveVisible,
+            ),
+            child: const SizedBox.expand(),
+          ),
+        );
     return Stack(
       clipBehavior: Clip.none,
       fit: StackFit.passthrough,
@@ -335,28 +370,10 @@ class GlassSurface extends StatelessWidget {
           top: -extendAbove,
           right: 0,
           bottom: 0,
-          child: IgnorePointer(
-            child: ClipRect(
-              child: _backdrop(
-                enabled: enabled,
-                filter: filter,
-                shared: !fading,
-                child: CustomPaint(
-                  painter: GlassBottomFadePainter(
-                    fade: fading,
-                    fill: fill,
-                    eraseBackdrop: enabled && fading,
-                    fadeFraction: fadeFraction,
-                    overhang: extendAbove,
-                    visibleOverhang: extendAboveVisible,
-                  ),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-            ),
-          ),
+          child: IgnorePointer(child: ClipRect(child: backdrop)),
         ),
         ClipRect(
+          clipBehavior: clipForeground ? Clip.hardEdge : Clip.none,
           child: Material(
             type: MaterialType.transparency,
             animationDuration: Duration.zero,

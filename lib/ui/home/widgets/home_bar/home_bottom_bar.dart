@@ -7,6 +7,7 @@ import '../../models/home_bar_style/home_bar_metrics.dart';
 import '../../models/home_bar_style/home_bar_resolved_style.dart';
 import 'home_floating_bar.dart';
 import 'home_nav_bar.dart';
+import 'ios_native_home_bottom_bar.dart';
 
 /// 首页 `Scaffold.bottomNavigationBar` 槽位里的底栏：居中悬浮的玻璃胶囊，
 /// 并负责启动编排与“滚动时隐藏”的位移。
@@ -33,6 +34,7 @@ class HomeBottomBar extends StatelessWidget {
     required this.style,
     this.position,
     this.inlineAction,
+    this.nativeInlineAction,
     this.showInlineAction = false,
     this.hidden = false,
   });
@@ -46,6 +48,7 @@ class HomeBottomBar extends StatelessWidget {
   final HomeBarResolvedStyle style;
   final ValueListenable<double>? position;
   final Widget? inlineAction;
+  final IosNativeInlineActionSpec? nativeInlineAction;
   final bool showInlineAction;
   final bool hidden;
 
@@ -55,11 +58,34 @@ class HomeBottomBar extends StatelessWidget {
     BuildContext context,
     HomeBarResolvedStyle style,
   ) =>
-      style.barHeight +
+      (style.useNativeBottomBar
+          ? IosNativeHomeBottomBar.viewHeight
+          : style.barHeight) +
       style.bottomSpace(MediaQuery.viewPaddingOf(context).bottom);
 
   @override
   Widget build(BuildContext context) {
+    if (style.useNativeBottomBar) {
+      // UIKit 长按透镜会越过按钮下缘。把底部留白纳入平台视图的合成范围，
+      // 让 Flutter 弹层能盖住越界部分；胶囊的位置和命中轮廓不变。
+      final slotExtent = floatingSlotExtent(context, style);
+      return _HomeBarSlide(
+        offset: hidden ? slotExtent + hiddenShadowAllowance : 0,
+        child: LaunchReveal.builder(
+          slot: LaunchRevealSlot.navigation,
+          builder: (context, _, child) => child!,
+          child: IosNativeHomeBottomBar(
+            slotExtent: slotExtent,
+            items: items,
+            selectedIndex: selectedIndex,
+            onTap: onTap,
+            labelMode: style.labelMode,
+            inlineAction: nativeInlineAction,
+            hidden: hidden,
+          ),
+        ),
+      );
+    }
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final bottomSpace = style.bottomSpace(bottomInset);
     final hiddenOffset = style.barHeight + bottomSpace + hiddenShadowAllowance;

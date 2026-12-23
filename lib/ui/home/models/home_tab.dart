@@ -41,6 +41,15 @@ enum HomeTab {
     HomeTab.settings => FontAwesomeIcons.gear,
   };
 
+  /// iOS 原生底栏使用的 SF Symbol。
+  String get iosSymbolName => switch (this) {
+    HomeTab.diaries => 'list.bullet.rectangle.fill',
+    HomeTab.todos => 'checkmark.square.fill',
+    HomeTab.calendar => 'calendar',
+    HomeTab.explore => 'safari.fill',
+    HomeTab.settings => 'gearshape.fill',
+  };
+
   /// 是否有首页的“新建”FAB（玻璃底栏时为并排按钮）：日记页新建日记，
   /// 待办页新建待办；其余 Tab 没有。
   bool get hasCreateFab => this == HomeTab.diaries || this == HomeTab.todos;

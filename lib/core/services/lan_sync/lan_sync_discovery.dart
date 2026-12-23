@@ -769,8 +769,10 @@ class LanSyncDiscovery {
     for (final sender in _senders.values) {
       for (final address in <InternetAddress>[
         sender.broadcast,
-        _limitedBroadcast,
-        if (joinMulticast) kLanSyncMulticastGroup,
+        if (!sender.socket.address.isLoopback) ...[
+          _limitedBroadcast,
+          if (joinMulticast) kLanSyncMulticastGroup,
+        ],
       ]) {
         _send(bytes, address, port, via: sender);
       }

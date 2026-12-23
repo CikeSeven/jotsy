@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_memory_manager.dart';
@@ -14,6 +13,7 @@ import '../../../core/services/app_platform.dart';
 import '../../../core/services/backup_file_save_service.dart';
 import '../../../core/services/data_archive_service.dart';
 import '../../../core/services/diary_typography.dart';
+import '../../../core/services/system_share.dart';
 import '../export/diary_export_book.dart';
 import '../export/diary_export_code.dart';
 import '../export/diary_export_docx.dart';
@@ -107,10 +107,9 @@ class DiaryExportController {
     this._cacheDirectory = getTemporaryDirectory,
     this._now = DateTime.now,
     this._saveFile = BackupFileSaveService.saveFile,
-    DiaryExportFileSharer? shareFile,
+    this._shareFile,
   }) : _createMediaLibrary = createMediaLibrary ?? DiaryExportMediaLibrary.new,
-       _loadBodyFont = loadBodyFont ?? _noBodyFont,
-       _shareFile = shareFile ?? _shareWithSystemSheet;
+       _loadBodyFont = loadBodyFont ?? _noBodyFont;
 
   static const String stagingDirectoryName = 'diary_export';
 
@@ -122,7 +121,7 @@ class DiaryExportController {
   final Future<Directory> Function() _cacheDirectory;
   final DateTime Function() _now;
   final DiaryExportFileSaver _saveFile;
-  final DiaryExportFileSharer _shareFile;
+  final DiaryExportFileSharer? _shareFile;
 
   /// 导入字体文件可达十几 MB，同一个控制器内只读一次（仅 PDF 嵌入时加载字节）。
   Future<DiaryExportFont?>? _bodyFont;
@@ -463,8 +462,24 @@ class DiaryExportController {
   }
 
   /// 交给系统分享面板；暂存留到下次导出时清理（见类注释）。
-  Future<void> share(DiaryExportArtifact artifact) =>
-      _shareFile(artifact.file, mimeType: artifact.mimeType);
+  /// iOS 取消时返回 false，调用方不展示导出完成提示。
+  Future<bool> share(
+    DiaryExportArtifact artifact, {
+    ShareAnchor? anchor,
+  }) async {
+    final share = _shareFile;
+    if (share != null) {
+      await share(artifact.file, mimeType: artifact.mimeType);
+      return true;
+    }
+    if (!AppPlatform.supportsSystemFileShare) {
+      throw UnsupportedError('System share is unavailable on this platform');
+    }
+    return SystemShare.send(
+      anchor: anchor,
+      files: <XFile>[XFile(artifact.file.path, mimeType: artifact.mimeType)],
+    );
+  }
 
   Future<Directory> _prepareStaging() async {
     final root = Directory(
@@ -593,16 +608,5 @@ class DiaryExportController {
     } on FileSystemException {
       // 系统会回收缓存目录；清理失败不应把已完成的导出报告为失败。
     }
-  }
-
-  static Future<void> _shareWithSystemSheet(
-    File file, {
-    required String mimeType,
-  }) async {
-    // Linux 的 share_plus 没有实现文件分享：导出面板不提供“分享”，这里兜底。
-    if (!AppPlatform.supportsSystemFileShare) {
-      throw UnsupportedError('System share is unavailable on this platform');
-    }
-    await Share.shareXFiles(<XFile>[XFile(file.path, mimeType: mimeType)]);
   }
 }

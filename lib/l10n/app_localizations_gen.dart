@@ -2532,10 +2532,10 @@ abstract class AppLocalizations {
   /// **'AMap Web API key missing, please configure amap.web.api.key'**
   String get autoT0204;
 
-  /// Auto-generated metadata for autoT0205.
+  /// Hint when the app was built without a weather provider.
   ///
   /// In en, this message translates to:
-  /// **'QWeather key missing, please configure qweather.api_key'**
+  /// **'Weather lookup isn’t configured in this build. You can still enter it manually.'**
   String get autoT0205;
 
   /// Auto-generated metadata for autoT0206.
@@ -14064,6 +14064,36 @@ abstract class AppLocalizations {
   /// **'Save {color} to my colors'**
   String diaryColorPanelKeepColor(String color);
 
+  /// Device appearance switch for native iOS Liquid Glass components.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS Liquid Glass'**
+  String get settingsIosLiquidGlass;
+
+  /// Explains which controls and overlays use the iOS system style and how to restore tab bar customization.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the iOS style for the tab bar, create button, top bar buttons, floating toolbars, and supported sheets, dialogs, and menus. Turn this off to restore all tab bar customization options.'**
+  String get settingsIosLiquidGlassHint;
+
+  /// Shown if the device could not save the Liquid Glass preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the Liquid Glass setting. Try again.'**
+  String get settingsIosLiquidGlassSaveFailed;
+
+  /// Section heading for glass settings that apply only to the home top bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Top bar glass'**
+  String get homeBarStyleTopBarGlass;
+
+  /// Section heading for the native home tab bar options.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab bar'**
+  String get homeBarStyleBottomBar;
+
   /// Navigation bar style settings: page title and appearance entry title.
   ///
   /// In en, this message translates to:
@@ -18233,6 +18263,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show QR code'**
   String get lanSyncShowQr;
+
+  /// Pairing options on devices without automatic discovery or background LAN sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Jotsy in the foreground to sync. Enter the other device’s address to pair, or scan this device’s QR code from Android.'**
+  String get lanSyncManualOnlyHint;
 
   /// Button and sheet title: connect by typing the other device's address.
   ///
@@ -35048,7 +35084,7 @@ abstract class AppLocalizations {
   /// Third privacy promise description
   ///
   /// In en, this message translates to:
-  /// **'Microphone, location, photos, and notifications are requested only the first time you use them.'**
+  /// **'Camera, microphone, location, photos and notifications are requested only when you first need them.'**
   String get onboardingPromisePermDesc;
 
   /// Footer note below the privacy promise card
@@ -35198,7 +35234,7 @@ abstract class AppLocalizations {
   /// Privacy Policy sheet section 4 body
   ///
   /// In en, this message translates to:
-  /// **'Microphone is used only while recording; location only when automatic location & weather is used; photos and files only for items you pick to insert or import; notifications only for your to-do reminders and focus timer.'**
+  /// **'The camera is used when you take photos, record videos or scan a pairing code. The microphone records voice notes and video sound. Location is used only with automatic location and weather enabled. Photos and files are accessed when you select them. Notifications are for reminders and focus sessions.'**
   String get onboardingPrivacySec4Body;
 
   /// Privacy Policy sheet section 5 title
@@ -41564,6 +41600,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Navigation'**
   String get mcpToolGroupNavigation;
+
+  /// Title of the one-time approximate weather consent prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up the weather here?'**
+  String get weatherOnceTitle;
+
+  /// Purpose, coordinate precision and weather data attribution for an optional lookup.
+  ///
+  /// In en, this message translates to:
+  /// **'For this request only, Jotsy will send the selected latitude and longitude rounded to one decimal place to Open-Meteo. No address or diary text is sent. Weather data: Open-Meteo (open-meteo.com, CC BY 4.0).'**
+  String get weatherOncePurpose;
+
+  /// Confirm one weather request without saving consent.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up once'**
+  String get weatherOnceAllow;
+
+  /// Localized sky condition from the current weather code.
+  ///
+  /// In en, this message translates to:
+  /// **'{condition, select, clear{Clear} cloudy{Partly cloudy} overcast{Overcast} fog{Fog} drizzle{Drizzle} rain{Rain} freezing{Freezing rain} snow{Snow} showers{Showers} storm{Thunderstorm} other{Current weather}}'**
+  String weatherCondition(String condition);
 
   /// Diagnostic log recording in Settings > About. Diagnostic logs
   ///

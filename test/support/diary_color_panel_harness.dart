@@ -1,6 +1,7 @@
 import 'diary_content_test_helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
+import 'package:node_diary/core/services/diary_media_storage_service.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:flutter/services.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as quill;
@@ -10,6 +11,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/models/diary_saved_colors.dart';
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_floating_find_transitions.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_mobile_toolbar.dart';
 
 import 'expressive_test_theme.dart';
@@ -90,12 +93,28 @@ Future<void> loadColorPanelFonts() async {
   await loader.load();
 }
 
+/// 复用编辑页的入场层，确保材质变化跨过外壳后仍保留面板与输入焦点。
+Widget withDiaryToolbarPresence(Widget toolbar) => Consumer(
+  builder: (context, ref, child) => DiaryFloatingPresence(
+    glass: DiaryFloatingToolbarSurface.usesGlass(context, ref),
+    visible: true,
+    child: DiaryFloatingToolbarSurface(child: child!),
+  ),
+  child: toolbar,
+);
+
 Future<ColorPanelHarness> pumpColorPanel(
   WidgetTester tester, {
   DiaryEditorController? controller,
   double screenWidth = 360,
+  Brightness brightness = Brightness.light,
+  Widget Function(Widget toolbar)? wrapToolbar,
   List<DiaryToolbarItem> order = colorFirstToolbarOrder,
+  Set<DiaryToolbarItem> hiddenItems = const {},
+  DiaryToolbarSize size = DiaryToolbarSize.standard,
   bool recordingOpen = false,
+  ValueChanged<DiaryMediaKind>? onMediaPressed,
+  ValueChanged<DiaryMediaKind>? onCameraPressed,
   Locale locale = const Locale('zh'),
   DiarySavedColors savedColors = DiarySavedColors.empty,
   ColorPanelHarness? reuse,
@@ -116,6 +135,22 @@ Future<ColorPanelHarness> pumpColorPanel(
     addTearDown(harness.editorFocus.dispose);
     addTearDown(harness.saved.dispose);
   }
+  final toolbar = ValueListenableBuilder<DiarySavedColors>(
+    valueListenable: harness.saved,
+    builder: (BuildContext context, DiarySavedColors saved, Widget? _) =>
+        DiaryFloatingToolbar(
+          controller: harness.controller,
+          order: order,
+          hiddenItems: hiddenItems,
+          size: size,
+          recordingOpen: recordingOpen,
+          onMediaPressed: onMediaPressed,
+          onCameraPressed: onCameraPressed,
+          onPanelExtentChanged: harness.extents.add,
+          savedColors: saved,
+          onEditSavedColors: harness.edit,
+        ),
+  );
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -124,7 +159,7 @@ Future<ColorPanelHarness> pumpColorPanel(
         ),
       ],
       child: MaterialApp(
-        theme: expressiveTestTheme(Brightness.light),
+        theme: expressiveTestTheme(brightness),
         locale: locale,
         navigatorObservers: <NavigatorObserver>[harness.routes],
         localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -148,22 +183,7 @@ Future<ColorPanelHarness> pumpColorPanel(
                 padding: const EdgeInsets.symmetric(
                   horizontal: kDiaryFloatingToolbarInset,
                 ),
-                child: ValueListenableBuilder<DiarySavedColors>(
-                  valueListenable: harness.saved,
-                  builder:
-                      (
-                        BuildContext context,
-                        DiarySavedColors saved,
-                        Widget? _,
-                      ) => DiaryFloatingToolbar(
-                        controller: harness.controller,
-                        order: order,
-                        recordingOpen: recordingOpen,
-                        onPanelExtentChanged: harness.extents.add,
-                        savedColors: saved,
-                        onEditSavedColors: harness.edit,
-                      ),
-                ),
+                child: wrapToolbar?.call(toolbar) ?? toolbar,
               ),
             ],
           ),

@@ -42,6 +42,22 @@ class QWeatherWeatherService {
       );
     }
 
+    if (!config.isValid) {
+      throw const QWeatherException(
+        type: QWeatherErrorType.invalidHost,
+        message: 'Invalid QWeather API host.',
+      );
+    }
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude.abs() > 90 ||
+        longitude.abs() > 180) {
+      throw const QWeatherException(
+        type: QWeatherErrorType.parseError,
+        message: 'Invalid weather coordinates.',
+      );
+    }
+
     final normalizedLanguage = _qweatherLanguage(languageCode);
     final cacheKey = _QWeatherCacheKey(
       host: host,
@@ -99,79 +115,57 @@ class QWeatherWeatherService {
 
     final client = HttpClient();
     try {
-      final response = await AppDiagnostics.request(
-        HttpService.weather,
-        'GET',
-        () async {
-          final request = await client.getUrl(uri).timeout(_timeout);
-          return request.close().timeout(_timeout);
-        },
-      );
-      final body = await response.transform(utf8.decoder).join();
+      // 同一超时覆盖连接、响应头和正文，离线或正文断流都能释放按钮。
+      // 不跟随跨站跳转，也不把响应中的原始错误或 URL 交给上层日志。
+      final (status, body) = await (() async {
+        final response = await AppDiagnostics.request(
+          HttpService.weather,
+          'GET',
+          () async {
+            final request = await client.getUrl(uri);
+            request.followRedirects = false;
+            return request.close();
+          },
+        );
+        return (
+          response.statusCode,
+          await response.transform(utf8.decoder).join(),
+        );
+      })().timeout(_timeout);
       final decoded = _decodeJson(body);
 
-      if (response.statusCode != HttpStatus.ok) {
-        _throwHttpError(decoded, response.statusCode);
+      if (status != HttpStatus.ok) {
+        _throwHttpError(decoded, status);
       }
 
       final code = decoded['code']?.toString();
       if (code != '200') {
-        throw QWeatherException(
+        throw const QWeatherException(
           type: QWeatherErrorType.apiError,
-          message: '和风天气接口返回错误（code: ${code ?? 'unknown'}）',
+          message: 'QWeather rejected request.',
         );
       }
 
-      final now = decoded['now'];
-      if (now is! Map) {
-        throw const QWeatherException(
-          type: QWeatherErrorType.parseError,
-          message: '天气数据格式异常（缺少 now 字段）',
-        );
-      }
-
-      final weatherText = now['text']?.toString().trim();
-      final temp = now['temp']?.toString().trim();
-      final weatherIconCode = now['icon']?.toString().trim();
-      if (weatherText == null ||
-          weatherText.isEmpty ||
-          temp == null ||
-          temp.isEmpty) {
-        throw const QWeatherException(
-          type: QWeatherErrorType.parseError,
-          message: '天气数据缺少关键字段',
-        );
-      }
-
-      final result = QWeatherNow(
-        weatherText: weatherText,
-        temperatureCelsius: temp,
-        iconCode: (weatherIconCode == null || weatherIconCode.isEmpty)
-            ? null
-            : weatherIconCode,
-      );
+      final result = QWeatherNow._fromJson(decoded['now']);
       _cache[cacheKey] = _QWeatherCacheEntry(
         now: result,
         expiresAt: DateTime.now().add(_cacheTtl),
       );
       return result;
-    } on TimeoutException catch (error) {
-      throw QWeatherException(
+    } on TimeoutException {
+      throw const QWeatherException(
         type: QWeatherErrorType.network,
         message: '天气请求超时，请稍后重试',
-        cause: error,
       );
-    } on SocketException catch (error) {
-      throw QWeatherException(
+    } on IOException {
+      throw const QWeatherException(
         type: QWeatherErrorType.network,
         message: '网络不可用，无法获取天气',
-        cause: error,
       );
-    } on FormatException catch (error) {
-      throw QWeatherException(
+    } on FormatException {
+      throw const QWeatherException(
         type: QWeatherErrorType.parseError,
         message: '天气响应无法解析',
-        cause: error,
       );
     } finally {
       client.close(force: true);
@@ -203,13 +197,6 @@ class QWeatherWeatherService {
         throw const QWeatherException(
           type: QWeatherErrorType.invalidHost,
           message: '和风天气 API Host 无效，请在 local.properties 配置 qweather.api_host',
-        );
-      }
-      final detail = error['detail']?.toString();
-      if (detail != null && detail.trim().isNotEmpty) {
-        throw QWeatherException(
-          type: QWeatherErrorType.apiError,
-          message: '和风天气请求失败：$detail',
         );
       }
     }

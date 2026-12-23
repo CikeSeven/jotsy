@@ -338,6 +338,26 @@ void main() {
     expect(tapped, 1);
   });
 
+  testWidgets('锚点在临界线附近小幅回摆时标题不反复拆装，滚回页头正常隐藏', (tester) async {
+    await tester.pumpWidget(_page(hideOnScroll: false, anchor: _anchor));
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    final threshold = 300 - FloatingTopBar.extent;
+    Future<void> moveTo(double offset) async {
+      scroll.position.jumpTo(threshold + offset);
+      await tester.pumpAndSettle();
+    }
+
+    await moveTo(1);
+    final title = find.text('雨后的小巷');
+    final element = tester.element(title);
+    for (final offset in [-0.5, 0.5, -1.5]) {
+      await moveTo(offset);
+      expect(tester.element(title), same(element));
+    }
+    await moveTo(-10);
+    expect(title, findsNothing);
+  });
+
   testWidgets('没有锚点时标题胶囊一直显示', (WidgetTester tester) async {
     await tester.pumpWidget(_page(title: '3 / 20'));
     expect(

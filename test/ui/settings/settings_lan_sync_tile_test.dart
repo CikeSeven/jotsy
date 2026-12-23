@@ -101,13 +101,13 @@ void main() {
     }),
   );
 
-  testWidgets('LAN sync entry is hidden on iOS', (tester) async {
+  testWidgets('iOS exposes LAN sync for manual pairing', (tester) async {
     await _pumpDataSecurityGroup(
       tester,
       FakeLanSyncController(const LanSyncViewState(local: lanSyncTestLocal)),
     );
-    expect(find.byType(SettingsLanSyncTile), findsNothing);
-    expect(find.text('局域网同步'), findsNothing);
+    expect(find.byType(SettingsLanSyncTile), findsOneWidget);
+    expect(find.text('局域网同步'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('subtitle follows pairing, last sync and attention', (

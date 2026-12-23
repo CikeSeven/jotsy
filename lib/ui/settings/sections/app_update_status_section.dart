@@ -5,12 +5,11 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_update_service.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/expressive_loading_indicator.dart';
-import '../../widgets/long_image/long_image_policy.dart';
 import '../models/app_update_state.dart';
 import '../widgets/app_update_badge.dart';
 import '../widgets/app_update_labels.dart';
+import '../widgets/settings_app_icon.dart';
 import '../widgets/settings_card_group.dart';
 
 /// 更新页顶部的状态卡片：应用图标、当前版本，以及按阶段切换的状态区
@@ -18,8 +17,6 @@ import '../widgets/settings_card_group.dart';
 /// 高度变化经 `AnimatedSize` 平滑过渡，减少动画时直接切换。
 class AppUpdateStatusSection extends StatelessWidget {
   const AppUpdateStatusSection({super.key, required this.state});
-
-  static const String _appIconAssetPath = 'assets/app_icon/mingcute_icon.png';
 
   final AppUpdateState state;
 
@@ -39,32 +36,7 @@ class AppUpdateStatusSection extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Container(
-                    width: 56,
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image(
-                        image: boundedImageProvider(
-                          const AssetImage(_appIconAssetPath),
-                          width: (42 * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                          height: (42 * MediaQuery.devicePixelRatioOf(context))
-                              .round(),
-                          cover: true,
-                        ),
-                        width: 42,
-                        height: 42,
-                        fit: BoxFit.cover,
-                        frameBuilder: expressiveImageFrameBuilder,
-                      ),
-                    ),
-                  ),
+                  const SettingsAppIcon.update(),
                   const SizedBox(width: AppSpacing.l),
                   Expanded(
                     child: Column(
@@ -125,13 +97,13 @@ class AppUpdateStatusSection extends StatelessWidget {
   }
 
   static _StatusView _viewFor(AppUpdateState state) {
-    if (state.hasUpdate) {
-      return _StatusView.available;
-    }
+    // 手动复查会保留上次的版本和说明，不能让旧结果遮住本次检查进度或失败。
     return switch (state.phase) {
       AppUpdatePhase.idle || AppUpdatePhase.checking => _StatusView.checking,
       AppUpdatePhase.upToDate => _StatusView.upToDate,
-      _ => _StatusView.failed,
+      AppUpdatePhase.failed when state.failure?.stage == AppUpdateStage.check =>
+        _StatusView.failed,
+      _ => state.hasUpdate ? _StatusView.available : _StatusView.failed,
     };
   }
 
@@ -142,7 +114,9 @@ class AppUpdateStatusSection extends StatelessWidget {
         return _StatusRow(
           leading: const ExpressiveLoadingIndicator(size: 32),
           title: l10n.appUpdateChecking,
-          subtitle: l10n.appUpdateCheckingHint,
+          subtitle: state.supportsPackageUpdates
+              ? l10n.appUpdateCheckingHint
+              : null,
         );
       case _StatusView.upToDate:
         final checkedAt = state.checkedAt ?? state.preferences.lastCheckedAt;
@@ -168,10 +142,7 @@ class AppUpdateStatusSection extends StatelessWidget {
           title: failure == null
               ? l10n.appUpdateFailedCheckTitle
               : appUpdateFailureTitle(l10n, failure),
-          subtitle: appUpdateFailureMessage(
-            l10n,
-            failure?.kind ?? AppUpdateFailureKind.network,
-          ),
+          subtitle: appUpdateCheckFailureMessage(l10n, state),
         );
       case _StatusView.available:
         return _AvailableRelease(state: state);
@@ -247,9 +218,8 @@ class _StatusIcon extends StatelessWidget {
   }
 }
 
-/// 新版本信息：“新版本”胶囊 + 大号版本号 + 发布日期、大小与架构；跳过、
-/// 找不到适配安装包或平台不支持应用内安装时再补一行说明。桌面显示本平台
-/// 安装包的大小（不显示架构），并说明下载后如何安装。
+/// 新版本信息：“新版本”胶囊 + 大号版本号 + 发布日期。仅有发布渠道的平台
+/// 显示安装包大小与操作提示，架构只对 Android 有意义。
 class _AvailableRelease extends StatelessWidget {
   const _AvailableRelease({required this.state});
 
@@ -262,14 +232,14 @@ class _AvailableRelease extends StatelessWidget {
     final l10n = context.l10n;
     final release = state.release!;
     final desktop = state.desktopTarget;
-    final asset = desktop == null ? state.asset : state.desktopAsset;
+    final asset = state.supportsInAppInstall ? state.asset : state.desktopAsset;
     final published = release.publishedAt;
     final size = asset?.size;
     final meta = <String>[
       if (published != null)
         l10n.appUpdatePublishedOn(l10n.formatFullDate(published)),
       if (size != null) l10n.formatByteSize(size),
-      if (desktop == null) ?asset?.abi,
+      if (state.supportsInAppInstall) ?asset?.abi,
     ];
     final note = desktop != null
         ? asset == null
@@ -283,7 +253,7 @@ class _AvailableRelease extends StatelessWidget {
                     l10n.appUpdateDesktopHintLinux,
                 }
         : !state.supportsInAppInstall
-        ? l10n.appUpdateUnsupportedPlatform
+        ? null
         : asset == null
         ? l10n.appUpdateNoCompatibleApk
         : state.isSkipped

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../app_surface/widgets/app_page_backdrop.dart';
+import '../../../widgets/glass/glass_bottom_fade_painter.dart';
 import '../../../widgets/glass/glass_surface.dart';
 import 'home_chrome_scope.dart';
+import 'ios_home_top_bar_blur.dart';
 
 /// 首页各 Tab（日记 / 待办 / 日历 / 探索 / 设置）顶栏下缘到第一块内容的统一
 /// 距离。
@@ -26,7 +29,7 @@ class HomeTopBarStackLink extends ValueNotifier<double> {
 }
 
 /// 首页 Tab 顶栏的底：在首页之下（有 [HomeChromeScope]）恒为直角、贴边的
-/// [GlassSurface]，与悬浮底栏同一配方（底色、模糊、饱和度）。
+/// [GlassSurface]。默认由 Flutter 绘制，iOS 可在编译时切换为 UIKit 渐隐模糊。
 ///
 /// 没有 [HomeChromeScope]（独立使用、单页测试）时只有一个 [ColoredBox]，
 /// 不多包任何会改变布局或绘制的节点，画的就是页面原来的那块颜色。高对比度
@@ -51,8 +54,11 @@ class HomeTopBarSurface extends StatelessWidget {
     required this.solidColor,
     this.glassAbove = 0,
     this.link,
+    this.preview = false,
+    this.fixedHeaderHeight,
     required this.child,
-  }) : _upper = false;
+  }) : assert(fixedHeaderHeight == null || fixedHeaderHeight >= AppSpacing.xl),
+       _upper = false;
 
   /// 多片顶栏里叠在玻璃那一片上方的片：在首页之下不画底、只画内容，底由
   /// 下面那一片的玻璃（[glassAbove]）垫着，并把自己的高度写进 [link]；
@@ -63,6 +69,8 @@ class HomeTopBarSurface extends StatelessWidget {
     required HomeTopBarStackLink this.link,
     required this.child,
   }) : glassAbove = 0,
+       preview = false,
+       fixedHeaderHeight = null,
        _upper = true;
 
   /// 不在首页之下时的底色（页面原来画的颜色，如 surface 或日记页的页面
@@ -74,11 +82,17 @@ class HomeTopBarSurface extends StatelessWidget {
   /// 部分落在滚动视图之外。单片的顶栏为 0。
   final double glassAbove;
 
+  /// 固定单行页头含安全区的高度。iOS 的安全区有时接近整个标题行高，
+  /// 按总高度的一半渐隐会让滚动文字在标题和原生圆钮下方重新变清晰。
+  final double? fixedHeaderHeight;
+
   /// 多片顶栏各片共用的纽带（见 [HomeTopBarStackLink]）：上面的片写入
   /// 自己的高度，最下面一片据此知道往上铺的那截露出来多少。单片的顶栏
   /// 不用传。
   final HomeTopBarStackLink? link;
 
+  /// 样式编辑器里的缩略预览始终由 Flutter 绘制。
+  final bool preview;
   final bool _upper;
   final Widget child;
 
@@ -118,6 +132,7 @@ class HomeTopBarSurface extends StatelessWidget {
         child: Material(type: MaterialType.transparency, child: child),
       );
     }
+    final fixedIosHeader = AppPlatform.isIOS && fixedHeaderHeight != null;
     return GlassSurface(
       fill: style.fill,
       blur: style.translucent,
@@ -127,6 +142,18 @@ class HomeTopBarSurface extends StatelessWidget {
       // 不渐变时传 false 而不是 null：渐变用的节点一直在，打开分隔线或系统
       // 切换高对比度时栏里的内容不会被重新挂载。
       fadeToBottom: style.topBarFades,
+      fadeFraction: fixedIosHeader
+          ? AppSpacing.xl / fixedHeaderHeight!
+          : GlassBottomFadePainter.defaultFadeFraction,
+      clipForeground: !fixedIosHeader,
+      fadingBackdropBuilder: AppPlatform.useIosNativeTopBarBlur && !preview
+          ? (fill, fraction) => IosHomeTopBarBlur(
+              fill: fill,
+              fadeFraction: fraction,
+              overhang: glassAbove,
+              visibleOverhang: link,
+            )
+          : null,
       extendAbove: glassAbove,
       extendAboveVisible: glassAbove > 0 ? link : null,
       child: child,
@@ -166,8 +193,7 @@ class _RenderReportExtent extends RenderProxyBox {
   @override
   void performLayout() {
     super.performLayout();
-    // 监听者只有下面那片玻璃的画笔（markNeedsPaint），布局阶段通知是允许
-    // 的；高度没变时 ValueNotifier 不通知。
+    // 下方玻璃只标记重绘，布局阶段通知也不会触发重建或二次布局。
     _link.value = size.height;
   }
 }

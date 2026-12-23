@@ -9,7 +9,7 @@ import '../widgets/release_notes_view.dart';
 import '../widgets/settings_card_group.dart';
 
 /// 更新说明卡片：有新版本时显示“更新内容”，已是最新时显示本版本的说明；
-/// 标题右侧可在浏览器打开 Release 页面。说明按界面语言选取（见
+/// 有安装包发布渠道时可在浏览器打开 Release 页面。说明按界面语言选取（见
 /// `AppUpdateRelease.notesFor`）。没有可显示的版本时不占位。
 class AppUpdateNotesSection extends StatelessWidget {
   const AppUpdateNotesSection({super.key, required this.state});
@@ -38,11 +38,11 @@ class AppUpdateNotesSection extends StatelessWidget {
             : l10n.appUpdateCurrentNotesTitle,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.l,
               AppSpacing.l,
               AppSpacing.l,
-              AppSpacing.s,
+              state.supportsPackageUpdates ? AppSpacing.s : AppSpacing.l,
             ),
             child: notes == null
                 ? Text(
@@ -56,23 +56,24 @@ class AppUpdateNotesSection extends StatelessWidget {
                     onOpenLink: (url) => openExternalLink(context, url),
                   ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                0,
-                0,
-                AppSpacing.s,
-                AppSpacing.s,
-              ),
-              child: TextButton.icon(
-                onPressed: () =>
-                    openExternalLink(context, release.pageUrl.toString()),
-                icon: const FaIcon(FontAwesomeIcons.github, size: 14),
-                label: Text(l10n.appUpdateViewOnGitHub),
+          if (state.supportsPackageUpdates)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  0,
+                  AppSpacing.s,
+                  AppSpacing.s,
+                ),
+                child: TextButton.icon(
+                  onPressed: () =>
+                      openExternalLink(context, release.pageUrl.toString()),
+                  icon: const FaIcon(FontAwesomeIcons.github, size: 14),
+                  label: Text(l10n.appUpdateViewOnGitHub),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

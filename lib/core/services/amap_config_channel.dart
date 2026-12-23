@@ -1,17 +1,16 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// 读取原生注入的 AMap 配置。
-///
-/// 约束：
-/// - 仅 Android 平台返回有效 key；
-/// - key 由原生层读取本地配置注入，避免硬编码到 Dart 代码。
+import 'app_platform.dart';
+
+/// 手机端构建配置只从原生通道读取。高德仅用于 Android；iOS 用系统地址
+/// 服务，和风天气单独配置，缺失时仍可定位和手填天气。
 class AMapConfigChannel {
   const AMapConfigChannel._();
 
   static const MethodChannel _channel = MethodChannel('com.jotsy.diary/config');
 
   static Future<String?> getAmapWebApiKey() async {
+    if (!AppPlatform.isAndroid) return null;
     return _getChannelString('getAmapWebApiKey');
   }
 
@@ -28,16 +27,16 @@ class AMapConfigChannel {
   }
 
   static Future<String?> _getChannelString(String method) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return null;
-    }
+    if (!AppPlatform.supportsAutoLocation) return null;
     try {
-      final rawKey = await _channel.invokeMethod<String>(method);
-      final normalized = rawKey?.trim();
-      if (normalized == null || normalized.isEmpty) {
+      final raw = await _channel.invokeMethod<Object?>(method);
+      if (raw is! String) return null;
+      final value = raw.trim();
+      // 未展开的 Xcode 变量不是有效配置，不能作为凭据发给服务端。
+      if (value.isEmpty || value.contains(r'$(') || value.contains(r'${')) {
         return null;
       }
-      return normalized;
+      return value;
     } on MissingPluginException {
       return null;
     } on PlatformException {

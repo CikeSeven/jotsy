@@ -1,11 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../app/theme/app_breakpoints.dart';
+import '../../app/theme/app_spacing.dart';
 import '../app_surface/widgets/app_glass_scope.dart';
 import '../app_surface/widgets/app_glass_surface.dart';
 import '../app_surface/widgets/app_page_backdrop.dart';
+import 'expressive_icon_swap.dart';
+import 'expressive_menu/expressive_menu.dart';
+import 'floating_top_bar/floating_island.dart';
+import 'floating_top_bar/floating_island_button.dart';
+import 'glass/ios_liquid_glass_surface.dart';
+import 'select_all_button.dart';
+
+part 'app_top_bar/ios_app_top_bar_buttons.dart';
 
 /// Expressive 紧凑标题栏；统一 64dp 高度和默认返回图标，业务动作由页面注入。
 ///
@@ -110,6 +121,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// 之内读主题：自定义底色需要换前景时，玻璃表面已在子树里换好颜色。
   Widget _buildGlass(BuildContext context) {
     final glass = AppGlass.of(context);
+    final blurred = glass.canBlur && AppPageBackdrop.of(context).hasImage;
     final maxWidth = contentMaxWidth;
     Widget bar = Builder(
       builder: (BuildContext context) {
@@ -119,6 +131,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           foreground: foregroundColor ?? theme.colorScheme.onSurface,
           background: Colors.transparent,
           overlay: _overlayStyle(theme),
+          // 图片背景上的整条栏已在模糊，不在相同区域再叠 UIKit 玻璃。
+          blurred: blurred,
         );
       },
     );
@@ -136,11 +150,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         },
       );
     }
-    return AppGlassSurface(
-      component: AppGlassComponent.topBars,
-      showBorder: false,
-      bottomHairline: glass.hairline,
-      child: bar,
+    return IosLiquidGlassScope.resolve(
+      context,
+      (native) => AppGlassSurface(
+        component: AppGlassComponent.topBars,
+        showBorder: false,
+        bottomHairline: glass.hairline,
+        clipForeground: !native || blurred,
+        child: bar,
+      ),
     );
   }
 
@@ -149,7 +167,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     if (!constraints.hasBoundedWidth) {
       return 0;
     }
-    return AppContentWidth.gutter(constraints.maxWidth, maxWidth) - 16;
+    return AppContentWidth.gutter(constraints.maxWidth, maxWidth) -
+        AppSpacing.l;
   }
 
   SystemUiOverlayStyle _overlayStyle(ThemeData theme) {
@@ -167,35 +186,88 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         );
   }
 
-  AppBar _buildAppBar(
+  Widget _buildAppBar(
     BuildContext context, {
     required Color foreground,
     required Color background,
     required SystemUiOverlayStyle overlay,
+    bool blurred = false,
   }) {
-    return AppBar(
-      title: title,
-      leading:
-          leading ??
-          (automaticallyImplyLeading && Navigator.of(context).canPop()
-              ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
-                )
-              : null),
-      actions: actions,
-      centerTitle: centerTitle,
-      automaticallyImplyLeading: automaticallyImplyLeading,
-      foregroundColor: foreground,
-      backgroundColor: background,
-      systemOverlayStyle: overlay,
-      toolbarHeight: toolbarHeight ?? 64,
-      bottom: bottom,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-    );
+    final start =
+        leading ??
+        (automaticallyImplyLeading && Navigator.of(context).canPop()
+            ? IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
+              )
+            : null);
+    final height = toolbarHeight ?? 64;
+    final barTheme = AppBarTheme.of(context);
+    final direction = Directionality.of(context);
+    return IosLiquidGlassScope.resolve(context, (native) {
+      // 指定底色的看图、视频页会把整栏放进 Opacity，不能挂原生视图。
+      final buttons =
+          native &&
+              !blurred &&
+              backgroundColor == null &&
+              height >= FloatingIsland.height
+          ? _IosAppTopBarButtons(foreground, barTheme)
+          : null;
+      final nativeLeading = buttons?.leading(start);
+      final group = buttons?.actions(context, actions, direction);
+      final leadingWidth = nativeLeading == null
+          ? null
+          : math.max(
+              barTheme.leadingWidth ?? 0.0,
+              AppSpacing.l + FloatingIsland.height,
+            );
+      final bar = AppBar(
+        // SDK 默认裁到工具行上下缘，原生按钮的投影会在安全区与正文处截断。
+        clipBehavior: nativeLeading != null || group != null ? Clip.none : null,
+        title: title,
+        leading: nativeLeading == null ? start : const SizedBox.shrink(),
+        leadingWidth: leadingWidth,
+        actions: group ?? actions,
+        // iOS 的默认居中取决于动作数量，合为一颗胶囊不能让标题跳到中间。
+        centerTitle: group != null && actions!.length > 1
+            ? centerTitle ?? barTheme.centerTitle ?? false
+            : centerTitle,
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        foregroundColor: foreground,
+        backgroundColor: background,
+        systemOverlayStyle: overlay,
+        toolbarHeight: height,
+        bottom: bottom,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+      );
+      if (nativeLeading == null) return bar;
+      // SDK 先画 leading 再画标题。iOS 推页时前一页的玻璃按钮仍在移动，
+      // 此时插入 UIKit 视图会把新标题与底色分到不同合成层，交界处短暂缺字。
+      // 让 AppBar 照常为 leading 占位，原生按钮等标题画完再合成。
+      return Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          bar,
+          Positioned.fill(
+            child: SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: AlignmentDirectional.topStart,
+                child: SizedBox(
+                  width: leadingWidth,
+                  height: height,
+                  child: nativeLeading,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }

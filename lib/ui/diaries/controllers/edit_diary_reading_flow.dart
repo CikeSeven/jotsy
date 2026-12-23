@@ -611,44 +611,56 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
   Widget _buildReadingIsland(_ReadingFrame frame) {
     final busy =
         _saving || _sourceImportLocked || _mediaImportController.isBusy;
-    return FloatingActionIsland(
-      children: <Widget>[
-        IconButton(
-          tooltip: context.l10n.previewShare,
-          onPressed: busy ? null : () => unawaited(_shareFromReading()),
-          icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
-        ),
-        _buildSourceModeToggleButton(),
-        if (_controller.manualEditSave) _buildReadingSaveButton(),
-        DiaryMoreMenuIslandButton(items: _readingMoreItems(frame)),
+    final share = FloatingIslandButton(
+      id: 'share',
+      tooltip: context.l10n.previewShare,
+      onPressed: busy ? null : () => unawaited(_shareFromReading()),
+      icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
+    );
+    final toggle = _buildSourceModeToggleButton();
+    final more = diaryMoreMenuIslandButton(context, _readingMoreItems(frame));
+    final changes = _manualSaveChanges;
+    Widget actions(BuildContext context) => FloatingActionIsland.buttons(
+      buttons: <FloatingIslandButton>[
+        share,
+        toggle,
+        if (changes != null) _buildReadingSaveButton(context),
+        more,
       ],
     );
+    return changes == null
+        ? actions(context)
+        : ListenableBuilder(
+            listenable: changes,
+            builder: (context, _) => actions(context),
+          );
   }
 
-  /// 手动保存时的“保存”图标：有未保存的修改时可点（只随 `unsaved` 局部
-  /// 重建，不牵动整页），没有修改与写库期间停用；保存成功后换成主色对勾
-  /// 停留 1 秒（[_EditDiaryPageState._flashEditSaved]），显式着主色免得
-  /// 停用的灰色读成“没保存上”。
-  Widget _buildReadingSaveButton() {
+  /// 正文和导图共用手动保存状态；未保存标记和短暂对勾只刷新动作岛。
+  Listenable? get _manualSaveChanges => _controller.manualEditSave
+      ? Listenable.merge([_controller._editAutoSave.unsaved, _editSavedFlash])
+      : null;
+
+  /// 没有修改与写库期间停用；保存成功后换成主色对勾停留 1 秒
+  /// （[_EditDiaryPageState._flashEditSaved]），避免停用的灰色读成“没保存上”。
+  FloatingIslandButton _buildReadingSaveButton(BuildContext context) {
     final l10n = context.l10n;
-    final saved = _editSavedFlash;
-    return ValueListenableBuilder<bool>(
-      valueListenable: _controller._editAutoSave.unsaved,
-      builder: (BuildContext context, bool unsaved, Widget? _) => IconButton(
-        tooltip: saved ? l10n.diaryEditSaved : l10n.commonSave,
-        onPressed: unsaved && !_saving
-            ? () => unawaited(_controller.saveEditManually())
-            : null,
-        icon: ExpressiveIconSwap(
-          switchKey: saved,
-          child: saved
-              ? FaIcon(
-                  FontAwesomeIcons.check,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : const FaIcon(FontAwesomeIcons.floppyDisk, size: 16),
-        ),
+    final saved = _editSavedFlash.value;
+    return FloatingIslandButton(
+      id: 'save',
+      tooltip: saved ? l10n.diaryEditSaved : l10n.commonSave,
+      onPressed: _controller._editAutoSave.unsaved.value && !_saving
+          ? () => unawaited(_controller.saveEditManually())
+          : null,
+      icon: ExpressiveIconSwap(
+        switchKey: saved,
+        child: saved
+            ? FaIcon(
+                FontAwesomeIcons.check,
+                size: 16,
+                color: Theme.of(context).colorScheme.primary,
+              )
+            : const FaIcon(FontAwesomeIcons.floppyDisk, size: 16),
       ),
     );
   }

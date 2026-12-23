@@ -1366,7 +1366,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoT0204 => 'AMap Web API キーがありません。amap.web.api.key を設定してください';
 
   @override
-  String get autoT0205 => 'QWeather のキーがありません。qweather.api_key を設定してください';
+  String get autoT0205 => 'このバージョンでは天気サービスが設定されていません。天気は手入力できます。';
 
   @override
   String get autoT0206 => '日記はゴミ箱に移動し、あとで復元できます。続けますか？';
@@ -7866,6 +7866,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsIosLiquidGlass => 'iOS の Liquid Glass';
+
+  @override
+  String get settingsIosLiquidGlassHint =>
+      'ホームのタブバー、新規作成ボタン、画面上部のボタン、フローティングツールバー、一部のシートやダイアログ、メニューに iOS のスタイルを使います。オフにすると、タブバーのすべての項目をカスタマイズできます。';
+
+  @override
+  String get settingsIosLiquidGlassSaveFailed =>
+      'Liquid Glass の設定を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get homeBarStyleTopBarGlass => '上部バーのガラス効果';
+
+  @override
+  String get homeBarStyleBottomBar => 'タブバー';
+
+  @override
   String get homeBarStyleTitle => 'ナビゲーションバーのスタイル';
 
   @override
@@ -10117,6 +10134,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lanSyncShowQr => 'QR コードを表示';
+
+  @override
+  String get lanSyncManualOnlyHint =>
+      '同期中は Jotsy を開いたままにしてください。相手のアドレスを入力するか、Android 端末でこの端末の QR コードを読み取ってペアリングします。';
 
   @override
   String get lanSyncManualAddress => 'アドレスを入力';
@@ -19908,7 +19929,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboardingPromisePermTitle => '権限は使うときだけ確認';
 
   @override
-  String get onboardingPromisePermDesc => 'マイク、位置情報、写真、通知は関連機能を初めて使うときだけ確認します。';
+  String get onboardingPromisePermDesc =>
+      'カメラ、マイク、位置情報、写真、通知の許可は、必要な機能を初めて使うときにのみ求めます。';
 
   @override
   String get onboardingOpenSourceNote =>
@@ -19989,7 +20011,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingPrivacySec4Body =>
-      'マイクは録音時のみ、位置情報は場所・天気取得時のみ、写真とファイルは選択した項目のみ、通知は設定した ToDo リマインダーと集中タイマーのみに使用します。';
+      'カメラは写真や動画の撮影、ペアリングコードの読み取りに、マイクは録音や動画の音声に使います。位置情報は場所と天気の自動取得が有効なときのみ使用します。写真やファイルは挿入や読み込みで選択したものだけにアクセスし、通知はリマインダーや集中タイマーに使います。';
 
   @override
   String get onboardingPrivacySec5Title => '外部サービス';
@@ -23649,6 +23671,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mcpToolGroupNavigation => 'ページ移動';
+
+  @override
+  String get weatherOnceTitle => 'この場所の天気を調べますか？';
+
+  @override
+  String get weatherOncePurpose =>
+      '今回のみ、選択した場所の緯度と経度を小数第 1 位に丸めて Open-Meteo に送信します。住所や日記の本文は送りません。気象データ：Open-Meteo（open-meteo.com、CC BY 4.0）。';
+
+  @override
+  String get weatherOnceAllow => '今回のみ調べる';
+
+  @override
+  String weatherCondition(String condition) {
+    String _temp0 = intl.Intl.selectLogic(condition, {
+      'clear': '晴れ',
+      'cloudy': '晴れ時々曇り',
+      'overcast': '曇り',
+      'fog': '霧',
+      'drizzle': '霧雨',
+      'rain': '雨',
+      'freezing': '着氷性の雨',
+      'snow': '雪',
+      'showers': 'にわか雨',
+      'storm': '雷雨',
+      'other': '現在の天気',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get logRecordingTitle => 'ログの記録';

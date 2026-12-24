@@ -23,6 +23,10 @@ class DiaryAudioPlayerController extends ChangeNotifier {
   bool _loading = false;
   bool _failed = false;
   bool _ready = false;
+  // 标记用户当前期望处于播放中，防止起播期间被 pause()/报错取消后，滞后的
+  // PlayerState.playing 事件或起播 Future 返回把 UI 重新置回播放态。
+  bool _wantPlaying = false;
+  int _playbackGeneration = 0;
   Duration _position = Duration.zero;
   Duration _duration;
 
@@ -43,29 +47,39 @@ class DiaryAudioPlayerController extends ChangeNotifier {
       await pause();
       return;
     }
+    final generation = ++_playbackGeneration;
+    _wantPlaying = true;
     _loading = true;
     _failed = false;
     _notify();
     try {
-      if (_active != this) await _active?.pause();
-      if (_disposed) return;
+      final previous = _active;
+      if (previous != null && previous != this) await previous.pause();
+      if (_disposed || generation != _playbackGeneration) return;
       _active = this;
       _bindStreams();
       if (_ready) {
         await _player.resume();
       } else {
         await _player.play(recording.path);
-        _ready = true;
+        if (!_disposed && generation == _playbackGeneration) {
+          _ready = true;
+        }
       }
-      if (_disposed) {
-        await _player.pause();
+      if (_disposed || generation != _playbackGeneration) {
+        // 起播挂起期间已被 pause() / dispose() 取消时补一次停音，不把状态
+        // 写回播放中；若期间已因底层错误失败，则不再二次触发 pause。
+        if (!_failed) {
+          await _player.pause().catchError((Object _) {});
+        }
         return;
       }
       _playing = true;
-    } catch (_) {
-      _failed = true;
-      _playing = false;
-      _ready = false;
+    } catch (error) {
+      debugPrint(
+        'DiaryAudioPlayerController play failed (${recording.path}): $error',
+      );
+      _markFailed();
     } finally {
       _loading = false;
       _notify();
@@ -74,11 +88,16 @@ class DiaryAudioPlayerController extends ChangeNotifier {
 
   Future<void> pause() async {
     if (_disposed || (!_playing && !_loading)) return;
+    ++_playbackGeneration;
+    _wantPlaying = false;
     try {
       await _player.pause();
       _playing = false;
-    } catch (_) {
-      _failed = true;
+    } catch (error) {
+      debugPrint(
+        'DiaryAudioPlayerController pause failed (${recording.path}): $error',
+      );
+      _markFailed();
     }
     _notify();
   }
@@ -92,8 +111,11 @@ class DiaryAudioPlayerController extends ChangeNotifier {
     try {
       await _player.seek(Duration(milliseconds: milliseconds));
       _position = Duration(milliseconds: milliseconds);
-    } catch (_) {
-      _failed = true;
+    } catch (error) {
+      debugPrint(
+        'DiaryAudioPlayerController seek failed (${recording.path}): $error',
+      );
+      _markFailed();
     }
     _notify();
   }
@@ -102,10 +124,17 @@ class DiaryAudioPlayerController extends ChangeNotifier {
     if (_subscriptions.isNotEmpty) return;
     _subscriptions.addAll([
       _player.states.listen((state) {
-        _playing = state == PlayerState.playing;
-        if (state == PlayerState.completed) {
-          _position = Duration.zero;
-          _ready = false;
+        if (state == PlayerState.playing) {
+          if (_wantPlaying && !_failed && !_disposed) {
+            _playing = true;
+          }
+        } else {
+          _playing = false;
+          if (state == PlayerState.completed || state == PlayerState.stopped) {
+            _wantPlaying = false;
+            _position = Duration.zero;
+            _ready = false;
+          }
         }
         _notify();
       }, onError: _handleError),
@@ -121,9 +150,19 @@ class DiaryAudioPlayerController extends ChangeNotifier {
   }
 
   void _handleError(Object error) {
+    debugPrint(
+      'DiaryAudioPlayerController stream error (${recording.path}): $error',
+    );
+    _markFailed();
+    _notify();
+  }
+
+  void _markFailed() {
+    ++_playbackGeneration;
+    _wantPlaying = false;
     _failed = true;
     _playing = false;
-    _notify();
+    _ready = false;
   }
 
   void _notify() {
@@ -133,6 +172,8 @@ class DiaryAudioPlayerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ++_playbackGeneration;
+    _wantPlaying = false;
     if (_active == this) _active = null;
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());

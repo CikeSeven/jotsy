@@ -51,6 +51,13 @@ dependencies:
   gal: ^2.3.3
   record: ^6.2.0
   audioplayers: ^6.5.0
+  # Android 改用官方 ExoPlayer（Media3）实现替换默认 MediaPlayer 实现：
+  # audioplayers_android 5.3.0 起播时不调用 MediaPlayer.start()，而是借
+  # setPlaybackParams 隐式起播，在华为 / 荣耀 EMUI 8–9 等机型上导致状态停留在
+  # PREPARED（state 8），暂停时触发 error (-38, 0)（#632，上游 #1714 / #2023）。
+  # 与 video_player_android 共用 androidx.media3:media3-exoplayer（由 Gradle 统一
+  # 到 build.gradle.kts 对应的 1.9.2），不额外引入重复的媒体引擎。
+  audioplayers_android_exo: ^0.1.4
   open_filex: ^4.7.0
   video_player: ^2.14.1
   # 以下均为已有传递依赖的显式声明，用于导入其他日记应用的导出：

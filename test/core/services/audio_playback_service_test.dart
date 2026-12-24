@@ -1,5 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/android_audio_playback_backend.dart';
 import 'package:node_diary/core/services/audio_playback_service.dart';
 
 import '../../support/fake_audio_player.dart';
@@ -24,29 +26,7 @@ class _DisposableFakeBackend extends FakeAudioPlayer {
 }
 
 void main() {
-  test('localAudioDeviceFileSource encodes Android paths as file URIs', () {
-    const specialPath = '/data/user/0/app/diary_recordings/录音 #1 100%.m4a';
-    final androidSource = localAudioDeviceFileSource(
-      specialPath,
-      useFileUri: true,
-    );
-    expect(androidSource.path, startsWith('file:///'));
-    expect(androidSource.path, contains('%23'));
-    expect(androidSource.path, contains('%25'));
-    expect(Uri.parse(androidSource.path).toFilePath(), specialPath);
-
-    final alreadyUri = localAudioDeviceFileSource(
-      'file:///data/user/0/app/entry.m4a',
-      useFileUri: true,
-    );
-    expect(alreadyUri.path, 'file:///data/user/0/app/entry.m4a');
-
-    final desktopSource = localAudioDeviceFileSource(
-      specialPath,
-      useFileUri: false,
-    );
-    expect(desktopSource.path, specialPath);
-  });
+  TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
     'LocalAudioPlaybackService lazily creates backend only on first play',
@@ -105,7 +85,7 @@ void main() {
       await service.play('/diary_recordings/first.m4a');
       expect(created, hasLength(1));
 
-      // 模拟原生事件流报错（如 ExoPlayer / MediaPlayer 错误）：应销毁受损实例。
+      // 模拟原生事件流报错：应销毁受损实例。
       created.first.durationController.addError(StateError('native error'));
       await Future<void>.delayed(Duration.zero);
       expect(errors, hasLength(1));
@@ -146,6 +126,124 @@ void main() {
       expect(created, hasLength(2));
       await service.pause();
       expect(created.last.pauseCalls, 1);
+    },
+  );
+
+  test(
+    'AndroidNativeAudioPlaybackBackend routes commands and isolates events by playerId',
+    () async {
+      const methodChannel = MethodChannel('test.jotsy/diary_audio_player');
+      const eventChannel = EventChannel('test.jotsy/diary_audio_player/events');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final calls = <MethodCall>[];
+
+      messenger.setMockMethodCallHandler(methodChannel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      messenger.setMockMethodCallHandler(
+        MethodChannel(eventChannel.name),
+        (call) async => null,
+      );
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(methodChannel, null);
+        messenger.setMockMethodCallHandler(
+          MethodChannel(eventChannel.name),
+          null,
+        );
+      });
+
+      final backendA = AndroidNativeAudioPlaybackBackend(
+        methodChannel: methodChannel,
+        eventChannel: eventChannel,
+        playerId: 'player_a',
+      );
+      final backendB = AndroidNativeAudioPlaybackBackend(
+        methodChannel: methodChannel,
+        eventChannel: eventChannel,
+        playerId: 'player_b',
+      );
+      addTearDown(backendA.dispose);
+      addTearDown(backendB.dispose);
+
+      final statesA = <PlayerState>[];
+      final positionsA = <Duration>[];
+      final durationsA = <Duration>[];
+      final errorsA = <Object>[];
+      final statesB = <PlayerState>[];
+
+      final subA1 = backendA.states.listen(statesA.add);
+      final subA2 = backendA.positions.listen(positionsA.add);
+      final subA3 = backendA.durations.listen(
+        durationsA.add,
+        onError: errorsA.add,
+      );
+      final subB1 = backendB.states.listen(statesB.add);
+      addTearDown(() async {
+        await subA1.cancel();
+        await subA2.cancel();
+        await subA3.cancel();
+        await subB1.cancel();
+      });
+
+      await backendA.play('/diary_recordings/录音 #1 100%.m4a');
+      await backendA.seek(const Duration(seconds: 6));
+      await backendA.pause();
+      await backendA.resume();
+
+      expect(calls.map((c) => c.method), ['play', 'seek', 'pause', 'resume']);
+      expect(calls[0].arguments, {
+        'playerId': 'player_a',
+        'path': '/diary_recordings/录音 #1 100%.m4a',
+      });
+      expect(calls[1].arguments, {'playerId': 'player_a', 'positionMs': 6000});
+
+      Future<void> emitNative(Map<String, Object> payload) async {
+        final encoded = const StandardMethodCodec().encodeSuccessEnvelope(
+          payload,
+        );
+        await messenger.handlePlatformMessage(
+          eventChannel.name,
+          encoded,
+          (_) {},
+        );
+      }
+
+      await emitNative({
+        'playerId': 'player_a',
+        'type': 'duration',
+        'durationMs': 1280000,
+      });
+      await emitNative({
+        'playerId': 'player_a',
+        'type': 'position',
+        'positionMs': 640260,
+      });
+      await emitNative({
+        'playerId': 'player_a',
+        'type': 'state',
+        'state': 'playing',
+      });
+      await emitNative({
+        'playerId': 'player_b',
+        'type': 'state',
+        'state': 'paused',
+      });
+      await emitNative({
+        'playerId': 'player_a',
+        'type': 'error',
+        'code': 'MEDIA_PLAYER_ERROR',
+        'message': 'boom',
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      expect(durationsA, [const Duration(milliseconds: 1280000)]);
+      expect(positionsA, [const Duration(milliseconds: 640260)]);
+      expect(statesA, [PlayerState.playing]);
+      expect(statesB, [PlayerState.paused]);
+      expect(errorsA, hasLength(1));
+      expect(errorsA.single, isA<PlatformException>());
     },
   );
 }

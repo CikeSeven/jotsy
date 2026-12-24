@@ -10,7 +10,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/services/app_memory_manager.dart';
-import '../../../core/services/audio_playback_service.dart';
 import 'todo_focus_audio_synth.dart';
 
 /// 专注页声音播放接口（测试可覆盖此 provider 拦截验证音效调用）。
@@ -209,7 +208,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     try {
       await player.setReleaseMode(ReleaseMode.loop);
       await player.play(
-        localAudioDeviceFileSource(path),
+        DeviceFileSource(path),
         volume: _ambienceVolume,
         ctx: ambienceAudioContext,
       );
@@ -285,7 +284,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     try {
       await player.setReleaseMode(ReleaseMode.stop);
       await player.play(
-        localAudioDeviceFileSource(path),
+        DeviceFileSource(path),
         volume: _chimeVolume,
         ctx: sfxAudioContext,
       );
@@ -336,7 +335,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     try {
       await player.setReleaseMode(ReleaseMode.stop);
       await player.play(
-        localAudioDeviceFileSource(path),
+        DeviceFileSource(path),
         volume: volume,
         ctx: sfxAudioContext,
       );

@@ -1,15 +1,20 @@
-// 本地录音文件播放器封装：隔离 `audioplayers` 插件实例的懒创建、流转发与
-// 故障自愈，避免渲染正文时提前打开平台音频会话或因底层播放器进入异常态卡死。
+// 本地录音文件播放器封装：隔离底层播放后端的懒创建、流转发与故障自愈，
+// 避免渲染正文时提前打开平台音频会话或因底层播放器进入异常态卡死。
 //
 // 输入：本地音频文件路径与播放控制指令（播放、暂停、恢复、跳转、销毁）。
 // 输出：稳定的播放状态、进度与时长广播流。
-// 副作用：首次 `play` 时创建原生播放器；发生调用异常或底层流错误时立即释放
-// 受损的原生实例，保证下次 `play` 在全新实例上干净重建。
+// 副作用：首次 `play` 时创建原生播放器；Android 走自建 `DiaryAudioPlayerChannel`
+// 直接调用标准 `MediaPlayer.start()`（规避 `audioplayers_android` 在 EMUI 8–9 上
+// 借 `setPlaybackParams` 隐式起播导致暂停报错 #632，同时完整保留 AMR / 裸 AAC
+// 精确时长与拖动）；其余平台走 `audioplayers`。发生调用异常或底层流错误时立即释放
+// 受损实例，保证下次 `play` 在全新实例上干净重建。
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:node_diary/core/services/android_audio_playback_backend.dart';
 import 'package:node_diary/core/services/app_platform.dart';
 
 abstract interface class AudioPlaybackService {
@@ -23,30 +28,15 @@ abstract interface class AudioPlaybackService {
   Future<void> dispose();
 }
 
-/// 构造 `audioplayers` 使用的本地文件源。
-///
-/// Android 端 `audioplayers_android_exo` 将源字符串直接交给 `MediaItem.fromUri`
-/// （底层 `Uri.parse`），若裸路径含 `#`、`%` 等 URI 保留字符会被截断或误解码；
-/// 转成标准 `file://` URI 后 `android.net.Uri.getPath()` 能无损还原真实路径。
-/// 其他平台后端按文件系统路径读取，继续原样传递。
-DeviceFileSource localAudioDeviceFileSource(String path, {bool? useFileUri}) {
-  final encodeAsUri = useFileUri ?? AppPlatform.isAndroid;
-  if (!encodeAsUri || path.startsWith('file://')) {
-    return DeviceFileSource(path);
-  }
-  return DeviceFileSource(Uri.file(path).toString());
-}
-
 /// Plays a recorded local file. The player is created only on first use so
 /// rendering a document neither starts playback nor opens a platform session.
 ///
 /// 当底层原生播放器报错（调用抛异常或事件流报错）时立即销毁受损实例，下一次
-/// `play` 会创建全新实例并继续桥接到同一组对外流，避免原生端错误态残留导致
-/// 后续播放静默失效（如 `audioplayers_android_exo` 0.1.4 的 STATE_IDLE 残留）。
+/// `play` 会创建全新实例并继续桥接到同一组对外流，保证点按重试可靠恢复。
 class LocalAudioPlaybackService implements AudioPlaybackService {
   LocalAudioPlaybackService({
     @visibleForTesting AudioPlaybackService Function()? backendFactory,
-  }) : _backendFactory = backendFactory ?? _AudioPlayersBackend.new;
+  }) : _backendFactory = backendFactory ?? _defaultBackendFactory;
 
   final AudioPlaybackService Function() _backendFactory;
   final StreamController<PlayerState> _stateController =
@@ -59,6 +49,14 @@ class LocalAudioPlaybackService implements AudioPlaybackService {
 
   AudioPlaybackService? _backend;
   bool _disposed = false;
+
+  static AudioPlaybackService _defaultBackendFactory() {
+    // 原生通道只在 Android 真机宿主上注册；测试覆盖目标平台时回落到 audioplayers。
+    if (AppPlatform.isAndroid && !kIsWeb && Platform.isAndroid) {
+      return AndroidNativeAudioPlaybackBackend();
+    }
+    return _AudioPlayersBackend();
+  }
 
   @override
   Stream<PlayerState> get states => _stateController.stream;
@@ -239,8 +237,7 @@ class _AudioPlayersBackend implements AudioPlaybackService {
   Stream<Duration> get durations => _player.onDurationChanged;
 
   @override
-  Future<void> play(String path) =>
-      _player.play(localAudioDeviceFileSource(path));
+  Future<void> play(String path) => _player.play(DeviceFileSource(path));
 
   @override
   Future<void> pause() => _player.pause();

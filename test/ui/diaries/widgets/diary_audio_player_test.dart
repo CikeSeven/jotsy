@@ -143,20 +143,42 @@ void main() {
     expect(find.byTooltip('暂停播放'), findsOneWidget);
   });
 
-  testWidgets('failed playback disables the button and explains why', (
-    tester,
-  ) async {
-    final player = FakeAudioPlayer()..fail = true;
-    await pumpPlayer(tester, player);
-    await tester.tap(find.byTooltip('播放录音'));
-    await tester.pumpAndSettle();
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      '$brightness failed playback explains error and lets user tap retry to recover',
+      (tester) async {
+        final player = FakeAudioPlayer()..fail = true;
+        await pumpPlayer(
+          tester,
+          player,
+          brightness: brightness,
+          onRename: (_) {},
+        );
+        await tester.tap(find.byTooltip('播放录音'));
+        await tester.pumpAndSettle();
 
-    expect(find.text('录音无法播放'), findsWidgets);
-    final button = tester.widget<IconButton>(find.byType(IconButton).first);
-    expect(button.onPressed, isNull);
-    // 失败后不再提供重命名入口。
-    expect(find.byTooltip('重命名录音'), findsNothing);
-  });
+        expect(find.text('录音无法播放'), findsWidgets);
+        expect(find.byTooltip('重试'), findsOneWidget);
+        final retryButton = tester.widget<IconButton>(
+          find.byType(IconButton).first,
+        );
+        expect(retryButton.onPressed, isNotNull);
+        // 失败后暂不提供重命名入口。
+        expect(find.byTooltip('重命名录音'), findsNothing);
+
+        // 底层恢复后，直接点击重试即可切回正常播放与波形显示。
+        player.fail = false;
+        await tester.tap(find.byTooltip('重试'));
+        await tester.pumpAndSettle();
+        expect(find.text('录音无法播放'), findsNothing);
+        expect(find.text('晨间反思'), findsOneWidget);
+        expect(find.byTooltip('暂停播放'), findsOneWidget);
+        expect(find.byTooltip('重命名录音'), findsOneWidget);
+        expect(find.byType(DiaryWaveformBarVisualizer), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('rename entry only exists when a rename handler is provided', (
     tester,

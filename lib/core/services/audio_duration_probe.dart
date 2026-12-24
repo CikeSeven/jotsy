@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:node_diary/core/services/audio_playback_service.dart';
 
 /// 读出一个本机音频文件的时长；读不出（格式不支持、文件损坏、超时）时为
 /// null。
@@ -20,7 +19,7 @@ Future<Duration?> probeAudioDuration(
 }) async {
   final player = AudioPlayer();
   try {
-    await player.setSource(localAudioDeviceFileSource(path)).timeout(timeout);
+    await player.setSource(DeviceFileSource(path)).timeout(timeout);
     return await player.getDuration().timeout(timeout);
   } catch (error) {
     debugPrint('probeAudioDuration failed for $path: $error');

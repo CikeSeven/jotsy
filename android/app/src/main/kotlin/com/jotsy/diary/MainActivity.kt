@@ -53,6 +53,7 @@ class MainActivity : FlutterFragmentActivity() {
   private var appLockChannel: AppLockChannel? = null
   private var displayCornersChannel: DisplayCornersChannel? = null
   private var recordingServiceChannel: RecordingServiceChannel? = null
+  private var diaryAudioPlayerChannel: DiaryAudioPlayerChannel? = null
   private var todoNotificationsChannel: TodoNotificationsChannel? = null
   private var todoSystemCalendarChannel: TodoSystemCalendarChannel? = null
   private var widgetPreviewFactory: WidgetPreviewFactory? = null
@@ -225,6 +226,11 @@ class MainActivity : FlutterFragmentActivity() {
     recordingServiceChannel?.dispose()
     recordingServiceChannel =
       RecordingServiceChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    // 正文录音播放通道：直接调用 MediaPlayer.start()，规避 audioplayers_android 在
+    // EMUI 8–9 上借 setPlaybackParams 起播导致暂停报错（#632）。
+    diaryAudioPlayerChannel?.dispose()
+    diaryAudioPlayerChannel =
+      DiaryAudioPlayerChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     // 本地备份：Android SAF 持久化目录授权与流式读写通道（LocalBackupFolderChannel.kt）。
     localBackupFolderChannel?.dispose()
     localBackupFolderChannel =
@@ -572,6 +578,8 @@ class MainActivity : FlutterFragmentActivity() {
     launchSplashThemeChannel = null
     recordingServiceChannel?.dispose()
     recordingServiceChannel = null
+    diaryAudioPlayerChannel?.dispose()
+    diaryAudioPlayerChannel = null
     localBackupFolderChannel?.dispose()
     localBackupFolderChannel = null
     holdHapticChannel?.dispose()

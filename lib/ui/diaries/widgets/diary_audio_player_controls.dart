@@ -144,6 +144,8 @@ class DiaryAudioPlayButton extends StatelessWidget {
       builder: (context, t, icon) => IconButton.filledTonal(
         tooltip: playing
             ? l10n.recordingPlaybackPause
+            : failed
+            ? l10n.commonRetry
             : l10n.recordingPlaybackPlay,
         style: ButtonStyle(
           animationDuration: ExpressiveMotion.duration(
@@ -151,17 +153,17 @@ class DiaryAudioPlayButton extends StatelessWidget {
             ExpressiveMotion.medium,
           ),
           fixedSize: const WidgetStatePropertyAll(Size.square(_size)),
-          // 失败时交还给主题的禁用配色，才能看出“不可用”。
-          backgroundColor: failed
-              ? null
-              : WidgetStatePropertyAll(
-                  Color.lerp(colors.secondaryContainer, colors.primary, t),
-                ),
-          foregroundColor: failed
-              ? null
-              : WidgetStatePropertyAll(
-                  Color.lerp(colors.onSecondaryContainer, colors.onPrimary, t),
-                ),
+          // 失败时切到 errorContainer 提示异常，但保持可点按以直接触发重试。
+          backgroundColor: WidgetStatePropertyAll(
+            failed
+                ? colors.errorContainer
+                : Color.lerp(colors.secondaryContainer, colors.primary, t),
+          ),
+          foregroundColor: WidgetStatePropertyAll(
+            failed
+                ? colors.onErrorContainer
+                : Color.lerp(colors.onSecondaryContainer, colors.onPrimary, t),
+          ),
           shape: WidgetStateProperty.resolveWith(
             (states) => RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(
@@ -170,7 +172,7 @@ class DiaryAudioPlayButton extends StatelessWidget {
             ),
           ),
         ),
-        onPressed: failed ? null : onPressed,
+        onPressed: onPressed,
         icon: icon!,
       ),
     );
@@ -181,11 +183,19 @@ class DiaryAudioPlayButton extends StatelessWidget {
     return DelayedLoadingGate(
       loading: loading,
       builder: (context, showLoading) => ExpressiveIconSwap(
-        switchKey: showLoading ? 'loading' : (playing ? 'pause' : 'play'),
+        switchKey: showLoading
+            ? 'loading'
+            : failed
+            ? 'retry'
+            : (playing ? 'pause' : 'play'),
         child: showLoading
             ? const ExpressiveLoadingIndicator(size: 24)
             : FaIcon(
-                playing ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
+                failed
+                    ? FontAwesomeIcons.rotateRight
+                    : playing
+                    ? FontAwesomeIcons.pause
+                    : FontAwesomeIcons.play,
                 size: 15,
               ),
       ),

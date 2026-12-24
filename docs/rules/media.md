@@ -59,7 +59,7 @@
 - 必须：iOS 仅允许用户在前台主动开始的录音在切后台或锁屏后继续；只用系统后台音频模式和 `record` 音频会话，不启动 Android 前台服务。
 - 禁止：进入后台后补开录音，或在回前台、解锁、系统中断结束时自动开始或恢复录音；暂停期间不计时，继续须由用户在前台点按。
 - 必须：结束、取消、启动失败和关闭页面均须释放本次录音占用的音频会话；未完成的录音不得插入正文。
-- 必须：Android 音频播放经 `audioplayers_android_exo`（Media3 ExoPlayer）替换默认 `MediaPlayer` 实现，本地文件源经 `localAudioDeviceFileSource` 构造（Android 转 `file://` URI 避免 `#`/`%` 路径被 `Uri.parse` 截断）；底层播放器出错须释放受损实例并在下次播放时重建。
+- 必须：Android 正文录音播放经自建原生通道 `DiaryAudioPlayerChannel` 直接调用标准 `MediaPlayer.start()`（禁止走 `setPlaybackParams` 隐式起播，避免 EMUI 8–9 等机型暂停触发 `state 8 / error (-38, 0)`，同时完整保留 AMR / 裸 AAC 拖动与时长探测）；底层播放器出错须释放受损实例并在下次播放时重建，正文播放器失败态保持按钮可点以支持直接重试。
 
 ## 导入音频
 - 必须：导入的音频经 `probeAudioDuration` 读得出时长才做成录音块，否则当附件。

@@ -202,9 +202,15 @@ runs:
           done
           return 1
         }
-        # Windows 检出时换行是 CRLF，先去掉 \r 再按行匹配。
-        version="$(tr -d '\r' < pubspec.lock |
-          awk '/^  sqlite3:$/ { found = 1 } found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }')"
+        # Windows 检出时换行是 CRLF，直接在 awk 里去掉行尾 \r；不用 tr | awk，
+        # 否则 awk 找到版本提前 exit 关闭管道时，管道缓冲较小的平台（如 macOS）
+        # 会触发 tr: stdout: Broken pipe，在 -e -o pipefail 下中止整个步骤。
+        version="$(awk '
+          { sub(/\r$/, "") }
+          /^  sqlite3:$/ { found = 1; next }
+          found && /^  [^ ]/ { exit }
+          found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }
+        ' pubspec.lock)"
         pub_cache="$(cygpath -u "$PUB_CACHE" 2>/dev/null || printf '%s' "$PUB_CACHE")"
         hashes="$pub_cache/hosted/pub.dev/sqlite3-$version/lib/src/hook/asset_hashes.dart"
         if [[ -z "$version" || ! -f "$hashes" ]]; then

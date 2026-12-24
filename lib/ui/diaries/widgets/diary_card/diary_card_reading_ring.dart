@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../widgets/expressive_state_blend.dart';
 
 /// 正在阅读的卡片此刻在哪：阅读环构建时把自己的位置记在这里，日记页据此
-/// 把它滚进视口（`Scrollable.ensureVisible`）。
+/// 把它滚进视口（`ensureVisibleAlongAxis`）。
 ///
 /// 不用 GlobalKey：换选、切换列表 / 瀑布流时 key 会在两棵子树之间搬家，
 /// 搬进刚换掉的滚动视图里会触发语义树的断言。这里只记 context，用的时候

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 import '../../models/diary_link_candidate.dart';
 import '../diary_editor/diary_caret_menu.dart';
 import 'diary_link_candidate_item.dart';
@@ -55,11 +56,11 @@ class _DiaryLinkCandidateListState extends State<DiaryLinkCandidateList> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = _highlightedKey.currentContext;
       if (!mounted || row == null) return;
-      Scrollable.ensureVisible(
+      ensureVisibleAlongAxis(
         row,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
-      Scrollable.ensureVisible(
+      ensureVisibleAlongAxis(
         row,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );

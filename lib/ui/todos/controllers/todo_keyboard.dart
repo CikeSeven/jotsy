@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../widgets/scroll_ensure_visible.dart';
 import '../models/todo_view.dart';
 
 /// 桌面待办页的键盘焦点行（只在 `AppPlatform.isDesktop` 时由页面挂上）。
@@ -72,7 +73,7 @@ class TodoKeyboardCursor {
   void reveal(BuildContext context, int delta) {
     final rowContext = rowKey.currentContext;
     if (rowContext == null) return;
-    Scrollable.ensureVisible(
+    ensureVisibleAlongAxis(
       rowContext,
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
       curve: ExpressiveMotion.spatial,

@@ -13,6 +13,7 @@ import '../../../explore/models/explore_module_spec.dart';
 import '../../../explore/viewmodels/explore_labels.dart';
 import '../../../widgets/expressive_reorder_proxy.dart';
 import '../../../widgets/reorder_handle.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 import '../../controllers/explore_layout_editor_controller.dart';
 import '../../providers/app_features_provider.dart';
 import '../../widgets/settings_reveal.dart';
@@ -54,7 +55,7 @@ class _ExploreLayoutCardsTabState extends ConsumerState<ExploreLayoutCardsTab> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _focusKey.currentContext;
         if (target != null && target.mounted) {
-          unawaited(Scrollable.ensureVisible(target, alignment: 0.1));
+          unawaited(ensureVisibleAlongAxis(target, alignment: 0.1));
         }
       });
     }

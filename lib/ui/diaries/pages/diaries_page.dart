@@ -64,6 +64,7 @@ import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/fast_scroller/fast_scroller.dart' show FastScrollItemMap;
+import '../../widgets/scroll_ensure_visible.dart';
 import '../controllers/diary_card_menu_flows.dart';
 import '../controllers/diary_list_start_scroll.dart';
 import '../controllers/diary_list_switch_motion.dart';

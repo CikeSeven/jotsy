@@ -20,6 +20,7 @@ import '../../../diaries/widgets/diary_timeline/timeline_inline_rows.dart';
 import '../../../diaries/widgets/diary_timeline/timeline_post_card.dart';
 import '../../../diaries/widgets/diary_timeline/timeline_top_rows.dart';
 import '../../../todos/viewmodels/todo_calendar_index.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 import '../../controllers/diary_card_style_editor_controller.dart';
 
 /// 时间线样式编辑器的实时交互预览（对齐设计稿《样式编辑器》右侧预览区）。
@@ -78,7 +79,7 @@ class _TimelineStylePreviewState extends ConsumerState<TimelineStylePreview> {
       if (!mounted) return;
       final ctx = targetKey.currentContext;
       if (ctx == null) return;
-      Scrollable.ensureVisible(
+      ensureVisibleAlongAxis(
         ctx,
         alignment: 0.04,
         duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),

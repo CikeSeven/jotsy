@@ -201,6 +201,131 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       expect(focus.glowingCommentId, isNull);
     });
+
+    testWidgets(
+      'focusComment and reveal in two-pane right column keep outer horizontal PageView stationary (#633)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1200, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final createdAt = DateTime(2026, 4, 1, 8, 0);
+        final comments = <DiaryCommentRow>[
+          for (var i = 0; i < 7; i++)
+            DiaryCommentRow(
+              id: i + 1,
+              commentId: 'c-$i',
+              diaryId: 'd-1',
+              content: '第 $i 条留言',
+              createdAt: createdAt.add(Duration(days: i)),
+              quote: i == 2 ? encodeDiaryCommentQuote(sampleQuote) : null,
+            ),
+        ];
+        final pageController = PageController();
+        final verticalController = ScrollController();
+        final focus = DiaryCommentsFocusController();
+        final sectionKey = GlobalKey();
+        var maxPageDrift = 0.0;
+        pageController.addListener(() {
+          if (!pageController.hasClients) return;
+          final drift = pageController.offset.abs();
+          if (drift > maxPageDrift) {
+            maxPageDrift = drift;
+          }
+        });
+        addTearDown(() {
+          pageController.dispose();
+          verticalController.dispose();
+          focus.dispose();
+        });
+        late BuildContext capturedContext;
+
+        await tester.pumpWidget(
+          wrapApp(
+            PageView(
+              controller: pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const SizedBox(width: 480),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: verticalController,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            children: <Widget>[
+                              const SizedBox(height: 1100),
+                              Builder(
+                                builder: (BuildContext context) {
+                                  capturedContext = context;
+                                  return DiaryCommentsSection(
+                                    data: DiaryPreviewComments(
+                                      diaryCreatedAt: createdAt,
+                                      comments: comments,
+                                      sectionKey: sectionKey,
+                                      focusController: focus,
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 300),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Center(child: Text('待办页')),
+              ],
+            ),
+          ),
+        );
+
+        final focusFuture = focus.focusComment(capturedContext, 'c-2');
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        expect(await focusFuture, isTrue);
+        expect(find.text('第 2 条留言'), findsOneWidget);
+        expect(focus.glowingCommentId, 'c-2');
+        expect(verticalController.offset, greaterThan(400));
+        expect(maxPageDrift, 0.0);
+        expect(pageController.offset, 0.0);
+
+        verticalController.jumpTo(0);
+        await tester.pump();
+        final revealStart = DiaryCommentsSection.reveal(
+          capturedContext,
+          sectionKey,
+          scrollController: verticalController,
+        );
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        await revealStart;
+        expect(verticalController.offset, greaterThan(400));
+        expect(maxPageDrift, 0.0);
+
+        final revealEnd = DiaryCommentsSection.reveal(
+          capturedContext,
+          sectionKey,
+          end: true,
+          scrollController: verticalController,
+        );
+        for (var i = 0; i < 16; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        await revealEnd;
+        expect(maxPageDrift, 0.0);
+        expect(pageController.offset, 0.0);
+
+        await tester.pump(const Duration(seconds: 2));
+        expect(focus.glowingCommentId, isNull);
+      },
+    );
   });
 
   group('DiaryQuotePickerSheet', () {

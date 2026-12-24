@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/log_recorder.dart';
+import 'package:node_diary/core/services/log_recording_hooks.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'lan_sync/lan_sync_fake_timers.dart';
@@ -179,6 +180,163 @@ void main() {
       expect(recorder.recording, isTrue);
       await recorder.stop();
       expect(await recorder.history(), hasLength(1));
+    },
+  );
+
+  test(
+    'classifies key events by allow-list without exposing typed characters',
+    () {
+      expect(
+        diagnosticKeyEventLabel(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.arrowLeft,
+            logicalKey: LogicalKeyboardKey.arrowLeft,
+            timeStamp: Duration.zero,
+          ),
+        ),
+        'key down arrowLeft',
+      );
+      expect(
+        diagnosticKeyEventLabel(
+          const KeyRepeatEvent(
+            physicalKey: PhysicalKeyboardKey.backspace,
+            logicalKey: LogicalKeyboardKey.backspace,
+            timeStamp: Duration.zero,
+          ),
+        ),
+        'key repeat backspace',
+      );
+      expect(
+        diagnosticKeyEventLabel(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.arrowLeft,
+            logicalKey: LogicalKeyboardKey.arrowLeft,
+            timeStamp: Duration.zero,
+          ),
+          shift: true,
+        ),
+        'key down arrowLeft mod=S',
+      );
+      expect(
+        diagnosticKeyEventLabel(
+          const KeyDownEvent(
+            physicalKey: PhysicalKeyboardKey.quote,
+            logicalKey: LogicalKeyboardKey.quote,
+            character: '"',
+            timeStamp: Duration.zero,
+          ),
+        ),
+        'key down char',
+      );
+      expect(
+        diagnosticKeyEventLabel(
+          const KeyUpEvent(
+            physicalKey: PhysicalKeyboardKey.arrowLeft,
+            logicalKey: LogicalKeyboardKey.arrowLeft,
+            timeStamp: Duration.zero,
+          ),
+        ),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'records extended editor diagnostics and isolates input rate limit from navigation',
+    () async {
+      await recorder.start();
+      final deleteReport = recorder.editorDelta(
+        const TextEditingDeltaDeletion(
+          oldText: 'private note',
+          deletedRange: TextRange(start: 7, end: 12),
+          selection: TextSelection.collapsed(offset: 7),
+          composing: TextRange(start: 7, end: 7),
+        ),
+        12,
+        docLen: 12,
+      );
+      deleteReport!(accepted: true, caret: 7, docLen: 7);
+      final replaceReport = recorder.editorDelta(
+        const TextEditingDeltaReplacement(
+          oldText: 'private',
+          replacementText: 'secret!!',
+          replacedRange: TextRange(start: 0, end: 7),
+          selection: TextSelection.collapsed(offset: 8),
+          composing: TextRange(start: 0, end: 8),
+        ),
+        0,
+        caretEnd: 7,
+        docLen: 7,
+      );
+      replaceReport!(accepted: false, caret: 0, docLen: 7, via: 'rejected');
+      recorder.editorResync(
+        reason: 'textMismatch',
+        oldLen: 5,
+        docLen: 7,
+        caret: 7,
+      );
+      recorder.editorAction(TextInputAction.newline);
+      recorder.editorSelection(
+        from: '[0]@7',
+        to: '[0]@6',
+        reason: 'uiEvent',
+        docLen: 7,
+        imeShortcuts: false,
+      );
+      recorder.editorTransaction(
+        summary: '[0] type=paragraph -1@6',
+        source: 'userEdit',
+        docLen: 6,
+      );
+
+      // 超过每秒 160 条输入限流后只截断输入桶，不挤掉导航等业务事件。
+      for (var i = 0; i < 170; i++) {
+        recorder.editorSelection(
+          from: '[0]@$i',
+          to: '[0]@${i + 1}',
+          reason: 'transaction',
+        );
+      }
+      recorder.navigation(pushed: true, page: true);
+      await recorder.stop();
+
+      final text = await (await recorder.history()).single.file.readAsString();
+      expect(
+        text,
+        contains(
+          'ime delete -5 at=7:12 caret=12 next=7:7 oldLen=12 docLen=12 comp=7:7',
+        ),
+      );
+      expect(text, contains('ime accepted=true caret=7 docLen=7'));
+      expect(
+        text,
+        contains(
+          'ime replace -7+8 at=0:7 caret=0:7 next=8:8 oldLen=7 docLen=7 comp=0:8',
+        ),
+      );
+      expect(
+        text,
+        contains('ime accepted=false caret=0 docLen=7 via=rejected'),
+      );
+      expect(
+        text,
+        contains('ime resync reason=textMismatch oldLen=5 docLen=7 caret=7'),
+      );
+      expect(text, contains('ime action newline'));
+      expect(
+        text,
+        contains(
+          'editor sel [0]@7->[0]@6 reason=uiEvent docLen=7 shortcuts=false',
+        ),
+      );
+      expect(
+        text,
+        contains('editor tx [0] type=paragraph -1@6 src=userEdit docLen=6'),
+      );
+      expect(text, contains('input limit reached'));
+      expect(text, contains('navigation push page'));
+      expect(text, isNot(contains('private')));
+      expect(text, isNot(contains('secret')));
     },
   );
 }

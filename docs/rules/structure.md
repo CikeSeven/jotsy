@@ -20,7 +20,7 @@
 平铺文件按前缀分组：
 - 平台与目录：`app_platform.dart`（`AppPlatform`）、`desktop_window_service.dart`（`DesktopWindowService`）、`app_data_directory.dart`（`appDataRootDirectory`、`appFontsBaseDirectory`）、`app_data_location.dart`（`AppDataLocationStore` 与目录校验/UTF-8 BOM 指针）、`app_data_media_rebind.dart`（本地迁移媒体路径重绑）、`app_data_location_migrator.dart`（迁移与切换）、`app_data_location_bootstrapper.dart`（启动期待迁移恢复）、数据库 provider `app_service.dart`。
 - 设置与开关：`settings_service*.dart`、`app_features.dart`（`AppFeatures`）、`day_start_settings.dart`（`DayStartSettings` / `DayBoundary`）。
-- 诊断日志录制与本机文件：`log_recorder.dart`（`LogRecorder`）、框架事件监听 `log_recording_hooks.dart`、Android 回调 `DiagnosticEvents.kt`、跨模块诊断 `app_diagnostics.dart`、备份结果 `backup_diagnostics.dart`、数据库拦截 `../database/database_diagnostics.dart`。
+- 诊断日志录制与本机文件：`log_recorder.dart`（`LogRecorder`）、框架与按键旁听 `log_recording_hooks.dart`、输入法与按键格式化 `input_diagnostics_format.dart`、原始 `flutter/textinput` 通道旁听与绑定 `text_input_diagnostics.dart`（`DiagnosticWidgetsFlutterBinding` / `TextInputChannelDiagnostics`）、Android 回调 `DiagnosticEvents.kt`、跨模块诊断 `app_diagnostics.dart`、备份结果 `backup_diagnostics.dart`、数据库拦截 `../database/database_diagnostics.dart`。
 - 编辑会话：`editing_session_registry.dart`（`EditingSessionRegistry`）。
 - 备份与恢复：编排 `data_archive_service.dart`（导出、预检、合并或覆盖恢复）、`backup_*.dart`、跨 isolate 进度运行器 `isolate_progress_runner.dart`。
 - 本地备份：编排 `local_backup_service.dart`（part `local_backup_service_ops.dart`）、模型与纯函数策略 `local_backup_models.dart` / `local_backup_policy.dart`、配置 `local_backup_settings_service.dart`、跨平台目录网关 `local_backup_folder_gateway.dart` / `local_backup_dart_folder.dart` / `local_backup_free_space.dart` / `local_backup_channel_folder.dart`、校验与快照导出 `local_backup_verify.dart`。

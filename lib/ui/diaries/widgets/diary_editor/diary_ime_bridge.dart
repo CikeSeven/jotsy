@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/log_recorder.dart';
+import 'diary_ime_diagnostics.dart';
 
 /// 在 AppFlowy 把平台全文算成段内差异之后、执行快捷键和拦截器之前同步组字。
 /// 复用原输入连接和回调，解绑时还原。升级上游时对照 appflowy-editor
@@ -21,6 +22,7 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   final replace = input.onReplace;
   final delete = input.onDelete;
   final update = input.onNonTextUpdate;
+  final performAction = input.onPerformAction;
 
   af.Node? singleNode(af.Selection? selection) {
     if (selection == null || !selection.isSingle) return null;
@@ -32,8 +34,19 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   String? syncedNodeId;
   TextEditingValue? syncedValue;
 
-  void resync(af.Selection selection, String id) {
-    LogRecorder.instance.editorResync();
+  void resync(
+    af.Selection selection,
+    String id, {
+    required String reason,
+    int? oldLen,
+    int? docLen,
+  }) {
+    LogRecorder.instance.editorResync(
+      reason: reason,
+      oldLen: oldLen,
+      docLen: docLen,
+      caret: selection.start.offset,
+    );
     input.clearComposingTextRange();
     if (!input.attached) return;
     // 同文同位置时上游会跳过 attach。清掉缓存，让它在原连接上重发编辑值，
@@ -55,13 +68,22 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
         syncedNodeId != null &&
         id != syncedNodeId &&
         identical(syncedValue, input.currentTextEditingValue)) {
-      resync(selection, id);
+      resync(
+        selection,
+        id,
+        reason: 'blockChanged',
+        docLen: node?.delta?.length,
+      );
       return;
     }
     syncedNodeId = id;
     syncedValue = input.currentTextEditingValue;
   }
 
+  final unbindDiagnostics = bindDiaryEditorDiagnostics(
+    state,
+    readImeShortcuts: () => keyboard.enableIMEShortcuts,
+  );
   if (AppPlatform.isMobile) {
     onSelectionChanged();
     state.selectionNotifier.addListener(onSelectionChanged);
@@ -72,20 +94,37 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     Future<bool> Function(T) next,
   ) async {
     final recorder = LogRecorder.instance;
+    final initialSelection = state.selection;
+    final initialNode = singleNode(initialSelection);
+    final initialText = initialNode?.delta?.toPlainText();
     final report = recorder.recording
-        ? recorder.editorDelta(delta, state.selection?.start.offset)
+        ? recorder.editorDelta(
+            delta,
+            initialSelection?.start.offset,
+            caretEnd: initialSelection?.end.offset,
+            docLen: initialText?.length,
+          )
         : null;
     if (AppPlatform.isMobile) {
       // 插入也可能按当前光标直接写入，必须在所有写入分支前校验段落和旧文。
-      final selection = state.selection;
-      final node = singleNode(selection);
-      final text = node?.delta?.toPlainText();
+      final selection = initialSelection;
+      final node = initialNode;
+      final text = initialText;
       if (selection != null &&
           node != null &&
           text != null &&
           ((syncedNodeId != null && syncedNodeId != node.id) ||
               text != delta.oldText)) {
-        resync(selection, node.id);
+        final reason = syncedNodeId != null && syncedNodeId != node.id
+            ? 'nodeMismatch'
+            : 'textMismatch';
+        resync(
+          selection,
+          node.id,
+          reason: reason,
+          oldLen: delta.oldText.length,
+          docLen: text.length,
+        );
         return true;
       }
       syncedValue = input.currentTextEditingValue;
@@ -102,7 +141,14 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
           delta.insertionOffset != selection?.start.offset &&
           !delta.textInserted.contains('\n') &&
           await _insertAwayFromCaret(state, delta)) {
-        report?.call(accepted: true, caret: state.selection?.start.offset);
+        final after = state.selection;
+        report?.call(
+          accepted: true,
+          caret: after?.start.offset,
+          caretEnd: after?.end.offset,
+          docLen: singleNode(after)?.delta?.length,
+          via: 'awayFromCaret',
+        );
         return true;
       }
     }
@@ -114,7 +160,18 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
     final applied = await next(delta);
     final accepted =
         applied || !identical(input.currentTextEditingValue, received);
-    report?.call(accepted: accepted, caret: state.selection?.start.offset);
+    final after = state.selection;
+    report?.call(
+      accepted: accepted,
+      caret: after?.start.offset,
+      caretEnd: after?.end.offset,
+      docLen: singleNode(after)?.delta?.length,
+      via: !accepted
+          ? 'rejected'
+          : !applied
+          ? 'intercepted'
+          : null,
+    );
     return accepted;
   }
 
@@ -122,13 +179,19 @@ VoidCallback? bindDiaryIme(af.EditorState state) {
   input.onReplace = (delta) => dispatch(delta, replace);
   input.onDelete = (delta) => dispatch(delta, delete);
   input.onNonTextUpdate = (delta) => dispatch(delta, update);
+  input.onPerformAction = (action) {
+    LogRecorder.instance.editorAction(action);
+    return performAction(action);
+  };
   return () {
+    unbindDiagnostics();
     state.selectionNotifier.removeListener(onSelectionChanged);
     input
       ..onInsert = insert
       ..onReplace = replace
       ..onDelete = delete
-      ..onNonTextUpdate = update;
+      ..onNonTextUpdate = update
+      ..onPerformAction = performAction;
   };
 }
 

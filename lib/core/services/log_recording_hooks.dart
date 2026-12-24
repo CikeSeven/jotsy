@@ -10,6 +10,10 @@ import 'package:flutter/widgets.dart';
 
 import 'app_diagnostics.dart';
 import 'app_platform.dart';
+import 'input_diagnostics_format.dart';
+import 'text_input_diagnostics.dart';
+
+export 'input_diagnostics_format.dart' show diagnosticKeyEventLabel;
 
 class LogRecordingHooks with WidgetsBindingObserver {
   LogRecordingHooks(this._write);
@@ -20,6 +24,7 @@ class LogRecordingHooks with WidgetsBindingObserver {
   final _previousPlatform = PlatformDispatcher.instance.onError;
   bool? _keyboardVisible;
   StreamSubscription<dynamic>? _native;
+  TextInputChannelDiagnostics? _textInput;
   bool _attached = false;
   static const _events = EventChannel('com.jotsy.diary/diagnostic_events');
 
@@ -27,6 +32,8 @@ class LogRecordingHooks with WidgetsBindingObserver {
     _attached = true;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addTimingsCallback(_frames);
+    HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    _textInput = TextInputChannelDiagnostics(_write)..attach();
     // 测试中默认目标平台也是 Android，只有真机引擎才注册了原生通道。
     if (AppPlatform.isAndroid && Platform.isAndroid) {
       _native = _events.receiveBroadcastStream().listen(
@@ -43,6 +50,9 @@ class LogRecordingHooks with WidgetsBindingObserver {
   void detach() {
     _attached = false;
     unawaited(_native?.cancel());
+    _textInput?.detach();
+    _textInput = null;
+    HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     WidgetsBinding.instance.removeTimingsCallback(_frames);
     WidgetsBinding.instance.removeObserver(this);
     if (debugPrint == _print) debugPrint = _previousPrint;
@@ -59,6 +69,21 @@ class LogRecordingHooks with WidgetsBindingObserver {
     if (!_attached) return;
     final label = androidDiagnosticLabel(data);
     if (label != null) _write(label);
+  }
+
+  // 只旁听按键事件类型（白名单导航/编辑键），绝不消费事件或输出输入字符。
+  bool _onKeyEvent(KeyEvent event) {
+    if (!_attached) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final label = diagnosticKeyEventLabel(
+      event,
+      shift: keyboard.isShiftPressed,
+      control: keyboard.isControlPressed,
+      alt: keyboard.isAltPressed,
+      meta: keyboard.isMetaPressed,
+    );
+    if (label != null) _write(label);
+    return false;
   }
 
   // 只报明显卡顿，不把屏幕每一帧都写到文件里。

@@ -11,12 +11,19 @@ import 'package:path/path.dart' as p;
 import 'app_data_directory.dart';
 import 'app_data_location.dart';
 import 'app_diagnostics.dart';
+import 'input_diagnostics_format.dart';
 import 'log_recording_hooks.dart';
 
 typedef RecordedLog = ({File file, DateTime started, int bytes});
 
 typedef EditorResultCallback =
-    void Function({required bool accepted, required int? caret});
+    void Function({
+      required bool accepted,
+      required int? caret,
+      int? caretEnd,
+      int? docLen,
+      String? via,
+    });
 
 enum LogPhase { idle, starting, recording, saving, saved, failed }
 
@@ -45,6 +52,7 @@ class LogRecorder extends ChangeNotifier {
   int _second = -1;
   int _lines = 0;
   int _databaseLines = 0;
+  int _inputLines = 0;
   int _errors = 0;
 
   LogPhase _phase = LogPhase.idle;
@@ -165,30 +173,46 @@ class LogRecorder extends ChangeNotifier {
     // 同一秒内若出现错误循环，标明限流，下一秒恢复记录。
     if (_second != age.inSeconds) {
       _second = age.inSeconds;
-      _lines = _databaseLines = _errors = 0;
+      _lines = _databaseLines = _inputLines = _errors = 0;
     }
-    // 备份时密集的数据库操作不能挤掉业务进度与错误。
+    // 备份时密集的数据库操作与打字时的输入法明细各自独立限流，不挤掉业务进度与错误。
     final isError =
         event.startsWith('flutter ') ||
         event.startsWith('uncaught ') ||
         event.contains(' failed ');
+    final isDatabase = !isError && event.startsWith('db ');
+    final isInput = !isError && !isDatabase && _isInputEvent(event);
     final count = isError
         ? ++_errors
-        : event.startsWith('db ')
+        : isDatabase
         ? ++_databaseLines
+        : isInput
+        ? ++_inputLines
         : ++_lines;
-    final lineLimit = isError ? 16 : 60;
+    final lineLimit = isError
+        ? 16
+        : isInput
+        ? 160
+        : 60;
     if (count <= lineLimit) {
       _sink!.writeln('${age.inMilliseconds}ms $event');
     } else if (count == lineLimit + 1) {
       final group = isError
           ? 'error'
-          : event.startsWith('db ')
+          : isDatabase
           ? 'database'
+          : isInput
+          ? 'input'
           : 'event';
       _sink!.writeln('${age.inMilliseconds}ms $group limit reached');
     }
   }
+
+  static bool _isInputEvent(String event) =>
+      event.startsWith('ti ') ||
+      event.startsWith('ime ') ||
+      event.startsWith('key ') ||
+      event.startsWith('editor ');
 
   void navigation({required bool pushed, required bool page}) {
     if (recording) {
@@ -199,29 +223,93 @@ class LogRecorder extends ChangeNotifier {
   }
 
   // 只读取变化类型、长度和偏移。绝不写入段落、候选字、节点 ID 或剪贴板。
-  EditorResultCallback? editorDelta(TextEditingDelta delta, int? caret) {
+  EditorResultCallback? editorDelta(
+    TextEditingDelta delta,
+    int? caret, {
+    int? caretEnd,
+    int? docLen,
+  }) {
     if (!recording) return null;
     final session = _diagnostics;
-    final change = switch (delta) {
-      TextEditingDeltaInsertion d =>
-        'insert +${d.textInserted.length} at=${d.insertionOffset}',
-      TextEditingDeltaReplacement d => 'replace +${d.replacementText.length}',
-      TextEditingDeltaDeletion _ => 'delete',
-      _ => 'selection',
-    };
-    final range = delta.composing;
     _event(
-      'ime $change caret=$caret next=${delta.selection.baseOffset}:${delta.selection.extentOffset} composing=${range.isValid && !range.isCollapsed}',
+      formatEditorDeltaEvent(delta, caret, caretEnd: caretEnd, docLen: docLen),
     );
     // 异步拦截或粘贴可能跨越停止和下一次开始，只能回写接收输入的会话。
-    return ({required bool accepted, required int? caret}) {
+    return ({
+      required bool accepted,
+      required int? caret,
+      int? caretEnd,
+      int? docLen,
+      String? via,
+    }) {
       if (identical(session, _diagnostics)) {
-        _event('ime accepted=$accepted caret=$caret');
+        _event(
+          formatEditorResultEvent(
+            accepted: accepted,
+            caret: caret,
+            caretEnd: caretEnd,
+            docLen: docLen,
+            via: via,
+          ),
+        );
       }
     };
   }
 
-  void editorResync() => _event('ime resync');
+  void editorResync({String? reason, int? oldLen, int? docLen, int? caret}) {
+    if (recording) {
+      _event(
+        formatEditorResyncEvent(
+          reason: reason,
+          oldLen: oldLen,
+          docLen: docLen,
+          caret: caret,
+        ),
+      );
+    }
+  }
+
+  void editorAction(TextInputAction action) {
+    if (recording) _event('ime action ${action.name}');
+  }
+
+  void editorSelection({
+    required String from,
+    required String to,
+    required String reason,
+    int? docLen,
+    bool noAttach = false,
+    bool? imeShortcuts,
+  }) {
+    if (recording) {
+      _event(
+        formatEditorSelectionEvent(
+          from: from,
+          to: to,
+          reason: reason,
+          docLen: docLen,
+          noAttach: noAttach,
+          imeShortcuts: imeShortcuts,
+        ),
+      );
+    }
+  }
+
+  void editorTransaction({
+    required String summary,
+    required String source,
+    int? docLen,
+  }) {
+    if (recording) {
+      _event(
+        formatEditorTransactionEvent(
+          summary: summary,
+          source: source,
+          docLen: docLen,
+        ),
+      );
+    }
+  }
 
   Future<void> stop() => _finish();
 

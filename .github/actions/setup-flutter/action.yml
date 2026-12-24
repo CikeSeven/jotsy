@@ -20,7 +20,7 @@ runs:
     # actions/cache 管理（flutter-action 自带的缓存引用浮动 tag，且任何 ref 都会写入）。
     - name: Resolve Flutter SDK
       id: flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         # CI 与发布工作流的 Flutter 版本只在这里定义。升级时单独提交，并先让 CI
@@ -50,7 +50,7 @@ runs:
 
     # 缓存命中时 SDK 已在原位，这一步只设置 PATH / PUB_CACHE；未命中才下载 SDK。
     - name: Install Flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: ${{ steps.flutter.outputs.CHANNEL }}
         flutter-version: ${{ steps.flutter.outputs.VERSION }}
@@ -202,9 +202,15 @@ runs:
           done
           return 1
         }
-        # Windows 检出时换行是 CRLF，先去掉 \r 再按行匹配。
-        version="$(tr -d '\r' < pubspec.lock |
-          awk '/^  sqlite3:$/ { found = 1 } found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }')"
+        # Windows 检出时换行是 CRLF，直接在 awk 里去掉行尾 \r；不用 tr | awk，
+        # 否则 awk 找到版本提前 exit 关闭管道时，管道缓冲较小的平台（如 macOS）
+        # 会触发 tr: stdout: Broken pipe，在 -e -o pipefail 下中止整个步骤。
+        version="$(awk '
+          { sub(/\r$/, "") }
+          /^  sqlite3:$/ { found = 1; next }
+          found && /^  [^ ]/ { exit }
+          found && /^    version:/ { gsub(/"/, "", $2); print $2; exit }
+        ' pubspec.lock)"
         pub_cache="$(cygpath -u "$PUB_CACHE" 2>/dev/null || printf '%s' "$PUB_CACHE")"
         hashes="$pub_cache/hosted/pub.dev/sqlite3-$version/lib/src/hook/asset_hashes.dart"
         if [[ -z "$version" || ! -f "$hashes" ]]; then

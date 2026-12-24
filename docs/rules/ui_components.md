@@ -34,6 +34,11 @@
 - 必须：嵌在首页翻页 PageView 里、只要一个方向的横向拖动经 `DirectionalHorizontalDragGestureRecognizer`，另一方向留给外层；禁止用 `onHorizontalDrag*` 把两个方向都接下。
 - 必须：日记列表的卡片左滑（`DiarySwipeActionItem`）没有行首动作时开 `releaseStartDrags`，右滑留给日记本卡组；待办列表行同时开 `releaseStartDrags` 与 `releaseEndDrags`，设为无操作的方向留给首页 `PageView` 切页（两侧均无操作时不挂侧滑包装）。
 
+## 单轴滚动对齐
+
+- 必须：将控件滚入视口统一经 `ensureVisibleAlongAxis`（默认纵向），仅滚动目标轴向上的常规滚动容器、不驱动外层异轴容器或 `PageMetrics` 分页器（`PageView` / `TabBarView`）。
+- 禁止：在 `lib/` 下直接调用 `Scrollable.ensureVisible`（会沿祖先链穿透滚动外层横向 `PageView` / `TabBarView` 引发拉偏与抖动，#633，`scroll_ensure_visible_source_test.dart` 兜底）。
+
 ## 提示条避让底部栏
 
 - 必须：浮动提示条（`SnackBar`）不得遮挡任何底部可交互工具栏、多选操作栏、查找栏、播放栏或底部面板，底缘距其顶缘保留标准间隙（`SnackBarClearanceHost.defaultGap`，16dp，与距 `bottomNavigationBar` 一致）。

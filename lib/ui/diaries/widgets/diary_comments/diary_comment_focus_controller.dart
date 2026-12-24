@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 
 /// 留言区定向跳转与落点微光控制器：由预览页 / 阅读式编辑页持有并传给
 /// [DiaryCommentsSection]。
@@ -25,7 +26,7 @@ class DiaryCommentsFocusController extends ChangeNotifier {
   /// 落点微光不透明度（0..1），由对应条目的 `CustomPaint` 直接订阅重绘。
   ValueListenable<double> get glowOpacity => _glowOpacity;
 
-  /// 为每条留言返回稳定的 [GlobalKey]（供 `Scrollable.ensureVisible` 定位）。
+  /// 为每条留言返回稳定的 [GlobalKey]（供 `ensureVisibleAlongAxis` 定位）。
   GlobalKey keyFor(String commentId) =>
       _itemKeys.putIfAbsent(commentId, () => GlobalKey());
 
@@ -96,7 +97,7 @@ class DiaryCommentsFocusController extends ChangeNotifier {
     final duration = context.mounted
         ? ExpressiveMotion.duration(context)
         : Duration.zero;
-    await Scrollable.ensureVisible(
+    await ensureVisibleAlongAxis(
       target,
       alignment: 0.28,
       duration: duration,

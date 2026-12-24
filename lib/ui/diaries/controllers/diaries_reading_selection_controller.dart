@@ -212,7 +212,7 @@ class DiariesReadingSelectionController {
       final cardContext = _state._readingCardLocator.contextFor(selected);
       if (cardContext != null) {
         unawaited(
-          Scrollable.ensureVisible(
+          ensureVisibleAlongAxis(
             cardContext,
             duration: ExpressiveMotion.duration(
               _state.context,

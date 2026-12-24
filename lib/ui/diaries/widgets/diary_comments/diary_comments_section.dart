@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
 import '../diary_editor/diary_sliver_page.dart';
 import 'diary_comment_focus_controller.dart';
@@ -121,11 +122,14 @@ class DiaryCommentsSection extends StatefulWidget {
         }
       }
     }
-    if (target == null) return;
-    await Scrollable.ensureVisible(
+    if (target == null || !target.mounted) return;
+    final duration = context.mounted
+        ? ExpressiveMotion.duration(context)
+        : Duration.zero;
+    await ensureVisibleAlongAxis(
       target,
       alignment: end ? 1 : 0,
-      duration: ExpressiveMotion.duration(context),
+      duration: duration,
       curve: ExpressiveMotion.effects,
     );
   }

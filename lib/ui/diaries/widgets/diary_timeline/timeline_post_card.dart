@@ -21,6 +21,7 @@ import '../../../widgets/container_transform/morph_live_target.dart';
 import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../../widgets/qweather_icon.dart';
+import '../../../widgets/scroll_ensure_visible.dart';
 import '../../controllers/diary_comment_flows.dart';
 import '../../controllers/diary_link_open_flow.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
@@ -207,7 +208,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
       // 收起长正文时若卡片顶部已滚出视口，温和滚回卡片顶部避免读者迷失位置。
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Scrollable.ensureVisible(
+        ensureVisibleAlongAxis(
           context,
           alignment: 0.08,
           duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),

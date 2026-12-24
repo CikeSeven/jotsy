@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../widgets/route_entrance_waiter.dart';
+import '../../widgets/scroll_ensure_visible.dart';
 
 /// 设置搜索落点定位作用域：由搜索跳转打开目标设置页时包在目标页外层。
 ///
@@ -171,6 +172,7 @@ class _SettingsSpotlightHighlightState
     // 目标块很高（如整张设置分组卡）时顶对齐露出标题；常规单行项置于视口偏上。
     final viewportHeight = Scrollable.maybeOf(
       context,
+      axis: Axis.vertical,
     )?.position.viewportDimension;
     final renderBox = context.findRenderObject() as RenderBox?;
     final alignment =
@@ -180,7 +182,7 @@ class _SettingsSpotlightHighlightState
             renderBox.size.height > viewportHeight * 0.65
         ? 0.0
         : 0.28;
-    await Scrollable.ensureVisible(
+    await ensureVisibleAlongAxis(
       context,
       alignment: alignment,
       duration: scrollDuration,

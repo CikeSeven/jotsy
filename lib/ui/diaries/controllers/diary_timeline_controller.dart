@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/scroll_ensure_visible.dart';
 import '../viewmodels/diary_timeline_stats.dart';
 
 /// 时间线滚动锚点、时间跳转与返回票控制器。
@@ -349,7 +350,7 @@ class DiaryTimelineController extends ChangeNotifier {
   }) {
     final anchorCtx = _chapterKeys[chapterKey]?.currentContext;
     if (anchorCtx == null) return;
-    Scrollable.ensureVisible(
+    ensureVisibleAlongAxis(
       anchorCtx,
       alignment: 0.04,
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.standard),
@@ -478,7 +479,7 @@ class DiaryTimelineController extends ChangeNotifier {
     );
     _programmaticScroll = true;
     unawaited(
-      Scrollable.ensureVisible(
+      ensureVisibleAlongAxis(
         anchorCtx,
         // 反向滚动（AxisDirection.up）下 alignment=1 贴顶、0 贴底，取 0.82
         // 让目标日期锚停在顶栏下方；正向滚动取 0.04。

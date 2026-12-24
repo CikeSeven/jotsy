@@ -404,6 +404,30 @@ jobs:
             awk '{ printf "### Android build\n\napp-release.apk (arm64-v8a): %.1f MiB\n", $1 / 1048576 }' \
             >> "$GITHUB_STEP_SUMMARY"
 
+      # actions/cache 传目录给 tar 且无 --no-recursion，path 的 `!` 排除对目录内
+      # 子文件不生效；在 main 进 post 步骤保存缓存前主动停掉 Gradle daemon 并裁剪：
+      # - wrapper/dists：保留 .ok 与 lib/bin，删掉已解压的 *.zip（约 229 MB）及 CI
+      #   不用的 docs/src（约 398 MB），缓存从约 390 MiB 降至约 133 MiB；
+      # - caches：删掉锁文件、gc.properties 与局部构建缓存目录。
+      - name: Prune Gradle caches before saving
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: |
+          if [[ -x android/gradlew ]]; then
+            (cd android && ./gradlew --stop) || true
+          fi
+          if [[ -d ~/.gradle/wrapper/dists ]]; then
+            find ~/.gradle/wrapper/dists -maxdepth 3 -type f \
+              \( -name '*.zip' -o -name '*.zip.lck' -o -name '*.zip.part' \) -delete
+            find ~/.gradle/wrapper/dists -mindepth 4 -maxdepth 4 -type d \
+              \( -name 'docs' -o -name 'src' \) -exec rm -rf {} +
+          fi
+          if [[ -d ~/.gradle/caches ]]; then
+            find ~/.gradle/caches -type f \
+              \( -name '*.lock' -o -name 'gc.properties' \) -delete
+            find ~/.gradle/caches -mindepth 1 -maxdepth 1 -type d \
+              -name 'build-cache-*' -exec rm -rf {} +
+          fi
+
   # 桌面构建只验证能否编译（CMake、插件原生代码、AOT），产物不上传：发布包由
   # release-apk.yml 在同一套门禁之后构建、打包并附上校验值，CI 的包没有对应的
   # 校验与更新清单，与一次性签名的 APK 同理不分发。

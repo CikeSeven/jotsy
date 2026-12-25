@@ -236,7 +236,9 @@ Jotsy is free, open source and ad-free. If it helps you, you're welcome to leave
       白禹和Kamiko Kristo&emsp;Hongda&emsp;AXID<br/>
       **民&emsp;泽墨&emsp;霖&emsp;望¹CHun_F<br/>
       天晴岚风&emsp;喵了个咪&emsp;*京&emsp;Somniomancer<br/>
-      希望你开心&emsp;木大木大木大木大&emsp;Anonymous<br/>
+      希望你开心&emsp;木大木大木大木大&emsp;Pan-topia<br/>
+      笑眸天下&emsp;Minions&emsp;澄心鉴<br/>
+      AM11:00&emsp;ZR&emsp;張&emsp;Anonymous<br/>
       <br/>
     </td>
   </tr>

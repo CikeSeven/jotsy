@@ -544,7 +544,7 @@ jobs:
       # 因此分成两步：先传各平台安装包，再传校验文件与清单。
       - name: Upload packages to GitHub Release
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
             release-artifacts/*.apk
@@ -556,7 +556,7 @@ jobs:
 
       - name: Upload checksums and update manifest to GitHub Release
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: |
             release-artifacts/SHA256SUMS.txt

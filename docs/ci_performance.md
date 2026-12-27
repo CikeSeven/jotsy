@@ -39,12 +39,12 @@ GitHub 按最近使用时间淘汰。其中 setup-java 整份缓存 `~/.gradle/c
 
 | 内容 | 路径 | 键 | 何时保存 |
 | --- | --- | --- | --- |
-| Flutter SDK 与引擎产物 | flutter-action 给出的 SDK 目录 | `flutter-<os>-stable-<版本>-<arch>-<hash>-artifacts-v1` | 安装与 precache 之后立即保存 |
+| Flutter SDK 与引擎产物（Linux / Windows） | flutter-action 给出的 SDK 目录 | `flutter-<os>-stable-<版本>-<arch>-<hash>-artifacts-v1` | 安装与 precache 之后立即保存（macOS 不缓存 SDK，见下文） |
 | pub 包 | `PUB_CACHE` | `flutter-pub-…-<版本>-…-<pubspec.lock 哈希>`，未命中时退回同一 Flutter 版本的最近缓存 | `pub get` 之后立即保存 |
 | 构建钩子下载（sqlite3 预编译库） | `.dart_tool/hooks_runner/shared` | `hook-downloads-<os>-<android\|host>-<job>-<pubspec.lock 哈希>` | job 成功结束时 |
 | CocoaPods 与 SwiftPM 下载 | `~/.cocoapods/repos/trunk`、`~/Library/Caches/CocoaPods/Pods` 与 `~/Library/Caches/org.swift.swiftpm/repositories` | `apple-deps-<arch>-<pubspec.lock、Podfile、Podfile.lock 与 Package.resolved 哈希>`，按架构回退 | job 成功结束时 |
-| Gradle 发行版 | `~/.gradle/wrapper/dists` | `gradle-wrapper-<os>-<gradle-wrapper.properties 哈希>` | job 成功结束时 |
-| Gradle 依赖、transforms 与构建脚本 | `~/.gradle/caches`（除锁文件与 `gc.properties`） | `gradle-<os>-<Flutter 版本>-<Gradle 脚本与 pubspec.lock 哈希>` | job 成功结束时 |
+| Gradle 发行版（裁剪 zip/docs/src） | `~/.gradle/wrapper/dists` | `gradle-wrapper-v2-<os>-<gradle-wrapper.properties 哈希>` | main 裁剪后在 job 成功结束时 |
+| Gradle 依赖、transforms 与构建脚本 | `~/.gradle/caches` | `gradle-v2-<os>-<Flutter 版本>-<Gradle/AGP/Kotlin 版本哈希>-<Gradle 脚本与 pubspec.lock 哈希>` | main 裁剪后在 job 成功结束时 |
 | Robolectric 的 Android jar | `~/.m2/repository/org/robolectric` | `robolectric-<os>-<Robolectric 版本>-<SDK 声明摘要>`，同版本按前缀回退 | job 成功结束时 |
 | actionlint | `~/.cache/actionlint` | `actionlint-<版本>-linux-amd64` | job 成功结束时 |
 
@@ -83,17 +83,25 @@ Windows 取 `--windows`，macOS 取 `--ios --macos`）再保存，缓存内容�
 的 job 在 tag 上只读，按 `hook-downloads-<os>-android-` / `-host-` 前缀退回
 CI 里同类 job 的缓存。
 
-**Gradle 整份缓存 `~/.gradle/caches`。** 曾试过只缓存依赖 jar（`modules-2`），
+**Gradle 整份缓存 `~/.gradle/caches` 与保存前裁剪。** 曾试过只缓存依赖 jar（`modules-2`），
 transforms（jetifier、AAR 解包等）与编译好的构建脚本每次重新生成：#197 的一次
 运行里 assembleRelease 从 327 秒涨到 606 秒，原生测试从 73 秒涨到 112 秒（同时
-含冷缓存的下载，无法完全区分），而整份缓存恢复只要约 66 秒，所以仍整份缓存，
-只去掉锁文件与 `gc.properties`。键带 Flutter 版本（引擎以 maven 包形式提供），
-只在同一 Flutter 版本内退回旧缓存，升级 Flutter 时整份重建，旧依赖与旧
-transforms 不会一代代累积；Robolectric 的键带 Robolectric 版本与测试声明的 SDK
-列表（`tool/robolectric_cache_key.dart`），只在同一 Robolectric 版本内回退，修改
-测试逻辑、夹具或无关 Gradle 配置不失效，升级 Robolectric 时同样整份重建。发行版单独
-缓存、只随 Gradle 版本变：services.gradle.org 会跳转到 GitHub Releases 下载，
-同样会遇到 504，升级 Flutter 时不必跟着重新下载。
+含冷缓存的下载，无法完全区分），而整份缓存恢复只要约 66 秒，所以仍整份缓存。
+`actions/cache` 传目录给 `tar` 且不带 `--no-recursion`，`path` 里的 `!` 排他模式对
+目录内子文件不生效；改为在 `ci.yml` 的 `android` job 末尾（仅 `main`）停掉 Gradle
+daemon 后主动清理锁文件、`gc.properties` 与 `build-cache-*`，同时清理
+`~/.gradle/wrapper/dists` 中解压后不再使用的 `*.zip`（约 229 MB）及 CI 不用的
+`docs/`、`src/`（约 398 MB），保留 `.ok` 与 `lib/bin`，发行版缓存从约 390 MiB 降至
+约 133 MiB（本地实测 `./gradlew --version` 零重下）。
+`gradle-v2-` 的回退前缀同时绑定 Flutter 版本与 Gradle / AGP / Kotlin 版本文件
+（`gradle-wrapper.properties`、`android/settings.gradle.kts`）：只在相同工具链版本内
+回退，升级 Flutter、Gradle、AGP 或 Kotlin 时整份重建，避免旧版本
+`~/.gradle/caches/<old-ver>` 与旧插件依赖滚雪球累积（2026-11-30 升级 Gradle
+9.5.0→9.6.1 时原前缀未含 Gradle 版本，导致两代缓存叠加膨胀至 3.82 GiB）。
+Robolectric 的键带 Robolectric 版本与测试声明的 SDK 列表（`tool/robolectric_cache_key.dart`），
+只在同一 Robolectric 版本内回退，修改测试逻辑、夹具或无关 Gradle 配置不失效，升级
+Robolectric 时同样整份重建。发行版单独缓存、只随 Gradle 版本变：services.gradle.org
+会跳转到 GitHub Releases 下载，同样会遇到 504，升级 Flutter 时不必跟着重新下载。
 
 不再使用的键不会立刻消失，要 7 天未访问或超出配额时才被淘汰：2026-11-09 的
 10.03 GB 里约 5.2 GB 是改键后不再使用的旧缓存（不带 `-artifacts-v1` 的旧 SDK
@@ -101,10 +109,14 @@ transforms 不会一代代累积；Robolectric 的键带 Robolectric 版本与�
 改动缓存键后，等 main 上存下新键，再用 `gh cache list` 检查并删掉旧键，免得
 新缓存写入时超出配额。
 
-按 2026-11-08 的大小估算，main 上的缓存约 8.5 GB（两份 SDK 3.5 GB、Gradle
-约 3.7 GB、发行版 0.4 GB、两份 pub 0.6 GB、Robolectric 0.25 GB，其余都在
-几 MB），低于 10 GB 配额。升级 Flutter 时新旧两套并存会超出配额，GitHub 按最近
-使用时间淘汰，被淘汰的正好是不再使用的旧版本。
+2026-12-24 Apple 构建首次在 main 写入 2.06 GiB 的 macOS SDK 与 272 MiB 的 macOS
+pub 缓存后，叠加已膨胀至 3.82 GiB 的 Gradle 缓存突破了 10 GB 配额，按 LRU 淘汰了
+每次必跑的 Windows SDK 缓存（1.84 GiB）。因此 macOS 不再缓存 Flutter SDK（详见下文
+“没有缓存的部分”），配合 Gradle 发行版裁剪与 `gradle-v2-` 重建，稳态总缓存降至约
+7.2～7.9 GiB（Gradle 约 2.0～2.4 GiB、Windows SDK 1.84 GiB、Linux SDK 1.60 GiB、
+Robolectric 0.48 GiB、Gradle 发行版 0.13 GiB、三端 pub 0.88 GiB、CocoaPods / SwiftPM
+约 0.3～0.6 GiB，其余在几 MB），留出 2+ GiB 余量；升级工具链时新旧短暂并存由 LRU
+淘汰不再使用的旧版本。
 
 **缓存未命中时，sqlite3 库先带重试预取。** 钩子自己下载时不重试，失败的 job
 又不写缓存，下载服务故障期间冷缓存的运行每次都从头失败（#197 第一次 CI 运行
@@ -141,6 +153,12 @@ Maven Central 镜像、失败退回 `repo1.maven.org`，带重试并校验 SHA-5
 
 **没有缓存的部分：**
 
+- macOS Flutter SDK 与引擎产物：Apple 构建仅在涉及 Apple / CI 改动时按需运行且只有
+  1 个 job；缓存占约 2.06 GiB，但从 Google GCS 冷下载并 precache（PR #645 实测
+  `Set up Flutter` 114 秒）仅比命中缓存（PR #646 实测 92 秒）慢约 22 秒，且
+  `flutter-action@v2.24.0` 已带 `curl -fL --retry 5` 重试。不缓存它可释放 2.06 GiB
+  配额避免挤掉常规必跑的 Windows / Linux 缓存；macOS 的 `pub` 与 CocoaPods / SwiftPM
+  仍照常缓存。
 - NDK：AGP 每次从 dl.google.com 下载并解压，约 25 秒。缓存它要占约 700 MB
   配额，省下的时间有限。
 - apt 包：约 19 秒，来自 runner 所在的 Azure 镜像。
@@ -162,8 +180,9 @@ main 推送比较 `before` 与本次提交；浅检出缺少基线时单独取�
 一台 `macos-26` 顺序编译 arm64 的 iOS 模拟器与 macOS Debug，不启动模拟器、不分发产物。
 iOS 用 `--no-codesign`；macOS 用 Flutter 的 `FLUTTER_XCODE_` 前缀向 Xcode 传入禁签设置。
 只装一次 SDK 与锁定的 pub 包，两个 Debug 构建都用 `--no-pub`，由 Flutter 按工程需要
-处理 CocoaPods 与 SwiftPM。只缓存共享下载，不缓存生成的 Pods 工程、插件链接、
-`SourcePackages` 工作副本或 DerivedData。此前 8.5 GB 的配额估算不含 Mac 缓存。
+处理 CocoaPods 与 SwiftPM。只缓存 pub 与 CocoaPods / SwiftPM 共享下载（不缓存 2.06 GiB
+的 macOS Flutter SDK），不缓存生成的 Pods 工程、插件链接、`SourcePackages` 工作副本或
+DerivedData。
 
 ## 测试分片
 
